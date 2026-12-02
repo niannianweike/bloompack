@@ -1,0 +1,1934 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第14课 方便的轮轴 · 轮轴定量测力台</title>
+<style>
+:root{--accent:#0f766e;--accent-dark:#115e59;--green:#15803d;--ink:#1e293b;--line:#cbd5e1;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#16302e;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#475569;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid #99f6e4;
+  box-shadow:0 4px 16px rgba(15,23,42,.24)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid #cbd5e1;color:#334155;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#475569;font-weight:700}
+
+/* 顶中分步小助手 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(445px,calc(100vw - 650px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(240,253,250,.97);
+  border:2px solid #0f766e;box-shadow:0 6px 18px rgba(15,118,110,.22);
+  font-size:13px;font-weight:800;color:#134e4a;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#0284c7;background:#f0f9ff;color:#0c4a6e}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid #cbd5e1;
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#334155;cursor:pointer;
+  box-shadow:0 3px 0 #94a3b8;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ccfbf1;border:1.5px solid var(--accent);color:#134e4a;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(15,118,110,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上可收起窄版发现栏（D3防遮挡） */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:226px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid #99f6e4;box-shadow:0 6px 18px rgba(15,23,42,.24)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-size:11px;font-weight:800;color:#475569;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:11px;font-weight:800;
+  border:1.5px dashed #5eead4;color:#64748b;background:#f0fdfa;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#0f766e;background:#ccfbf1;color:#134e4a;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #ccfbf1;font-size:12px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#115e59}
+.stk-rec{cursor:pointer;border-color:#5eead4;background:#f0fdfa}
+.stk-rec:hover{background:#ccfbf1}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上状态徽章 */
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #5eead4;
+  font-size:12.5px;font-weight:900;color:#134e4a;box-shadow:0 4px 12px rgba(15,23,42,.20);pointer-events:none}
+
+/* 左下 2D 量化记录表与对比图（纯读数画布） */
+#dataPanel{position:fixed;left:14px;bottom:14px;z-index:5;width:256px;padding:9px 10px;border-radius:16px;
+  background:rgba(15,23,42,.92);border:1.5px solid rgba(94,234,212,.55);color:#f8fafc;
+  box-shadow:0 8px 24px rgba(15,23,42,.38);pointer-events:none}
+.dp-hdr{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;font-weight:900;color:#5eead4;margin-bottom:5px}
+.dp-tag{padding:1px 7px;border-radius:99px;font-size:10.5px;font-weight:900;background:#115e59;color:#ccfbf1}
+.dp-tag.warn{background:#dc2626;color:#fff}
+#infoCv,#chartCv{display:block;width:100%;border-radius:10px;background:#0a1821;border:1px solid rgba(148,163,184,.28)}
+#infoCv{height:98px;margin-bottom:7px}
+#chartCv{height:122px}
+
+/* 3D 浮标与名称标签 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.tag3d{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:11px;
+  background:rgba(15,23,42,.90);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(94,234,212,.72);box-shadow:0 3px 10px rgba(0,0,0,.28);text-align:center;line-height:1.32}
+.tag3d.active{background:rgba(2,132,199,.96);border-color:#fde047;box-shadow:0 0 0 2px rgba(250,204,21,.55)}
+.tag3d.done{background:rgba(21,128,61,.95);border-color:#86efac}
+.tag3d.gold{background:rgba(180,83,9,.95);border-color:#fde68a}
+.tag3d.warn{background:rgba(185,28,28,.95);border-color:#fca5a5}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.42)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(15,118,110,.96);color:#fff;font-size:13.5px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.3s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+.fword.blue{background:rgba(3,105,161,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}14%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-145%) scale(1)}100%{opacity:0;transform:translate(-50%,-185%) scale(.95)}}
+
+/* 底部三阶段切换胶囊（U7：严格仅 3 按钮 <= 4） */
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #5eead4;box-shadow:0 8px 24px rgba(15,23,42,.26)}
+.sbtn{height:38px;padding:0 13px;border-radius:12px;border:1.5px solid #cbd5e1;
+  background:#fff;color:#334155;font-family:inherit;font-size:13px;font-weight:900;cursor:pointer;
+  box-shadow:0 3px 0 #cbd5e1;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #115e59,0 0 0 0 rgba(15,118,110,.5)}50%{box-shadow:0 3px 0 #115e59,0 0 0 8px rgba(15,118,110,0)}}
+
+/* 通关彩带 + 结论巩固弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(15,23,42,.44);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(476px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(15,23,42,.36);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f0fdfa;border:1.5px solid #5eead4;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#134e4a}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#0f766e}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🚰 先点水龙头上光秃秃的轴，徒手拧拧看！</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè fāng biàn de lún zhóu">第14课 方便的轮轴</div>
+    <div class="hd-sub">活页 · 课本第 62 页「轮轴定量测力台 × 逆向爆表试错」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🚰</span>
+  <span id="guideTxt">第1步：点击水龙头上光秃秃的轴徒手拧拧看，再装回手轮出水，然后拆解 3 个装置标出轮与轴！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🚰 阶段 1/3：辨轮与轴（已标 0/3）</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="biàn lún yǔ zhóu">辨轮与轴</span>
+    <span class="st" id="st2" data-py="lún zhóu cè lì">轮轴测力</span>
+    <span class="st" id="st3" data-py="nì xiàng shì cuò">逆向试错</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="dataPanel">
+  <div class="dp-hdr"><span id="dpTopTitle">🚰 水龙头救援记录 (P61)</span><span class="dp-tag" id="topBadge">步骤 0/3</span></div>
+  <canvas id="infoCv" width="236" height="98"></canvas>
+  <div class="dp-hdr"><span id="dpBotTitle">📊 轮轴拆解点标进度</span><span class="dp-tag" id="botBadge">已标 0/3</span></div>
+  <canvas id="chartCv" width="236" height="122"></canvas>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn on" id="tabIdentify" type="button">🚰 1.辨轮与轴</button>
+  <button class="sbtn" id="tabMeasure" type="button">📊 2.轮轴测力台</button>
+  <button class="sbtn" id="tabReverse" type="button">⚠️ 3.逆向试错</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#134e4a" data-py="tài bàng la jiē kāi lún zhóu shěng lì de ào mì la">太棒啦！揭开轮轴省力的奥秘啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>轮和轴固定在一起、同速转动的机械叫<b>轮轴</b>。用<b>轮带动轴</b>时省力，轮越大越省力（2.0 牛 → 0.8 牛 → 0.5 牛）；用<b>轴带动轮</b>时费力（5.0 牛）却省距离。方向盘、水龙头手轮、球形门锁都是轮轴的妙用！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">测力计直接提钩码要 2.0 牛；改用大轮带动小轴提同样的钩码，大约只要多少牛？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">⚙️ 约 0.5 牛！轮带动轴省力，轮越大越省力</button>
+        <button class="qopt" type="button" data-hint="不对哦！5.0 牛是「轴带动轮」费力时的读数。轮带动轴是省力的，读数会比 2.0 牛小很多！">🚨 约 5.0 牛，反而更费力</button>
+        <button class="qopt" type="button" data-hint="错啦！轮和轴固定在一起转动时，轮带动轴可以省力，读数会明显变小哦！">⚖️ 还是 2.0 牛，一点不变</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k6a'); } catch (e) {}
+
+var LESSON_ID = 'k6a-14';
+var BOOK_PROGRESS_KEY = 'xk_k6a_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k6a'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线语音 ===== */
+var actx = null;
+function beep(freqs, dur) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.075);
+      g.gain.setValueAtTime(0.001, t + idx * 0.075);
+      g.gain.exponentialRampToValueAtTime(0.10, t + idx * 0.075 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.075 + (dur || 0.19));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.075); o.stop(t + idx * 0.075 + (dur || 0.21));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#22c55e', '#38bdf8', '#f59e0b', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 84; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 场景 + 三光去塑料感（严禁 sRGBEncoding + Toon） ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#16302e');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 80);
+camera.position.set(0.0, 5.45, 9.75);
+camera.lookAt(-0.22, 0.72, 0.08);
+
+scene.add(new THREE.HemisphereLight(0xeef8ff, 0x332211, 0.65));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.12);
+sunL.position.set(-5.6, 11.2, 5.6);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -8.5; sunL.shadow.camera.right = 8.5;
+sunL.shadow.camera.top = 7.5; sunL.shadow.camera.bottom = -7.5;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(6.0, 5.0, -4.5);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([108,108,108,255, 180,180,180,255, 232,232,232,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+function smoothstep(a, b, x) {
+  var t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
+// 背景墙面 + 胡桃木桌面 + 深青实验垫
+var wallTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#122826'); gr.addColorStop(0.6, '#1d423e'); gr.addColorStop(1, '#28584f');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(255,255,255,0.06)'; g.lineWidth = 2;
+  for (var x = 0; x < w; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 0; y < h; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+});
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(28, 12), new THREE.MeshBasicMaterial({ map: wallTex }));
+backWall.position.set(0, 4.2, -4.1); scene.add(backWall);
+
+var walnutTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#533520'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 85; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(24,12,4,0.16)' : 'rgba(140,96,58,0.10)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+walnutTex.wrapS = walnutTex.wrapT = THREE.RepeatWrapping; walnutTex.repeat.set(3, 2);
+var deskFloor = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: walnutTex }));
+deskFloor.rotation.x = -Math.PI / 2; deskFloor.position.y = -0.10; deskFloor.receiveShadow = true;
+scene.add(deskFloor);
+
+var live = new THREE.Group();
+scene.add(live);
+
+var matTex = ctex(680, 420, function (g, w, h) {
+  g.fillStyle = '#122629'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(94,234,212,0.10)'; g.lineWidth = 1.5;
+  for (var x = 34; x < w; x += 34) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 34; y < h; y += 34) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  g.strokeStyle = 'rgba(94,234,212,0.50)'; g.lineWidth = 5; g.strokeRect(10, 10, w - 20, h - 20);
+  g.fillStyle = 'rgba(204,251,241,0.78)'; g.font = 'bold 16px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText('轮轴实验室 · 轮带轴省力、轴带轮费力', w / 2, h - 18);
+});
+var labMat = new THREE.Mesh(
+  new THREE.BoxGeometry(8.8, 0.08, 5.2),
+  [toon('#0d1d1f'), toon('#0d1d1f'), new THREE.MeshLambertMaterial({ map: matTex }), toon('#0d1d1f'), toon('#0d1d1f'), toon('#0d1d1f')]
+);
+labMat.position.set(0.20, -0.04, 0.35); labMat.receiveShadow = true;
+live.add(labMat);
+
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+function makeTag(txt, cls) {
+  var el = document.createElement('div');
+  el.className = 'tag3d' + (cls ? ' ' + cls : '');
+  el.textContent = txt;
+  $('#nameTags').appendChild(el);
+  return el;
+}
+
+/* ============================================================
+   阶段 1 舞台：脱落手轮的水龙头安全试错 + 三装置 Explode 辨轮轴（P61）
+   ============================================================ */
+var identifyStage = new THREE.Group();
+live.add(identifyStage);
+
+var idHits = [];
+
+// —— 洗手水池 + 水龙头 ——
+var sinkGrp = new THREE.Group();
+sinkGrp.position.set(-2.0, 0, -0.42);
+var sinkBase = mesh(new THREE.BoxGeometry(1.5, 0.52, 1.0), toon('#94a3b8'));
+sinkBase.position.y = 0.26; sinkGrp.add(sinkBase);
+var sinkIn = mesh(new THREE.BoxGeometry(1.16, 0.10, 0.68), toon('#475569'));
+sinkIn.position.y = 0.50; sinkGrp.add(sinkIn);
+var body = mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.55, 14), toon('#cbd5e1'));
+body.position.set(0, 0.72, -0.28); sinkGrp.add(body);
+var spoutH = mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.42, 10), toon('#cbd5e1'));
+spoutH.rotation.z = Math.PI / 2; spoutH.position.set(0.19, 0.97, -0.28); sinkGrp.add(spoutH);
+var spoutV = mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.22, 10), toon('#cbd5e1'));
+spoutV.position.set(0.38, 0.88, -0.28); sinkGrp.add(spoutV);
+// 光秃秃的阀轴（手轮脱落后的细杆，可徒手拧试错）
+var stem = new THREE.Group();
+stem.position.set(0, 1.06, -0.28);
+var stemRod = mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.16, 12), toon('#e2e8f0', { emissive: '#334155', emissiveIntensity: 0.2 }));
+stem.add(stemRod);
+for (var sr = 0; sr < 2; sr++) {
+  var ridge = mesh(new THREE.TorusGeometry(0.066, 0.014, 6, 14), toon('#94a3b8'));
+  ridge.rotation.x = Math.PI / 2; ridge.position.y = -0.04 + sr * 0.08;
+  stem.add(ridge);
+}
+sinkGrp.add(stem);
+var stemHit = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.35, 10), HIT_MAT);
+stemHit.position.set(0, 0.98, -0.28);
+stemHit.userData = { kind: 'bareStem' };
+idHits.push(stemHit); sinkGrp.add(stemHit);
+// 装好的手轮命中区（点击出水，可逆开关）
+var fwHit = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.35, 10), HIT_MAT);
+fwHit.position.set(0, 1.32, -0.28);
+fwHit.userData = { kind: 'faucetWheel' };
+idHits.push(fwHit); sinkGrp.add(fwHit);
+var stemRing = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.34, 24), new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
+stemRing.rotation.x = -Math.PI / 2; stemRing.position.set(0, 0.97, -0.28); sinkGrp.add(stemRing);
+identifyStage.add(sinkGrp);
+
+// 水流（装回手轮并点击后出现）
+var waterGrp = new THREE.Group();
+var waterStream = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.03, 0.5, 8), new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.75 }));
+waterStream.position.set(0.38, 0.52, -0.28);
+waterGrp.add(waterStream);
+var DROPS = [];
+for (var wd = 0; wd < 4; wd++) {
+  var dp = new THREE.Mesh(new THREE.SphereGeometry(0.035, 7, 7), new THREE.MeshBasicMaterial({ color: '#7dd3fc', transparent: true, opacity: 0.85 }));
+  dp.userData.ph = wd * 0.6;
+  waterGrp.add(dp); DROPS.push(dp);
+}
+waterGrp.visible = false;
+sinkGrp.add(waterGrp);
+
+// —— 脱落的手轮（桌上十字旋钮，点击装回） ——
+function buildHandwheel(sc) {
+  var g = new THREE.Group();
+  var rim = mesh(new THREE.TorusGeometry(0.24 * sc, 0.045 * sc, 10, 24), toon('#0f766e'));
+  rim.rotation.x = Math.PI / 2; g.add(rim);
+  for (var sp = 0; sp < 3; sp++) {
+    var spoke = mesh(new THREE.BoxGeometry(0.05 * sc, 0.04 * sc, 0.46 * sc), toon('#0d9488'));
+    spoke.rotation.y = sp * Math.PI / 3;
+    g.add(spoke);
+  }
+  var hub = mesh(new THREE.CylinderGeometry(0.08 * sc, 0.08 * sc, 0.10 * sc, 12), toon('#134e4a'));
+  g.add(hub);
+  return g;
+}
+var handwheel = buildHandwheel(1.0);
+handwheel.position.set(-1.18, 0.14, 0.78);
+handwheel.rotation.x = Math.PI / 2 - 0.28; // 侧躺在桌上
+identifyStage.add(handwheel);
+var hwHit = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.5, 10), HIT_MAT);
+hwHit.position.set(-1.18, 0.22, 0.78);
+hwHit.userData = { kind: 'handwheel' };
+idHits.push(hwHit); identifyStage.add(hwHit);
+var hwRing = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.44, 24), new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
+hwRing.rotation.x = -Math.PI / 2; hwRing.position.set(-1.18, 0.03, 0.78); identifyStage.add(hwRing);
+
+// 装好后的手轮目标位（水龙头轴顶）
+var WHEEL_ON_POS = new THREE.Vector3(-2.0 + 0, 1.20, -0.42 - 0.28);
+
+// —— 三个轮轴装置：方向盘 / 消防水龙头 / 球形门锁 ——
+var DEFS = [
+  { id: 'wheel0', name: '方向盘', icon: '🚗', x: -0.10, z: -0.88, axis: new THREE.Vector3(0, 0, 1), wheelR: 0.44,
+    wheelNote: '大圆盘带辐条，转一圈车头就转向，轮带动轴省力！' },
+  { id: 'wheel1', name: '消防水龙头', icon: '🧯', x: 1.30, z: -0.88, axis: new THREE.Vector3(0, 1, 0), wheelR: 0.36,
+    wheelNote: '顶部大圆手轮，转大轮开阀门，省力！' },
+  { id: 'wheel2', name: '球形门锁', icon: '🚪', x: 2.52, z: -0.88, axis: new THREE.Vector3(1, 0, 0), wheelR: 0.30,
+    wheelNote: '球形把手是轮，里面的细杆是轴，转球轻松开锁！' }
+];
+var DEVICES = [];
+var devHits = [];
+
+DEFS.forEach(function (dd, di) {
+  var g = new THREE.Group();
+  g.position.set(dd.x, 0, dd.z);
+  var pad = mesh(new THREE.BoxGeometry(1.42, 0.10, 0.95), toon('#134e4a'));
+  pad.position.y = 0.05; g.add(pad);
+
+  var wheelGrp = new THREE.Group();  // 轮（拆解时沿轴向外滑出）
+  var axleGrp = new THREE.Group();   // 轴（留在原位）
+  var wheelHome = new THREE.Vector3();
+  var axleHome = new THREE.Vector3();
+
+  if (di === 0) { // 方向盘：立柱 + 朝向斜上方的方向盘，轴沿 z
+    var post = mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.85, 10), toon('#475569'));
+    post.position.set(0, 0.47, -0.26); g.add(post);
+    var col = mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.42, 10), toon('#64748b'));
+    col.rotation.x = 1.05; col.position.set(0, 0.96, -0.12); g.add(col);
+    var sw = new THREE.Group();
+    sw.position.set(0, 1.06, 0.02);
+    var rimT = mesh(new THREE.TorusGeometry(0.42, 0.05, 12, 28), toon('#1d4ed8'));
+    sw.add(rimT);
+    for (var s0 = 0; s0 < 3; s0++) {
+      var sp0 = mesh(new THREE.BoxGeometry(0.07, 0.40, 0.06), toon('#334155'));
+      sp0.rotation.z = s0 * Math.PI / 3;
+      sw.add(sp0);
+    }
+    var hub0 = mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.10, 14), toon('#1e3a8a'));
+    hub0.rotation.x = Math.PI / 2; sw.add(hub0);
+    sw.rotation.x = 1.05;
+    wheelGrp.add(sw);
+    var ax0 = mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 10), toon('#cbd5e1'));
+    ax0.rotation.x = 1.05; ax0.position.set(0, 0.86, -0.22);
+    axleGrp.add(ax0);
+    wheelHome.set(0, 0, 0.62); axleHome.set(0, 0, 0);
+  } else if (di === 1) { // 消防水龙头：红色阀体 + 顶部大圆手轮，轴沿 y
+    var hyd = mesh(new THREE.CylinderGeometry(0.20, 0.26, 0.78, 16), toon('#dc2626'));
+    hyd.position.y = 0.50; g.add(hyd);
+    var capL = mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.24, 10), toon('#b91c1c'));
+    capL.rotation.z = Math.PI / 2; capL.position.set(-0.26, 0.55, 0); g.add(capL);
+    var capR = capL.clone(); capR.position.x = 0.26; g.add(capR);
+    var outlet = mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.2, 10), toon('#7f1d1d'));
+    outlet.position.set(0, 0.24, 0.24); outlet.rotation.x = Math.PI / 2; g.add(outlet);
+    var hw1 = new THREE.Group();
+    hw1.position.set(0, 1.05, 0);
+    var rim1 = mesh(new THREE.TorusGeometry(0.36, 0.05, 12, 26), toon('#f59e0b'));
+    rim1.rotation.x = Math.PI / 2; hw1.add(rim1);
+    for (var s1 = 0; s1 < 4; s1++) {
+      var sp1 = mesh(new THREE.BoxGeometry(0.06, 0.05, 0.62), toon('#d97706'));
+      sp1.rotation.y = s1 * Math.PI / 4;
+      hw1.add(sp1);
+    }
+    var hub1 = mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.12, 14), toon('#92400e'));
+    hw1.add(hub1);
+    wheelGrp.add(hw1);
+    var ax1 = mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.30, 10), toon('#cbd5e1'));
+    ax1.position.y = 0.94;
+    axleGrp.add(ax1);
+    wheelHome.set(0, 0.62, 0); axleHome.set(0, 0, 0);
+  } else { // 球形门锁：立门板 + 球形把手，轴沿 x
+    var door = mesh(new THREE.BoxGeometry(0.10, 1.32, 0.95), toon('#a16207'));
+    door.position.set(-0.30, 0.72, 0); g.add(door);
+    var knobG = new THREE.Group();
+    knobG.position.set(0.06, 0.85, 0);
+    var ball = mesh(new THREE.SphereGeometry(0.20, 16, 14), toon('#cbd5e1'));
+    knobG.add(ball);
+    var rose = mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.07, 14), toon('#94a3b8'));
+    rose.rotation.z = Math.PI / 2; rose.position.x = -0.08; knobG.add(rose);
+    wheelGrp.add(knobG);
+    var ax2 = mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.34, 10), toon('#64748b'));
+    ax2.rotation.z = Math.PI / 2; ax2.position.set(-0.22, 0.85, 0);
+    axleGrp.add(ax2);
+    var keyhole = mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.03, 8), new THREE.MeshBasicMaterial({ color: '#1e293b' }));
+    keyhole.rotation.z = Math.PI / 2; keyhole.position.set(0.27, 0.85, 0); knobG.add(keyhole);
+    wheelHome.set(0.58, 0, 0); axleHome.set(0, 0, 0);
+  }
+
+  g.add(wheelGrp); g.add(axleGrp);
+
+  // 拆解滑出球（轮=金色 / 轴=蓝白），初始隐藏
+  var orbW = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.92 }));
+  orbW.visible = false; g.add(orbW);
+  var orbA = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.92 }));
+  orbA.visible = false; g.add(orbA);
+  var hitW = new THREE.Mesh(new THREE.SphereGeometry(0.19, 8, 8), HIT_MAT.clone());
+  hitW.visible = false; hitW.userData = { kind: 'orbWheel', devIdx: di }; g.add(hitW);
+  var hitA = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 8), HIT_MAT.clone());
+  hitA.visible = false; hitA.userData = { kind: 'orbAxle', devIdx: di }; g.add(hitA);
+
+  // 装置整体命中体（点击=两段式滑动拆解）
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.85, 1.0), HIT_MAT);
+  hit.position.y = 0.45; hit.userData = { kind: 'device', devIdx: di }; g.add(hit);
+  devHits.push(hit);
+
+  var ring = new THREE.Mesh(new THREE.RingGeometry(0.60, 0.74, 26), new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.11; g.add(ring);
+
+  identifyStage.add(g);
+  DEVICES.push({
+    dd: dd, idx: di, g: g, wheelGrp: wheelGrp, axleGrp: axleGrp,
+    wheelHome: wheelHome, axleHome: axleHome, axis: dd.axis,
+    orbW: orbW, orbA: orbA, hitW: hitW, hitA: hitA, ring: ring,
+    tagEl: makeTag(dd.icon + ' ' + dd.name)
+  });
+});
+
+/* ============================================================
+   阶段 2/3 舞台：轮轴定量测力台（P62 · 原型 G+I）
+   统一物理：轴半径 0.18、中轮 0.45、大轮 0.72（比例 2.5 / 4 / 0.36）
+   直接提 = 2.0N；中轮带轴 = 2.0×0.18/0.45 = 0.8N；大轮带轴 = 2.0×0.18/0.72 = 0.5N
+   逆向（测力计挂细轴、钩码挂中轮）= 2.0×0.45/0.18 = 5.0N
+   ============================================================ */
+var measureStage = new THREE.Group();
+measureStage.visible = false;
+live.add(measureStage);
+
+var reverseStage = new THREE.Group();
+reverseStage.visible = false;
+live.add(reverseStage);
+
+var measureHits = [], reverseHits = [];
+
+var AXLE_R = 0.18, MID_R = 0.45, BIG_R = 0.72;
+var RIG_CY = 1.52, RIG_CX = 0.10, RIG_CZ = -0.30;
+var MID_X = -0.17, BIG_X = 0.17;
+
+function buildRig(stage, hits) {
+  var base = mesh(new THREE.BoxGeometry(3.4, 0.14, 1.5), toon('#134e4a'));
+  base.position.set(RIG_CX, 0.07, RIG_CZ + 0.3); stage.add(base);
+  var post = mesh(new THREE.CylinderGeometry(0.07, 0.10, 2.2, 12), toon('#475569'));
+  post.position.set(RIG_CX - 1.35, 1.10, RIG_CZ - 0.45); stage.add(post);
+  var arm = mesh(new THREE.BoxGeometry(2.9, 0.09, 0.12), toon('#64748b'));
+  arm.position.set(RIG_CX, 2.62, RIG_CZ - 0.45); stage.add(arm);
+  var brace = mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.0, 8), toon('#64748b'));
+  brace.position.set(RIG_CX - 2.2, 2.0, RIG_CZ - 0.45); brace.rotation.z = 0.9; stage.add(brace);
+
+  // 三层同轴轮组：细轴 + 中轮 + 大轮（固定在一起，同时转动）
+  var wheelsGrp = new THREE.Group();
+  wheelsGrp.position.set(RIG_CX, RIG_CY, RIG_CZ);
+  var axleDisc = mesh(new THREE.CylinderGeometry(AXLE_R, AXLE_R, 0.10, 16), toon('#16a34a'));
+  axleDisc.rotation.z = Math.PI / 2; wheelsGrp.add(axleDisc);
+  var midDisc = mesh(new THREE.CylinderGeometry(MID_R, MID_R, 0.07, 26), toon('#dc2626'));
+  midDisc.rotation.z = Math.PI / 2; midDisc.position.x = MID_X; wheelsGrp.add(midDisc);
+  var bigDisc = mesh(new THREE.CylinderGeometry(BIG_R, BIG_R, 0.07, 30), toon('#2563eb'));
+  bigDisc.rotation.z = Math.PI / 2; bigDisc.position.x = BIG_X; wheelsGrp.add(bigDisc);
+  // 轮辐凸钉（让转动肉眼可见）
+  for (var st = 0; st < 6; st++) {
+    var ang = st * Math.PI / 3;
+    var studM = mesh(new THREE.SphereGeometry(0.038, 8, 7), toon('#fecaca'));
+    studM.position.set(MID_X, Math.cos(ang) * (MID_R - 0.02), Math.sin(ang) * (MID_R - 0.02));
+    wheelsGrp.add(studM);
+    var studB = mesh(new THREE.SphereGeometry(0.042, 8, 7), toon('#bfdbfe'));
+    studB.position.set(BIG_X, Math.cos(ang) * (BIG_R - 0.02), Math.sin(ang) * (BIG_R - 0.02));
+    wheelsGrp.add(studB);
+  }
+  stage.add(wheelsGrp);
+
+  // 轮组标签
+  var tagAx = makeTag('细轴（r 最小）', 'done');
+  var tagMid = makeTag('中轮', 'gold');
+  var tagBig = makeTag('大轮', 'active');
+
+  // 命中区：钩码区（台柱下段） / 中轮圆面 / 大轮圆面（轮面优先于钩码区，避免屏幕投影互相遮挡）
+  var hookHit = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.9, 0.5), HIT_MAT);
+  hookHit.position.set(RIG_CX, 0.52, RIG_CZ + 0.18);
+  hookHit.userData = { kind: 'hookZone' }; hits.push(hookHit); stage.add(hookHit);
+  var midHit = new THREE.Mesh(new THREE.CircleGeometry(MID_R + 0.06, 24), HIT_MAT.clone());
+  midHit.position.set(RIG_CX + MID_X, RIG_CY, RIG_CZ - 0.02);
+  midHit.userData = { kind: 'midZone' }; hits.push(midHit); stage.add(midHit);
+  var bigHit = new THREE.Mesh(new THREE.CircleGeometry(BIG_R + 0.06, 26), HIT_MAT.clone());
+  bigHit.position.set(RIG_CX + BIG_X, RIG_CY, RIG_CZ - 0.04);
+  bigHit.userData = { kind: 'bigZone' }; hits.push(bigHit); stage.add(bigHit);
+
+  return { wheelsGrp: wheelsGrp, tagAx: tagAx, tagMid: tagMid, tagBig: tagBig, hookHit: hookHit, midHit: midHit, bigHit: bigHit };
+}
+
+// 测力计（弹簧测力计：提环 + 刻度外壳 + 挂钩 + 读数）
+function buildScale() {
+  var g = new THREE.Group();
+  var ringTop = mesh(new THREE.TorusGeometry(0.05, 0.015, 8, 16), toon('#94a3b8'));
+  ringTop.position.y = 0.30; g.add(ringTop);
+  var bodyM = mesh(new THREE.BoxGeometry(0.15, 0.44, 0.05), toon('#f8fafc'));
+  bodyM.position.y = 0.06; g.add(bodyM);
+  var cv2 = document.createElement('canvas'); cv2.width = 96; cv2.height = 200;
+  var tex = new THREE.CanvasTexture(cv2);
+  var plate = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.40), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+  plate.position.set(0, 0.06, 0.028); g.add(plate);
+  var hookB = mesh(new THREE.TorusGeometry(0.04, 0.013, 8, 16), toon('#475569'));
+  hookB.position.y = -0.20; g.add(hookB);
+  g.userData = { cv: cv2, tex: tex };
+  g.userData.draw = function (txt, warn) {
+    var c = g.userData.cv, ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.strokeStyle = '#475569'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, c.width - 4, c.height - 4);
+    for (var i = 0; i <= 6; i++) {
+      var y = 24 + i * 24;
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(8, y); ctx.lineTo(i % 2 === 0 ? 26 : 18, y); ctx.stroke();
+    }
+    var v = parseFloat(txt);
+    var iy = Math.min(6, Math.round(v / 0.5));
+    ctx.fillStyle = warn ? '#dc2626' : '#dc2626';
+    ctx.fillRect(30, 20 + iy * 24, 10, 5);
+    ctx.fillStyle = warn ? '#dc2626' : '#0f172a';
+    ctx.font = 'bold 26px Arial'; ctx.textAlign = 'center';
+    ctx.fillText(txt, c.width / 2, c.height - 30);
+    ctx.font = 'bold 15px Arial';
+    ctx.fillText('N', c.width / 2, c.height - 8);
+    g.userData.tex.needsUpdate = true;
+  };
+  g.userData.draw('0.0', false);
+  return g;
+}
+
+// 钩码（挂两大小的金属块 + 吊钩）
+function buildHookWt() {
+  var g = new THREE.Group();
+  var h1 = mesh(new THREE.TorusGeometry(0.045, 0.014, 8, 16), toon('#64748b'));
+  h1.position.y = 0.30; g.add(h1);
+  var b1 = mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.14, 14), toon('#475569'));
+  b1.position.y = 0.20; g.add(b1);
+  var b2 = mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.14, 14), toon('#334155'));
+  b2.position.y = 0.06; g.add(b2);
+  return g;
+}
+
+// —— 阶段 2 实例 ——
+var rigM = buildRig(measureStage, measureHits);
+var scaleM = buildScale(); measureStage.add(scaleM);
+var hookM = buildHookWt(); measureStage.add(hookM);
+var stringM = mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 6), toon('#e2e8f0')); measureStage.add(stringM);
+var stringH = mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 6), toon('#e2e8f0')); measureStage.add(stringH);
+
+// —— 阶段 3 实例（击中区独立：测力计区 + 中轮圈区，避免与大轮圈混叠） ——
+var rigR = buildRig(reverseStage, []);
+var scaleR = buildScale(); reverseStage.add(scaleR);
+var hookR = buildHookWt(); reverseStage.add(hookR);
+var stringR1 = mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 6), toon('#e2e8f0')); reverseStage.add(stringR1);
+var stringR2 = mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 6), toon('#e2e8f0')); reverseStage.add(stringR2);
+var revAxleHit = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.44, 0.40), HIT_MAT);
+revAxleHit.userData = { kind: 'revAxle' }; reverseHits.push(revAxleHit); reverseStage.add(revAxleHit);
+var revWheelHit = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.45, 0.45), HIT_MAT);
+revWheelHit.position.set(RIG_CX + MID_X, RIG_CY - MID_R, RIG_CZ);
+revWheelHit.userData = { kind: 'revWheel' }; reverseHits.push(revWheelHit); reverseStage.add(revWheelHit);
+var alarmRing = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.05, 10, 26), new THREE.MeshBasicMaterial({ color: '#dc2626', transparent: true, opacity: 0 }));
+alarmRing.position.set(RIG_CX, RIG_CY, RIG_CZ); reverseStage.add(alarmRing);
+
+function hangString(str, xTop, yTop, z, len) {
+  str.position.set(xTop, yTop - len / 2, z);
+  str.scale.y = Math.max(0.02, len);
+}
+
+/* ============================================================
+   状态管理、安全试错与 2D 量化图表引擎
+   ============================================================ */
+var stamps = { s1: false, s2: false, s3: false };
+var celebrated = false, demo = false, resetGen = 0;
+var noteKeys = {}, noteCount = 0;
+var urgentTarget = null, urgentText = '', urgentUntil = 0;
+
+var state = {
+  stage: 'identify', // 'identify' | 'measure' | 'reverse'
+  // Stage 1
+  bareTry: false, wheelInstalled: false, installing: false, waterOn: false,
+  curDev: -1, explodeT: [0, 0, 0], explodeTarget: [0, 0, 0],
+  labeled: { 0: { wheel: false, axle: false }, 1: { wheel: false, axle: false }, 2: { wheel: false, axle: false } },
+  labeledCount: 0, wrongMark: 0, askWheel: true,
+  // Stage 2
+  mode: null, reading: 0, modesDone: { direct: false, mid: false, big: false }, recordCount: 0,
+  // Stage 3
+  revMode: 'idle', revReading: 0, wrongWaySeen: false, revRecovered: false
+};
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function markInteracted() { document.body.classList.add('interacted'); }
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function showFloat(txt, v3, cls) {
+  var sp = projectToScreen(v3);
+  var d = document.createElement('div');
+  d.className = 'fword' + (cls ? ' ' + cls : '');
+  d.textContent = txt;
+  d.style.left = Math.max(140, Math.min(window.innerWidth - 260, sp.x)) + 'px';
+  d.style.top = Math.max(94, Math.min(window.innerHeight - 86, sp.y)) + 'px';
+  $('#labels').appendChild(d);
+  safeDelay(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 2350);
+}
+function setUrgent(target, text, dur) {
+  urgentTarget = target; urgentText = text; urgentUntil = performance.now() + (dur || 4500);
+}
+function addNote(key, html, onClick) {
+  if (noteKeys[key]) return;
+  noteKeys[key] = true; noteCount++;
+  $('#ntCnt').textContent = String(noteCount);
+  var el = document.createElement('div');
+  el.className = 'stk' + (onClick ? ' stk-rec' : '');
+  el.innerHTML = html;
+  if (onClick) el.addEventListener('click', onClick);
+  $('#ntList').appendChild(el);
+  $('#ntList').scrollTop = $('#ntList').scrollHeight;
+}
+function lightStamp(id) {
+  if (stamps[id]) return;
+  stamps[id] = true;
+  var el = $('#st' + id.slice(1));
+  if (el) el.classList.add('lit');
+  beep([523, 659, 784], 0.22);
+  if (stamps.s1 && stamps.s2 && stamps.s3 && !celebrated && !demo) {
+    celebrated = true;
+    saveProgress(LESSON_ID, false);
+    safeDelay(function () {
+      burstConfetti();
+      beep([523, 659, 784, 1046], 0.30);
+      $('#winToast').classList.add('show');
+      speak('太棒啦！你辨明了轮与轴，用定量测力发现了轮带轴省力、轴越大越省力，还识破了轴带轮费力的陷阱！快来答对问题领小红花吧！', true);
+    }, 900);
+  }
+}
+
+/* ===== 阶段 1 交互逻辑（水龙头试错 + 拆解点标轮与轴） ===== */
+function tryBareStem() {
+  markInteracted();
+  if (state.wheelInstalled) { showFloat('✅ 手轮已装好啦！点手轮出水！', new THREE.Vector3(-2.0, 1.5, -0.7), ''); return; }
+  state.bareTry = true;
+  beep([240, 185], 0.24);
+  showFloat('😅 打滑啦！轴太细太光滑，徒手根本拧不住！', new THREE.Vector3(-2.0, 1.6, -0.7), 'warn');
+  setUrgent('handwheel', '🔧 快点桌上「脱落的手轮」装回去！', 5200);
+  addNote('bare', '<b>安全试错：</b>徒手拧光轴打滑拧不开！轴太细太光滑，手抓不住用力！');
+  speak('打滑啦！轴太细太光滑，徒手根本拧不住！快把桌上的手轮装回去！');
+  checkIdStamp();
+  syncVisuals(); updateGuide(false);
+}
+
+function installHandwheel() {
+  markInteracted();
+  if (state.wheelInstalled) { showFloat('✅ 手轮已经装在轴上啦！', new THREE.Vector3(-2.0, 1.6, -0.7), ''); return; }
+  state.installing = true;
+  beep([500, 620], 0.14);
+  showFloat('🔧 手轮装回轴上……轮带动轴轻松转！', new THREE.Vector3(-1.6, 1.5, 0.2), 'gold');
+  speak('手轮装回去啦！轮带动轴，轻松就能转！再点水龙头让它出水！');
+  safeDelay(function () {
+    if (!state.installing) return;
+    state.wheelInstalled = true; state.installing = false;
+    addNote('fix', '<b>救援成功：</b>装回手轮，轮带动轴，轻轻一拧就开——轮轴省力！');
+    checkIdStamp();
+    syncVisuals(); updateGuide(false);
+  }, 700);
+}
+
+function toggleWater() {
+  markInteracted();
+  if (!state.wheelInstalled) {
+    showFloat('🚰 先装回手轮再出水！', new THREE.Vector3(-2.0, 1.55, -0.7), 'warn');
+    setUrgent('handwheel', '🔧 先点桌上「脱落的手轮」！', 3600);
+    speak('先点桌上脱落的手轮把它装回去，才能拧开水龙头哦！');
+    return;
+  }
+  state.waterOn = !state.waterOn;
+  beep([523, 659, 784], 0.2);
+  if (state.waterOn) {
+    showFloat('💧 水哗啦流出来啦！轮带轴轻松开！', new THREE.Vector3(-2.0, 1.7, -0.7), '');
+    if (!noteKeys.water) {
+      addNote('water', '<b>轮轴定义(P61)：</b>手轮是轮、下面细杆是轴，轮和轴固定在一起转动——像方向盘、水龙头开关这样的装置叫轮轴！');
+      speak('水哗啦流出来啦！手轮是轮，下面细杆是轴，轮和轴固定在一起转动，这就是轮轴！');
+    }
+  } else {
+    showFloat('🚱 关上水啦！再点一次重新打开', new THREE.Vector3(-2.0, 1.6, -0.7), 'blue');
+  }
+  checkIdStamp();
+  syncVisuals(); updateGuide(false);
+}
+
+function clickDevice(di) {
+  markInteracted();
+  var dev = DEVICES[di];
+  var lb = state.labeled[di];
+  var bothDone = lb.wheel && lb.axle;
+  state.curDev = di;
+  state.askWheel = !lb.wheel;
+  if (!bothDone) {
+    // 未标完：滑开到全拆位（两段式：0 → 0.55 → 1.0 由点击推进，直接滑到 1）
+    if (state.explodeTarget[di] < 0.3) {
+      state.explodeTarget[di] = 0.55;
+      beep([440, 550], 0.14);
+      showFloat('🧰 第一段拆解：' + dev.dd.name + '开始分开……', new THREE.Vector3(dev.dd.x, 1.7, dev.dd.z), 'gold');
+      speak('第一段拆解！再点一次完全滑开，就能看清轮和轴！');
+    } else if (state.explodeTarget[di] < 0.9) {
+      state.explodeTarget[di] = 1.0;
+      beep([500, 640], 0.16);
+      addNote('exp_' + di, '<b>' + dev.dd.name + '拆解：</b>' + dev.dd.wheelNote);
+      speak(dev.dd.name + '完全拆开啦！大圆盘是轮，中心细杆是轴，它们固定在一起转动！点金色球标「轮」，蓝色球标「轴」！');
+    } else {
+      state.askWheel = !lb.wheel;
+      showFloat('👆 点球标出「轮」和「轴」！', new THREE.Vector3(dev.dd.x, 1.85, dev.dd.z), 'gold');
+    }
+  } else {
+    // 已标完：滑动合拢 ↔ 再拆开（可逆 D5）
+    if (state.explodeTarget[di] > 0.3) {
+      state.explodeTarget[di] = 0;
+      beep([420, 520], 0.14);
+      showFloat('🧰 已合拢复原！再点一次可重新拆解', new THREE.Vector3(dev.dd.x, 1.6, dev.dd.z), 'blue');
+    } else {
+      state.explodeTarget[di] = 1.0;
+      beep([500, 640], 0.14);
+      showFloat('🧰 再次拆开观察', new THREE.Vector3(dev.dd.x, 1.6, dev.dd.z), '');
+    }
+  }
+  rebuildIdHits();
+  syncVisuals(); updateGuide(false);
+}
+
+function labelOrb(kind) {
+  markInteracted();
+  var di = state.curDev;
+  if (di < 0) return;
+  var dev = DEVICES[di];
+  var lb = state.labeled[di];
+  var ep = new THREE.Vector3(dev.dd.x, 2.0, dev.dd.z);
+  if (state.explodeT[di] < 0.9) {
+    showFloat('🧰 先把装置完全滑开再点标！', ep, 'gold');
+    return;
+  }
+  if (kind === 'wheel') {
+    if (lb.wheel) { showFloat('✅ 轮已标好！', ep, ''); return; }
+    if (!state.askWheel) {
+      state.wrongMark++;
+      beep([240, 185], 0.24);
+      showFloat('❌ 这是「轮」哦！现在要找的是细的「轴」！', ep, 'warn');
+      setUrgent('orb_axle', '👉 点中间细杆旁的蓝球标「轴」！', 4200);
+      speak('点错啦，这是轮！现在要找的是轴——中间细的、跟着轮一起转的杆！');
+    } else {
+      lb.wheel = true;
+      state.askWheel = false;
+      beep([587, 740], 0.16);
+      showFloat('✅ 标对「轮」！大圆盘能转圈', ep, '');
+      addNote('lb_w' + di, '<b>' + dev.dd.name + '·轮：</b>边缘宽大、能转圈的大圆盘（' + (di === 0 ? '方向盘盘体' : (di === 1 ? '大圆手轮' : '球形把手')) + '）');
+      speak('标对啦！边缘宽大、能转圈的大圆盘就是轮！再点蓝球标出轴！');
+    }
+  } else {
+    if (lb.axle) { showFloat('✅ 轴已标好！', ep, ''); return; }
+    if (state.askWheel) {
+      state.wrongMark++;
+      beep([240, 185], 0.24);
+      showFloat('❌ 这是「轴」哦！先找边缘宽大的「轮」！', ep, 'warn');
+      setUrgent('orb_wheel', '👉 点大圆盘上的金球标「轮」！', 4200);
+      speak('点错啦，这是轴！先找轮——边缘宽大、能转圈的大圆盘！');
+    } else {
+      lb.axle = true;
+      beep([587, 740, 880], 0.18);
+      state.labeledCount++;
+      showFloat('✅ 标对「轴」！' + dev.dd.name + '点标完成（' + state.labeledCount + '/3）', ep, '');
+      addNote('lb_a' + di, '<b>' + dev.dd.name + '·轴：</b>中心细杆跟轮固定在一起、同速转动');
+      speak('标对啦！中间细的、跟着轮一起转的杆就是轴！');
+      dev.tagEl.classList.add('done');
+      state.curDev = -1;
+      checkIdStamp();
+    }
+  }
+  rebuildIdHits();
+  syncVisuals(); updateGuide(false);
+}
+
+function checkIdStamp() {
+  if (state.bareTry && state.wheelInstalled && state.waterOn && state.labeledCount >= 3) {
+    if (!stamps.s1) {
+      addNote('s1_done', '<b>辨轮与轴(P61)：</b>轮是宽大能转圈的部分，轴是中心细杆；轮轴固定在一起、同速转动！');
+      speak('辨轮与轴完成！方向盘、消防水龙头、球形门锁，都是轮带动轴省力的轮轴！');
+    }
+    lightStamp('s1');
+  }
+}
+
+function rebuildIdHits() {
+  idOrbActive = [];
+  DEVICES.forEach(function (dev) {
+    var di = dev.idx;
+    var lb = state.labeled[di];
+    var isCur = state.curDev === di;
+    var arrived = state.explodeT[di] > 0.9;
+    var showOrbs = isCur && arrived && !(lb.wheel && lb.axle);
+    // 轮球悬在滑出的轮盘上方；轴球贴在轴杆旁侧（错开屏幕投影，避免两球命中体互相抢射线）
+    var sep = smoothstep(0.4, 1.0, state.explodeT[di]) * 0.95;
+    dev.orbW.position.copy(dev.wheelHome).add(dev.axis.clone().multiplyScalar(sep));
+    dev.orbW.position.y += 1.02;
+    dev.orbA.position.copy(dev.axleHome);
+    dev.orbA.position.x += 0.30;
+    dev.orbA.position.y += 0.80;
+    dev.orbA.position.z += 0.10;
+    dev.hitW.position.copy(dev.orbW.position);
+    dev.hitA.position.copy(dev.orbA.position);
+    dev.orbW.visible = showOrbs;
+    dev.orbA.visible = showOrbs;
+    dev.hitW.visible = showOrbs;
+    dev.hitA.visible = showOrbs;
+    if (showOrbs) idOrbActive.push(dev.hitW, dev.hitA);
+  });
+}
+var idOrbActive = [];
+
+/* ===== 阶段 2 交互逻辑（定量测力 · 原型 G+I） ===== */
+// 几何：scaleTopY = 测力计本体中心高度；ringTop = +0.30；底钩 = -0.20；钩码顶环 = +0.30
+var MODE_POS = {
+  direct: { scaleTopY: 1.70, x: RIG_CX, hookY: 1.20, reading: 2.0, label: '方式一：直接提钩码' },
+  mid: { scaleTopY: RIG_CY - MID_R - 0.30, x: RIG_CX + MID_X, hookY: 0.90, reading: 0.8, label: '方式二：中轮带轴' },
+  big: { scaleTopY: RIG_CY - BIG_R - 0.30, x: RIG_CX + BIG_X, hookY: 0.90, reading: 0.5, label: '方式三：大轮带轴' }
+};
+
+function setMode(mode, viaReplay) {
+  markInteracted();
+  if (state.mode === mode) {
+    showFloat('✅ 这种方式已测：' + MODE_POS[mode].reading.toFixed(1) + ' 牛', new THREE.Vector3(MODE_POS[mode].x, RIG_CY - 0.4, RIG_CZ + 0.2), 'gold');
+    return;
+  }
+  state.mode = mode;
+  state.reading = MODE_POS[mode].reading;
+  layoutMeasure();
+  beep([523, 659, 784], 0.2);
+  var spoken = {
+    direct: '方式一：测力计直接提钩码，读数 2.0 牛！',
+    mid: '方式二：测力计拉中轮、细轴吊钩码，读数只有 0.8 牛！轮带动轴，省力啦！',
+    big: '方式三：换更大的轮带动轴，读数降到 0.5 牛！轮越大越省力！'
+  }[mode];
+  showFloat('📏 ' + MODE_POS[mode].label + '：' + MODE_POS[mode].reading.toFixed(1) + ' N', new THREE.Vector3(MODE_POS[mode].x, RIG_CY + 0.5, RIG_CZ + 0.2), mode === 'direct' ? 'warn' : '');
+  if (!state.modesDone[mode]) {
+    state.modesDone[mode] = true;
+    state.recordCount++;
+    addNote('rec_' + mode, '<b>' + MODE_POS[mode].label + '：</b>测力计读数 ' + MODE_POS[mode].reading.toFixed(1) + ' 牛' + (mode !== 'direct' ? '（省力！）' : '') + '（点我回放）', function () { setMode(mode, true); });
+    if (!viaReplay) speak(spoken);
+    if (state.recordCount >= 3) {
+      if (!stamps.s2) {
+        addNote('s2_done', '<b>轮轴规律(P62)：</b>直接提 2.0 牛 → 中轮带轴 0.8 牛 → 大轮带轴 0.5 牛。用轮带动轴省力，轮越大越省力！');
+        speak('三次测量完成！直接提 2.0 牛，中轮带轴只要 0.8 牛，大轮带轴只要 0.5 牛——轮带动轴省力，轮越大越省力！');
+      }
+      lightStamp('s2');
+    }
+  } else if (!viaReplay) {
+    speak(spoken);
+  }
+  syncVisuals(); updateGuide(false);
+}
+
+function layoutMeasure() {
+  var m = state.mode;
+  if (!m) {
+    scaleM.visible = false; hookM.visible = false; stringM.visible = false; stringH.visible = false;
+    return;
+  }
+  var p = MODE_POS[m];
+  scaleM.visible = true; hookM.visible = true; stringM.visible = true; stringH.visible = true;
+  // 测力计：本体中心挂在 scaleTopY（挂环朝上）
+  scaleM.position.set(p.x, p.scaleTopY, RIG_CZ + 0.18);
+  scaleM.userData.draw(state.reading.toFixed(1), false);
+  if (m === 'direct') {
+    // 测力计从横臂吊下，钩码直接挂在测力计底钩上
+    hookM.position.set(RIG_CX, p.hookY, RIG_CZ + 0.18);
+    hangString(stringM, p.x, 2.62, RIG_CZ + 0.18, 2.62 - (p.scaleTopY + 0.30));
+    stringH.visible = false;
+  } else {
+    // 测力计挂在轮缘上，钩码挂在细轴上
+    var r = (m === 'mid' ? MID_R : BIG_R);
+    hookM.position.set(RIG_CX, p.hookY, RIG_CZ + 0.18);
+    hangString(stringM, p.x, RIG_CY - r, RIG_CZ + 0.18, 0.10);
+    hangString(stringH, RIG_CX, RIG_CY - AXLE_R, RIG_CZ + 0.18, (RIG_CY - AXLE_R) - (p.hookY + 0.30));
+  }
+}
+
+/* ===== 阶段 3 交互逻辑（逆向安全试错） ===== */
+function layoutReverse() {
+  if (state.revMode === 'wrong' || state.revMode === 'idle') {
+    // 陷阱状态：测力计挂细轴（挂环接轴绳），钩码挂中轮
+    var sy = (RIG_CY - AXLE_R) - 0.30;
+    scaleR.position.set(RIG_CX, sy, RIG_CZ + 0.18);
+    scaleR.userData.draw(state.revMode === 'wrong' ? '5.0' : '0.0', state.revMode === 'wrong');
+    hangString(stringR1, RIG_CX, RIG_CY - AXLE_R, RIG_CZ + 0.18, 0.06);
+    var hy = (RIG_CY - MID_R) - 0.30;
+    hookR.position.set(RIG_CX + MID_X, hy, RIG_CZ + 0.18);
+    hangString(stringR2, RIG_CX + MID_X, RIG_CY - MID_R, RIG_CZ + 0.18, 0.06);
+  } else {
+    // 恢复：测力计挂中轮（0.8N），钩码挂细轴
+    var sy2 = (RIG_CY - MID_R) - 0.30;
+    scaleR.position.set(RIG_CX + MID_X, sy2, RIG_CZ + 0.18);
+    scaleR.userData.draw('0.8', false);
+    hangString(stringR1, RIG_CX + MID_X, RIG_CY - MID_R, RIG_CZ + 0.18, 0.06);
+    var hy2 = (RIG_CY - AXLE_R) - 0.30;
+    hookR.position.set(RIG_CX, hy2, RIG_CZ + 0.18);
+    hangString(stringR2, RIG_CX, RIG_CY - AXLE_R, RIG_CZ + 0.18, 0.06);
+  }
+  // 测力计点击区跟随本体
+  revAxleHit.position.set(scaleR.position.x, scaleR.position.y, RIG_CZ + 0.18);
+}
+
+function tryReverse(kind) {
+  markInteracted();
+  var ep = new THREE.Vector3(RIG_CX, RIG_CY + 0.85, RIG_CZ + 0.1);
+  if (kind === 'axle') {
+    if (state.revMode === 'wrong') {
+      showFloat('⚠️ 已经是轴带轮的费力状态！', ep, 'gold');
+      return;
+    }
+    if (state.revMode === 'right') {
+      // 通关后再点测力计可重新切回费力陷阱（可逆试错）
+      state.revMode = 'wrong';
+      state.revReading = 5.0;
+      layoutReverse();
+      beep([200, 150, 120], 0.26);
+      showFloat('🚨 又切回轴带轮：5.0 牛费力！', ep, 'warn');
+      speak('又切回轴带轮啦，5.0 牛，很费力！再点中轮恢复省力方式吧！');
+      syncVisuals(); updateGuide(false);
+      return;
+    }
+    state.revMode = 'wrong';
+    state.revReading = 5.0;
+    state.wrongWaySeen = true;
+    layoutReverse();
+    beep([200, 150, 120], 0.3);
+    showFloat('🚨 爆表！轴带轮要 5.0 牛，费力两倍半！', ep, 'warn');
+    setUrgent('rev_wheel', '⚠️ 太费力啦！点「中轮」恢复轮带轴！', 6000);
+    addNote('rev_wrong', '<b>逆向试错：</b>测力计挂细轴、钩码挂轮——轴带轮要 5.0 牛，费力 2.5 倍！');
+    speak('爆表啦！轴带动轮要 5.0 牛，反而费力两倍半！快点中轮恢复轮带轴的正确方式！');
+  } else {
+    if (!state.wrongWaySeen) {
+      showFloat('😈 先点「细轴上的测力计」故意做错看看后果！', ep, 'gold');
+      setUrgent('rev_axle', '👆 先点测力计挂细轴试错！', 4200);
+      speak('先点细轴上的测力计，故意让轴带动轮，看看会费力到什么程度！');
+      return;
+    }
+    if (state.revMode === 'right') {
+      showFloat('✅ 已恢复轮带轴：0.8 牛 省力！', ep, '');
+      return;
+    }
+    state.revMode = 'right';
+    state.revReading = 0.8;
+    state.revRecovered = true;
+    layoutReverse();
+    beep([523, 659, 784], 0.24);
+    showFloat('✅ 恢复轮带轴：只要 0.8 牛，省力！', ep, '');
+    addNote('rev_ok', '<b>逆向结论：</b>轮带轴 0.8 牛省力 ✅；轴带轮 5.0 牛费力 ⚠️——轮带轴省力、轴带轮费力！');
+    speak('恢复轮带轴，只要 0.8 牛，又省力啦！轮带轴省力、轴带轮费力！');
+    if (!stamps.s3) lightStamp('s3');
+  }
+  syncVisuals(); updateGuide(false);
+}
+
+/* ===== 2D 量化数据记录表与对比图（原型 I） ===== */
+function drawPanels() {
+  var ic = $('#infoCv'), ig = ic.getContext('2d');
+  var w = ic.width, h = ic.height;
+  ig.clearRect(0, 0, w, h);
+  ig.fillStyle = '#0a1821'; ig.fillRect(0, 0, w, h);
+
+  var cc = $('#chartCv'), cg = cc.getContext('2d');
+  var cw = cc.width, ch = cc.height;
+  cg.clearRect(0, 0, cw, ch);
+  cg.fillStyle = '#0a1821'; cg.fillRect(0, 0, cw, ch);
+
+  if (state.stage === 'identify') {
+    var step = (state.bareTry ? 1 : 0) + (state.wheelInstalled ? 1 : 0) + (state.waterOn ? 1 : 0);
+    $('#dpTopTitle').textContent = '🚰 水龙头救援记录 (P61)';
+    $('#topBadge').textContent = '步骤 ' + step + '/3';
+    $('#topBadge').className = 'dp-tag';
+    $('#dpBotTitle').textContent = '📊 轮轴拆解点标进度';
+    $('#botBadge').textContent = '已标 ' + state.labeledCount + '/3';
+    $('#botBadge').className = 'dp-tag';
+
+    var rows = [
+      { k: '徒手拧轴', v: state.bareTry ? '打滑！拧不开 ❌' : '待试一试...', ok: state.bareTry },
+      { k: '装回手轮', v: state.wheelInstalled ? '轮带轴轻松转 ✅' : '待安装...', ok: state.wheelInstalled },
+      { k: '拧开水龙头', v: state.waterOn ? '水哗啦流 ✅' : '待出水...', ok: state.waterOn }
+    ];
+    rows.forEach(function (r, idx) {
+      var y = 26 + idx * 29;
+      ig.fillStyle = '#5eead4'; ig.font = 'bold 11px "Microsoft YaHei",sans-serif'; ig.fillText(r.k, 10, y);
+      ig.fillStyle = r.ok ? '#f8fafc' : '#64748b'; ig.fillText(r.v, 82, y);
+    });
+
+    var names = ['方向盘', '消防水龙头', '球形门锁'];
+    cg.fillStyle = '#5eead4'; cg.font = 'bold 10.5px "Microsoft YaHei",sans-serif';
+    cg.fillText('拆解 + 点标「轮」与「轴」', 52, 14);
+    names.forEach(function (nm, i) {
+      var lb = state.labeled[i];
+      var doneI = lb && lb.wheel && lb.axle;
+      var y = 34 + i * 27;
+      cg.fillStyle = doneI ? '#4ade80' : '#64748b';
+      cg.font = 'bold 11px "Microsoft YaHei",sans-serif';
+      cg.fillText((doneI ? '✅' : '⬜') + nm, 14, y);
+      cg.fillStyle = doneI ? '#86efac' : (lb && (lb.wheel || lb.axle) ? '#fde68a' : '#475569');
+      cg.font = 'bold 10px "Microsoft YaHei",sans-serif';
+      cg.fillText(doneI ? '轮✅ 轴✅' : (lb && lb.wheel ? '轮✅ 轴待标' : '待拆解点标'), 110, y);
+    });
+    cg.fillStyle = '#99f6e4'; cg.font = 'bold 10px "Microsoft YaHei",sans-serif';
+    cg.fillText('点击装置滑开拆解 → 点球标轮与轴', 28, 116);
+  } else if (state.stage === 'measure') {
+    $('#dpTopTitle').textContent = '📊 轮轴定量测力 (P62)';
+    $('#topBadge').textContent = '已测 ' + state.recordCount + '/3';
+    $('#topBadge').className = 'dp-tag';
+    $('#dpBotTitle').textContent = '📏 各方式测力计读数对比';
+    $('#botBadge').textContent = '单位：牛';
+    $('#botBadge').className = 'dp-tag';
+
+    var mrows = [
+      { k: '直接提钩码', v: state.modesDone.direct ? '2.0 牛' : '待测...', ok: state.modesDone.direct },
+      { k: '中轮带轴', v: state.modesDone.mid ? '0.8 牛（省力）' : '待测...', ok: state.modesDone.mid },
+      { k: '大轮带轴', v: state.modesDone.big ? '0.5 牛（更省力）' : '待测...', ok: state.modesDone.big }
+    ];
+    mrows.forEach(function (r, idx) {
+      var y = 26 + idx * 29;
+      ig.fillStyle = '#5eead4'; ig.font = 'bold 11px "Microsoft YaHei",sans-serif'; ig.fillText(r.k, 10, y);
+      ig.fillStyle = r.ok ? '#f8fafc' : '#64748b'; ig.fillText(r.v, 92, y);
+    });
+
+    var bars = [
+      { name: '直接提', v: 2.0, c: '#f97316', done: state.modesDone.direct },
+      { name: '中轮', v: 0.8, c: '#38bdf8', done: state.modesDone.mid },
+      { name: '大轮', v: 0.5, c: '#4ade80', done: state.modesDone.big }
+    ];
+    cg.fillStyle = '#99f6e4'; cg.font = 'bold 10.5px "Microsoft YaHei",sans-serif';
+    cg.fillText('轮带动轴：轮越大越省力！', 52, 14);
+    bars.forEach(function (b, i) {
+      var bx = 20 + i * 74;
+      var bh = b.done ? Math.max(6, Math.round(b.v / 2.0 * 74)) : 4;
+      cg.fillStyle = b.done ? b.c : '#1e293b';
+      cg.fillRect(bx, 96 - bh, 40, bh);
+      if (b.done) {
+        cg.fillStyle = '#f8fafc'; cg.font = 'bold 10px Arial';
+        cg.fillText(b.v.toFixed(1) + 'N', bx + 6, 90 - bh);
+      }
+      cg.fillStyle = '#cbd5e1'; cg.font = 'bold 10.5px "Microsoft YaHei",sans-serif';
+      cg.fillText(b.name, bx + 4, 111);
+    });
+  } else {
+    $('#dpTopTitle').textContent = '⚠️ 逆向试错对比 (P62)';
+    $('#topBadge').textContent = state.revMode === 'wrong' ? '费力警告' : (state.revRecovered ? '已恢复' : '待试错');
+    $('#topBadge').className = 'dp-tag' + (state.revMode === 'wrong' && !state.revRecovered ? ' warn' : '');
+    $('#dpBotTitle').textContent = '📏 轮带轴 vs 轴带轮';
+    $('#botBadge').textContent = '单位：牛';
+    $('#botBadge').className = 'dp-tag';
+
+    var rrows = [
+      { k: '轴带轮（挂错）', v: state.wrongWaySeen ? '5.0 牛 🚨 费力2.5倍' : '待试错...', ok: state.wrongWaySeen, warn: true },
+      { k: '轮带轴（恢复）', v: state.revRecovered ? '0.8 牛 ✅ 省力' : '待恢复...', ok: state.revRecovered }
+    ];
+    rrows.forEach(function (r, idx) {
+      var y = 28 + idx * 31;
+      ig.fillStyle = '#5eead4'; ig.font = 'bold 11px "Microsoft YaHei",sans-serif'; ig.fillText(r.k, 10, y);
+      ig.fillStyle = r.ok ? (r.warn ? '#fca5a5' : '#f8fafc') : '#64748b'; ig.fillText(r.v, 8, y + 16);
+    });
+
+    cg.fillStyle = '#99f6e4'; cg.font = 'bold 10.5px "Microsoft YaHei",sans-serif';
+    cg.fillText('同样 2.0 牛的钩码：', 60, 14);
+    var rbars = [
+      { name: '轮带轴', v: 0.8, c: '#4ade80', done: true },
+      { name: '轴带轮', v: 5.0, c: '#ef4444', done: state.wrongWaySeen }
+    ];
+    rbars.forEach(function (b, i) {
+      var bx = 22 + i * 110;
+      var bh = b.done ? Math.max(6, Math.round(b.v / 5.0 * 72)) : 4;
+      cg.fillStyle = b.done ? b.c : '#1e293b';
+      cg.fillRect(bx, 96 - bh, 46, bh);
+      if (b.done) {
+        cg.fillStyle = i === 1 ? '#fca5a5' : '#f8fafc'; cg.font = 'bold 10px Arial';
+        cg.fillText(b.v.toFixed(1) + 'N', bx + 6, 90 - bh);
+      }
+      cg.fillStyle = '#cbd5e1'; cg.font = 'bold 10.5px "Microsoft YaHei",sans-serif';
+      cg.fillText(b.name, bx + 2, 111);
+    });
+  }
+}
+
+/* ===== 场景同步、阶段切换与分步引导 ===== */
+function syncVisuals() {
+  // 阶段1 常显
+  waterGrp.visible = state.waterOn;
+  handwheel.visible = !state.wheelInstalled;
+  hwHit.visible = !state.wheelInstalled;
+  hwRing.visible = !state.wheelInstalled;
+  stemRing.visible = !state.wheelInstalled;
+  DEVICES.forEach(function (dev) {
+    var lb = state.labeled[dev.idx];
+    dev.tagEl.textContent = dev.dd.icon + ' ' + dev.dd.name + ((lb && lb.wheel && lb.axle) ? ' ✅' : '');
+    dev.tagEl.className = 'tag3d ' + ((lb && lb.wheel && lb.axle) ? 'done' : (state.curDev === dev.idx ? 'active' : ''));
+  });
+  rebuildIdHits();
+  drawPanels();
+}
+
+function updateGuide(doSpeak) {
+  var bar = $('#guideBar'), txt = $('#guideTxt'), ico = $('#guideIco');
+  bar.classList.remove('done', 'warn');
+  $('#tabIdentify').classList.toggle('on', state.stage === 'identify');
+  $('#tabMeasure').classList.toggle('on', state.stage === 'measure');
+  $('#tabReverse').classList.toggle('on', state.stage === 'reverse');
+  $('#tabMeasure').classList.toggle('pulse', stamps.s1 && !stamps.s2 && state.stage === 'identify');
+  $('#tabReverse').classList.toggle('pulse', stamps.s2 && !stamps.s3 && state.stage === 'measure');
+
+  var msg = '', spk = '';
+  if (state.stage === 'identify') {
+    var step = (state.bareTry ? 1 : 0) + (state.wheelInstalled ? 1 : 0) + (state.waterOn ? 1 : 0);
+    $('#phaseBadge').textContent = '🚰 阶段 1/3：辨轮与轴（已标 ' + state.labeledCount + '/3）';
+    if (state.bareTry && !state.wheelInstalled) {
+      bar.classList.add('warn'); ico.textContent = '🚨';
+      msg = '警报：徒手拧光轴打滑啦！快点桌上「🔧 脱落的手轮」装回去！';
+      spk = '徒手拧光轴会打滑！快点桌上脱落的手轮把它装回去！';
+    } else if (stamps.s1) {
+      bar.classList.add('done'); ico.textContent = '✅';
+      msg = '辨轮与轴完成！点下方「📊 2.轮轴测力台」定量测量省力效果！';
+      spk = '辨轮与轴完成！点下方轮轴测力台，量一量轮带轴能省多少力！';
+    } else if (!state.bareTry) {
+      ico.textContent = '🚰';
+      msg = '第1步：点击水龙头上光秃秃的轴，徒手拧拧看会发生什么！';
+      spk = '先点击水龙头上光秃秃的轴，徒手拧一拧，看看能不能拧开！';
+    } else if (!state.wheelInstalled) {
+      ico.textContent = '🔧';
+      msg = '点击桌上「脱落的手轮」装回轴上！';
+      spk = '点击桌上脱落的手轮，把它装回轴上！';
+    } else if (!state.waterOn) {
+      ico.textContent = '💧';
+      msg = '点击水龙头手轮，轮带轴轻松出水！';
+      spk = '点击水龙头的手轮，轮带动轴，轻松出水！';
+    } else {
+      ico.textContent = '🔍';
+      msg = '依次点击 3 个装置滑动拆解，点球标出「轮」与「轴」（已标 ' + state.labeledCount + '/3）！';
+      spk = '依次点击方向盘、消防水龙头、球形门锁，滑开拆解，点球标出轮和轴！';
+    }
+  } else if (state.stage === 'measure') {
+    $('#phaseBadge').textContent = '📊 阶段 2/3：轮轴测力（已测 ' + state.recordCount + '/3）';
+    ico.textContent = '📊';
+    if (stamps.s2) {
+      bar.classList.add('done'); ico.textContent = '✅';
+      msg = '定量测力完成：2.0 → 0.8 → 0.5 牛！点下方「⚠️ 3.逆向试错」识破费力陷阱！';
+      spk = '定量测力完成！轮越大越省力！点下方逆向试错，看看轴带轮会怎样！';
+    } else {
+      msg = '点击「钩码」直接提（2.0牛）→「中轮」带轴（0.8牛）→「大轮」带轴（0.5牛），自动记录！（已测 ' + state.recordCount + '/3）';
+      spk = '点击钩码直接提，再点中轮、大轮带轴提，对比测力计读数的变化！';
+    }
+  } else {
+    $('#phaseBadge').textContent = '⚠️ 阶段 3/3：逆向试错';
+    if (stamps.s3) {
+      bar.classList.add('done'); ico.textContent = '🏆';
+      msg = '逆向试错完成！轮带轴省力（0.8牛）、轴带轮费力（5.0牛）！';
+    } else if (!state.wrongWaySeen) {
+      ico.textContent = '⚠️';
+      msg = '点击「细轴上的测力计」——故意让轴带轮，看读数爆表！';
+      spk = '点击细轴上的测力计，故意让轴带动轮，看看读数会飙到多少！';
+    } else {
+      bar.classList.add('warn'); ico.textContent = '🚨';
+      msg = '5.0 牛爆表太费力啦！快点「中轮」恢复轮带轴！';
+      spk = '太费力了！快点中轮，恢复轮带轴的省力方式！';
+    }
+  }
+  txt.textContent = msg;
+  if (doSpeak && spk) speak(spk);
+}
+
+function setStage(st, silent) {
+  state.stage = st;
+  if (st !== 'identify') state.curDev = -1;
+  identifyStage.visible = (st === 'identify');
+  measureStage.visible = (st === 'measure');
+  reverseStage.visible = (st === 'reverse');
+  rebuildIdHits();
+  drawPanels();
+  updateGuide(!silent);
+}
+
+/* ===== 指针拖拽 + 单点双通道（U8 纯 Mesh 优先级命中表） ===== */
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+var dragPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -0.02);
+var dragHitV = new THREE.Vector3();
+var ptrDown = null, dragState = null;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+  ptr.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+  ray.setFromCamera(ptr, camera);
+}
+
+function hitPriority(e) {
+  setRay(e);
+  var lists;
+  if (state.stage === 'identify') lists = [idOrbActive, idHits, devHits];
+  else if (state.stage === 'measure') lists = [[rigM.midHit, rigM.bigHit], [rigM.hookHit]];
+  else lists = [[revAxleHit], [revWheelHit]];
+  for (var i = 0; i < lists.length; i++) {
+    var hs = ray.intersectObjects(lists[i], false);
+    if (hs.length) return hs[0];
+  }
+  return null;
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  var h = hitPriority(e);
+  if (!h) return;
+  var ud = h.object.userData;
+  ptrDown = { x: e.clientX, y: e.clientY, ud: ud };
+  if (ud.kind === 'device') {
+    dragState = { kind: 'devDrag', devIdx: ud.devIdx, startY: e.clientY, startT: state.explodeTarget[ud.devIdx], moved: false };
+    cv.classList.add('grabbing');
+  }
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!dragState || !ptrDown) return;
+  if (Math.hypot(e.clientX - ptrDown.x, e.clientY - ptrDown.y) > 15) dragState.moved = true;
+  if (dragState.moved && dragState.kind === 'devDrag') {
+    var di = dragState.devIdx;
+    var t = dragState.startT + (ptrDown.y - e.clientY) / 260;
+    state.explodeTarget[di] = Math.max(0, Math.min(1, t));
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+  if (!ptrDown) { dragState = null; return; }
+  var ud = ptrDown.ud;
+  var wasDrag = dragState && dragState.moved;
+
+  if (wasDrag && dragState.kind === 'devDrag') {
+    var di = dragState.devIdx;
+    var lb = state.labeled[di];
+    // 拖到全开时若未标完，提示点标
+    if (state.explodeTarget[di] > 0.9 && !(lb.wheel && lb.axle)) {
+      state.curDev = di;
+      state.askWheel = !lb.wheel;
+      if (noteKeys['exp_' + di] === undefined) {
+        addNote('exp_' + di, '<b>' + DEVICES[di].dd.name + '拆解：</b>' + DEVICES[di].dd.wheelNote);
+        speak(DEVICES[di].dd.name + '完全拆开啦！大圆盘是轮，中心细杆是轴！点金色球标「轮」，蓝色球标「轴」！');
+      }
+      rebuildIdHits();
+      updateGuide(false);
+    }
+  } else if (!wasDrag && dragState && dragState.kind === 'devDrag') {
+    clickDevice(ud.devIdx);
+  } else {
+    if (ud.kind === 'bareStem') tryBareStem();
+    else if (ud.kind === 'handwheel') installHandwheel();
+    else if (ud.kind === 'faucetWheel') toggleWater();
+    else if (ud.kind === 'device') clickDevice(ud.devIdx);
+    else if (ud.kind === 'orbWheel') labelOrb('wheel');
+    else if (ud.kind === 'orbAxle') labelOrb('axle');
+    else if (ud.kind === 'hookZone') setMode('direct');
+    else if (ud.kind === 'midZone') setMode('mid');
+    else if (ud.kind === 'bigZone') setMode('big');
+    else if (ud.kind === 'revAxle') tryReverse('axle');
+    else if (ud.kind === 'revWheel') tryReverse('wheel');
+  }
+  ptrDown = null; dragState = null;
+});
+
+/* ===== HUD 与弹窗控制 ===== */
+function resetAll() {
+  resetGen++; demo = false; celebrated = false; stopVoice();
+  stamps = { s1: false, s2: false, s3: false };
+  ['st1', 'st2', 'st3'].forEach(function (id) { $('#' + id).classList.remove('lit'); });
+  noteKeys = {}; noteCount = 0; $('#ntCnt').textContent = '0'; $('#ntList').innerHTML = '';
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('#qOpts .qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+
+  state.stage = 'identify';
+  state.bareTry = false; state.wheelInstalled = false; state.installing = false; state.waterOn = false;
+  state.curDev = -1; state.explodeT = [0, 0, 0]; state.explodeTarget = [0, 0, 0];
+  state.labeled = { 0: { wheel: false, axle: false }, 1: { wheel: false, axle: false }, 2: { wheel: false, axle: false } };
+  state.labeledCount = 0; state.wrongMark = 0; state.askWheel = true;
+  handwheel.position.set(-1.18, 0.14, 0.78);
+  handwheel.rotation.x = Math.PI / 2 - 0.28;
+  DEVICES.forEach(function (dev) {
+    dev.wheelGrp.position.copy(dev.axleHome);
+    dev.tagEl.classList.remove('done');
+    dev.orbW.visible = false; dev.orbA.visible = false;
+    dev.hitW.visible = false; dev.hitA.visible = false;
+  });
+  idOrbActive = [];
+  state.mode = null; state.reading = 0;
+  state.modesDone = { direct: false, mid: false, big: false }; state.recordCount = 0;
+  layoutMeasure();
+  state.revMode = 'idle'; state.revReading = 0; state.wrongWaySeen = false; state.revRecovered = false;
+  layoutReverse();
+  urgentTarget = null; urgentUntil = 0;
+  setStage('identify', true);
+}
+
+$('#tabIdentify').addEventListener('click', function () { markInteracted(); setStage('identify', false); });
+$('#tabMeasure').addEventListener('click', function () { markInteracted(); setStage('measure', false); });
+$('#tabReverse').addEventListener('click', function () { markInteracted(); setStage('reverse', false); });
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted(); voiceOn = !voiceOn;
+  $('#voiceBtn').classList.toggle('on', voiceOn);
+  $('#voiceBtn').textContent = voiceOn ? '🔊 语音' : '🔇 静音';
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+$('#pyBtn').addEventListener('click', function () {
+  markInteracted(); document.body.classList.toggle('no-py');
+  $('#pyBtn').classList.toggle('on', !document.body.classList.contains('no-py'));
+});
+$('#pyBtn').classList.add('on');
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  $('#ntTog').textContent = c ? '展开' : '收起';
+});
+$('#resetBtn').addEventListener('click', function () {
+  markInteracted(); resetAll();
+  speak('已重置实验台！先徒手拧拧脱落手轮的水龙头吧！', true);
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt'); if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok'); $('#qFb').textContent = '🌸 答对啦！获得本课小红花！'; $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true); beep([523, 659, 784], 0.2); speak('答对啦！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad'); var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h; $('#qFb').classList.remove('ok'); beep([260, 210], 0.18); speak(h, true);
+  }
+});
+
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted(); if (demo) return;
+  resetAll(); demo = true;
+  speak('演示第14课：徒手拧轴会打滑，装回手轮轻松出水；拆解三个装置标出轮与轴；再用测力计定量比较轮带轴有多省力！', true);
+  safeDelay(function () { tryBareStem(); }, 600);
+  safeDelay(function () { installHandwheel(); }, 1800);
+  safeDelay(function () { toggleWater(); }, 3000);
+  safeDelay(function () { clickDevice(0); }, 4200);
+  safeDelay(function () { clickDevice(0); }, 5200);
+  safeDelay(function () { labelOrb('wheel'); }, 6200);
+  safeDelay(function () { labelOrb('axle'); }, 7200);
+  safeDelay(function () { clickDevice(1); }, 8300);
+  safeDelay(function () { clickDevice(1); }, 9300);
+  safeDelay(function () { labelOrb('wheel'); }, 10300);
+  safeDelay(function () { labelOrb('axle'); }, 11300);
+  safeDelay(function () { clickDevice(2); }, 12400);
+  safeDelay(function () { clickDevice(2); }, 13400);
+  safeDelay(function () { labelOrb('wheel'); }, 14400);
+  safeDelay(function () { labelOrb('axle'); }, 15400);
+  safeDelay(function () { setStage('measure', true); }, 16800);
+  safeDelay(function () { setMode('direct'); }, 17600);
+  safeDelay(function () { setMode('mid'); }, 19000);
+  safeDelay(function () { setMode('big'); }, 20400);
+  safeDelay(function () { setStage('reverse', true); }, 22000);
+  safeDelay(function () { tryReverse('axle'); }, 22800);
+  safeDelay(function () { tryReverse('wheel'); }, 24400);
+  safeDelay(function () { demo = false; resetAll(); speak('演示结束啦，轮到你亲手辨轮轴、测省力啦！', true); }, 25800);
+});
+
+/* ===== 帧循环与标签/单焦点引导（U10） ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+function setTagPos(el, v3) {
+  var sp = projectToScreen(v3);
+  el.style.left = sp.x + 'px'; el.style.top = sp.y + 'px';
+}
+
+var tagStem = makeTag('🚰 水龙头轴（徒手拧试试）', 'gold');
+var tagHw = makeTag('🔧 脱落的手轮（点我装回）', 'warn');
+var tagFw = makeTag('手轮=轮 · 点我出水', 'done');
+
+function updateLabelsAndCue() {
+  var isId = (state.stage === 'identify'), isMe = (state.stage === 'measure'), isRe = (state.stage === 'reverse');
+
+  if (isId) {
+    tagStem.style.display = 'block';
+    tagHw.style.display = (!state.wheelInstalled) ? 'block' : 'none';
+    tagFw.style.display = (state.wheelInstalled) ? 'block' : 'none';
+    setTagPos(tagStem, new THREE.Vector3(-2.0, 1.45, -0.7));
+    setTagPos(tagHw, new THREE.Vector3(-1.18, 0.62, 0.78));
+    setTagPos(tagFw, new THREE.Vector3(-2.0, 1.62, -0.7));
+    tagStem.textContent = state.wheelInstalled ? '🚰 水龙头' : '🚰 光轴（徒手拧试试）';
+    DEVICES.forEach(function (dev) {
+      dev.tagEl.style.display = 'block';
+      setTagPos(dev.tagEl, new THREE.Vector3(dev.dd.x, 1.28, dev.dd.z));
+    });
+    DEVICES.forEach(function (dev) {
+      var isCur = state.curDev === dev.idx;
+      var showO = isCur && state.explodeT[dev.idx] > 0.9 && !(state.labeled[dev.idx].wheel && state.labeled[dev.idx].axle);
+      if (showO) {
+        // orb/hit 位置已由 rebuildIdHits() 每帧统一同步，这里只管 3D 标签挂载与显隐（标签需世界坐标）
+        setTagPos(dev.orbTags ? dev.orbTags.w : (dev.orbTags = { w: makeTag('轮', 'gold'), a: makeTag('轴', 'active') }).w, dev.orbW.getWorldPosition(new THREE.Vector3()));
+        setTagPos(dev.orbTags.a, dev.orbA.getWorldPosition(new THREE.Vector3()));
+        dev.orbTags.w.style.display = 'block';
+        dev.orbTags.a.style.display = 'block';
+      } else {
+        if (dev.orbTags) { dev.orbTags.w.style.display = 'none'; dev.orbTags.a.style.display = 'none'; }
+        dev.orbW.visible = false; dev.orbA.visible = false;
+        dev.hitW.visible = false; dev.hitA.visible = false;
+      }
+    });
+  } else {
+    tagStem.style.display = 'none'; tagHw.style.display = 'none'; tagFw.style.display = 'none';
+    DEVICES.forEach(function (dev) {
+      dev.tagEl.style.display = 'none';
+      if (dev.orbTags) { dev.orbTags.w.style.display = 'none'; dev.orbTags.a.style.display = 'none'; }
+    });
+  }
+
+  if (isMe || isRe) {
+    var rig = isMe ? rigM : rigR;
+    rig.tagAx.style.display = 'block'; rig.tagMid.style.display = 'block'; rig.tagBig.style.display = 'block';
+    setTagPos(rig.tagAx, new THREE.Vector3(RIG_CX, RIG_CY + 0.34, RIG_CZ));
+    setTagPos(rig.tagMid, new THREE.Vector3(RIG_CX + MID_X, RIG_CY - MID_R - 0.30, RIG_CZ));
+    setTagPos(rig.tagBig, new THREE.Vector3(RIG_CX + BIG_X, RIG_CY - BIG_R - 0.30, RIG_CZ));
+    rig.tagAx.textContent = '细轴（吊钩码）';
+    rig.tagMid.textContent = '中轮（点我带轴）';
+    rig.tagBig.textContent = '大轮（点我带轴）';
+    if (isMe) {
+      if (state.mode) {
+        tagScaleM.style.display = 'block';
+        setTagPos(tagScaleM, new THREE.Vector3(scaleM.position.x, scaleM.position.y + 0.55, scaleM.position.z));
+        tagScaleM.textContent = '📏 测力计 ' + state.reading.toFixed(1) + ' N';
+        tagScaleM.className = 'tag3d ' + (state.mode === 'direct' ? 'warn' : 'done');
+        tagHookM.style.display = 'block';
+        setTagPos(tagHookM, new THREE.Vector3(hookM.position.x, hookM.position.y + 0.55, hookM.position.z));
+        tagHookM.textContent = '钩码（2.0 牛）';
+        tagHookM.className = 'tag3d gold';
+      } else {
+        tagScaleM.style.display = 'none'; tagHookM.style.display = 'none';
+      }
+    }
+    if (isRe) {
+      tagScaleR.style.display = 'block';
+      setTagPos(tagScaleR, new THREE.Vector3(scaleR.position.x, scaleR.position.y + 0.55, scaleR.position.z));
+      tagScaleR.textContent = state.revMode === 'wrong' ? '🚨 5.0 N 爆表！' : ('📏 测力计 ' + (state.revMode === 'right' ? '0.8 N' : '0.0 N'));
+      tagScaleR.className = 'tag3d ' + (state.revMode === 'wrong' ? 'warn' : 'done');
+      tagHookR.style.display = 'block';
+      setTagPos(tagHookR, new THREE.Vector3(hookR.position.x, hookR.position.y + 0.55, hookR.position.z));
+      tagHookR.textContent = '钩码（2.0 牛）';
+      tagHookR.className = 'tag3d gold';
+    }
+  } else {
+    [rigM, rigR].forEach(function (rig) {
+      rig.tagAx.style.display = 'none'; rig.tagMid.style.display = 'none'; rig.tagBig.style.display = 'none';
+    });
+    tagScaleM.style.display = 'none'; tagHookM.style.display = 'none';
+    tagScaleR.style.display = 'none'; tagHookR.style.display = 'none';
+  }
+
+  // 单焦点引导气泡
+  if (celebrated || dragState || demo) { cueEl.classList.remove('show'); return; }
+  var focusPos = null, focusTxt = '', isUrgent = false;
+
+  if (urgentTarget && performance.now() < urgentUntil) {
+    isUrgent = true; focusTxt = urgentText;
+    if (urgentTarget === 'handwheel') focusPos = new THREE.Vector3(-1.18, 0.4, 0.78);
+    else if (urgentTarget === 'faucet_wheel') focusPos = new THREE.Vector3(-2.0, 1.35, -0.7);
+    else if (urgentTarget === 'orb_wheel' || urgentTarget === 'orb_axle') {
+      var cd = state.curDev >= 0 ? DEVICES[state.curDev] : null;
+      if (cd && cd.orbW.visible) focusPos = cd.orbW.getWorldPosition(new THREE.Vector3());
+      if (cd && cd.orbA.visible && urgentTarget === 'orb_axle') focusPos = cd.orbA.getWorldPosition(new THREE.Vector3());
+      if (cd && cd.orbW.visible && urgentTarget === 'orb_wheel') focusPos = cd.orbW.getWorldPosition(new THREE.Vector3());
+    } else if (urgentTarget === 'rev_axle') focusPos = new THREE.Vector3(RIG_CX, RIG_CY - AXLE_R - 0.3, RIG_CZ + 0.18);
+    else if (urgentTarget === 'rev_wheel') focusPos = new THREE.Vector3(RIG_CX + MID_X, RIG_CY - MID_R - 0.25, RIG_CZ);
+    else if (urgentTarget === 'dev_next') {
+      var nxt = DEVICES.filter(function (d) { var lb = state.labeled[d.idx]; return !(lb.wheel && lb.axle); })[0];
+      if (nxt) focusPos = new THREE.Vector3(nxt.dd.x, 1.0, nxt.dd.z);
+    }
+  } else if (isId) {
+    if (!state.wheelInstalled) {
+      focusPos = new THREE.Vector3(-1.18, 0.4, 0.78);
+      focusTxt = '🔧 点「脱落的手轮」装回轴上！';
+    } else if (!state.waterOn) {
+      focusPos = new THREE.Vector3(-2.0, 1.4, -0.7);
+      focusTxt = '💧 点手轮出水！';
+    } else if (state.labeledCount < 3) {
+      if (state.curDev < 0) {
+        var nxt2 = DEVICES.filter(function (d) { var lb = state.labeled[d.idx]; return !(lb.wheel && lb.axle); })[0];
+        if (nxt2) {
+          focusPos = new THREE.Vector3(nxt2.dd.x, 1.05, nxt2.dd.z);
+          focusTxt = '👆 点「' + nxt2.dd.name + '」滑动拆解！';
+        }
+      } else {
+        var cd2 = DEVICES[state.curDev];
+        if (state.explodeT[state.curDev] > 0.98) {
+          var wantWheel = !state.labeled[state.curDev].wheel;
+          focusPos = (wantWheel ? cd2.orbW : cd2.orbA).position.clone();
+          focusTxt = wantWheel ? '👉 点金球标「轮」' : '👉 点蓝球标「轴」';
+        } else {
+          focusPos = new THREE.Vector3(cd2.dd.x, 1.5, cd2.dd.z);
+          focusTxt = '🧰 再点一次完全滑开！';
+        }
+      }
+    } else {
+      cueEl.textContent = '👇 点下方「2.轮轴测力台」定量测量！';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5) + 'px';
+      cueEl.style.top = (window.innerHeight - 74) + 'px';
+      cueEl.classList.add('show'); return;
+    }
+  } else if (isMe) {
+    if (state.recordCount < 3) {
+      if (!state.modesDone.direct) {
+        focusPos = new THREE.Vector3(RIG_CX, RIG_CY - AXLE_R - 1.0, RIG_CZ + 0.18);
+        focusTxt = '👆 点「钩码」直接提（2.0牛）';
+      } else if (!state.modesDone.mid) {
+        focusPos = new THREE.Vector3(RIG_CX + MID_X, RIG_CY - MID_R - 0.35, RIG_CZ);
+        focusTxt = '👆 点「中轮」带轴（0.8牛）';
+      } else {
+        focusPos = new THREE.Vector3(RIG_CX + BIG_X, RIG_CY - BIG_R - 0.35, RIG_CZ);
+        focusTxt = '👆 点「大轮」带轴（0.5牛）';
+      }
+    } else {
+      cueEl.textContent = '👇 点下方「3.逆向试错」识破费力陷阱！';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5 + 115) + 'px';
+      cueEl.style.top = (window.innerHeight - 74) + 'px';
+      cueEl.classList.add('show'); return;
+    }
+  } else if (isRe) {
+    if (!state.wrongWaySeen) {
+      focusPos = new THREE.Vector3(RIG_CX, RIG_CY - AXLE_R - 0.3, RIG_CZ + 0.18);
+      focusTxt = '⚠️ 点「细轴上的测力计」故意做错！';
+    } else if (!state.revRecovered) {
+      focusPos = new THREE.Vector3(RIG_CX + MID_X, RIG_CY - MID_R - 0.35, RIG_CZ);
+      focusTxt = '🚨 点「中轮」恢复省力方式！';
+    }
+  }
+
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(150, Math.min(window.innerWidth - 275, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 92, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+var tagScaleM = makeTag('📏 测力计', 'done');
+var tagHookM = makeTag('钩码（2.0 牛）', 'gold');
+var tagScaleR = makeTag('📏 测力计', 'done');
+var tagHookR = makeTag('钩码（2.0 牛）', 'gold');
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (document.hidden) return;
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  if (state.stage === 'identify') {
+    // 光轴打滑旋转
+    if (state.bareTry && !state.wheelInstalled) stem.rotation.y += dt * 11;
+    // 手轮装回动画
+    if (state.installing) {
+      handwheel.rotation.x += (0 - handwheel.rotation.x) * Math.min(1, dt * 5);
+      handwheel.position.lerp(WHEEL_ON_POS, Math.min(1, dt * 5));
+    } else if (state.wheelInstalled) {
+      handwheel.position.copy(WHEEL_ON_POS);
+      handwheel.rotation.x = 0;
+    }
+    // 水滴下落
+    if (state.waterOn) {
+      waterStream.scale.y = 0.95 + Math.sin(tSec * 9) * 0.06;
+      DROPS.forEach(function (dp) {
+        var ph = (tSec * 1.4 + dp.userData.ph) % 1;
+        dp.position.set(0.38, 0.62 - ph * 0.26, -0.28);
+        dp.material.opacity = 0.85 * (1 - ph);
+      });
+    }
+    // 手轮安装后微微转动（生命感）
+    if (state.wheelInstalled) handwheel.rotation.y += dt * 0.8;
+    // 装置拆解插值 + 命中球同步
+    DEVICES.forEach(function (dev) {
+      var t = state.explodeT[dev.idx];
+      var target = state.explodeTarget[dev.idx];
+      if (Math.abs(t - target) > 0.0004) {
+        t += (target - t) * Math.min(1, dt * 9);
+        if (Math.abs(t - target) <= 0.0004) t = target;
+        state.explodeT[dev.idx] = t;
+      }
+      var sep = smoothstep(0.4, 1.0, t) * 0.95;
+      dev.wheelGrp.position.copy(dev.wheelHome).add(dev.axis.clone().multiplyScalar(sep));
+      dev.ring.material.opacity = state.curDev === dev.idx ? (0.45 + Math.sin(tSec * 5.5) * 0.25) : 0;
+      if (dev.orbW.visible) {
+        dev.orbW.scale.setScalar(1 + Math.sin(tSec * 5) * 0.18);
+        dev.orbA.scale.setScalar(1 + Math.sin(tSec * 5 + 1.2) * 0.18);
+      }
+    });
+    stemRing.material.opacity = (!state.wheelInstalled && !state.bareTry) ? (0.45 + Math.sin(tSec * 5) * 0.25) : 0;
+    hwRing.material.opacity = (!state.wheelInstalled && state.bareTry) ? (0.55 + Math.sin(tSec * 6) * 0.3) : 0;
+    // 拆解插值跨过 0.9 后每帧同步 orb 命中表（避免点击时 explodeT 尚未到位导致标签点击落空）
+    rebuildIdHits();
+  } else if (state.stage === 'measure') {
+    // 轮组缓转（读数时更快，模拟匀速提起）
+    var spinM = state.mode ? 1.6 : 0.35;
+    rigM.wheelsGrp.rotation.x += dt * spinM;
+    if (state.mode) {
+      hookM.position.y = MODE_POS[state.mode].hookY + Math.sin(tSec * 2.2) * 0.012;
+      scaleM.position.y = MODE_POS[state.mode].scaleTopY + Math.sin(tSec * 2.2 + 0.5) * 0.012;
+    }
+  } else {
+    var spinR = state.revMode === 'wrong' ? 2.6 : (state.revMode === 'right' ? 1.6 : 0.35);
+    rigR.wheelsGrp.rotation.x += dt * spinR;
+    if (state.revMode === 'wrong') {
+      alarmRing.material.opacity = 0.35 + Math.sin(tSec * 8) * 0.3;
+      scaleR.rotation.z = Math.sin(tSec * 18) * 0.05;
+    } else {
+      alarmRing.material.opacity = 0;
+      scaleR.rotation.z = 0;
+    }
+  }
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      stage: state.stage,
+      stamps: Object.assign({}, stamps),
+      state: {
+        bareTry: state.bareTry,
+        wheelInstalled: state.wheelInstalled,
+        waterOn: state.waterOn,
+        curDev: state.curDev,
+        explode0: state.explodeT[0],
+        explodeAmt: state.explodeT.slice(),
+        labeled: JSON.parse(JSON.stringify(state.labeled)),
+        labeledCount: state.labeledCount,
+        wrongMark: state.wrongMark,
+        mode: state.mode,
+        reading: state.reading,
+        recordCount: state.recordCount,
+        modesDone: Object.assign({}, state.modesDone),
+        revMode: state.revMode,
+        revReading: state.revReading,
+        wrongWaySeen: state.wrongWaySeen,
+        revRecovered: state.revRecovered
+      }
+    };
+  },
+  getScreenPos: function (key) {
+    if (key === 'bare_stem') return projectToScreen(new THREE.Vector3(-2.0, 1.02, -0.7));
+    if (key === 'handwheel') return projectToScreen(new THREE.Vector3(-1.18, 0.28, 0.78));
+    if (key === 'faucet_wheel') return projectToScreen(new THREE.Vector3(-2.0, 1.32, -0.7));
+    if (key === 'dev0' || key === 'dev1' || key === 'dev2') {
+      var di = parseInt(key.slice(3), 10);
+      var dd = DEVICES[di].dd;
+      return projectToScreen(new THREE.Vector3(dd.x, 0.35, dd.z));
+    }
+    if (key === 'orb_wheel' || key === 'orb_axle') {
+      var cd = state.curDev >= 0 ? DEVICES[state.curDev] : null;
+      if (!cd) return null;
+      var src = (key === 'orb_wheel') ? cd.orbW : cd.orbA;
+      if (!src.visible) {
+        // 未显示时按拆解到位位置估算（与 rebuildIdHits 的同步公式一致）
+        var p = new THREE.Vector3(cd.dd.x, 0, cd.dd.z).add(cd.wheelHome).add(cd.axis.clone().multiplyScalar(0.95));
+        p.y += 1.02;
+        if (key === 'orb_axle') {
+          p = new THREE.Vector3(cd.dd.x, 0, cd.dd.z).add(cd.axleHome);
+          p.x += 0.30; p.y += 0.80; p.z += 0.10;
+        }
+        return projectToScreen(p);
+      }
+      return projectToScreen(src.getWorldPosition(new THREE.Vector3()));
+    }
+    if (key === 'hook') return projectToScreen(new THREE.Vector3(RIG_CX, 0.30, RIG_CZ + 0.18));
+    if (key === 'midwheel') return projectToScreen(new THREE.Vector3(RIG_CX + MID_X, RIG_CY - MID_R, RIG_CZ));
+    if (key === 'bigwheel') return projectToScreen(new THREE.Vector3(RIG_CX + BIG_X, RIG_CY - BIG_R, RIG_CZ));
+    if (key === 'rev_axle') return projectToScreen(new THREE.Vector3(scaleR.position.x, scaleR.position.y, RIG_CZ + 0.18));
+    if (key === 'rev_wheel') return projectToScreen(new THREE.Vector3(RIG_CX + MID_X - 0.06, RIG_CY - MID_R, RIG_CZ));
+    return null;
+  }
+};
+
+layoutMeasure();
+layoutReverse();
+syncVisuals();
+updateGuide(false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

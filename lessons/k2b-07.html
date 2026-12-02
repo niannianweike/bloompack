@@ -1,0 +1,1545 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第7课 动物感知环境 · 猫狗实验台与超级感官秀</title>
+<style>
+:root{--accent:#e06d1b;--accent-dark:#b8520b;--teal:#0f766e;--ink:#2a2218;--line:#e3d3b6;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#486953;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#72614b;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(20,24,34,.22)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#5c4b34;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#6e5e48;font-weight:700}
+
+/* 顶中分步引导条 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(470px,calc(100vw - 630px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,250,240,.97);
+  border:2px solid #e06d1b;box-shadow:0 6px 18px rgba(100,48,12,.22);
+  font-size:13.5px;font-weight:800;color:#733409;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.wild{border-color:#38bdf8;background:rgba(15,23,42,.92);color:#e0f2fe}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#4a3c28;cursor:pointer;
+  box-shadow:0 3px 0 #cdbca0;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid var(--accent);color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(224,109,27,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上可收起窄版发现栏（D3防遮挡） */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:228px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(15,23,42,.24)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#6c5c45;cursor:pointer}
+.stamps{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:6px}
+.st{text-align:center;padding:3px 3px;border-radius:8px;font-size:11px;font-weight:800;
+  border:1.5px dashed #d7c5a4;color:#9b8a70;background:#faf4e8;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #ece0c9;font-size:12px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#b8520b}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上模式读数 */
+#modeBadge{position:fixed;left:14px;top:76px;z-index:5;padding:6px 13px;border-radius:99px;
+  background:rgba(255,253,247,.95);border:1.5px solid #e3b978;font-size:12.5px;font-weight:900;color:#78350f;
+  box-shadow:0 4px 12px rgba(20,24,34,.18);pointer-events:none}
+
+/* 3D 浮标与名称标签 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.ntag{position:absolute;transform:translate(-50%,-100%);padding:3px 10px;border-radius:99px;
+  background:rgba(20,44,32,.90);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(253,230,138,.58);box-shadow:0 3px 10px rgba(0,0,0,.28)}
+.ntag.done{background:rgba(21,128,61,.94);border-color:#86efac}
+.ntag.wild{background:rgba(15,23,42,.90);border-color:#7dd3fc;font-size:12px;padding:4px 11px}
+.ntag.wild.done{background:rgba(21,128,61,.94);border-color:#86efac}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13.5px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.32);animation:popFloat 2.2s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.night{background:rgba(3,105,161,.96);border:1.5px solid #7dd3fc}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}16%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-145%) scale(1)}100%{opacity:0;transform:translate(-50%,-185%) scale(.95)}}
+
+/* 感官辨认思考气泡（U9：触发刺激后弹出，选对点亮，选错温和提示！） */
+#organPop{position:fixed;left:45%;bottom:74px;transform:translateX(-50%);z-index:12;
+  display:none;flex-direction:column;align-items:center;gap:8px;padding:10px 14px;border-radius:18px;
+  background:rgba(255,253,247,.98);border:2.5px solid #ea580c;box-shadow:0 12px 32px rgba(24,20,10,.30);max-width:520px}
+#organPop.show{display:flex;animation:popOrg .22s cubic-bezier(.2,1.35,.4,1)}
+@keyframes popOrg{0%{transform:translateX(-50%) scale(.82);opacity:0}100%{transform:translateX(-50%) scale(1);opacity:1}}
+.org-q{font-size:13.5px;font-weight:900;color:#7c2d12;text-align:center}
+.org-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.org-chip{padding:7px 13px;border-radius:12px;border:2px solid #dfd0b4;background:#fff;
+  font-size:13.5px;font-weight:900;color:#2a2218;cursor:pointer;transition:all .14s;box-shadow:0 2px 0 #d5c4a6}
+.org-chip:hover{border-color:#ea580c;background:#fff7ed;transform:translateY(-1px)}
+.org-chip.bad{border-color:#dc2626;background:#fef2f2;color:#b91c1c;animation:shake .32s}
+.org-chip.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.org-fb{font-size:12px;font-weight:800;color:#b45309;min-height:16px;text-align:center}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+
+/* 底部双台切换栏（U7：严格仅 2 枚 tab 按钮） */
+#modeBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #dfcaa4;box-shadow:0 8px 24px rgba(15,23,42,.28)}
+.tab-btn{height:40px;padding:0 18px;border-radius:13px;border:1.5px solid #dfd0b4;background:#faf5ea;
+  font-family:inherit;font-size:14px;font-weight:900;color:#4a3c28;cursor:pointer;transition:all .16s;white-space:nowrap}
+.tab-btn:hover{border-color:var(--accent);color:var(--accent)}
+.tab-btn.active{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.tab-btn.wild.active{background:#0284c7;border-color:#0369a1;color:#fff;box-shadow:0 3px 0 #075985}
+.tab-btn.pulse{animation:tabPulse 1.3s ease-in-out infinite}
+@keyframes tabPulse{0%,100%{box-shadow:0 0 0 0 rgba(2,132,199,.55)}50%{box-shadow:0 0 0 9px rgba(2,132,199,0)}}
+
+/* 通关彩带 + 结论巩固弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(15,23,42,.44);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(470px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--accent);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(15,23,42,.38);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#fff7ed;border:1.5px solid #fdba74;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#7c2d12}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#b8520b}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--accent);background:#fff7ed}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">👆 拖或点红色弹跳球靠近小猫小狗</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè dòng wù gǎn zhī huán jìng">第7课 动物感知环境</div>
+    <div class="hd-sub">活页 · 课本第 27–29 页「猫狗感官实验台 + 超级感官秀」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🐾</span>
+  <span id="guideTxt">第1步：拖或点桌前4样道具靠近小猫小狗，观察反应并辨认对应感官！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="modeBadge">🐱🐶 当前舞台：猫狗感官实验台</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="shì jué tīng jué">视觉听觉</span>
+    <span class="st" id="st2" data-py="xiù jué wèi jué">嗅觉味觉</span>
+    <span class="st" id="st3" data-py="pí fū chù jué">皮肤触觉</span>
+    <span class="st" id="st4" data-py="chāo jí gǎn guān">超级感官</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<!-- U9 思考小检测：触发猫狗反应后，请孩子指认对应感官器官 -->
+<div id="organPop">
+  <div class="org-q" id="orgQ">小猫和小狗刚刚是用哪个器官感知到的？</div>
+  <div class="org-row" id="orgRow">
+    <div class="org-chip" role="button" tabindex="0" data-org="eye">👀 眼睛</div>
+    <div class="org-chip" role="button" tabindex="0" data-org="ear">👂 耳朵</div>
+    <div class="org-chip" role="button" tabindex="0" data-org="nose">👃 鼻子 · 👅 舌头</div>
+    <div class="org-chip" role="button" tabindex="0" data-org="skin">✋ 皮肤</div>
+  </div>
+  <div class="org-fb" id="orgFb"></div>
+</div>
+
+<!-- U7 严格仅 2 枚底栏切换按钮 -->
+<div id="modeBar">
+  <button class="tab-btn active" id="tabPets" type="button">🐱🐶 猫狗实验台</button>
+  <button class="tab-btn wild" id="tabWild" type="button">🦇🦉 超级感官秀</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#9a3412" data-py="tài bàng la gǎn guān dà tàn mì tōng guān la">太棒啦！感官大探秘通关啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>小猫、小狗等动物和人类一样，能通过<b>眼、耳、鼻、舌、皮肤</b>感知周围环境；大自然中绿蛇吐舌感气味、猫头鹰擅长夜视、蝙蝠靠超声波回声定位、鲨鱼海流嗅觉超灵敏！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">漆黑夜晚里，蝙蝠看不清却能准确躲开障碍并捉到飞蛾，它主要依靠什么本领？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">🦇 发出超声波并用耳朵听回声（回声定位）</button>
+        <button class="qopt" type="button" data-hint="不对哦！频频吐出分叉红舌头收集空气气味的是绿蛇的绝技，不是蝙蝠哦！">🐍 伸出分叉红舌头收集空气气味</button>
+        <button class="qopt" type="button" data-hint="再想想哦！在水里追踪极微弱气味的是蓝鲨鱼，蝙蝠在夜空是靠听超声波回声！">🦈 顺着水流闻海水里的气味追踪</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k2b'); } catch (e) {}
+
+var LESSON_ID = 'k2b-07';
+var BOOK_PROGRESS_KEY = 'xk_k2b_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k2b'); } catch (e) {}
+});
+
+/* ===== 音效 + 离线语音 ===== */
+var actx = null;
+function beep(freqs, dur) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.08);
+      g.gain.setValueAtTime(0.001, t + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + (dur || 0.2));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#f97316', '#facc15', '#22c55e', '#38bdf8', '#f43f5e', '#a855f7'];
+  cfParts = [];
+  for (var i = 0; i < 84; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js r147 场景（去塑料感三光 + 日夜双氛围无缝切换，严禁 sRGBEncoding + Toon） ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var bgDay = new THREE.Color('#4d6f59');
+var bgNight = new THREE.Color('#192847');
+var bgOwlNight = new THREE.Color('#0c1529');
+var curBg = bgDay.clone();
+
+var scene = new THREE.Scene();
+scene.background = curBg;
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 80);
+camera.position.set(0.35, 5.15, 8.95);
+camera.lookAt(-0.32, 0.82, 0.15);
+
+var hemiL = new THREE.HemisphereLight(0xfff6e5, 0x3b2a1a, 0.56);
+scene.add(hemiL);
+var sunL = new THREE.DirectionalLight(0xfff9eb, 0.84);
+sunL.position.set(-4.6, 10.4, 6.2);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -8; sunL.shadow.camera.right = 8;
+sunL.shadow.camera.top = 7.5; sunL.shadow.camera.bottom = -7.5;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.28);
+rimL.position.set(5.8, 5.2, -4.5);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([112,112,112,255, 182,182,182,255, 234,234,234,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+// 温暖实木底台
+var woodTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#5e3d24'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 90; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(28,14,5,0.13)' : 'rgba(145,98,58,0.09)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.repeat.set(3, 3);
+var deskFloor = new THREE.Mesh(new THREE.PlaneGeometry(50, 50), new THREE.MeshLambertMaterial({ map: woodTex }));
+deskFloor.rotation.x = -Math.PI / 2; deskFloor.position.y = -0.10; deskFloor.receiveShadow = true;
+scene.add(deskFloor);
+
+var live = new THREE.Group();
+scene.add(live);
+
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+
+/* ================================================================
+   模式 1：🐱🐶 猫狗感官实验台（精雕橘白小猫 + 奶咖小狗 + 4件可拖可点道具）
+   ================================================================ */
+var petStage = new THREE.Group();
+live.add(petStage);
+
+// 深森林绿高对比草坪实验垫（略偏左避开右上 #notes！）
+var petMatTex = ctex(680, 420, function (g, w, h) {
+  g.fillStyle = '#1f513b'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(187,247,208,0.10)'; g.lineWidth = 1.5;
+  for (var x = 34; x < w; x += 34) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 34; y < h; y += 34) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  g.strokeStyle = 'rgba(253,230,138,0.62)'; g.lineWidth = 5; g.strokeRect(10, 10, w - 20, h - 20);
+  g.fillStyle = 'rgba(220,252,231,0.58)'; g.font = 'bold 16px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText('猫狗感官实验台 · 拖或点下方道具靠近小猫小狗', w / 2, h - 18);
+});
+var petMat = new THREE.Mesh(
+  new THREE.BoxGeometry(8.2, 0.08, 4.9),
+  [toon('#143527'), toon('#143527'), new THREE.MeshLambertMaterial({ map: petMatTex }), toon('#143527'), toon('#143527'), toon('#143527')]
+);
+petMat.position.set(-0.55, -0.04, 0.42); petMat.receiveShadow = true;
+petStage.add(petMat);
+
+// 1) 精雕 3D 橘纹小猫（x = -1.72, z = -0.62）
+var CAT_POS = new THREE.Vector3(-1.72, 0, -0.62);
+var catGrp = new THREE.Group();
+catGrp.position.copy(CAT_POS);
+petStage.add(catGrp);
+
+var catMat = toon('#e67e22'), catStripe = toon('#9a3412'), creamMat = toon('#f7e8cc'), pinkMat = toon('#f43f5e'), darkEye = toon('#111827'), whiteEye = toon('#f8fafc');
+// 柔软圆坐垫
+var catCush = mesh(new THREE.CylinderGeometry(0.74, 0.80, 0.14, 18), toon('#c83232'));
+catCush.position.y = 0.07; catGrp.add(catCush);
+// 小猫坐姿身体 + 奶白肚皮 + 背部橘纹
+var catBody = mesh(new THREE.SphereGeometry(0.48, 14, 10), catMat);
+catBody.scale.set(0.95, 1.15, 0.92); catBody.position.set(0, 0.62, -0.05); catGrp.add(catBody);
+var catBelly = mesh(new THREE.SphereGeometry(0.36, 12, 10), creamMat);
+catBelly.scale.set(0.88, 1.02, 0.6); catBelly.position.set(0, 0.56, 0.25); catGrp.add(catBelly);
+[-0.12, 0.12].forEach(function (px) {
+  var paw = mesh(new THREE.SphereGeometry(0.14, 10, 8), creamMat);
+  paw.scale.set(0.9, 0.65, 1.25); paw.position.set(px, 0.22, 0.36); catGrp.add(paw);
+});
+// 俏皮翘尾
+var catTailPivot = new THREE.Group(); catTailPivot.position.set(0.28, 0.36, -0.38); catGrp.add(catTailPivot);
+var tailCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(0,0,0), new THREE.Vector3(0.26,0.22,-0.16), new THREE.Vector3(0.34,0.68,-0.12), new THREE.Vector3(0.18,0.96,0.02)]);
+catTailPivot.add(mesh(new THREE.TubeGeometry(tailCurve, 14, 0.068, 8, false), catMat));
+
+// 头部组（可转头追球、歪头贴抚摸）
+var catHead = new THREE.Group(); catHead.position.set(0, 1.24, 0.08); catGrp.add(catHead);
+var cSkull = mesh(new THREE.SphereGeometry(0.42, 14, 10), catMat); cSkull.scale.set(1.06, 0.96, 0.98); catHead.add(cSkull);
+// 额头虎斑条纹
+[-0.10, 0, 0.10].forEach(function (sx) {
+  var st = mesh(new THREE.BoxGeometry(0.045, 0.16, 0.05), catStripe);
+  st.position.set(sx, 0.30, 0.30); st.rotation.x = -0.35; catHead.add(st);
+});
+// 尖耳朵（独立组，听铃铛时竖起旋转！）
+var catEarL = new THREE.Group(); catEarL.position.set(-0.26, 0.34, 0.02); catHead.add(catEarL);
+var eConeL = mesh(new THREE.ConeGeometry(0.16, 0.32, 4), catMat); eConeL.position.y = 0.14; eConeL.rotation.y = 0.4; catEarL.add(eConeL);
+var eInL = mesh(new THREE.ConeGeometry(0.09, 0.20, 4), pinkMat); eInL.position.set(0, 0.12, 0.05); eInL.rotation.y = 0.4; catEarL.add(eInL);
+catEarL.rotation.z = 0.22;
+
+var catEarR = new THREE.Group(); catEarR.position.set(0.26, 0.34, 0.02); catHead.add(catEarR);
+var eConeR = mesh(new THREE.ConeGeometry(0.16, 0.32, 4), catMat); eConeR.position.y = 0.14; eConeR.rotation.y = -0.4; catEarR.add(eConeR);
+var eInR = mesh(new THREE.ConeGeometry(0.09, 0.20, 4), pinkMat); eInR.position.set(0, 0.12, 0.05); eInR.rotation.y = -0.4; catEarR.add(eInR);
+catEarR.rotation.z = -0.22;
+
+// 大眼睛（看球时放大+发光视线锥！）
+var catEyes = [];
+[-0.16, 0.16].forEach(function (ex) {
+  var eg = new THREE.Group(); eg.position.set(ex, 0.05, 0.36); catHead.add(eg);
+  var wh = mesh(new THREE.SphereGeometry(0.105, 10, 8), whiteEye); eg.add(wh);
+  var pu = mesh(new THREE.SphereGeometry(0.068, 10, 8), darkEye); pu.position.z = 0.06; eg.add(pu);
+  var hi = new THREE.Mesh(new THREE.SphereGeometry(0.024, 6, 6), new THREE.MeshBasicMaterial({ color: '#ffffff' })); hi.position.set(0.028, 0.032, 0.11); eg.add(hi);
+  catEyes.push(eg);
+});
+// 粉鼻子 + 6 根胡须 + 可动粉小舌头
+var catNose = mesh(new THREE.SphereGeometry(0.05, 8, 6), pinkMat); catNose.position.set(0, -0.05, 0.41); catHead.add(catNose);
+var catTongue = mesh(new THREE.SphereGeometry(0.068, 8, 6), pinkMat);
+catTongue.scale.set(0.9, 0.45, 1.3); catTongue.position.set(0, -0.15, 0.40); catTongue.visible = false; catHead.add(catTongue);
+var whiskMat = new THREE.MeshBasicMaterial({ color: '#fefce8' });
+[-1, 1].forEach(function (side) {
+  [-0.04, 0, 0.04].forEach(function (wy, wi) {
+    var wh = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.32, 5), whiskMat);
+    wh.rotation.z = Math.PI / 2 + side * (wi - 1) * 0.14;
+    wh.position.set(side * 0.32, -0.06 + wy, 0.34);
+    catHead.add(wh);
+  });
+});
+
+// 2) 精雕 3D 奶咖小狗（x = 0.62, z = -0.62）
+var DOG_POS = new THREE.Vector3(0.62, 0, -0.62);
+var dogGrp = new THREE.Group();
+dogGrp.position.copy(DOG_POS);
+petStage.add(dogGrp);
+
+var dogMat = toon('#c2854c'), dogEarMat = toon('#6e3b17');
+var dogCush = mesh(new THREE.CylinderGeometry(0.74, 0.80, 0.14, 18), toon('#2563eb'));
+dogCush.position.y = 0.07; dogGrp.add(dogCush);
+
+var dogBody = mesh(new THREE.SphereGeometry(0.50, 14, 10), dogMat);
+dogBody.scale.set(0.98, 1.12, 0.96); dogBody.position.set(0, 0.63, -0.04); dogGrp.add(dogBody);
+var dogChest = mesh(new THREE.SphereGeometry(0.36, 12, 10), creamMat);
+dogChest.scale.set(0.9, 1.0, 0.6); dogChest.position.set(0, 0.58, 0.27); dogGrp.add(dogChest);
+[-0.16, 0.16].forEach(function (px) {
+  var leg = mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.36, 10), dogMat);
+  leg.position.set(px, 0.28, 0.32); dogGrp.add(leg);
+});
+var dogTailPivot = new THREE.Group(); dogTailPivot.position.set(0, 0.42, -0.44); dogGrp.add(dogTailPivot);
+var dTail = mesh(new THREE.CylinderGeometry(0.055, 0.085, 0.48, 8), dogEarMat);
+dTail.position.set(0, 0.22, -0.14); dTail.rotation.x = -0.58; dogTailPivot.add(dTail);
+
+var dogHead = new THREE.Group(); dogHead.position.set(0, 1.24, 0.08); dogGrp.add(dogHead);
+var dSkull = mesh(new THREE.SphereGeometry(0.43, 14, 10), dogMat); dSkull.scale.set(1.04, 0.98, 1.02); dogHead.add(dSkull);
+// 立体狗狗长吻部 + 灵敏黑鼻子 + 粉舌头
+var dSnout = mesh(new THREE.SphereGeometry(0.22, 12, 10), creamMat);
+dSnout.scale.set(1.05, 0.82, 1.15); dSnout.position.set(0, -0.08, 0.38); dogHead.add(dSnout);
+var dogNose = mesh(new THREE.SphereGeometry(0.085, 10, 8), darkEye);
+dogNose.scale.set(1.2, 0.85, 0.9); dogNose.position.set(0, -0.01, 0.57); dogHead.add(dogNose);
+var dogTongue = mesh(new THREE.SphereGeometry(0.082, 10, 6), pinkMat);
+dogTongue.scale.set(0.88, 0.45, 1.45); dogTongue.position.set(0, -0.20, 0.47); dogTongue.visible = false; dogHead.add(dogTongue);
+
+// 垂软棕耳朵（听铃声立刻立起转向！）
+var dogEarL = new THREE.Group(); dogEarL.position.set(-0.38, 0.16, 0.02); dogHead.add(dogEarL);
+var dEarMeshL = mesh(new THREE.SphereGeometry(0.19, 10, 8), dogEarMat);
+dEarMeshL.scale.set(0.55, 1.45, 0.82); dEarMeshL.position.y = -0.18; dogEarL.add(dEarMeshL);
+
+var dogEarR = new THREE.Group(); dogEarR.position.set(0.38, 0.16, 0.02); dogHead.add(dogEarR);
+var dEarMeshR = mesh(new THREE.SphereGeometry(0.19, 10, 8), dogEarMat);
+dEarMeshR.scale.set(0.55, 1.45, 0.82); dEarMeshR.position.y = -0.18; dogEarR.add(dEarMeshR);
+
+var dogEyes = [];
+[-0.17, 0.17].forEach(function (ex) {
+  var eg = new THREE.Group(); eg.position.set(ex, 0.09, 0.36); dogHead.add(eg);
+  var wh = mesh(new THREE.SphereGeometry(0.10, 10, 8), whiteEye); eg.add(wh);
+  var pu = mesh(new THREE.SphereGeometry(0.068, 10, 8), darkEye); pu.position.z = 0.06; eg.add(pu);
+  var hi = new THREE.Mesh(new THREE.SphereGeometry(0.024, 6, 6), new THREE.MeshBasicMaterial({ color: '#ffffff' })); hi.position.set(0.028, 0.032, 0.11); eg.add(hi);
+  dogEyes.push(eg);
+});
+
+// 感官视觉特效组（视线金锥 / 声波青环 / 香气颗粒 / 粉暖触觉光环）
+var petFxGrp = new THREE.Group();
+petStage.add(petFxGrp);
+// 金色视线光束（分别从猫眼、狗眼射向舞台中前方的红球）
+var sightBeams = [];
+[CAT_POS, DOG_POS].forEach(function (pos) {
+  var cone = new THREE.Mesh(
+    new THREE.ConeGeometry(0.36, 1.65, 16, 1, true),
+    new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false })
+  );
+  cone.position.set(pos.x, 1.24, pos.z + 0.85);
+  cone.rotation.x = Math.PI / 2;
+  cone.visible = false;
+  petFxGrp.add(cone);
+  sightBeams.push(cone);
+});
+// 声波青环
+var soundRings = [];
+for (var sr = 0; sr < 3; sr++) {
+  var ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.28, 0.38, 28),
+    new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false })
+  );
+  ring.position.set(-0.55, 1.45, 0.55);
+  petFxGrp.add(ring);
+  soundRings.push({ m: ring, phase: sr * 0.33 });
+}
+// 触觉粉红温暖光环（围绕小猫小狗毛发）
+var touchRings = [];
+[CAT_POS, DOG_POS].forEach(function (pos) {
+  var tr = new THREE.Mesh(
+    new THREE.TorusGeometry(0.68, 0.055, 10, 28),
+    new THREE.MeshBasicMaterial({ color: '#f472b6', transparent: true, opacity: 0.0, depthWrite: false })
+  );
+  tr.rotation.x = Math.PI / 2; tr.position.set(pos.x, 1.15, pos.z);
+  petFxGrp.add(tr);
+  touchRings.push(tr);
+});
+
+// 4 件猫狗刺激道具（全部支持拖拽靠近猫狗 + 单点自动触发！）
+var PROPS = {}, propVisMeshes = [], propHitMeshes = [];
+function registerProp(id, grp, homePos, ringCol, tagText, tagY, organAns, qTitle, clues) {
+  var ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.42, 0.46, 30),
+    new THREE.MeshBasicMaterial({ color: ringCol, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false })
+  );
+  ring.rotation.x = -Math.PI / 2; ring.position.set(homePos.x, 0.01, homePos.z);
+  petStage.add(ring);
+
+  var pulse = new THREE.Mesh(
+    new THREE.RingGeometry(0.47, 0.57, 30),
+    new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false })
+  );
+  pulse.rotation.x = -Math.PI / 2; pulse.position.set(homePos.x, 0.014, homePos.z);
+  petStage.add(pulse);
+
+  var hit = new THREE.Mesh(new THREE.SphereGeometry(0.62, 12, 10), HIT_MAT);
+  hit.position.y = 0.38; hit.userData.isHit = true;
+  grp.add(hit);
+  grp.position.copy(homePos);
+  petStage.add(grp);
+
+  var tag = document.createElement('div');
+  tag.className = 'ntag';
+  tag.textContent = tagText;
+  $('#nameTags').appendChild(tag);
+
+  var rec = {
+    id: id, g: grp, home: homePos.clone(), goal: homePos.clone(), pulse: pulse,
+    tagEl: tag, tagY: tagY, organAns: organAns, qTitle: qTitle, clues: clues, solved: false
+  };
+  grp.traverse(function (ch) {
+    if (ch.isMesh) {
+      ch.userData.propRef = rec;
+      if (ch.userData.isHit) propHitMeshes.push(ch);
+      else propVisMeshes.push(ch);
+    }
+  });
+  PROPS[id] = rec;
+}
+
+// 道具1：红色弹跳球（视觉）
+(function () {
+  var g = new THREE.Group();
+  var bTex = ctex(256, 128, function (ctx, w, h) {
+    ctx.fillStyle = '#ef4444'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#fef2f2'; ctx.fillRect(0, 48, w, 32);
+    ctx.fillStyle = '#facc15';
+    for (var x = 24; x < w; x += 64) { ctx.beginPath(); ctx.arc(x, 64, 11, 0, 6.28); ctx.fill(); }
+  });
+  var sp = mesh(new THREE.SphereGeometry(0.32, 14, 10), new THREE.MeshPhongMaterial({ map: bTex, shininess: 110, specular: '#ffffff' }));
+  sp.position.y = 0.34; g.add(sp);
+  registerProp('ball', g, new THREE.Vector3(-2.45, 0.02, 1.78), '#ef4444', '🔴 红色弹跳球', 0.78, 'eye',
+    '小猫和小狗睁大眼睛紧盯弹跳的【红球】，它们是用哪个器官感知到的？',
+    '看小猫和小狗亮晶晶的大眼睛一直追着红球转动呢！看东西用的是哪个器官呀？');
+})();
+
+// 道具2：金色铜铃铛（听觉）
+(function () {
+  var g = new THREE.Group();
+  var bellBody = mesh(new THREE.CylinderGeometry(0.13, 0.30, 0.38, 14), new THREE.MeshPhongMaterial({ color: '#eab308', shininess: 140, specular: '#fef9c3' }));
+  bellBody.position.y = 0.28; g.add(bellBody);
+  var clapper = mesh(new THREE.SphereGeometry(0.08, 8, 6), toon('#92400e')); clapper.position.y = 0.09; g.add(clapper);
+  var handle = mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.34, 10), toon('#78350f')); handle.position.y = 0.60; g.add(handle);
+  registerProp('bell', g, new THREE.Vector3(-1.12, 0.02, 1.78), '#f59e0b', '🔔 金色铜铃铛', 0.84, 'ear',
+    '铜铃铛叮铃铃响起，小猫小狗竖起尖耳朵转向铃铛，它们用哪个器官听声音？',
+    '看！小猫小狗把耳朵高高竖起转向铃铛呢，听声音用的是哪个器官呀？');
+})();
+
+// 道具3：香喷喷鱼干与肉骨头盘（嗅觉+味觉，深青蓝瓷盘高对比衬托骨头与金鱼！）
+(function () {
+  var g = new THREE.Group();
+  var dish = mesh(new THREE.CylinderGeometry(0.42, 0.32, 0.10, 16), toon('#0284c7')); dish.position.y = 0.06; g.add(dish);
+  var dishIn = mesh(new THREE.CylinderGeometry(0.36, 0.32, 0.03, 16), toon('#e0f2fe')); dishIn.position.y = 0.11; g.add(dishIn);
+  // 小鱼干
+  var fish = mesh(new THREE.SphereGeometry(0.14, 10, 8), toon('#d97706')); fish.scale.set(1.65, 0.55, 0.72); fish.position.set(-0.06, 0.19, -0.09); g.add(fish);
+  var fTail = mesh(new THREE.ConeGeometry(0.09, 0.16, 4), toon('#b45309')); fTail.rotation.z = -Math.PI / 2; fTail.position.set(-0.28, 0.19, -0.09); g.add(fTail);
+  // 奶白小肉骨头
+  var boneBar = mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.30, 8), toon('#fef3c7')); boneBar.rotation.z = Math.PI / 2; boneBar.position.set(0.08, 0.19, 0.14); g.add(boneBar);
+  [-0.14, 0.14].forEach(function (bx) {
+    [-0.04, 0.04].forEach(function (bz) {
+      var kn = mesh(new THREE.SphereGeometry(0.052, 6, 6), toon('#fef3c7')); kn.position.set(0.08 + bx, 0.19, 0.14 + bz); g.add(kn);
+    });
+  });
+  registerProp('food', g, new THREE.Vector3(0.22, 0.02, 1.78), '#22c55e', '🐟 鱼干肉骨头', 0.72, 'nose',
+    '小猫小狗耸耸鼻尖闻到香味、吐出小舌头舔尝【鱼干骨头】，用了哪组器官？',
+    '小猫小狗正用力耸动鼻子闻香味，还伸出粉舌头舔美味呢！快选对应的一组器官！');
+})();
+
+// 道具4：温暖轻抚手 + 柔软粉绒球（皮肤触觉，暖桃肤色+蓝袖口+粉红绒球高对比清晰轮廓！）
+(function () {
+  var g = new THREE.Group();
+  var skinMat = toon('#e89568');
+  var cuff = mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.18, 12), toon('#38bdf8')); cuff.rotation.x = Math.PI / 2; cuff.position.set(0, 0.28, 0.25); g.add(cuff);
+  var palm = mesh(new THREE.BoxGeometry(0.32, 0.12, 0.32), skinMat); palm.position.set(0, 0.28, 0.03); g.add(palm);
+  for (var fi = 0; fi < 4; fi++) {
+    var fg = mesh(new THREE.CylinderGeometry(0.032, 0.034, 0.24, 8), skinMat);
+    fg.rotation.x = Math.PI / 2; fg.position.set(-0.11 + fi * 0.075, 0.29, -0.22); g.add(fg);
+  }
+  var thumb = mesh(new THREE.CylinderGeometry(0.034, 0.036, 0.18, 8), skinMat);
+  thumb.rotation.set(Math.PI / 2, 0, 0.55); thumb.position.set(0.20, 0.28, -0.05); g.add(thumb);
+  // 蓬松亮粉红软绒球（强化轻柔触感视觉！）
+  var puff = mesh(new THREE.SphereGeometry(0.17, 10, 8), toon('#f472b6'));
+  puff.position.set(-0.12, 0.43, -0.18); g.add(puff);
+  registerProp('hand', g, new THREE.Vector3(1.52, 0.02, 1.78), '#f472b6', '✋ 温暖轻抚手', 0.80, 'skin',
+    '轻轻抚摸小猫小狗的毛发与胡须，它们舒服地贴过来，是用哪个器官感受到轻抚？',
+    '轻抚毛发和胡须时，感受温暖和触碰的是遍布全身的皮肤（触觉）哦！');
+})();
+
+/* ================================================================
+   模式 2：🦇🦉 动物超级感官秀（4 只精雕野生动物，直接点击 3D 触发震撼感官特效！）
+   ================================================================ */
+var wildStage = new THREE.Group();
+wildStage.visible = false;
+live.add(wildStage);
+
+// 深蓝夜幕星点舞台垫
+var wildMatTex = ctex(680, 420, function (g, w, h) {
+  g.fillStyle = '#152542'; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(254,240,138,0.45)';
+  for (var i = 0; i < 60; i++) {
+    g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 0, 6.28); g.fill();
+  }
+  g.strokeStyle = 'rgba(125,211,252,0.62)'; g.lineWidth = 5; g.strokeRect(10, 10, w - 20, h - 20);
+  g.fillStyle = 'rgba(186,230,253,0.72)'; g.font = 'bold 16px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText('动物超级感官秀 · 直接点击4只野生动物看绝技', w / 2, h - 18);
+});
+var wildMat = new THREE.Mesh(
+  new THREE.BoxGeometry(8.2, 0.08, 4.9),
+  [toon('#0d192e'), toon('#0d192e'), new THREE.MeshLambertMaterial({ map: wildMatTex }), toon('#0d192e'), toon('#0d192e'), toon('#0d192e')]
+);
+wildMat.position.set(-0.55, -0.04, 0.42); wildMat.receiveShadow = true;
+wildStage.add(wildMat);
+
+var WILDS = {}, wildVisMeshes = [], wildHitMeshes = [];
+function makeWildBase(id, x, z, baseCol, tagText, tagY) {
+  var g = new THREE.Group();
+  g.position.set(x, 0, z);
+  wildStage.add(g);
+
+  var ped = mesh(new THREE.CylinderGeometry(0.74, 0.82, 0.16, 18), toon(baseCol));
+  ped.position.y = 0.08; g.add(ped);
+  var glow = new THREE.Mesh(
+    new THREE.RingGeometry(0.80, 0.92, 20),
+    new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false })
+  );
+  glow.rotation.x = -Math.PI / 2; glow.position.y = 0.015; g.add(glow);
+
+  var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.80, 0.80, 1.45, 12), HIT_MAT);
+  hit.position.y = 0.72; hit.userData.wildId = id; hit.userData.isHit = true;
+  g.add(hit);
+  wildHitMeshes.push(hit);
+
+  var tag = document.createElement('div');
+  tag.className = 'ntag wild';
+  tag.textContent = tagText;
+  tag.style.display = 'none';
+  $('#nameTags').appendChild(tag);
+
+  var rec = { id: id, g: g, x: x, z: z, glow: glow, tagEl: tag, tagY: tagY, seen: false, activeT: 0 };
+  WILDS[id] = rec;
+  return rec;
+}
+
+// 1) 🐍 绿蛇（左1展台：盘绕翠绿蛇身 + 频频吐出鲜红分叉舌头 + 空气气味粒子）
+var snakeTongue = null, snakeHeadGrp = null, snakeScentOrbs = [];
+(function () {
+  var rec = makeWildBase('snake', -3.15, 0.52, '#3f6212', '🐍 绿蛇 · 舌辨气味', 1.48);
+  var g = rec.g;
+  var curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.46, 0.26, 0.18), new THREE.Vector3(0.05, 0.28, 0.44),
+    new THREE.Vector3(0.46, 0.32, 0.05), new THREE.Vector3(0.12, 0.46, -0.36),
+    new THREE.Vector3(-0.34, 0.56, -0.15), new THREE.Vector3(-0.08, 0.82, 0.12),
+    new THREE.Vector3(0.02, 1.04, 0.28)
+  ]);
+  g.add(mesh(new THREE.TubeGeometry(curve, 24, 0.115, 8, false), toon('#22c55e')));
+  snakeHeadGrp = new THREE.Group(); snakeHeadGrp.position.set(0.02, 1.06, 0.34); g.add(snakeHeadGrp);
+  var hd = mesh(new THREE.SphereGeometry(0.17, 14, 12), toon('#16a34a')); hd.scale.set(0.95, 0.72, 1.35); snakeHeadGrp.add(hd);
+  [-0.09, 0.09].forEach(function (ex) {
+    var ey = mesh(new THREE.SphereGeometry(0.042, 10, 8), toon('#facc15')); ey.position.set(ex, 0.05, 0.08); snakeHeadGrp.add(ey);
+  });
+  // 鲜红分叉舌头
+  snakeTongue = new THREE.Group(); snakeTongue.position.set(0, -0.02, 0.20); snakeHeadGrp.add(snakeTongue);
+  var tMat = new THREE.MeshBasicMaterial({ color: '#ef4444' });
+  var stem = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.28, 6), tMat); stem.rotation.x = Math.PI / 2; stem.position.z = 0.14; snakeTongue.add(stem);
+  [-1, 1].forEach(function (s) {
+    var fk = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, 0.16, 6), tMat);
+    fk.rotation.set(Math.PI / 2, 0, s * 0.48); fk.position.set(s * 0.045, 0, 0.32); snakeTongue.add(fk);
+  });
+  for (var si = 0; si < 8; si++) {
+    var orb = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), new THREE.MeshBasicMaterial({ color: si % 2 ? '#f472b6' : '#fbbf24', transparent: true, opacity: 0.0 }));
+    orb.position.set((Math.random() - 0.5) * 0.45, 0.95 + Math.random() * 0.35, 0.65 + Math.random() * 0.45);
+    g.add(orb);
+    snakeScentOrbs.push({ m: orb, ang: si * 0.8 });
+  }
+})();
+
+// 2) 🦉 猫头鹰（左2弧顶展台：树桩栖息 + 巨大发光金眼夜视光柱照出暗处小田鼠！）
+var owlBeams = [], owlEyes = [], owlMouse = null;
+(function () {
+  var rec = makeWildBase('owl', -1.55, -0.10, '#4c3520', '🦉 猫头鹰 · 夜视大眼', 1.88);
+  var g = rec.g;
+  var stump = mesh(new THREE.CylinderGeometry(0.24, 0.30, 0.45, 14), toon('#78350f')); stump.position.set(-0.08, 0.40, -0.08); g.add(stump);
+  var body = mesh(new THREE.SphereGeometry(0.36, 18, 14), toon('#925b32')); body.scale.set(0.95, 1.18, 0.88); body.position.set(-0.08, 0.92, -0.08); g.add(body);
+  var chest = mesh(new THREE.SphereGeometry(0.26, 14, 12), toon('#f5deb3')); chest.scale.set(0.88, 1.05, 0.55); chest.position.set(-0.08, 0.88, 0.14); g.add(chest);
+  var head = mesh(new THREE.SphereGeometry(0.30, 18, 14), toon('#7c4a24')); head.position.set(-0.08, 1.38, -0.05); g.add(head);
+  // 耳羽簇 + 尖嘴
+  [-0.20, 0.20].forEach(function (ux) {
+    var tuft = mesh(new THREE.ConeGeometry(0.09, 0.24, 4), toon('#5c3416')); tuft.position.set(-0.08 + ux, 1.66, -0.02); tuft.rotation.z = ux > 0 ? -0.35 : 0.35; g.add(tuft);
+  });
+  var beak = mesh(new THREE.ConeGeometry(0.06, 0.14, 6), toon('#f59e0b')); beak.rotation.x = Math.PI / 2; beak.position.set(-0.08, 1.32, 0.25); g.add(beak);
+  // 巨型夜视金眼 + 双道夜视光束
+  [-0.12, 0.12].forEach(function (ex) {
+    var eMat = new THREE.MeshBasicMaterial({ color: '#fde047' });
+    var ey = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 12), eMat); ey.position.set(-0.08 + ex, 1.42, 0.20); g.add(ey);
+    var pu = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), new THREE.MeshBasicMaterial({ color: '#111827' })); pu.position.set(-0.08 + ex, 1.42, 0.28); g.add(pu);
+    owlEyes.push(ey);
+
+    var bm = new THREE.Mesh(
+      new THREE.ConeGeometry(0.32, 1.55, 16, 1, true),
+      new THREE.MeshBasicMaterial({ color: '#fef08a', transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false })
+    );
+    bm.position.set(-0.08 + ex * 0.7, 0.85, 0.56);
+    bm.rotation.x = -0.62;
+    g.add(bm);
+    owlBeams.push(bm);
+  });
+  // 台前草丛边的小田鼠（被猫头鹰夜视光柱照亮！）
+  owlMouse = new THREE.Group(); owlMouse.position.set(0.34, 0.24, 0.52); g.add(owlMouse);
+  var mB = mesh(new THREE.SphereGeometry(0.11, 12, 10), toon('#94a3b8')); mB.scale.set(0.85, 0.75, 1.35); owlMouse.add(mB);
+  [-0.07, 0.07].forEach(function (mx) {
+    var me = mesh(new THREE.SphereGeometry(0.045, 8, 8), toon('#cbd5e1')); me.position.set(mx, 0.08, 0.06); owlMouse.add(me);
+  });
+})();
+
+// 3) 🦇 蝙蝠（右2弧顶展台：振翅飞翔 + 发射碧绿超声波圈 + 橙色回声反弹自小飞蛾！）
+var batGrp = null, batWingL = null, batWingR = null, batWaves = [], batMoth = null;
+(function () {
+  var rec = makeWildBase('bat', 0.08, -0.02, '#312e81', '🦇 蝙蝠 · 超声回声', 1.52);
+  var g = rec.g;
+  batGrp = new THREE.Group(); batGrp.position.set(-0.12, 0.86, -0.10); g.add(batGrp);
+  var bMat = toon('#334155'), wMat = toon('#475569');
+  var bBody = mesh(new THREE.SphereGeometry(0.20, 14, 12), bMat); bBody.scale.set(0.9, 1.2, 0.9); batGrp.add(bBody);
+  [-0.10, 0.10].forEach(function (ex) {
+    var ear = mesh(new THREE.ConeGeometry(0.06, 0.22, 4), bMat); ear.position.set(ex, 0.28, 0.02); batGrp.add(ear);
+  });
+  batWingL = new THREE.Group(); batWingL.position.set(-0.14, 0.06, 0); batGrp.add(batWingL);
+  var wL = mesh(new THREE.BoxGeometry(0.62, 0.03, 0.34), wMat); wL.position.x = -0.31; batWingL.add(wL);
+  batWingR = new THREE.Group(); batWingR.position.set(0.14, 0.06, 0); batGrp.add(batWingR);
+  var wR = mesh(new THREE.BoxGeometry(0.62, 0.03, 0.34), wMat); wR.position.x = 0.31; batWingR.add(wR);
+
+  // 悬空小飞蛾目标
+  batMoth = new THREE.Group(); batMoth.position.set(0.42, 0.78, 0.44); g.add(batMoth);
+  batMoth.add(mesh(new THREE.SphereGeometry(0.055, 8, 8), toon('#fef08a')));
+  [-0.09, 0.09].forEach(function (wx) {
+    var mw = mesh(new THREE.BoxGeometry(0.14, 0.02, 0.10), toon('#fde68a')); mw.position.x = wx; batMoth.add(mw);
+  });
+
+  // 超声波与回声环
+  for (var wi = 0; wi < 4; wi++) {
+    var wRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.14, 0.21, 24, 1, -0.7, 1.4),
+      new THREE.MeshBasicMaterial({ color: wi % 2 === 0 ? '#34d399' : '#fbbf24', transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false })
+    );
+    wRing.rotation.x = -Math.PI / 2;
+    g.add(wRing);
+    batWaves.push({ m: wRing, idx: wi });
+  }
+})();
+
+// 4) 🦈 蓝鲨鱼（右1展台：透蓝海水环内游动 + 猩红水流气味带直抵鼻尖！）
+var sharkPivot = null, sharkTail = null, sharkTrail = null;
+(function () {
+  var rec = makeWildBase('shark', 1.62, 0.72, '#0c4a6e', '🦈 蓝鲨鱼 · 超强嗅觉', 1.38);
+  var g = rec.g;
+  // 透明海水池环
+  var waterCyl = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.72, 0.72, 0.56, 20),
+    new THREE.MeshPhongMaterial({ color: '#0284c7', transparent: true, opacity: 0.34, shininess: 120, depthWrite: false })
+  );
+  waterCyl.position.y = 0.44; g.add(waterCyl);
+
+  sharkPivot = new THREE.Group(); sharkPivot.position.set(0, 0.72, 0); g.add(sharkPivot);
+  var sBodyGrp = new THREE.Group(); sBodyGrp.position.set(0.32, 0, 0); sBodyGrp.rotation.y = Math.PI / 2; sharkPivot.add(sBodyGrp);
+  var shBlue = toon('#2563eb'), shBelly = toon('#e0f2fe');
+  var torso = mesh(new THREE.SphereGeometry(0.19, 16, 12), shBlue); torso.scale.set(0.88, 0.85, 2.35); sBodyGrp.add(torso);
+  var belly = mesh(new THREE.SphereGeometry(0.16, 12, 10), shBelly); belly.scale.set(0.82, 0.55, 1.9); belly.position.y = -0.07; sBodyGrp.add(belly);
+  var dorsal = mesh(new THREE.ConeGeometry(0.10, 0.28, 4), shBlue); dorsal.position.set(0, 0.22, -0.02); dorsal.rotation.x = -0.3; sBodyGrp.add(dorsal);
+  [-0.22, 0.22].forEach(function (fx) {
+    var fin = mesh(new THREE.BoxGeometry(0.24, 0.03, 0.14), shBlue); fin.position.set(fx, -0.05, 0.06); fin.rotation.z = fx > 0 ? -0.3 : 0.3; sBodyGrp.add(fin);
+  });
+  sharkTail = new THREE.Group(); sharkTail.position.set(0, 0, -0.44); sBodyGrp.add(sharkTail);
+  var tFin = mesh(new THREE.ConeGeometry(0.12, 0.30, 4), shBlue); tFin.rotation.x = -Math.PI / 2; tFin.position.z = -0.10; sharkTail.add(tFin);
+
+  // 水中气味追踪红光带
+  var scentCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.62, 0.68, 0.32), new THREE.Vector3(-0.22, 0.76, 0.48),
+    new THREE.Vector3(0.24, 0.72, 0.38), new THREE.Vector3(0.46, 0.70, 0.02)
+  ]);
+  sharkTrail = new THREE.Mesh(
+    new THREE.TubeGeometry(scentCurve, 26, 0.035, 8, false),
+    new THREE.MeshBasicMaterial({ color: '#f43f5e', transparent: true, opacity: 0.0 })
+  );
+  g.add(sharkTrail);
+})();
+
+// 收集全部野生动物可见网格作为优先命中表（U8）
+Object.keys(WILDS).forEach(function (wk) {
+  WILDS[wk].g.traverse(function (ch) {
+    if (ch.isMesh && !ch.userData.isHit && ch.material && ch.material.opacity !== 0) {
+      ch.userData.wildId = wk;
+      wildVisMeshes.push(ch);
+    }
+  });
+});
+
+/* ===== 漂浮香气粒子 ===== */
+var aromaOrbs = [];
+function spawnAroma(origin) {
+  for (var i = 0; i < 16; i++) {
+    var m = new THREE.Mesh(
+      new THREE.SphereGeometry(0.045, 8, 8),
+      new THREE.MeshBasicMaterial({ color: i % 2 ? '#fde047' : '#86efac', transparent: true, opacity: 0.85 })
+    );
+    m.position.set(origin.x + (Math.random() - 0.5) * 0.45, origin.y + 0.15, origin.z + (Math.random() - 0.5) * 0.45);
+    petStage.add(m);
+    aromaOrbs.push({ m: m, vx: (Math.random() - 0.5) * 0.35, vy: 0.75 + Math.random() * 0.55, vz: -0.55 - Math.random() * 0.35, life: 1.35 });
+  }
+}
+
+/* ===== 教学状态与 U9 感官辨认机制 ===== */
+var mode = 'pets'; // 'pets' | 'wild'
+var activeStim = null, activeStimT = 0;
+var pendingProp = null; // 等待孩子辨认器官的道具 ID
+var activeWild = null;
+var found = {}, stamps = { s1: false, s2: false, s3: false, s4: false };
+var celebrated = false, demo = false, resetGen = 0, wrongOrganPicks = 0;
+var curGuideSpeech = '';
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(worldPos, text, cls) {
+  var p = projectToScreen(worldPos);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(130, Math.min(window.innerWidth - 260, p.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 105, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2220);
+}
+
+function addDiscovery(key, stampKey, html, spoken) {
+  if (!found[key]) {
+    found[key] = true;
+    var el = document.createElement('div');
+    el.className = 'stk';
+    el.innerHTML = html;
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    var sEl = $('#' + stampKey.replace('s', 'st'));
+    if (sEl) sEl.classList.add('lit');
+  }
+  if (!demo && !celebrated && stamps.s1 && stamps.s2 && stamps.s3 && stamps.s4) {
+    celebrated = true;
+    saveProgress(LESSON_ID, true);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.24);
+    $('#winToast').classList.add('show');
+    speak('太棒啦！小猫小狗的五种感官和野生动物的四大超级感官你全部探索完成啦！快来看看结论并领小红花吧！', true);
+    updateGuide(false);
+    return;
+  }
+  updateGuide(false);
+  if (spoken && !demo) speak(spoken);
+}
+
+function setMode(nextMode) {
+  mode = nextMode;
+  petStage.visible = (mode === 'pets');
+  wildStage.visible = (mode === 'wild');
+  $('#organPop').classList.remove('show');
+  pendingProp = null;
+  $('#tabPets').classList.toggle('active', mode === 'pets');
+  $('#tabWild').classList.toggle('active', mode === 'wild');
+  $('#modeBadge').textContent = mode === 'pets' ? '🐱🐶 当前舞台：猫狗感官实验台' : '🦇🦉 当前舞台：动物超级感官秀';
+  $('#guideBar').classList.toggle('wild', mode === 'wild' && !celebrated);
+  Object.keys(PROPS).forEach(function (k) { PROPS[k].tagEl.style.display = mode === 'pets' ? 'block' : 'none'; });
+  Object.keys(WILDS).forEach(function (k) { WILDS[k].tagEl.style.display = mode === 'wild' ? 'block' : 'none'; });
+  updateGuide(false);
+}
+
+function updateGuide(speakIt) {
+  var bar = $('#guideBar');
+  var tabWild = $('#tabWild');
+  tabWild.classList.remove('pulse');
+  var petsDone = stamps.s1 && stamps.s2 && stamps.s3;
+  if (celebrated) {
+    curGuideSpeech = '太棒啦！感官大探秘全通关！可以自由切换两个舞台继续和动物们互动！';
+    $('#guideIco').textContent = '🏆';
+  } else if (mode === 'pets') {
+    if (pendingProp) {
+      curGuideSpeech = '仔细看小猫小狗的器官反应，在下方选出它们用了哪个感觉器官！';
+      $('#guideIco').textContent = '🤔';
+    } else if (!petsDone) {
+      var nextK = ['ball', 'bell', 'food', 'hand'].find(function (k) { return !PROPS[k].solved; });
+      var mapTxt = {
+        ball: '拖或点「红色弹跳球」靠近小猫小狗，观察它们的眼睛反应！',
+        bell: '拖或点「金色铜铃铛」靠近小猫小狗，观察它们的耳朵变化！',
+        food: '拖或点「鱼干肉骨头」靠近小猫小狗，看看鼻子和舌头怎么动！',
+        hand: '拖或点「温暖轻抚手」抚摸小猫小狗，感受皮肤触觉！'
+      };
+      curGuideSpeech = mapTxt[nextK] || '继续体验桌前道具！';
+      $('#guideIco').textContent = '🐾';
+    } else {
+      curGuideSpeech = '猫狗实验完成啦！快点下方「超级感官秀」看看蛇、猫头鹰、蝙蝠和鲨鱼的绝技！';
+      $('#guideIco').textContent = '🦇';
+      tabWild.classList.add('pulse');
+    }
+  } else {
+    var leftW = ['snake', 'owl', 'bat', 'shark'].filter(function (k) { return !WILDS[k].seen; });
+    if (leftW.length) {
+      curGuideSpeech = '直接点击舞台上的绿蛇、猫头鹰、蝙蝠、蓝鲨鱼，还有 ' + leftW.length + ' 只超级感官等你点亮！';
+      $('#guideIco').textContent = '🌙';
+    } else if (!petsDone) {
+      curGuideSpeech = '超级感官集齐啦！点下方「猫狗实验台」完成剩余的猫狗感官实验！';
+      $('#guideIco').textContent = '🐱';
+    }
+  }
+  bar.classList.toggle('done', celebrated);
+  $('#guideTxt').textContent = curGuideSpeech;
+  if (speakIt) speak(curGuideSpeech, true);
+}
+
+/* ===== 触发猫狗道具反应 + 弹出 U9 辨认气泡 ===== */
+function triggerProp(propId) {
+  var rec = PROPS[propId];
+  activeStim = propId;
+  activeStimT = 2.8;
+  rec.goal.set(-0.55, 1.15, 0.58);
+  beep(propId === 'bell' ? [880, 1175, 880] : [480, 620, 760], 0.16);
+  if (propId === 'food') spawnAroma(new THREE.Vector3(-0.55, 0.95, 0.55));
+
+  var reactionTips = {
+    ball: '👀 眼睛睁大紧追红球！',
+    bell: '👂 耳朵高高竖起转向铃声！',
+    food: '👃 鼻子耸动闻香 + 👅 舌头舔美味！',
+    hand: '✋ 毛发胡须贴近感受温暖轻抚！'
+  };
+  floatWord(new THREE.Vector3(-0.55, 1.95, 0.0), reactionTips[propId], '');
+
+  safeDelay(function () { rec.goal.copy(rec.home); }, 1400);
+
+  // 未辨认过 -> 弹出器官辨认思考气泡（演示模式自动略过）
+  if (!rec.solved && !demo) {
+    pendingProp = propId;
+    $('#orgQ').textContent = rec.qTitle;
+    $('#orgFb').textContent = '';
+    $$('.org-chip').forEach(function (c) { c.classList.remove('ok', 'bad'); });
+    $('#organPop').classList.add('show');
+    updateGuide(false);
+    speak(rec.qTitle);
+  } else if (demo) {
+    solvePropOrgan(propId, true);
+  } else {
+    speak(reactionTips[propId]);
+  }
+}
+
+function solvePropOrgan(propId, silentDemo) {
+  var rec = PROPS[propId];
+  rec.solved = true;
+  rec.tagEl.classList.add('done');
+  rec.tagEl.textContent = rec.tagEl.textContent.replace(' ✅', '') + ' ✅';
+  pendingProp = null;
+  if (!silentDemo) {
+    safeDelay(function () { if (!pendingProp) $('#organPop').classList.remove('show'); }, 350);
+  }
+  if (propId === 'ball') {
+    var sKey = PROPS.bell.solved ? 's1' : null;
+    addDiscovery('p_ball', sKey, '<b>👀 视觉：</b>眼睛看见滚动弹跳的红球', '答对啦！小猫和小狗是用眼睛看见弹跳红球的！');
+  } else if (propId === 'bell') {
+    var sKey2 = PROPS.ball.solved ? 's1' : null;
+    addDiscovery('p_bell', sKey2, '<b>👂 听觉：</b>竖起耳朵听见清脆铜铃声', '答对啦！它们竖起耳朵用听觉捕捉清脆铃声！');
+  } else if (propId === 'food') {
+    addDiscovery('p_food', 's2', '<b>👃👅 嗅觉味觉：</b>鼻子闻香、舌头舔尝鱼干骨头', '答对啦！鼻子闻出香味，舌头尝出美味，这就是嗅觉和味觉！');
+  } else if (propId === 'hand') {
+    addDiscovery('p_hand', 's3', '<b>✋ 皮肤触觉：</b>皮肤和胡须感受到温暖轻抚', '答对啦！毛发下面的皮肤和胡须能灵敏感受到温暖轻抚！');
+  }
+}
+
+$('#orgRow').addEventListener('click', function (e) {
+  var chip = e.target.closest('.org-chip');
+  if (!chip || !pendingProp) return;
+  markInteracted();
+  var rec = PROPS[pendingProp];
+  if (chip.dataset.org === rec.organAns) {
+    chip.classList.add('ok');
+    $('#orgFb').textContent = '✅ 辨认正确！真会观察！';
+    beep([523, 659, 784], 0.16);
+    solvePropOrgan(pendingProp, false);
+  } else {
+    wrongOrganPicks++;
+    chip.classList.remove('bad');
+    void chip.offsetWidth;
+    chip.classList.add('bad');
+    $('#orgFb').textContent = '💡 ' + rec.clues;
+    beep([260, 205], 0.2);
+    speak(rec.clues, true);
+  }
+});
+
+/* ===== 触发 4 只野生动物超级感官秀 ===== */
+function triggerWild(wildId) {
+  var rec = WILDS[wildId];
+  activeWild = wildId;
+  rec.activeT = 3.6;
+  rec.seen = true;
+  rec.tagEl.classList.add('done');
+  beep([520, 680, 880], 0.16);
+
+  var infoMap = {
+    snake: {
+      pop: '🐍 绿蛇吐出分叉红舌，收集空气气味颗粒！',
+      note: '<b>🐍 绿蛇：</b>频频吐出分叉舌头感知空气中的气味',
+      say: '快看绿蛇！它频频吐出鲜红的分叉舌头，收集空气里的气味颗粒来追踪猎物！'
+    },
+    owl: {
+      pop: '🦉 猫头鹰金眼夜视光柱照亮暗处小田鼠！',
+      note: '<b>🦉 猫头鹰：</b>巨大眼睛夜视超强，漆黑夜晚也能看清田鼠',
+      say: '天黑啦！猫头鹰巨大的金色眼睛夜视本领超强，一眼就照见暗处的小田鼠！'
+    },
+    bat: {
+      pop: '🦇 蝙蝠发出超声波，听回声锁定飞蛾！',
+      note: '<b>🦇 蝙蝠：</b>发射超声波并用耳朵听回声定位猎物',
+      say: '蝙蝠振翅发出超声波，遇到飞蛾反弹回声，靠灵敏耳朵就能在黑夜精准定位！'
+    },
+    shark: {
+      pop: '🦈 蓝鲨鱼顺着水流气味带超远追踪！',
+      note: '<b>🦈 蓝鲨鱼：</b>水中嗅觉极其灵敏，隔很远就能闻到气味',
+      say: '蓝鲨鱼的嗅觉极其灵敏，在海水中顺着一丝极微弱的气味带就能精准追踪方向！'
+    }
+  };
+  var d = infoMap[wildId];
+  floatWord(new THREE.Vector3(rec.x, 1.95, rec.z), d.pop, 'night');
+  var allWildSeen = ['snake', 'owl', 'bat', 'shark'].every(function (k) { return WILDS[k].seen; });
+  addDiscovery('w_' + wildId, allWildSeen ? 's4' : null, d.note, d.say);
+}
+
+/* ===== 3D 拖拽 + 单点交互（U8） ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+var dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.85);
+var dragPt = new THREE.Vector3();
+var dragState = null;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+  if (mode === 'pets') {
+    var hits = ray.intersectObjects(propVisMeshes, false);
+    if (!hits.length) hits = ray.intersectObjects(propHitMeshes, false);
+    if (hits.length) {
+      var rec = hits[0].object.userData.propRef;
+      if (rec) {
+        dragState = { rec: rec, sx: e.clientX, sy: e.clientY, moved: false };
+        cv.classList.add('grabbing');
+        cv.setPointerCapture(e.pointerId);
+        return;
+      }
+    }
+  } else {
+    var wHits = ray.intersectObjects(wildVisMeshes, false);
+    if (!wHits.length) wHits = ray.intersectObjects(wildHitMeshes, false);
+    if (wHits.length && wHits[0].object.userData.wildId) {
+      triggerWild(wHits[0].object.userData.wildId);
+    }
+  }
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!dragState) return;
+  if (Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy) > 15) dragState.moved = true;
+  if (dragState.moved) {
+    setRay(e);
+    if (ray.ray.intersectPlane(dragPlane, dragPt)) {
+      dragState.rec.goal.set(
+        Math.max(-3.3, Math.min(2.2, dragPt.x)),
+        0.92,
+        Math.max(-1.2, Math.min(2.3, dragPt.z))
+      );
+      dragState.rec.g.position.copy(dragState.rec.goal);
+    }
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!dragState) return;
+  var rec = dragState.rec, moved = dragState.moved;
+  dragState = null;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+  if (!moved) {
+    triggerProp(rec.id);
+  } else {
+    var nearCat = Math.hypot(rec.g.position.x - CAT_POS.x, rec.g.position.z - CAT_POS.z) < 1.85;
+    var nearDog = Math.hypot(rec.g.position.x - DOG_POS.x, rec.g.position.z - DOG_POS.z) < 1.85;
+    if (nearCat || nearDog || rec.g.position.z < 0.85) {
+      triggerProp(rec.id);
+    } else {
+      rec.goal.copy(rec.home);
+    }
+  }
+});
+
+/* ===== 控件与演示 ===== */
+function resetAll() {
+  resetGen++;
+  demo = false;
+  stopVoice();
+  found = {}; stamps = { s1: false, s2: false, s3: false, s4: false }; celebrated = false;
+  activeStim = null; activeStimT = 0; pendingProp = null; activeWild = null; wrongOrganPicks = 0;
+  Object.keys(PROPS).forEach(function (k) {
+    var p = PROPS[k]; p.solved = false; p.goal.copy(p.home); p.g.position.copy(p.home);
+    p.tagEl.classList.remove('done');
+    p.tagEl.textContent = p.tagEl.textContent.replace(' ✅', '');
+  });
+  Object.keys(WILDS).forEach(function (k) {
+    WILDS[k].seen = false; WILDS[k].activeT = 0; WILDS[k].tagEl.classList.remove('done');
+  });
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#organPop').classList.remove('show');
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  setMode('pets');
+}
+
+$('#tabPets').addEventListener('click', function () { markInteracted(); setMode('pets'); });
+$('#tabWild').addEventListener('click', function () { markInteracted(); setMode('wild'); });
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted();
+  if (demo) return;
+  resetAll();
+  demo = true;
+  speak('快速演示：用道具测猫狗五官，再切到超级感官秀看野生动物绝技！', true);
+  safeDelay(function () { triggerProp('ball'); }, 500);
+  safeDelay(function () { triggerProp('bell'); }, 1700);
+  safeDelay(function () { triggerProp('food'); }, 2900);
+  safeDelay(function () { triggerProp('hand'); }, 4100);
+  safeDelay(function () { setMode('wild'); }, 5300);
+  safeDelay(function () { triggerWild('snake'); }, 6000);
+  safeDelay(function () { triggerWild('owl'); }, 7200);
+  safeDelay(function () { triggerWild('bat'); }, 8400);
+  safeDelay(function () { triggerWild('shark'); }, 9600);
+  safeDelay(function () { demo = false; resetAll(); speak('演示结束，现在轮到你亲自探索动物感官吧！', true); }, 11200);
+});
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt');
+  if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok');
+    $('#qFb').textContent = '🌸 答对啦！获得本课小红花！';
+    $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true);
+    beep([523, 659, 784], 0.2);
+    speak('答对啦！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad');
+    var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h;
+    $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18);
+    speak(h, true);
+  }
+});
+
+/* ===== 帧循环 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+function updateLabelsAndCue() {
+  if (mode === 'pets') {
+    Object.keys(PROPS).forEach(function (k) {
+      var p = PROPS[k];
+      var sp = projectToScreen(new THREE.Vector3(p.g.position.x, p.g.position.y + p.tagY, p.g.position.z));
+      p.tagEl.style.left = sp.x + 'px'; p.tagEl.style.top = sp.y + 'px';
+    });
+  } else {
+    Object.keys(WILDS).forEach(function (k) {
+      var w = WILDS[k];
+      var sp = projectToScreen(new THREE.Vector3(w.x, w.tagY, w.z));
+      w.tagEl.style.left = sp.x + 'px'; w.tagEl.style.top = sp.y + 'px';
+    });
+  }
+
+  if (celebrated || dragState || demo || pendingProp) {
+    cueEl.classList.remove('show');
+    return;
+  }
+  var focusPos = null, focusTxt = '';
+  if (mode === 'pets') {
+    var nextP = ['ball', 'bell', 'food', 'hand'].find(function (k) { return !PROPS[k].solved; });
+    if (nextP) {
+      var p = PROPS[nextP];
+      focusPos = new THREE.Vector3(p.home.x, 1.30, p.home.z);
+      focusTxt = '👆 拖或点 ' + p.tagEl.textContent.replace(' ✅', '');
+    } else if (!stamps.s4) {
+      cueEl.textContent = '👇 点下方「超级感官秀」看4只野生动物';
+      cueEl.style.left = (window.innerWidth * 0.5 + 88) + 'px';
+      cueEl.style.top = (window.innerHeight - 72) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  } else {
+    var nextW = ['snake', 'owl', 'bat', 'shark'].find(function (k) { return !WILDS[k].seen; });
+    if (nextW) {
+      var w = WILDS[nextW];
+      focusPos = new THREE.Vector3(w.x, w.tagY + 0.35, w.z);
+      focusTxt = '👆 点它激活超级感官！';
+    }
+  }
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.style.left = Math.max(135, Math.min(window.innerWidth - 275, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 95, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var t = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  // 背景与灯光日夜平滑过渡（猫头鹰启动夜视时更深邃！）
+  var owlDark = (mode === 'wild' && activeWild === 'owl' && WILDS.owl.activeT > 0);
+  var tgtBg = mode === 'pets' ? bgDay : (owlDark ? bgOwlNight : bgNight);
+  curBg.lerp(tgtBg, Math.min(1, dt * 4.2));
+  sunL.intensity += ((mode === 'pets' ? 0.84 : (owlDark ? 0.30 : 0.56)) - sunL.intensity) * Math.min(1, dt * 4.5);
+  hemiL.intensity += ((mode === 'pets' ? 0.56 : (owlDark ? 0.28 : 0.46)) - hemiL.intensity) * Math.min(1, dt * 4.5);
+
+  if (mode === 'pets') {
+    if (activeStimT > 0) activeStimT = Math.max(0, activeStimT - dt);
+    var st = activeStimT > 0 ? activeStim : null;
+
+    // 猫狗基础可爱呼吸 + 摇尾 + 各刺激专属器官鲜明动画！
+    catTailPivot.rotation.z = Math.sin(t * (st === 'hand' ? 8 : 2.6)) * 0.28;
+    dogTailPivot.rotation.z = Math.sin(t * (st === 'hand' || st === 'food' ? 12 : 4.5)) * 0.36;
+
+    // 1) 视觉：红球弹跳，猫狗转头追踪 + 眼睛放大 + 金色视线锥！
+    var ballTrack = st === 'ball' ? Math.sin(t * 7.5) : 0;
+    catHead.rotation.y = st === 'ball' ? 0.25 + ballTrack * 0.35 : (st === 'bell' ? 0.22 : Math.sin(t * 1.1) * 0.08);
+    dogHead.rotation.y = st === 'ball' ? -0.25 + ballTrack * 0.35 : (st === 'bell' ? -0.22 : Math.sin(t * 1.3 + 1) * 0.08);
+    catHead.rotation.z = st === 'hand' ? Math.sin(t * 6) * 0.22 : 0;
+    dogHead.rotation.z = st === 'hand' ? Math.sin(t * 6 + 1) * 0.22 : 0;
+
+    var eyeS = st === 'ball' ? 1.34 : 1.0;
+    catEyes.forEach(function (e) { e.scale.setScalar(eyeS); });
+    dogEyes.forEach(function (e) { e.scale.setScalar(eyeS); });
+    sightBeams.forEach(function (b, idx) {
+      b.visible = (st === 'ball');
+      if (b.visible) b.rotation.z = (idx === 0 ? -0.32 : 0.32) + ballTrack * 0.22;
+    });
+
+    // 2) 听觉：铃铛响起，耳朵高竖旋转 + 青色声波环扩散！
+    var earPerk = st === 'bell' ? 1 : 0;
+    catEarL.rotation.z = earPerk ? (0.04 + Math.sin(t * 18) * 0.14) : 0.22;
+    catEarR.rotation.z = earPerk ? (-0.04 - Math.sin(t * 18) * 0.14) : -0.22;
+    dogEarL.rotation.z = earPerk ? (-0.75 + Math.sin(t * 16) * 0.16) : 0;
+    dogEarR.rotation.z = earPerk ? (0.75 - Math.sin(t * 16) * 0.16) : 0;
+    soundRings.forEach(function (sr) {
+      if (st === 'bell') {
+        var ph = (t * 1.3 + sr.phase) % 1;
+        sr.m.scale.setScalar(0.6 + ph * 3.8);
+        sr.m.material.opacity = (1 - ph) * 0.78;
+      } else {
+        sr.m.material.opacity = 0;
+      }
+    });
+
+    // 3) 嗅觉+味觉：鼻子快速耸动 + 粉红舌头伸出舔动！
+    var sniff = st === 'food' ? Math.sin(t * 22) * 0.035 : 0;
+    catNose.position.y = -0.05 + sniff;
+    dogNose.position.y = -0.01 + sniff;
+    catTongue.visible = (st === 'food');
+    dogTongue.visible = (st === 'food');
+    if (st === 'food') {
+      catTongue.position.z = 0.40 + Math.abs(Math.sin(t * 11)) * 0.07;
+      dogTongue.position.z = 0.47 + Math.abs(Math.sin(t * 11)) * 0.08;
+    }
+
+    // 4) 触觉：粉红温暖光环脉冲！
+    touchRings.forEach(function (tr) {
+      if (st === 'hand') {
+        tr.material.opacity = 0.45 + Math.sin(t * 10) * 0.25;
+        tr.scale.setScalar(0.92 + Math.sin(t * 8) * 0.14);
+      } else {
+        tr.material.opacity = 0;
+      }
+    });
+
+    // 道具平滑回位 + 动作摇摆
+    var nextP = ['ball', 'bell', 'food', 'hand'].find(function (k) { return !PROPS[k].solved; });
+    Object.keys(PROPS).forEach(function (k) {
+      var p = PROPS[k];
+      if (!dragState || dragState.rec !== p) {
+        p.g.position.lerp(p.goal, Math.min(1, dt * 8.5));
+      }
+      if (st === k) {
+        if (k === 'ball') p.g.position.y = 0.9 + Math.abs(Math.sin(t * 9)) * 0.55;
+        else if (k === 'bell') p.g.rotation.z = Math.sin(t * 24) * 0.42;
+        else if (k === 'hand') p.g.position.x = -0.55 + Math.sin(t * 6) * 0.95;
+      } else {
+        p.g.rotation.z *= 0.85;
+      }
+      p.pulse.material.opacity = (!celebrated && !demo && !pendingProp && nextP === k) ? (0.35 + Math.sin(t * 5) * 0.25) : 0;
+    });
+
+    // 香气粒子
+    for (var ai = aromaOrbs.length - 1; ai >= 0; ai--) {
+      var ao = aromaOrbs[ai];
+      ao.life -= dt;
+      ao.m.position.x += ao.vx * dt; ao.m.position.y += ao.vy * dt; ao.m.position.z += ao.vz * dt;
+      ao.m.material.opacity = Math.max(0, ao.life * 0.7);
+      if (ao.life <= 0) { petStage.remove(ao.m); aromaOrbs.splice(ai, 1); }
+    }
+  } else {
+    // 模式 2：4 只超级感官野生动物生动画
+    Object.keys(WILDS).forEach(function (k) {
+      var w = WILDS[k];
+      if (w.activeT > 0) w.activeT = Math.max(0, w.activeT - dt);
+      w.glow.material.opacity = w.activeT > 0 ? 0.82 : (w.seen ? 0.22 : (0.35 + Math.sin(t * 4.5) * 0.22));
+    });
+
+    // 1) 绿蛇吐舌 + 气味微粒
+    var snOn = WILDS.snake.activeT > 0;
+    snakeTongue.scale.z = snOn ? (0.4 + Math.abs(Math.sin(t * 16)) * 1.15) : (0.15 + Math.max(0, Math.sin(t * 2.5)) * 0.45);
+    snakeHeadGrp.rotation.y = Math.sin(t * (snOn ? 6 : 1.5)) * 0.25;
+    snakeScentOrbs.forEach(function (so, idx) {
+      so.m.material.opacity = snOn ? (0.45 + Math.sin(t * 8 + idx) * 0.35) : 0;
+      if (snOn) so.m.position.y = 1.0 + Math.sin(t * 4 + so.ang) * 0.18;
+    });
+
+    // 2) 猫头鹰夜视金眼 + 光柱 + 惊动小田鼠
+    var owOn = WILDS.owl.activeT > 0;
+    owlBeams.forEach(function (b) { b.material.opacity = owOn ? (0.30 + Math.sin(t * 6) * 0.08) : 0; });
+    owlEyes.forEach(function (e) { e.scale.setScalar(owOn ? 1.28 : 1.0); });
+    owlMouse.rotation.y = owOn ? Math.sin(t * 12) * 0.4 : 0;
+
+    // 3) 蝙蝠振翅 + 超声波与回声环
+    var btOn = WILDS.bat.activeT > 0;
+    var flap = Math.sin(t * (btOn ? 18 : 6)) * (btOn ? 0.65 : 0.28);
+    batWingL.rotation.z = flap; batWingR.rotation.z = -flap;
+    batGrp.position.y = 0.86 + Math.sin(t * 4) * 0.06;
+    batMoth.position.y = 0.78 + Math.sin(t * 7) * 0.06;
+    batWaves.forEach(function (bw) {
+      if (btOn) {
+        var ph = (t * 1.6 + bw.idx * 0.25) % 1;
+        var echo = bw.idx % 2 === 1;
+        var pLerp = echo ? (1 - ph) : ph;
+        bw.m.position.set(-0.12 + pLerp * 0.54, 0.82, -0.10 + pLerp * 0.54);
+        bw.m.rotation.z = echo ? Math.PI * 0.78 : -Math.PI * 0.22;
+        bw.m.scale.setScalar(0.6 + ph * 1.8);
+        bw.m.material.opacity = (1 - ph) * 0.85;
+      } else {
+        bw.m.material.opacity = 0;
+      }
+    });
+
+    // 4) 蓝鲨鱼游动 + 猩红水流气味带
+    var shOn = WILDS.shark.activeT > 0;
+    sharkPivot.rotation.y -= dt * (shOn ? 2.4 : 0.85);
+    sharkTail.rotation.y = Math.sin(t * (shOn ? 14 : 6)) * 0.42;
+    sharkTrail.material.opacity = shOn ? (0.55 + Math.sin(t * 7) * 0.25) : 0;
+  }
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      mode: mode,
+      pendingProp: pendingProp,
+      wrongOrganPicks: wrongOrganPicks,
+      solvedProps: Object.keys(PROPS).filter(function (k) { return PROPS[k].solved; }),
+      seenWilds: Object.keys(WILDS).filter(function (k) { return WILDS[k].seen; }),
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    if (key === 'cat') return projectToScreen(new THREE.Vector3(CAT_POS.x, 0.9, CAT_POS.z));
+    if (key === 'dog') return projectToScreen(new THREE.Vector3(DOG_POS.x, 0.9, DOG_POS.z));
+    if (PROPS[key]) return projectToScreen(new THREE.Vector3(PROPS[key].g.position.x, PROPS[key].g.position.y + 0.35, PROPS[key].g.position.z));
+    if (WILDS[key]) return projectToScreen(new THREE.Vector3(WILDS[key].x, 0.72, WILDS[key].z));
+    return null;
+  }
+};
+
+setMode('pets');
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

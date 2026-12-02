@@ -1,0 +1,1367 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第18课 雨和雪 · 人工降雨与雨雪成因实验场</title>
+<style>
+:root{--accent:#0284c7;--accent-dark:#0369a1;--green:#15803d;--ink:#1e293b;--line:#cbd5e1;--card:rgba(255,253,249,.96)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#1e3a5f;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#64748b;font-weight:600}
+body.no-py rt{display:none}
+
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(15,23,42,.24)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#334155;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#475569;font-weight:700}
+
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(465px,calc(100vw - 635px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(240,249,255,.97);
+  border:2px solid #0284c7;box-shadow:0 6px 18px rgba(15,23,42,.22);
+  font-size:13px;font-weight:800;color:#0c4a6e;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#334155;cursor:pointer;
+  box-shadow:0 3px 0 #94a3b8;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#e0f2fe;border:1.5px solid var(--accent);color:#0369a1;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(2,132,199,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:230px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(15,23,42,.24)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#475569;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:11px;font-weight:800;
+  border:1.5px dashed #94a3b8;color:#64748b;background:#f1f5f9;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#dcfce7;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:148px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #cbd5e1;font-size:11.8px;font-weight:700;
+  line-height:1.36;animation:pop .32s cubic-bezier(.2,1.4,.4,1);cursor:pointer;transition:border-color .15s,background .15s}
+.stk:hover{border-color:#0284c7;background:#f0f9ff}
+.stk b{color:#15803d}
+.stk .rep-tag{display:inline-block;margin-left:4px;padding:0 5px;border-radius:6px;background:#e0f2fe;color:#0369a1;font-size:10px;font-weight:900}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:6px;
+  padding:5px 12px;border-radius:99px;background:rgba(255,253,249,.95);border:1.5px solid #7dd3fc;
+  font-size:12px;font-weight:900;color:#0c4a6e;box-shadow:0 4px 12px rgba(15,23,42,.18);pointer-events:none}
+
+#dataBox{position:fixed;left:14px;bottom:14px;z-index:5;width:246px;padding:8px 10px;border-radius:15px;
+  background:rgba(15,23,42,.93);border:1.5px solid rgba(56,189,248,.58);
+  box-shadow:0 8px 22px rgba(8,15,28,.38);color:#e2e8f0;pointer-events:none}
+.db-hd{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:900;color:#7dd3fc;margin-bottom:5px}
+.db-sub{font-size:10.5px;color:#fde68a;font-weight:800}
+.db-tbl{width:100%;border-collapse:collapse;font-size:10.8px}
+.db-tbl th,.db-tbl td{padding:3px 4px;border-bottom:1px solid rgba(148,163,184,.24);text-align:left;line-height:1.3}
+.db-tbl th{color:#93c5fd;font-weight:800}
+.db-tbl td.ok{color:#4ade80;font-weight:800}
+.db-tbl td.warn{color:#f87171;font-weight:800}
+.db-tbl tr:last-child td{border-bottom:none}
+
+#ctrlBar{position:fixed;left:50%;bottom:74px;transform:translateX(-50%);z-index:7;
+  display:none;align-items:center;gap:14px;padding:6px 16px;border-radius:99px;
+  background:rgba(15,23,42,.92);border:1.5px solid #38bdf8;color:#f8fafc;
+  box-shadow:0 6px 18px rgba(10,18,30,.34);font-size:12px;font-weight:800}
+#ctrlBar.show{display:flex}
+#cloudSlider,#tempSlider{width:120px;accent-color:#38bdf8;cursor:pointer}
+.sl-lab{color:#93c5fd;font-weight:900}
+.sl-val{min-width:74px;text-align:center;color:#fde68a;font-weight:900}
+
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.tag3d{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:10px;
+  background:rgba(15,23,42,.92);color:#f8fafc;font-size:11.2px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(125,211,252,.68);box-shadow:0 3px 10px rgba(0,0,0,.3);text-align:center;line-height:1.32}
+.tag3d.ok{background:rgba(21,128,61,.95);border-color:#86efac}
+.tag3d.warn{background:rgba(185,28,28,.95);border-color:#fca5a5}
+.tag3d.gold{background:rgba(180,83,9,.95);border-color:#fde68a}
+.tag3d.sel{border-color:#facc15;box-shadow:0 0 0 2px rgba(250,204,21,.65),0 4px 12px rgba(0,0,0,.35)}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:12.8px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.45)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.30);animation:popFloat 2.35s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}14%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-148%) scale(1)}100%{opacity:0;transform:translate(-50%,-188%) scale(.95)}}
+
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,249,.96);border:2px solid #93c5fd;box-shadow:0 8px 24px rgba(15,23,42,.28)}
+.sbtn{height:38px;padding:0 13px;border-radius:12px;border:1.5px solid #cbd5e1;background:#fff;
+  font-family:inherit;font-size:13px;font-weight:900;color:#334155;cursor:pointer;
+  box-shadow:0 3px 0 #94a3b8;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.active{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.done-s{border-color:#15803d;color:#14532d;background:#ecfdf5}
+.sbtn.active.done-s{background:#15803d;border-color:#166534;color:#fff;box-shadow:0 3px 0 #14532d}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #0369a1,0 0 0 0 rgba(2,132,199,.52)}50%{box-shadow:0 3px 0 #0369a1,0 0 0 8px rgba(2,132,199,0)}}
+
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(15,23,42,.48);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(476px,100%);max-height:86vh;overflow-y:auto;background:#fffdf9;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(15,23,42,.38);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #cbd5e1;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #cbd5e1;background:#fff;
+  font-family:inherit;font-size:13.2px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🧊 点金属冰盘，盖上热杯口开始造雨！</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè yǔ hé xuě">第18课 雨和雪</div>
+    <div class="hd-sub">活页 · 课本第 74–77 页「人工降雨与雨雪成因实验场」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🧊</span>
+  <span id="guideTxt">阶段1：点金属冰盘盖到热水杯口上，连点 3 步观察小水珠→变大→滴落成雨，再点无冰对照对比！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🌧️ 阶段 1/3：人工降雨实验台</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="mó nǐ jiàng yǔ">模拟降雨</span>
+    <span class="st" id="st2" data-py="jiǎ yǐ qì xiàng">甲乙气象</span>
+    <span class="st" id="st3" data-py="yǔ xuě chéng yīn">雨雪成因</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="dataBox">
+  <div class="db-hd"><span id="dbTitle">📋 降雨观察记录表</span><span class="db-sub" id="dbSub">阶段 0/3</span></div>
+  <table class="db-tbl" id="dbTbl"></table>
+</div>
+
+<div id="ctrlBar">
+  <span class="sl-lab">☁️ 云量：</span>
+  <input id="cloudSlider" type="range" min="0" max="100" value="15">
+  <span class="sl-val" id="cloudVal">薄云</span>
+  <span class="sl-lab">🌡️ 高空气温：</span>
+  <input id="tempSlider" type="range" min="0" max="100" value="80">
+  <span class="sl-val" id="tempVal">18℃</span>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn active" id="stageBtn1" type="button">🧊 1.模拟降雨</button>
+  <button class="sbtn" id="stageBtn2" type="button">📊 2.甲乙气象</button>
+  <button class="sbtn" id="stageBtn3" type="button">🎛️ 3.雨雪成因</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la yǔ xuě chéng yīn dà jiē mì">太棒啦！雨雪成因大揭秘！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>当云层中的<b>小水滴越聚越大</b>，重到空气托不住时就降下来形成<b>雨</b>；如果云中和降落途中<b>气温很低（0℃及以下）</b>，小水滴会凝结成<b>冰晶</b>，以<b>雪</b>的形式飘落。降水需要<b>较厚的云层</b>，而<b>温度决定落下的是雨还是雪</b>；0℃附近还会出现<b>雨夹雪</b>！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.2px;font-weight:800;margin-bottom:8px">甲地多云 10～19℃ 降了小雨，乙地多云 -17～-6℃ 降了小雪。决定「下雨还是下雪」的关键因素是什么？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-hint="再想想哦！两地都是多云、云层较厚，云量条件几乎一样哦！">☁️ 云层的厚薄</button>
+        <button class="qopt" type="button" data-ok="1">🌡️ 气温的高低</button>
+        <button class="qopt" type="button" data-hint="不对哦！课本数据里两地都是白天，白天黑夜并不是下雨下雪的分界哦！">🌗 白天还是黑夜</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k5a'); } catch (e) {}
+
+var LESSON_ID = 'k5a-18';
+var BOOK_PROGRESS_KEY = 'xk_k5a_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k5a'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线豆包语音 ===== */
+var actx = null;
+function beep(freqs, dur, type) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.075);
+      g.gain.setValueAtTime(0.001, t + idx * 0.075);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.075 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.075 + (dur || 0.2));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.075); o.stop(t + idx * 0.075 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#38bdf8', '#22c55e', '#f59e0b', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 84; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.28,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 场景 ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#244363');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 80);
+camera.position.set(0.15, 4.95, 9.65);
+camera.lookAt(-0.48, 1.12, 0.0);
+
+scene.add(new THREE.HemisphereLight(0xeef6ff, 0x3b2919, 0.62));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.10);
+sunL.position.set(-5.2, 10.6, 6.0);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -7.8; sunL.shadow.camera.right = 7.8;
+sunL.shadow.camera.top = 7.2; sunL.shadow.camera.bottom = -7.2;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(6.0, 5.2, -4.6);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([108,108,108,255, 178,178,178,255, 232,232,232,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+function smoothstep(x, e0, e1) {
+  var t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+  return t * t * (3 - 2 * t);
+}
+
+var wallTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#183454');
+  gr.addColorStop(0.6, '#2a567c');
+  gr.addColorStop(1, '#3b6d8c');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(186,230,253,0.12)'; g.lineWidth = 2;
+  for (var x = 48; x < w; x += 48) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 48; y < h; y += 48) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+});
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(26, 12), new THREE.MeshBasicMaterial({ map: wallTex }));
+backWall.position.set(-0.2, 4.4, -3.6);
+scene.add(backWall);
+
+var woodTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#4e311d'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 85; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(22,11,4,0.15)' : 'rgba(135,88,48,0.09)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.repeat.set(3, 2);
+var tableFloor = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: woodTex }));
+tableFloor.rotation.x = -Math.PI / 2; tableFloor.position.y = -0.10; tableFloor.receiveShadow = true;
+scene.add(tableFloor);
+
+var live = new THREE.Group();
+scene.add(live);
+
+var matTex = ctex(760, 440, function (g, w, h) {
+  g.fillStyle = '#0d1e30'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(147,197,253,0.10)'; g.lineWidth = 1.5;
+  for (var x = 38; x < w; x += 38) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 38; y < h; y += 38) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  g.strokeStyle = 'rgba(147,197,253,0.52)'; g.lineWidth = 5; g.strokeRect(10, 10, w - 20, h - 20);
+  g.fillStyle = 'rgba(191,219,254,0.72)'; g.font = 'bold 16px "Microsoft YaHei",sans-serif'; g.textAlign = 'right';
+  g.fillText('降雨模拟与雨雪成因调控场 · 五年级上册第18课', w - 22, h - 18);
+});
+var labMat = new THREE.Mesh(
+  new THREE.BoxGeometry(8.5, 0.08, 4.9),
+  [toon('#091827'), toon('#091827'), new THREE.MeshLambertMaterial({ map: matTex }), toon('#091827'), toon('#091827'), toon('#091827')]
+);
+labMat.position.set(-0.62, -0.04, 0.28); labMat.receiveShadow = true;
+live.add(labMat);
+
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+var hitItems = [];
+function regHit(m, stage, kind, id) {
+  m.userData.hitInfo = { stage: stage, kind: kind, id: id };
+  hitItems.push(m);
+}
+function makeTag(txt, cls) {
+  var el = document.createElement('div');
+  el.className = 'tag3d' + (cls ? ' ' + cls : '');
+  el.textContent = txt;
+  $('#nameTags').appendChild(el);
+  return el;
+}
+
+/* =====================================================================
+ * 阶段 1：热水烧杯 + 冰块金属圆盘人工降雨台（课本 P75，3 步进观察）
+ * ===================================================================== */
+var s1Group = new THREE.Group();
+live.add(s1Group);
+
+var cupGrp = new THREE.Group();
+cupGrp.position.set(0.2, 0.02, 0.35);
+s1Group.add(cupGrp);
+var cupPad = mesh(new THREE.CylinderGeometry(0.62, 0.68, 0.08, 24), toon('#0c4a6e'));
+cupPad.position.y = 0.04; cupGrp.add(cupPad);
+var glassMat = new THREE.MeshPhongMaterial({ color: '#d6ecff', transparent: true, opacity: 0.32, shininess: 110, depthWrite: false });
+var cupWall = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 1.05, 24, 1, true), glassMat);
+cupWall.position.y = 0.62; cupGrp.add(cupWall);
+var hotWater = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.33, 0.7, 22),
+  new THREE.MeshPhongMaterial({ color: '#e3926b', transparent: true, opacity: 0.85, shininess: 60 }));
+hotWater.position.y = 0.5; cupGrp.add(cupWaterFix(hotWater));
+function cupWaterFix(m) { return m; }
+var cupHit = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 1.6, 12), HIT_MAT);
+cupHit.position.y = 0.7; cupGrp.add(cupHit);
+regHit(cupHit, 1, 's1Disc', 'disc');
+var cupTag = makeTag('🍵 热水杯（水汽咕嘟上腾）', 'warn');
+
+// 冰块金属圆盘（支架悬于高处，点按降到杯口）
+var discGrp = new THREE.Group();
+discGrp.position.set(0.2, 2.5, 0.35);
+s1Group.add(discGrp);
+var discStand = mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.2, 8), toon('#64748b'));
+discStand.position.y = 0.85; discGrp.add(discStand);
+var metalMat = new THREE.MeshPhongMaterial({ color: '#9aa8b8', shininess: 130, specular: '#ffffff' });
+var discPan = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.46, 0.1, 26), metalMat);
+discPan.position.y = 0.24; discGrp.add(discPan);
+var iceGrp = new THREE.Group();
+discGrp.add(iceGrp);
+for (var ic = 0; ic < 5; ic++) {
+  var iceCube = mesh(new THREE.BoxGeometry(0.16, 0.12, 0.16),
+    new THREE.MeshPhongMaterial({ color: '#cfeeff', transparent: true, opacity: 0.9, shininess: 140 }));
+  var ia = (ic / 5) * Math.PI * 2;
+  iceCube.position.set(Math.cos(ia) * 0.22, 0.36, Math.sin(ia) * 0.22);
+  iceGrp.add(iceCube);
+}
+var discHit = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 1.2, 12), HIT_MAT);
+discHit.position.y = 0.4; discGrp.add(discHit);
+regHit(discHit, 1, 's1Disc', 'disc');
+var discTag = makeTag('🧊 装冰金属盘（点我盖到杯口）', 'gold');
+
+// 盘底水珠（三阶段形态：无→小珠→大珠）
+var dropSmall = [];
+var dropBig = [];
+for (var ds = 0; ds < 10; ds++) {
+  var sml = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 6),
+    new THREE.MeshPhongMaterial({ color: '#bae6fd', transparent: true, opacity: 0.95, shininess: 130 }));
+  var da = (ds / 10) * Math.PI * 2 + 0.3;
+  sml.position.set(0.2 + Math.cos(da) * 0.32, 0.14, 0.35 + Math.sin(da) * 0.3);
+  sml.visible = false;
+  s1Group.add(sml);
+  dropSmall.push(sml);
+  var big = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8),
+    new THREE.MeshPhongMaterial({ color: '#7cc7ef', transparent: true, opacity: 0.95, shininess: 130 }));
+  big.position.copy(sml.position);
+  big.visible = false;
+  s1Group.add(big);
+  dropBig.push(big);
+}
+
+// 无冰对照道具（普通常温盘）
+var noIceGrp = new THREE.Group();
+noIceGrp.position.set(2.3, 0.04, 1.15);
+s1Group.add(noIceGrp);
+var niPad = mesh(new THREE.CylinderGeometry(0.46, 0.5, 0.07, 20), toon('#334155'));
+niPad.position.y = 0.035; noIceGrp.add(niPad);
+var niPan = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.33, 0.07, 24), metalMat);
+niPan.position.y = 0.2; noIceGrp.add(niPan);
+var niHit = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.0, 0.95), HIT_MAT);
+niHit.position.y = 0.42; noIceGrp.add(niHit);
+regHit(niHit, 1, 's1NoIce', 'noice');
+var noIceTag = makeTag('🔄 无冰对照盘（点我做对照）', '');
+
+// 雨滴/水汽粒子
+var rainParts = [];
+function spawnRain(wx, wz, n) {
+  for (var i = 0; i < n; i++) {
+    var rp = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 6),
+      new THREE.MeshPhongMaterial({ color: '#6cb8e8', transparent: true, opacity: 0.92, shininess: 90 }));
+    rp.scale.set(0.7, 1.6, 0.7);
+    rp.position.set(wx + (Math.random() - 0.5) * 0.5, 0.9 + Math.random() * 0.4, wz + (Math.random() - 0.5) * 0.45);
+    s1Group.add(rp);
+    rainParts.push({ m: rp, vy: 1.6 + Math.random() * 0.8 });
+  }
+}
+var steamParts = [];
+function spawnSteam(wx, wy, wz, n) {
+  for (var i = 0; i < n; i++) {
+    var st = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6),
+      new THREE.MeshBasicMaterial({ color: '#dbe4ec', transparent: true, opacity: 0.55, depthWrite: false }));
+    st.position.set(wx + (Math.random() - 0.5) * 0.5, wy, wz + (Math.random() - 0.5) * 0.4);
+    s1Group.add(st);
+    steamParts.push({ m: st, vy: 0.4 + Math.random() * 0.3, life: 1.8 });
+  }
+}
+
+/* =====================================================================
+ * 阶段 2：甲乙两地气象数据推理台（课本 P76，原型 I）
+ * ===================================================================== */
+var s2Group = new THREE.Group();
+s2Group.visible = false;
+live.add(s2Group);
+
+function regionBoardTex(title, rows, revealed) {
+  return ctex(360, 260, function (g, w, h) {
+    g.fillStyle = '#12233b'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#38bdf8'; g.lineWidth = 8; g.strokeRect(6, 6, w - 12, h - 12);
+    g.fillStyle = '#fde68a'; g.font = 'bold 34px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText(title, w / 2, 52);
+    g.textAlign = 'left';
+    g.font = 'bold 23px "Microsoft YaHei",sans-serif';
+    rows.forEach(function (r, i) {
+      var y = 100 + i * 48;
+      g.fillStyle = i < revealed ? '#e2e8f0' : '#475569';
+      g.fillText(i < revealed ? r : '❓ 点击分析第 ' + (i + 1) + ' 行数据', 26, y);
+    });
+  });
+}
+var REGION_DEFS = [
+  {
+    id: 'jia', name: '甲地', x: -1.85, rows: ['多云 10～19℃ 云层较厚', '阴有小雨 14～21℃', '推理：厚云+正温 → 降雨'],
+    cls: 'ok'
+  },
+  {
+    id: 'yi', name: '乙地', x: 1.85, rows: ['多云 -17～-6℃ 云层较厚', '小雪 -21～-12℃', '推理：厚云+零下 → 降雪'],
+    cls: 'gold'
+  }
+];
+var regionMap = {};
+REGION_DEFS.forEach(function (rd) {
+  var g = new THREE.Group();
+  g.position.set(rd.x, 0.04, -0.15);
+  s2Group.add(g);
+  var pad = mesh(new THREE.BoxGeometry(2.5, 0.07, 1.5), toon('#0f172a'));
+  pad.position.y = 0.035; g.add(pad);
+  var faceMat = new THREE.MeshBasicMaterial({ map: regionBoardTex(rd.name, rd.rows, 0) });
+  var board = mesh(new THREE.BoxGeometry(2.35, 1.7, 0.07), [
+    toon('#334155'), toon('#334155'), toon('#334155'), toon('#334155'), faceMat, toon('#334155')
+  ]);
+  board.position.y = 0.98; board.rotation.x = -0.16; g.add(board);
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.9, 0.7), HIT_MAT);
+  hit.position.y = 0.95; g.add(hit);
+  regHit(hit, 2, 's2Region', rd.id);
+  regionMap[rd.id] = { def: rd, g: g, board: board, faceMat: faceMat, revealed: 0, tag: makeTag('📊 ' + rd.name + '气象卡（点击分析）', rd.cls) };
+});
+
+/* =====================================================================
+ * 阶段 3：3D 天空云温调控实验场（雨/雪/雨夹雪/晴）
+ * ===================================================================== */
+var s3Group = new THREE.Group();
+s3Group.visible = false;
+live.add(s3Group);
+
+var skyBase = mesh(new THREE.BoxGeometry(5.6, 0.14, 2.2), toon('#2e4a33'));
+skyBase.position.set(0, 0.07, -0.5);
+s3Group.add(skyBase);
+var hillL = mesh(new THREE.ConeGeometry(0.8, 0.7, 12), toon('#3f6b46'));
+hillL.position.set(-1.7, 0.42, -0.5); s3Group.add(hillL);
+var hillR = mesh(new THREE.ConeGeometry(0.65, 0.55, 12), toon('#4a7a50'));
+hillR.position.set(1.8, 0.34, -0.6); s3Group.add(hillR);
+var littleTree = mesh(new THREE.ConeGeometry(0.16, 0.4, 8), toon('#2f7d32'));
+littleTree.position.set(0.7, 0.3, 0.1); s3Group.add(littleTree);
+
+// 云层（厚度随滑块膨胀）
+var skyCloudGrp = new THREE.Group();
+skyCloudGrp.position.set(0, 2.3, -0.7);
+var cloudPuffs = [];
+[[-0.7, 0, 0], [-0.2, 0.1, 0.1], [0.35, -0.02, -0.05], [0.8, 0.06, 0.08]].forEach(function (p) {
+  var puff = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12),
+    new THREE.MeshLambertMaterial({ color: '#cbd5e1', transparent: true, opacity: 0.85 }));
+  puff.position.set(p[0], p[1], p[2]);
+  skyCloudGrp.add(puff);
+  cloudPuffs.push(puff);
+});
+s3Group.add(skyCloudGrp);
+var cloudCovGrp = new THREE.Group();
+[[-1.4, -0.1], [1.3, 0.08]].forEach(function (p) {
+  var puff2 = new THREE.Mesh(new THREE.SphereGeometry(0.36, 14, 10),
+    new THREE.MeshLambertMaterial({ color: '#94a3b8', transparent: true, opacity: 0 }));
+  puff2.position.set(p[0], p[1], 0);
+  cloudCovGrp.add(puff2);
+});
+skyCloudGrp.add(cloudCovGrp);
+
+// 降水粒子池（雨/雪/夹雪混落）
+var precipParts = [];
+function spawnPrecip(kind, n) {
+  for (var i = 0; i < n; i++) {
+    var isSnow = kind === 'snow' || (kind === 'sleet' && Math.random() < 0.5);
+    var pp = isSnow
+      ? new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), new THREE.MeshBasicMaterial({ color: '#f8fafc', transparent: true, opacity: 0.95 }))
+      : new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), new THREE.MeshPhongMaterial({ color: '#6cb8e8', transparent: true, opacity: 0.92, shininess: 90 }));
+    if (!isSnow) pp.scale.set(0.7, 1.7, 0.7);
+    pp.position.set((Math.random() - 0.5) * 4.6, 2.0 + Math.random() * 0.5, -0.5 + (Math.random() - 0.5) * 1.6);
+    s3Group.add(pp);
+    precipParts.push({ m: pp, snow: isSnow, vy: isSnow ? 0.35 + Math.random() * 0.25 : 1.7 + Math.random() * 0.7, sway: Math.random() * 6.28 });
+  }
+}
+
+/* =====================================================================
+ * 核心状态机
+ * ===================================================================== */
+var state = {
+  stage: 1,
+  rainStep: 0, // 0 未盖盘 1 起雾小珠 2 水珠变大 3 滴落成雨
+  noIceTested: false,
+  jiaRevealed: 0,
+  yiRevealed: 0,
+  cloudVal: 15,
+  tempVal: 80,
+  weatherSeen: { sunny: false, rain: false, sleet: false, snow: false },
+  curWeather: 'sunny',
+  curTempC: 18
+};
+var found = {}, stamps = { s1: false, s2: false, s3: false };
+var celebrated = false, demo = false, resetGen = 0;
+var curGuideSpeech = '';
+var urgentTarget = null, urgentText = '', urgentUntil = 0;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(worldPos, text, cls) {
+  var p = projectToScreen(worldPos);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(150, Math.min(window.innerWidth - 270, p.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 105, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2380);
+}
+function setUrgent(targetVec, txt) {
+  urgentTarget = targetVec;
+  urgentText = txt;
+  urgentUntil = performance.now() + 4600;
+  $('#guideBar').classList.add('warn');
+  safeDelay(function () { $('#guideBar').classList.remove('warn'); }, 3600);
+}
+
+var replayActions = {};
+function addDiscovery(key, stampKey, html, spoken, replayFn) {
+  if (!found[key]) {
+    found[key] = true;
+    replayActions[key] = replayFn || null;
+    var el = document.createElement('div');
+    el.className = 'stk';
+    el.dataset.rkey = key;
+    el.innerHTML = html + (replayFn ? '<span class="rep-tag">回放</span>' : '');
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    var sEl = $('#' + stampKey.replace('s', 'st'));
+    if (sEl) sEl.classList.add('lit');
+  }
+  updateStageButtons();
+  if (!demo && !celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, true);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.24);
+    $('#winToast').classList.add('show');
+    speak('太棒啦！模拟降雨、甲乙气象和雨雪成因全部通关！快来答一题领小红花吧！', true);
+    updateGuide(false);
+    return;
+  }
+  updateGuide(false);
+  if (spoken && !demo) speak(spoken);
+}
+
+$('#ntList').addEventListener('click', function (e) {
+  var card = e.target.closest('.stk');
+  if (!card) return;
+  var fn = replayActions[card.dataset.rkey];
+  if (fn) {
+    markInteracted();
+    beep([520, 680], 0.12);
+    fn();
+  }
+});
+
+function updateStageButtons() {
+  [1, 2, 3].forEach(function (n) {
+    var b = $('#stageBtn' + n);
+    b.classList.toggle('active', state.stage === n);
+    b.classList.toggle('done-s', !!stamps['s' + n]);
+    b.classList.remove('pulse');
+  });
+  if (!celebrated) {
+    if (state.stage === 1 && stamps.s1 && !stamps.s2) $('#stageBtn2').classList.add('pulse');
+    if (state.stage === 2 && stamps.s2 && !stamps.s3) $('#stageBtn3').classList.add('pulse');
+  }
+}
+
+function weatherName(w) {
+  return { sunny: '☀️ 晴天', rain: '🌧️ 下雨', sleet: '🌧️❄️ 雨夹雪', snow: '❄️ 下雪' }[w];
+}
+
+function renderDataBox() {
+  var tbl = $('#dbTbl');
+  if (state.stage === 1) {
+    $('#dbTitle').textContent = '📋 降雨观察记录表';
+    $('#dbSub').textContent = '阶段 ' + state.rainStep + '/3' + (state.noIceTested ? ' · 已对照' : '');
+    var stepNames = ['未盖盘', '① 盘底起雾·细小水珠', '② 水珠越聚越大', '③ 重力拉落·滴下成雨'];
+    tbl.innerHTML =
+      '<tr><th>观察步</th><th>现象</th></tr>' +
+      [1, 2, 3].map(function (s2n) {
+        var ok = state.rainStep >= s2n;
+        return '<tr><td class="' + (ok ? 'ok' : '') + '">' + (ok ? '✅' : '⬜') + ' 第' + s2n + '步</td><td class="' + (ok ? 'ok' : '') + '">' + (ok ? stepNames[s2n] : stepNames[s2n].slice(2)) + '</td></tr>';
+      }).join('') +
+      '<tr><td class="' + (state.noIceTested ? 'warn' : '') + '">无冰对照</td><td class="' + (state.noIceTested ? 'warn' : '') + '">' + (state.noIceTested ? '只起薄汽·不下雨' : '点右盘做对照') + '</td></tr>';
+  } else if (state.stage === 2) {
+    $('#dbTitle').textContent = '📊 甲乙气象推理表';
+    $('#dbSub').textContent = '甲 ' + state.jiaRevealed + '/3 · 乙 ' + state.yiRevealed + '/3';
+    tbl.innerHTML =
+      '<tr><th>地区</th><th>关键数据</th><th>结论</th></tr>' +
+      '<tr><td>🏙️ 甲地</td><td>' + (state.jiaRevealed >= 1 ? '厚云 10～19℃' : '点击分析') + '</td><td class="' + (state.jiaRevealed >= 3 ? 'ok' : '') + '">' + (state.jiaRevealed >= 3 ? '✅ 下雨' : '待推') + '</td></tr>' +
+      '<tr><td>🏔️ 乙地</td><td>' + (state.yiRevealed >= 1 ? '厚云 -17～-6℃' : '点击分析') + '</td><td class="' + (state.yiRevealed >= 3 ? 'ok' : '') + '">' + (state.yiRevealed >= 3 ? '✅ 下雪' : '待推') + '</td></tr>' +
+      '<tr><td colspan="2">降水共同条件</td><td class="' + (state.jiaRevealed >= 3 && state.yiRevealed >= 3 ? 'ok' : '') + '">' + (state.jiaRevealed >= 3 && state.yiRevealed >= 3 ? '✅ 较厚云层' : '对比找找') + '</td></tr>';
+  } else {
+    $('#dbTitle').textContent = '🎛️ 云温天气调控表';
+    $('#dbSub').textContent = '当前：' + weatherName(state.curWeather) + ' · 高空 ' + state.curTempC + '℃';
+    tbl.innerHTML =
+      '<tr><th>天气现象</th><th>达成条件</th><th>实测</th></tr>' +
+      '<tr><td>☀️ 晴天</td><td>云量少</td><td class="' + (state.weatherSeen.sunny ? 'ok' : '') + '">' + (state.weatherSeen.sunny ? '✅' : '待调') + '</td></tr>' +
+      '<tr><td>🌧️ 下雨</td><td>厚云 + 温度高于约2℃</td><td class="' + (state.weatherSeen.rain ? 'ok' : '') + '">' + (state.weatherSeen.rain ? '✅' : '待调') + '</td></tr>' +
+      '<tr><td>🌧️ 雨夹雪</td><td>厚云 + 0℃附近</td><td class="' + (state.weatherSeen.sleet ? 'ok' : '') + '">' + (state.weatherSeen.sleet ? '✅' : '待调') + '</td></tr>' +
+      '<tr><td>❄️ 下雪</td><td>厚云 + 温度低于约-2℃</td><td class="' + (state.weatherSeen.snow ? 'ok' : '') + '">' + (state.weatherSeen.snow ? '✅' : '待调') + '</td></tr>';
+  }
+}
+
+function updateGuide(speakIt) {
+  var bar = $('#guideBar');
+  var pb = $('#phaseBadge');
+  if (state.stage === 1) {
+    pb.textContent = '🌧️ 阶段 1/3：人工降雨实验台';
+    if (state.rainStep === 0) {
+      $('#guideIco').textContent = '🧊';
+      curGuideSpeech = '阶段1：点金属冰盘，把它盖到热水杯口上方，然后连续点圆盘，观察三个阶段的造雨过程！';
+    } else if (state.rainStep < 3) {
+      $('#guideIco').textContent = '💧';
+      curGuideSpeech = '继续点冰盘观察下一步：小水珠出现、水珠越聚越大、最后滴落成雨！';
+    } else if (!state.noIceTested) {
+      $('#guideIco').textContent = '🔄';
+      curGuideSpeech = '雨造出来啦！再点右边的无冰对照盘做对比，看看没有冰块时会不会下雨！';
+    } else {
+      $('#guideIco').textContent = '✅';
+      curGuideSpeech = '对照完成！没有冰块只有薄汽不下雨——冰冷的盘面是造雨关键！点下方阶段2分析甲乙两地气象！';
+    }
+  } else if (state.stage === 2) {
+    pb.textContent = '📊 阶段 2/3：甲乙气象推理台';
+    if (state.jiaRevealed < 3 || state.yiRevealed < 3) {
+      $('#guideIco').textContent = '📊';
+      curGuideSpeech = '阶段2：点击甲地、乙地气象卡，逐行分析天气数据，找一找降水需要什么条件、雨和雪差在哪！';
+    } else {
+      $('#guideIco').textContent = '✅';
+      curGuideSpeech = '推理完成！降水要有较厚云层；温度在零上落雨、零下落雪！点下方阶段3亲手调控天气！';
+    }
+  } else {
+    pb.textContent = '🎛️ 阶段 3/3：云温天气调控场';
+    var n = (state.weatherSeen.sunny ? 1 : 0) + (state.weatherSeen.rain ? 1 : 0) + (state.weatherSeen.sleet ? 1 : 0) + (state.weatherSeen.snow ? 1 : 0);
+    if (n < 4) {
+      $('#guideIco').textContent = '🎛️';
+      curGuideSpeech = '阶段3：拖动下方云量和气温滑块，亲手调出晴天、下雨、雨夹雪和下雪四种天气！';
+    } else {
+      $('#guideIco').textContent = '🏆';
+      curGuideSpeech = '四种天气全部调出！较厚云层是降水的门票，温度决定是雨是雪还是雨夹雪！继续自由调控吧！';
+    }
+  }
+  bar.classList.toggle('done', celebrated);
+  $('#guideTxt').textContent = curGuideSpeech;
+  if (speakIt) speak(curGuideSpeech, true);
+}
+
+function setupStage(stageNum, announce) {
+  resetGen++;
+  state.stage = stageNum;
+  urgentTarget = null;
+  s1Group.visible = (stageNum === 1);
+  s2Group.visible = (stageNum === 2);
+  s3Group.visible = (stageNum === 3);
+  $('#ctrlBar').classList.toggle('show', stageNum === 3);
+
+  cupTag.style.display = stageNum === 1 ? 'block' : 'none';
+  discTag.style.display = stageNum === 1 ? 'block' : 'none';
+  noIceTag.style.display = stageNum === 1 ? 'block' : 'none';
+  regionMap.jia.tag.style.display = stageNum === 2 ? 'block' : 'none';
+  regionMap.yi.tag.style.display = stageNum === 2 ? 'block' : 'none';
+
+  renderDataBox();
+  updateStageButtons();
+  updateGuide(!!announce);
+}
+
+/* ===== 阶段 1 逻辑 ===== */
+function discClick() {
+  if (state.rainStep === 0) {
+    state.rainStep = 1;
+    safeDelay(function () { discGrp.position.y = 1.62; }, 250);
+    beep([560, 700, 820], 0.18);
+    spawnSteam(0.2, 1.3, 0.35, 5);
+    safeDelay(function () {
+      dropSmall.forEach(function (d) { d.visible = true; });
+      floatWord(new THREE.Vector3(0.2, 1.95, 0.35), '① 盘底起雾，出现细小水珠！', 'gold');
+      speak('第一步！热杯的水蒸气上升碰到冰冷的盘底，放热凝结成一层薄雾和细小的水珠！');
+    }, 500);
+    renderDataBox();
+    updateGuide(false);
+    return;
+  }
+  if (state.rainStep === 1) {
+    state.rainStep = 2;
+    dropSmall.forEach(function (d) { d.visible = false; });
+    dropBig.forEach(function (d) { d.visible = true; });
+    spawnSteam(0.2, 1.45, 0.35, 4);
+    beep([620, 760], 0.16);
+    floatWord(new THREE.Vector3(0.2, 2.0, 0.35), '② 小水珠越聚越大、越来越重！', 'gold');
+    speak('第二步！水蒸气不断在盘底凝结，小水珠越聚越大、越来越重，有的还拉出了长长的水线！');
+    renderDataBox();
+    updateGuide(false);
+    return;
+  }
+  if (state.rainStep === 2) {
+    state.rainStep = 3;
+    dropBig.forEach(function (d) { d.visible = false; });
+    spawnRain(0.2, 0.35, 14);
+    safeDelay(function () { spawnRain(0.2, 0.35, 10); }, 500);
+    beep([700, 560, 440], 0.3);
+    floatWord(new THREE.Vector3(0.2, 1.6, 0.35), '③ 滴滴答答——人工降雨成功！', 'gold');
+    speak('第三步！水珠大到空气托不住时，重力战胜附着力，滴滴答答落下来——人工降雨成功！云中的雨就是这样越聚越大后降落的！');
+    addDiscovery('s1_rain', null, '<b>模拟降雨：</b>水汽遇冷凝结→水珠增大→重力滴落成雨！', null,
+      function () { setupStage(1, false); discGrp.position.y = 1.62; dropBig.forEach(function (d) { d.visible = false; }); spawnRain(0.2, 0.35, 12); floatWord(new THREE.Vector3(0.2, 1.6, 0.35), '🌧️ 回放：滴滴答答降雨！', 'gold'); });
+    renderDataBox();
+    updateGuide(false);
+    return;
+  }
+  floatWord(new THREE.Vector3(0.2, 1.6, 0.35), '🌧️ 雨已造好！点无冰盘做对照！', '');
+}
+
+function noIceClick() {
+  if (state.rainStep < 3) {
+    speak('先用冰盘完成三步造雨，再做无冰对照实验！');
+    setUrgent(new THREE.Vector3(0.2, 2.3, 0.35), '🧊 先点冰盘造雨！');
+    return;
+  }
+  if (state.noIceTested) {
+    spawnSteam(2.3, 0.5, 1.15, 2);
+    floatWord(new THREE.Vector3(2.3, 0.75, 1.15), '✅ 对照完成：无冰只起薄汽！', '');
+    return;
+  }
+  state.noIceTested = true;
+  spawnSteam(2.3, 0.45, 1.15, 6);
+  safeDelay(function () { spawnSteam(2.3, 0.45, 1.15, 4); }, 600);
+  beep([420, 340], 0.2, 'sawtooth');
+  floatWord(new THREE.Vector3(2.3, 0.8, 1.15), '🥵 常温盘：只有薄汽，不下雨！', 'warn');
+  speak('对照实验完成！常温盘温度不够低，水蒸气不会大量凝结，只能飘起薄薄的水汽，永远不会下雨！冰冷的盘面就是造雨的关键条件！');
+  addDiscovery('s1', 's1', '<b>降雨对照：</b>有冰盘降雨成功，无冰盘只起薄汽——遇冷凝结是成雨第一步！',
+    '阶段1全部完成！雨水形成需要水蒸气遇冷凝结、小水珠聚大、重力拉落！点下方阶段2，分析甲乙两地的真实气象数据！',
+    function () { setupStage(1, false); spawnSteam(2.3, 0.45, 1.15, 4); floatWord(new THREE.Vector3(2.3, 0.8, 1.15), '🔄 回放：无冰不下雨！', 'warn'); });
+  renderDataBox();
+  updateGuide(false);
+}
+
+/* ===== 阶段 2 逻辑 ===== */
+function regionClick(rid) {
+  var rec = regionMap[rid];
+  if (rec.revealed >= 3) {
+    floatWord(new THREE.Vector3(rec.def.x, 1.95, -0.15), '✅ ' + rec.def.name + '已分析完毕！', '');
+    return;
+  }
+  rec.revealed++;
+  // 同步回 state：盖章闸与记录表读取的是 state.jiaRevealed/yiRevealed（缺失同步会导致阶段2永远无法点亮）
+  if (rid === 'jia') state.jiaRevealed = rec.revealed;
+  else state.yiRevealed = rec.revealed;
+  rec.faceMat.map = regionBoardTex(rec.def.name, rec.def.rows, rec.revealed);
+  rec.faceMat.needsUpdate = true;
+  beep([520 + rec.revealed * 60, 660 + rec.revealed * 60], 0.14);
+  var spokenLines = {
+    jia: [
+      '甲地第一行：多云，气温10到19摄氏度，云层较厚！注意，云层厚是降水的重要条件！',
+      '甲地第二行：阴有小雨，气温14到21摄氏度！温度在零度以上，落下的是雨！',
+      '甲地推理完成：较厚的云层加上零上的气温，带来一场小雨！'
+    ],
+    yi: [
+      '乙地第一行：多云，气温零下17到零下6摄氏度，云层也较厚！',
+      '乙地第二行：小雪，气温零下21到零下12摄氏度！温度在零度以下，落下的是雪！',
+      '乙地推理完成：较厚的云层加上零下的低温，飘下的是雪！'
+    ]
+  }[rid];
+  floatWord(new THREE.Vector3(rec.def.x, 1.9, -0.15), '🔍 ' + rec.def.name + '：' + rec.def.rows[rec.revealed - 1].slice(0, 14) + '…', 'gold');
+  speak(spokenLines[rec.revealed - 1]);
+  if (state.jiaRevealed >= 3 && state.yiRevealed >= 3 && !found['s2']) {
+    speak('两地数据对比完成！它们都有较厚的云层，所以都降水；温度不同，甲地零上落雨，乙地零下落雪！');
+    addDiscovery('s2', 's2', '<b>甲乙气象：</b>降水需较厚云层；温度决定落雨还是落雪！',
+      '气象推理圆满完成！较厚云层是降水的门票，气温高低决定雨或雪！点下方阶段3，亲手调控一场天气吧！',
+      function () { setupStage(2, false); floatWord(new THREE.Vector3(0, 2.0, -0.15), '📊 回放：厚云降水，温度定雨雪！', 'gold'); });
+  }
+  renderDataBox();
+  updateGuide(false);
+}
+
+/* ===== 阶段 3 逻辑 ===== */
+function computeWeather() {
+  var thick = state.cloudVal >= 60;
+  var tc = state.curTempC;
+  var w;
+  if (!thick) w = 'sunny';
+  else if (tc > 2) w = 'rain';
+  else if (tc >= -2) w = 'sleet';
+  else w = 'snow';
+  if (w !== state.curWeather) {
+    state.curWeather = w;
+    var firstTime = !state.weatherSeen[w];
+    state.weatherSeen[w] = true;
+    beep([w === 'sunny' ? 660 : 520, 640], 0.16);
+    var cloudOp = thick ? Math.min(0.96, 0.5 + state.cloudVal / 200) : 0.5;
+    cloudPuffs.forEach(function (p) { p.material.opacity = thick ? 0.9 : 0.45; });
+    cloudCovGrp.children.forEach(function (p) { p.material.opacity += 0; });
+    cloudCovGrp.children.forEach(function (p, i) { p.material.opacity = thick ? 0.85 : 0.06; });
+    cloudCovGrp.children.forEach(function (p) { p.visible = thick; });
+    cloudCovGrp.visible = thick;
+    var spokenMap = {
+      sunny: '云量太少，阳光灿烂——晴天！天空没有厚云层，水汽无处凝结聚集！',
+      rain: '厚云加零上温度，豆大的雨点噼里啪啦落下来！云层中的小水滴越聚越大降落成雨！',
+      sleet: '0摄氏度附近，雨滴和雪花手拉手一起落——这就是雨夹雪！',
+      snow: '厚云加零下低温，小水滴凝成冰晶，鹅毛般的小雪飘飘洒洒落下来啦！'
+    };
+    if (firstTime) {
+      floatWord(new THREE.Vector3(0, 2.9, -0.7), weatherName(w) + ' 调控成功！', w === 'sunny' ? 'gold' : '');
+      addDiscovery('s3_' + w, null, '<b>天气实测：</b>' + weatherName(w) + '——' + ({ sunny: '云少无降水', rain: '厚云+零上落雨', sleet: '厚云+0℃附近夹雪', snow: '厚云+零下飘雪' }[w]) + '！', spokenMap[w],
+        function () { setupStage(3, false); floatWord(new THREE.Vector3(0, 2.9, -0.7), weatherName(w) + ' 回放！', ''); });
+    }
+    var n = (state.weatherSeen.sunny ? 1 : 0) + (state.weatherSeen.rain ? 1 : 0) + (state.weatherSeen.sleet ? 1 : 0) + (state.weatherSeen.snow ? 1 : 0);
+    if (n >= 4 && !found['s3']) {
+      addDiscovery('s3', 's3', '<b>雨雪成因：</b>较厚云层+温度决定天气：零上降雨、零下降雪、0℃附近雨夹雪！',
+        '四种天气全部调控成功！现在你可以随意拨弄云量和气温，当一回小小气象员！',
+        function () { setupStage(3, false); floatWord(new THREE.Vector3(0, 2.9, -0.7), '🎛️ 回放：云温定天气！', 'gold'); });
+    }
+    renderDataBox();
+    updateGuide(false);
+  }
+  // 云视觉更新
+  var thick = state.cloudVal >= 60;
+  var scaleF = 0.6 + (state.cloudVal / 100) * 0.7;
+  skyCloudGrp.scale.set(scaleF, 0.7 + (state.cloudVal / 100) * 0.5, scaleF);
+  cloudPuffs.forEach(function (p) {
+    p.material.opacity = thick ? 0.92 : 0.45;
+    p.material.color.set(thick ? '#8a97a8' : '#cbd5e1');
+  });
+  cloudCovGrp.visible = thick;
+  cloudCovGrp.children.forEach(function (p) { p.material.opacity = 0.85; });
+  $('#tempVal').textContent = state.curTempC + '℃';
+  $('#cloudVal').textContent = state.cloudVal >= 60 ? '厚云' : (state.cloudVal >= 35 ? '中云' : '薄云');
+}
+
+$('#cloudSlider').addEventListener('input', function () {
+  markInteracted();
+  state.cloudVal = Number(this.value);
+  computeWeather();
+});
+$('#tempSlider').addEventListener('input', function () {
+  markInteracted();
+  // 滑块 0→100 映射 20℃→-20℃
+  state.curTempC = Math.round(20 - (Number(this.value) / 100) * 40);
+  computeWeather();
+});
+
+/* ===== 射线拾取与视角轻晃 ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+var downInfo = null;
+var camYaw = 0, camYawTarget = 0;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  downInfo = { sx: e.clientX, sy: e.clientY, yaw0: camYawTarget, moved: false };
+});
+cv.addEventListener('pointermove', function (e) {
+  if (!downInfo) return;
+  if (Math.hypot(e.clientX - downInfo.sx, e.clientY - downInfo.sy) > 15) downInfo.moved = true;
+  if (downInfo.moved) {
+    camYawTarget = Math.max(-0.34, Math.min(0.34, downInfo.yaw0 - (e.clientX - downInfo.sx) * 0.0022));
+  }
+});
+cv.addEventListener('pointerup', function (e) {
+  if (!downInfo) return;
+  var moved = downInfo.moved;
+  downInfo = null;
+  if (moved || demo) return;
+
+  setRay(e);
+  var activeHits = hitItems.filter(function (m) { return m.userData.hitInfo.stage === state.stage; });
+  var hits = ray.intersectObjects(activeHits, false);
+  if (!hits.length) return;
+  var info = hits[0].object.userData.hitInfo;
+  if (info.kind === 's1Disc') discClick();
+  else if (info.kind === 's1NoIce') noIceClick();
+  else if (info.kind === 's2Region') regionClick(info.id);
+});
+
+/* ===== 顶部控件、重置与自动演示 ===== */
+function resetAll() {
+  resetGen++;
+  demo = false;
+  stopVoice();
+  state = {
+    stage: 1, rainStep: 0, noIceTested: false, jiaRevealed: 0, yiRevealed: 0,
+    cloudVal: 15, tempVal: 80,
+    weatherSeen: { sunny: false, rain: false, sleet: false, snow: false },
+    curWeather: 'sunny', curTempC: 18
+  };
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false;
+  replayActions = {}; urgentTarget = null; camYawTarget = 0;
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  discGrp.position.set(0.2, 2.5, 0.35);
+  dropSmall.forEach(function (d) { d.visible = false; });
+  dropBig.forEach(function (d) { d.visible = false; });
+  REGION_DEFS.forEach(function (rd) {
+    var rec = regionMap[rd.id];
+    rec.revealed = 0;
+    rec.faceMat.map = regionBoardTex(rd.name, rd.rows, 0);
+    rec.faceMat.needsUpdate = true;
+  });
+  $('#cloudSlider').value = '15';
+  $('#tempSlider').value = '80';
+  $('#cloudVal').textContent = '薄云';
+  $('#tempVal').textContent = '18℃';
+  rainParts.forEach(function (p) { s1Group.remove(p.m); });
+  rainParts = [];
+  steamParts.forEach(function (p) { s1Group.remove(p.m); });
+  steamParts = [];
+  precipParts.forEach(function (p) { s3Group.remove(p.m); });
+  precipParts = [];
+  cloudCovGrp.visible = false;
+  cloudPuffs.forEach(function (p) { p.material.opacity = 0.45; p.material.color.set('#cbd5e1'); });
+  skyCloudGrp.scale.set(0.7, 0.85, 0.7);
+  setupStage(1, false);
+}
+
+$('#stageBtn1').addEventListener('click', function () { markInteracted(); setupStage(1, true); });
+$('#stageBtn2').addEventListener('click', function () { markInteracted(); setupStage(2, true); });
+$('#stageBtn3').addEventListener('click', function () { markInteracted(); setupStage(3, true); });
+
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted();
+  voiceOn = !voiceOn;
+  this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted();
+  if (demo) return;
+  resetAll();
+  demo = true;
+  speak('开始演示雨和雪：先冰盘三步造雨做对照，再分析甲乙两地气象，最后调控四种天气！', true);
+  safeDelay(function () { discClick(); }, 600);
+  safeDelay(function () { discClick(); }, 1700);
+  safeDelay(function () { discClick(); }, 2800);
+  safeDelay(function () { noIceClick(); }, 3900);
+  safeDelay(function () {
+    setupStage(2, false);
+    regionClick('jia');
+  }, 5100);
+  safeDelay(function () { regionClick('jia'); }, 6000);
+  safeDelay(function () { regionClick('jia'); }, 6900);
+  safeDelay(function () { regionClick('yi'); }, 7800);
+  safeDelay(function () { regionClick('yi'); }, 8700);
+  safeDelay(function () { regionClick('yi'); }, 9600);
+  safeDelay(function () {
+    setupStage(3, false);
+    state.cloudVal = 80; $('#cloudSlider').value = '80'; computeWeather();
+  }, 10800);
+  safeDelay(function () {
+    state.curTempC = 10; $('#tempSlider').value = Math.round((20 - 10) / 40 * 100); computeWeather();
+  }, 11800);
+  safeDelay(function () {
+    state.curTempC = 0; $('#tempSlider').value = 50; computeWeather();
+  }, 12800);
+  safeDelay(function () {
+    state.curTempC = -8; $('#tempSlider').value = 20; computeWeather();
+  }, 13800);
+  safeDelay(function () {
+    demo = false;
+    resetAll();
+    speak('演示结束啦，轮到你亲手造雨、析气象、调天气吧！', true);
+  }, 14800);
+});
+
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt');
+  if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok');
+    $('#qFb').textContent = '🌸 答对啦！获得本课小红花！';
+    $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true);
+    beep([523, 659, 784], 0.2);
+    speak('答对啦！两地都有较厚的云层所以都降水，气温高低决定了落下的是雨还是雪！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad');
+    var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h;
+    $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18);
+    speak(h, true);
+  }
+});
+
+/* ===== 帧循环 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+function updateLabelsAndCue() {
+  if (state.stage === 1) {
+    var cp = projectToScreen(new THREE.Vector3(0.2, 1.3, 0.35));
+    cupTag.style.left = cp.x + 'px'; cupTag.style.top = cp.y + 'px';
+    var dp = projectToScreen(new THREE.Vector3(0.2, discGrp.position.y + 0.6, 0.35));
+    discTag.style.left = dp.x + 'px'; discTag.style.top = dp.y + 'px';
+    var np = projectToScreen(new THREE.Vector3(2.3, 0.7, 1.15));
+    noIceTag.style.left = np.x + 'px'; noIceTag.style.top = np.y + 'px';
+  } else if (state.stage === 2) {
+    regionMap.jia.tag.style.left = (projectToScreen(new THREE.Vector3(-1.85, 2.0, -0.15)).x) + 'px';
+    regionMap.jia.tag.style.top = (projectToScreen(new THREE.Vector3(-1.85, 2.0, -0.15)).y) + 'px';
+    regionMap.yi.tag.style.left = (projectToScreen(new THREE.Vector3(1.85, 2.0, -0.15)).x) + 'px';
+    regionMap.yi.tag.style.top = (projectToScreen(new THREE.Vector3(1.85, 2.0, -0.15)).y) + 'px';
+  }
+
+  if (celebrated || demo) { cueEl.classList.remove('show'); return; }
+
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentTarget && performance.now() < urgentUntil) {
+    focusPos = urgentTarget; focusTxt = urgentText; isUrgent = true;
+  } else if (state.stage === 1) {
+    if (state.rainStep === 0) {
+      focusPos = new THREE.Vector3(0.2, 2.6, 0.35); focusTxt = '🧊 点冰盘盖到杯口';
+    } else if (state.rainStep < 3) {
+      focusPos = new THREE.Vector3(0.2, 1.85, 0.35); focusTxt = '💧 再点冰盘看下一步';
+    } else if (!state.noIceTested) {
+      focusPos = new THREE.Vector3(2.3, 0.6, 1.15); focusTxt = '🔄 点无冰盘做对照';
+    } else if (!stamps.s2) {
+      cueEl.textContent = '👇 点下方「2.甲乙气象」继续';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5 + 135) + 'px';
+      cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  } else if (state.stage === 2) {
+    if (state.jiaRevealed < 3) {
+      focusPos = new THREE.Vector3(-1.85, 1.6, -0.15); focusTxt = '📊 点甲地卡分析数据';
+    } else if (state.yiRevealed < 3) {
+      focusPos = new THREE.Vector3(1.85, 1.6, -0.15); focusTxt = '📊 点乙地卡分析数据';
+    } else if (!stamps.s3) {
+      cueEl.textContent = '👇 点下方「3.雨雪成因」继续';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5 + 135) + 'px';
+      cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  } else {
+    var n = (state.weatherSeen.sunny ? 1 : 0) + (state.weatherSeen.rain ? 1 : 0) + (state.weatherSeen.sleet ? 1 : 0) + (state.weatherSeen.snow ? 1 : 0);
+    if (n < 4) {
+      cueEl.textContent = '👇 拖动云量/气温滑块调天气';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5) + 'px';
+      cueEl.style.top = (window.innerHeight - 122) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  }
+
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(155, Math.min(window.innerWidth - 280, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 102, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (document.hidden) return;
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  camYaw += (camYawTarget - camYaw) * Math.min(1, dt * 8);
+  var dist = 9.68;
+  camera.position.set(0.15 + Math.sin(camYaw) * dist, 4.95, Math.cos(camYaw) * dist);
+  camera.lookAt(-0.48, 1.12, 0.0);
+
+  // 雨滴落下
+  for (var i = rainParts.length - 1; i >= 0; i--) {
+    var rp = rainParts[i];
+    rp.m.position.y -= rp.vy * dt;
+    if (rp.m.position.y < 0.15) { s1Group.remove(rp.m); rainParts.splice(i, 1); }
+  }
+  // 水汽上腾
+  for (var j = steamParts.length - 1; j >= 0; j--) {
+    var st = steamParts[j];
+    st.life -= dt;
+    st.m.position.y += st.vy * dt;
+    st.m.material.opacity = Math.max(0, Math.min(0.55, st.life * 0.4));
+    if (st.life <= 0) { s1Group.remove(st.m); steamParts.splice(j, 1); }
+  }
+  if (state.stage === 1 && state.rainStep >= 1 && Math.random() < 0.05) spawnSteam(0.2, 1.5, 0.35, 1);
+  if (state.stage === 1 && state.rainStep >= 3 && Math.random() < 0.08) spawnRain(0.2, 0.35, 2);
+  // 降水粒子（雨雪夹雪）
+  for (var k = precipParts.length - 1; k >= 0; k--) {
+    var pp = precipParts[k];
+    pp.sway += dt * 2.2;
+    pp.m.position.y -= pp.vy * dt;
+    if (pp.snow) pp.m.position.x += Math.sin(pp.sway) * 0.16 * dt;
+    if (pp.m.position.y < 0.2) { s3Group.remove(pp.m); precipParts.splice(k, 1); }
+  }
+  if (state.stage === 3) {
+    var want = state.curWeather === 'sunny' ? 0 : 9;
+    if (precipParts.length < want && Math.random() < 0.5) spawnPrecip(state.curWeather, 2);
+    skyCloudGrp.position.x = Math.sin(tSec * 0.3) * 0.15;
+  }
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: {
+        stage: state.stage,
+        rainStep: state.rainStep,
+        noIceTested: state.noIceTested,
+        jiaRevealed: state.jiaRevealed,
+        yiRevealed: state.yiRevealed,
+        cloudVal: state.cloudVal,
+        tempVal: $('#tempSlider').value === '' ? state.curTempC : state.curTempC,
+        weatherSeen: Object.assign({}, state.weatherSeen),
+        curWeather: state.curWeather
+      },
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    var v = null;
+    if (key === 's1_disc') v = new THREE.Vector3(0.2, discGrp.position.y + 0.4, 0.35);
+    else if (key === 's1_noice') v = new THREE.Vector3(2.3, 0.4, 1.15);
+    else if (key === 's2_jia') v = new THREE.Vector3(-1.85, 1.0, -0.15);
+    else if (key === 's2_yi') v = new THREE.Vector3(1.85, 1.0, -0.15);
+    return v ? projectToScreen(v) : null;
+  }
+};
+
+setupStage(1, false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

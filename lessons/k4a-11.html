@@ -1,0 +1,1537 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第11课 指南针 · 3D 地磁透视与水浮法指南针工坊</title>
+<style>
+:root{--accent:#d97706;--accent-dark:#b45309;--green:#15803d;--ink:#2a2218;--line:#e3d3b6;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#5b7fa3;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#72614b;font-weight:600}
+body.no-py rt{display:none}
+
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(34,26,14,.20)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#5c4b34;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#6e5e48;font-weight:700}
+
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(460px,calc(100vw - 640px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,250,238,.97);
+  border:2px solid #d97706;box-shadow:0 6px 18px rgba(120,62,12,.20);
+  font-size:13px;font-weight:800;color:#78350f;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#4a3c28;cursor:pointer;
+  box-shadow:0 3px 0 #cdbca0;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid var(--accent);color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(217,119,6,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:232px;padding:9px 10px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(34,26,14,.20)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#6c5c45;cursor:pointer}
+.stamps{display:flex;gap:3px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 1px;border-radius:8px;font-size:10px;font-weight:800;white-space:nowrap;
+  border:1.5px dashed #d7c5a4;color:#9b8a70;background:#faf4e8;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:148px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #ece0c9;font-size:12px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#15803d}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #e3b978;
+  font-size:12.5px;font-weight:900;color:#78350f;box-shadow:0 4px 12px rgba(34,26,14,.16);pointer-events:none}
+
+#dataCard{position:fixed;left:14px;bottom:14px;z-index:5;width:248px;padding:9px 11px;border-radius:15px;
+  background:rgba(26,20,16,.92);border:1.5px solid rgba(251,146,60,.60);
+  box-shadow:0 8px 22px rgba(10,18,30,.34);color:#ffedd5;pointer-events:none}
+.dc-hd{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:900;color:#fed7aa;margin-bottom:6px}
+.dc-tag{font-size:10.5px;color:#fde047;font-weight:800}
+.dc-body{font-size:11.5px;line-height:1.5;color:#f8fafc}
+.dc-row{display:flex;justify-content:space-between;align-items:center;padding:3px 6px;border-radius:7px;background:rgba(255,255,255,.07);margin-bottom:4px}
+.dc-row.hi{background:rgba(22,163,74,.28);border:1px solid rgba(134,239,172,.55);color:#bbf7d0}
+.dc-row.warn{background:rgba(220,38,38,.30);border:1px solid rgba(252,165,165,.60);color:#fecaca}
+.dc-val{font-weight:900;color:#fde68a}
+
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.item-tag{position:absolute;transform:translate(-50%,-100%);padding:4px 9px;border-radius:10px;
+  background:rgba(15,34,46,.92);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(125,211,252,.72);box-shadow:0 3px 10px rgba(0,0,0,.28);text-align:center;line-height:1.28}
+.item-tag .sub{font-size:10px;color:#fde68a}
+.item-tag.ok{background:rgba(21,128,61,.94);border-color:#86efac}
+.item-tag.warn{background:rgba(185,28,28,.95);border-color:#fecaca}
+.item-tag.amber{background:rgba(146,64,14,.94);border-color:#fde68a}
+.item-tag.blue{background:rgba(3,105,161,.94);border-color:#bae6fd}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.42)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13.5px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.4s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+.fword.blue{background:rgba(2,132,199,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}16%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-145%) scale(1)}100%{opacity:0;transform:translate(-50%,-185%) scale(.95)}}
+
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #dfcaa4;box-shadow:0 8px 24px rgba(26,20,10,.26)}
+.sbtn{height:38px;padding:0 13px;border-radius:12px;border:1.5px solid #dcc8a4;background:#fff;
+  font-family:inherit;font-size:13px;font-weight:900;color:#5c4830;cursor:pointer;
+  box-shadow:0 3px 0 #d4c09c;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.active{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.done-s{border-color:#15803d;color:#14532d;background:#ecfdf5}
+.sbtn.active.done-s{background:#15803d;border-color:#166534;color:#fff;box-shadow:0 3px 0 #14532d}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #92400e,0 0 0 0 rgba(217,119,6,.52)}50%{box-shadow:0 3px 0 #92400e,0 0 0 8px rgba(217,119,6,0)}}
+
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(28,20,10,.42);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(480px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(24,20,10,.34);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🧲 拖动磁铁绕着指南针移动试试</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè zhǐ nán zhēn">第11课 指南针</div>
+    <div class="hd-sub">活页 · 课本第 44–47 页「地磁与水浮法指南针」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🧭</span>
+  <span id="guideTxt">第1站：指南针里的指针有磁性！把磁铁绕着指南针移动，看指针怎样紧随磁铁偏转；再把磁铁移开，看指针稳稳指回南北！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🧭 站 1/3：磁铁与指针 · 地磁透视</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="cí piān yǔ dì cí">磁偏与地磁</span>
+    <span class="st" id="st2" data-py="dān xiàng cí huà zhēn">单向磁化针</span>
+    <span class="st" id="st3" data-py="shuǐ fú biàn nán běi">水浮辨南北</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="dataCard">
+  <div class="dc-hd"><span id="dcTitle">📋 实验记录 · 指针与地磁</span><span class="dc-tag" id="dcTag">指北的秘密</span></div>
+  <div class="dc-body" id="dcBody"></div>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn active" id="stageBtn1" type="button">🧭 站1：磁铁与地磁</button>
+  <button class="sbtn" id="stageBtn2" type="button">📍 站2：水浮法制指南针</button>
+  <button class="sbtn" id="stageBtn3" type="button">🏠 站3：辨大门朝向</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la zhǐ nán zhēn ào mì quán zhǎng wò">太棒啦！指南针奥秘全掌握！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>地球周围空间分布着<b>地磁场</b>——磁北极（N 极）在<b>地理南极</b>附近，磁南极（S 极）在<b>地理北极</b>附近；指南针的 N 极指北正是<b>异极相吸</b>被地理北极附近的地磁 S 极吸引！磁极与地理极不完全重合，存在<b>磁偏角</b>（沈括《梦溪笔谈》"常微偏东，不全南也"是最早记载）。水浮法磁化钢针必须<b>沿同一方向多次摩擦</b>，来回乱擦会磁化紊乱！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">水浮法制作指南针时，用磁铁摩擦钢针的正确方法是？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">🧲 沿同一个方向多次摩擦钢针，让钢针顺利磁化</button>
+        <button class="qopt" type="button" data-hint="再想想哦！来回乱擦会让钢针的磁性互相抵消、磁化紊乱，必须沿同一个方向摩擦！">❌ 来回来回乱擦，擦得越多越快越好</button>
+        <button class="qopt" type="button" data-hint="不对哦！随便擦一两次磁性太弱，要沿同一方向多次摩擦钢针才能有足够磁性！">❌ 只随便擦一下就够了</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k4a'); } catch (e) {}
+
+var LESSON_ID = 'k4a-11';
+var BOOK_PROGRESS_KEY = 'xk_k4a_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+$('#backBtn').addEventListener('click', function () { try { sessionStorage.setItem('xk_last_vol', 'k4a'); } catch (e) {} });
+
+/* ===== 音效 + 豆包语音 ===== */
+var actx = null;
+function ensureAudio() {
+  if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function beep(freqs, dur, type) {
+  try {
+    var ctx = ensureAudio(), t = ctx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type || 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.08);
+      g.gain.setValueAtTime(0.001, t + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + (dur || 0.2));
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#f59e0b', '#22c55e', '#38bdf8', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 82; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 三光去塑料感舞台 ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#5b7fa3');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 80);
+camera.position.set(0.28, 4.95, 9.85);
+camera.lookAt(-0.48, 1.25, 0.02);
+
+scene.add(new THREE.HemisphereLight(0xddeeff, 0x332211, 0.62));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.12);
+sunL.position.set(-5.2, 10.6, 5.8);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -8.5; sunL.shadow.camera.right = 8.5;
+sunL.shadow.camera.top = 7.5; sunL.shadow.camera.bottom = -7.5;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(5.6, 5.2, -4.5);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([112,112,112,255, 182,182,182,255, 234,234,234,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+var wallTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#3e6288'); gr.addColorStop(0.55, '#729dc2'); gr.addColorStop(1, '#d7d0c2');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+});
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(26, 12), new THREE.MeshBasicMaterial({ map: wallTex }));
+backWall.position.set(-0.2, 4.2, -3.6); scene.add(backWall);
+
+var woodTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#5a3a22'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 96; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(28,14,5,0.14)' : 'rgba(154,104,60,0.09)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.repeat.set(3, 2);
+var floor = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: woodTex }));
+floor.rotation.x = -Math.PI / 2; floor.position.y = -0.05; floor.receiveShadow = true;
+scene.add(floor);
+
+var matBoard = mesh(new THREE.BoxGeometry(7.2, 0.05, 3.6), toon('#3b4e5a'));
+matBoard.position.set(-0.62, 0.0, 0.25); matBoard.castShadow = false;
+scene.add(matBoard);
+
+var live = new THREE.Group();
+scene.add(live);
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+
+function makePulseRing(r1, r2, col) {
+  var m = new THREE.Mesh(new THREE.RingGeometry(r1, r2, 32), new THREE.MeshBasicMaterial({ color: col || '#f59e0b', transparent: true, opacity: 0, side: THREE.DoubleSide }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.04;
+  return m;
+}
+function makeTag(html, cls) {
+  var el = document.createElement('div');
+  el.className = 'item-tag ' + (cls || '');
+  el.innerHTML = html;
+  $('#nameTags').appendChild(el);
+  return el;
+}
+function buildBarMag(halfLen, redAtPlus, hgt) {
+  var g = new THREE.Group();
+  var H = hgt || 0.30;
+  function half(colr, dx) {
+    var h = mesh(new THREE.BoxGeometry(halfLen, H, 0.32), toon(colr));
+    h.position.x = dx; g.add(h); return h;
+  }
+  var nHalf, sHalf;
+  if (redAtPlus) { nHalf = half('#ef4444', halfLen / 2); sHalf = half('#2563eb', -halfLen / 2); }
+  else { nHalf = half('#ef4444', -halfLen / 2); sHalf = half('#2563eb', halfLen / 2); }
+  function letterTex(t, bg) {
+    return ctex(96, 96, function (c) {
+      c.fillStyle = bg; c.fillRect(0, 0, 96, 96);
+      c.fillStyle = '#ffffff'; c.font = 'bold 62px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(t, 48, 52);
+    });
+  }
+  var nPlate = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.4), new THREE.MeshBasicMaterial({ map: letterTex('N', '#ef4444') }));
+  nPlate.rotation.x = -Math.PI / 2; nPlate.rotation.z = Math.PI; nPlate.position.y = H / 2 + 0.006;
+  nHalf.add(nPlate);
+  var sPlate = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.4), new THREE.MeshBasicMaterial({ map: letterTex('S', '#2563eb') }));
+  sPlate.rotation.x = -Math.PI / 2; sPlate.rotation.z = Math.PI; sPlate.position.y = H / 2 + 0.006;
+  sHalf.add(sPlate);
+  g.userData.nHalf = nHalf; g.userData.sHalf = sHalf;
+  return g;
+}
+function circlePlate(t, bg, ring) {
+  var tx = ctex(96, 96, function (c) {
+    c.fillStyle = '#fffbeb'; c.beginPath(); c.arc(48, 48, 42, 0, 6.3); c.fill();
+    c.strokeStyle = ring; c.lineWidth = 7; c.stroke();
+    c.fillStyle = bg; c.font = 'bold 50px "Noto Sans SC","Microsoft YaHei",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(t, 48, 52);
+  });
+  return new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), new THREE.MeshBasicMaterial({ map: tx, transparent: true }));
+}
+
+/* ========================================================
+   阶段 1：磁铁绕行指针偏转 + 透明地磁透视 + 沈括磁偏角
+   ======================================================== */
+var stage1Grp = new THREE.Group();
+live.add(stage1Grp);
+var s1Hits = [];
+var REST_ANGLE = -0.12; // 磁偏角：稳指北方时微微偏东（沈括："常微偏东，不全南也"）
+
+var COMP_X = -1.5, COMP_Z = 0.15;
+var compassGrp = new THREE.Group();
+compassGrp.position.set(COMP_X, 0, COMP_Z);
+stage1Grp.add(compassGrp);
+var cBase = mesh(new THREE.CylinderGeometry(0.85, 0.9, 0.14, 28), toon('#b7791f'));
+cBase.position.y = 0.07; compassGrp.add(cBase);
+var roseTex = ctex(256, 256, function (c) {
+  c.fillStyle = '#fff7e6'; c.beginPath(); c.arc(128, 128, 126, 0, 6.3); c.fill();
+  c.strokeStyle = '#b7791f'; c.lineWidth = 8; c.beginPath(); c.arc(128, 128, 118, 0, 6.3); c.stroke();
+  c.strokeStyle = '#d9b98a'; c.lineWidth = 3;
+  for (var a = 0; a < 12; a++) {
+    var ang = a * Math.PI / 6;
+    c.beginPath();
+    c.moveTo(128 + Math.sin(ang) * 96, 128 - Math.cos(ang) * 96);
+    c.lineTo(128 + Math.sin(ang) * 112, 128 - Math.cos(ang) * 112);
+    c.stroke();
+  }
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = '#dc2626'; c.font = 'bold 46px "Noto Sans SC","Microsoft YaHei",sans-serif'; c.fillText('北', 128, 52);
+  c.fillStyle = '#15803d'; c.fillText('南', 128, 206);
+  c.fillStyle = '#475569'; c.font = 'bold 38px "Noto Sans SC","Microsoft YaHei",sans-serif';
+  c.fillText('东', 208, 130); c.fillText('西', 48, 130);
+});
+var roseFace = new THREE.Mesh(new THREE.CircleGeometry(0.78, 36), new THREE.MeshBasicMaterial({ map: roseTex }));
+roseFace.rotation.x = -Math.PI / 2; roseFace.position.y = 0.145; compassGrp.add(roseFace);
+var needleGrp = new THREE.Group();
+needleGrp.position.y = 0.2; compassGrp.add(needleGrp);
+var ndlN = mesh(new THREE.BoxGeometry(0.075, 0.035, 0.42), toon('#ef4444'));
+ndlN.position.z = -0.21; needleGrp.add(ndlN);
+var ndlS = mesh(new THREE.BoxGeometry(0.075, 0.035, 0.42), toon('#f1f5f9'));
+ndlS.position.z = 0.21; needleGrp.add(ndlS);
+var ndlCap = mesh(new THREE.SphereGeometry(0.06, 12, 10), toon('#f59e0b'));
+ndlCap.position.y = 0.05; needleGrp.add(ndlCap);
+var glass = new THREE.Mesh(new THREE.SphereGeometry(0.72, 20, 12), new THREE.MeshPhongMaterial({ color: '#cfe8ff', transparent: true, opacity: 0.16, depthWrite: false, shininess: 90 }));
+glass.scale.y = 0.42; glass.position.y = 0.2; compassGrp.add(glass);
+var compassHit = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.6, 14), HIT_MAT);
+compassHit.position.y = 0.25; compassHit.userData.act = 'compass'; compassGrp.add(compassHit); s1Hits.push(compassHit);
+var compRing = makePulseRing(0.95, 1.12, '#38bdf8');
+compRing.position.y = 0.02; compassGrp.add(compRing);
+
+var mag1 = buildBarMag(0.8, true, 0.28);
+var MAG1_HOME = { x: 1.15, z: 1.2 };
+var MAG1_SPOTS = [{ x: -0.25, z: 0.35 }, { x: -2.75, z: 0.35 }, { x: MAG1_HOME.x, z: MAG1_HOME.z }];
+var mag1Goal = new THREE.Vector3(MAG1_HOME.x, 0.16, MAG1_HOME.z);
+mag1.position.set(MAG1_HOME.x, 0.16, MAG1_HOME.z);
+stage1Grp.add(mag1);
+var mag1Hit = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.7, 0.7), HIT_MAT);
+mag1Hit.userData.dragId = 'magnet1'; mag1Hit.userData.act = 'tapMagnet1'; mag1.add(mag1Hit); s1Hits.push(mag1Hit);
+var mag1Ring = makePulseRing(0.72, 0.9, '#f59e0b');
+mag1Ring.position.y = 0.03; mag1.add(mag1Ring);
+
+// 透明地球磁场透视
+var GLOBE_X = 2.45, GLOBE_Z = -0.55;
+var globeGrp = new THREE.Group();
+globeGrp.position.set(GLOBE_X, 0, GLOBE_Z);
+stage1Grp.add(globeGrp);
+var gStandBase = mesh(new THREE.CylinderGeometry(0.5, 0.62, 0.16, 20), toon('#6b4423'));
+gStandBase.position.y = 0.08; globeGrp.add(gStandBase);
+var gArc = mesh(new THREE.TorusGeometry(0.98, 0.045, 8, 28, Math.PI), toon('#8b5e3c'));
+gArc.position.y = 0.85; gArc.rotation.z = Math.PI; globeGrp.add(gArc);
+var earthTex = ctex(256, 128, function (c, w, h) {
+  c.fillStyle = '#2f7bbf'; c.fillRect(0, 0, w, h);
+  c.fillStyle = '#5cb85c';
+  for (var b = 0; b < 10; b++) {
+    c.beginPath();
+    c.ellipse(Math.random() * w, h * 0.28 + Math.random() * h * 0.44, 18 + Math.random() * 34, 10 + Math.random() * 18, Math.random() * 3, 0, 6.3);
+    c.fill();
+  }
+  c.fillStyle = '#e8f4ff';
+  c.beginPath(); c.ellipse(w * 0.5, 12, 60, 10, 0, 0, 6.3); c.fill();
+  c.beginPath(); c.ellipse(w * 0.5, h - 12, 60, 10, 0, 0, 6.3); c.fill();
+});
+var earthMat = new THREE.MeshPhongMaterial({ map: earthTex, shininess: 30, transparent: false, opacity: 1 });
+var earth = new THREE.Mesh(new THREE.SphereGeometry(0.85, 26, 20), earthMat);
+earth.position.y = 0.98; globeGrp.add(earth);
+var innerMag = new THREE.Group();
+innerMag.position.y = 0.98; innerMag.rotation.x = 0.16; innerMag.visible = false; globeGrp.add(innerMag);
+var imS = mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.75, 12), toon('#2563eb'));
+imS.position.z = -0.375; innerMag.add(imS);
+var imN = mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.75, 12), toon('#ef4444'));
+imN.position.z = 0.375; innerMag.add(imN);
+imS.rotation.x = Math.PI / 2; imN.rotation.x = Math.PI / 2;
+var globeHit = new THREE.Mesh(new THREE.SphereGeometry(1.05, 14, 12), HIT_MAT);
+globeHit.position.y = 0.98; globeHit.userData.act = 'globe'; globeGrp.add(globeHit); s1Hits.push(globeHit);
+var globeRing = makePulseRing(0.85, 1.02, '#22d3ee');
+globeRing.position.y = 0.02; globeGrp.add(globeRing);
+
+// 沈括《梦溪笔谈》小书
+var BOOK_X = -3.35, BOOK_Z = 1.45;
+var bookGrp = new THREE.Group();
+bookGrp.position.set(BOOK_X, 0, BOOK_Z);
+stage1Grp.add(bookGrp);
+var bookTex = ctex(256, 160, function (c, w, h) {
+  c.fillStyle = '#7c4a21'; c.fillRect(0, 0, w, h);
+  c.strokeStyle = '#5b3416'; c.lineWidth = 6; c.strokeRect(8, 8, w - 16, h - 16);
+  c.fillStyle = '#ffe9c4'; c.font = 'bold 42px "Noto Sans SC","Microsoft YaHei",sans-serif'; c.textAlign = 'center';
+  c.fillText('梦溪笔谈', w / 2, 70);
+  c.font = 'bold 26px "Noto Sans SC","Microsoft YaHei",sans-serif';
+  c.fillText('宋 · 沈括', w / 2, 118);
+});
+var bookBody = mesh(new THREE.BoxGeometry(0.72, 0.5, 0.2), [toon('#7c4a21'), toon('#7c4a21'), toon('#7c4a21'), toon('#7c4a21'), new THREE.MeshBasicMaterial({ map: bookTex }), toon('#5b3416')]);
+bookBody.position.y = 0.28; bookGrp.add(bookBody);
+var bookHit = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.85, 0.5), HIT_MAT);
+bookHit.position.y = 0.3; bookHit.userData.act = 'book'; bookGrp.add(bookHit); s1Hits.push(bookHit);
+
+var compTag = makeTag('🧭 指南针<div class="sub">指针紧随磁铁偏转</div>', 'blue');
+var mag1Tag = makeTag('🧲 条形磁铁<div class="sub">点击绕行 / 拖动靠近指针</div>', 'amber');
+var globeTag = makeTag('🌍 地球透视<div class="sub">点击看地磁与磁偏角</div>', 'blue');
+var bookTag = makeTag('📜 梦溪笔谈<div class="sub">点击读沈括的发现</div>', 'amber');
+
+/* ========================================================
+   阶段 2：单向磁化钢针（安全试错）+ 泡沫 + 水浮
+   ======================================================== */
+var stage2Grp = new THREE.Group();
+stage2Grp.visible = false;
+live.add(stage2Grp);
+var s2Hits = [];
+
+var NEEDLE_X = -2.3, NEEDLE_Z = 0.35;
+var tray = mesh(new THREE.BoxGeometry(1.15, 0.08, 0.5), toon('#8a5a2b'));
+tray.position.set(NEEDLE_X, 0.04, NEEDLE_Z); stage2Grp.add(tray);
+var ndlHalfL = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.375, 10), toon('#9aa7b4'));
+ndlHalfL.rotation.z = Math.PI / 2; ndlHalfL.position.set(NEEDLE_X - 0.19, 0.16, NEEDLE_Z); stage2Grp.add(ndlHalfL);
+var ndlHalfR = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.375, 10), toon('#9aa7b4'));
+ndlHalfR.rotation.z = Math.PI / 2; ndlHalfR.position.set(NEEDLE_X + 0.19, 0.16, NEEDLE_Z); stage2Grp.add(ndlHalfR);
+var ndlHit = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.6, 0.6), HIT_MAT);
+ndlHit.position.set(NEEDLE_X, 0.3, NEEDLE_Z); ndlHit.userData.act = 'needle'; stage2Grp.add(ndlHit); s2Hits.push(ndlHit);
+var ndlRing = makePulseRing(0.7, 0.88, '#f59e0b');
+ndlRing.position.set(NEEDLE_X, 0.02, NEEDLE_Z); stage2Grp.add(ndlRing);
+
+var RUB_HOME = { x: -3.5, z: 0.35 };
+var rubMagnet = buildBarMag(0.62, true, 0.26);
+rubMagnet.position.set(RUB_HOME.x, 0.15, RUB_HOME.z);
+stage2Grp.add(rubMagnet);
+var rubGoal = new THREE.Vector3(RUB_HOME.x, 0.15, RUB_HOME.z);
+var rubHit = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.65, 0.65), HIT_MAT);
+rubHit.userData.dragId = 'rubMagnet'; rubHit.userData.act = 'tapRub'; rubMagnet.add(rubHit); s2Hits.push(rubHit);
+var rubRing = makePulseRing(0.6, 0.76, '#ef4444');
+rubRing.position.y = 0.03; rubMagnet.add(rubRing);
+
+var FOAM_X = -1.25, FOAM_Z = 1.2;
+var foamGrp = new THREE.Group();
+foamGrp.position.set(FOAM_X, 0, FOAM_Z);
+stage2Grp.add(foamGrp);
+var foamBody = mesh(new THREE.BoxGeometry(0.58, 0.2, 0.36), toon('#f8fafc'));
+foamBody.position.y = 0.1; foamGrp.add(foamBody);
+var foamHit = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.7, 0.65), HIT_MAT);
+foamHit.position.y = 0.3; foamHit.userData.act = 'foam'; foamGrp.add(foamHit); s2Hits.push(foamHit);
+var foamRing = makePulseRing(0.5, 0.66, '#38bdf8');
+foamRing.position.y = 0.02; foamGrp.add(foamRing);
+
+var BOWL_X = 0.55, BOWL_Z = 0.8;
+var bowlGrp = new THREE.Group();
+bowlGrp.position.set(BOWL_X, 0, BOWL_Z);
+stage2Grp.add(bowlGrp);
+var bowlBody = mesh(new THREE.CylinderGeometry(0.74, 0.58, 0.34, 24, 1, true), toon('#7c9cc4', { side: THREE.DoubleSide }));
+bowlBody.position.y = 0.17; bowlGrp.add(bowlBody);
+var bowlFloor = mesh(new THREE.CircleGeometry(0.58, 24), toon('#a5c4e4'));
+bowlFloor.rotation.x = -Math.PI / 2; bowlFloor.position.y = 0.05; bowlGrp.add(bowlFloor);
+var water = new THREE.Mesh(new THREE.CircleGeometry(0.66, 28), new THREE.MeshPhongMaterial({ color: '#4aa3df', transparent: true, opacity: 0.5, shininess: 120 }));
+water.rotation.x = -Math.PI / 2; water.position.y = 0.27; bowlGrp.add(water);
+var bowlHit = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.7, 14), HIT_MAT);
+bowlHit.position.y = 0.3; bowlHit.userData.act = 'bowl'; bowlGrp.add(bowlHit); s2Hits.push(bowlHit);
+var bowlRing = makePulseRing(0.8, 0.98, '#4aa3df');
+bowlRing.position.y = 0.02; bowlGrp.add(bowlRing);
+
+// 水浮指南针总成（泡沫 + 磁化针），放入碗中漂浮
+var floatGrp = new THREE.Group();
+floatGrp.position.set(0, 0.27, 0);
+floatGrp.visible = false;
+bowlGrp.add(floatGrp);
+var asmFoam = mesh(new THREE.BoxGeometry(0.58, 0.14, 0.3), toon('#f8fafc'));
+asmFoam.position.y = 0.07; floatGrp.add(asmFoam);
+var asmN = mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.3, 10), toon('#ef4444'));
+asmN.rotation.x = Math.PI / 2; asmN.position.set(0, 0.19, -0.22); floatGrp.add(asmN);
+var asmS = mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.3, 10), toon('#f1f5f9'));
+asmS.rotation.x = Math.PI / 2; asmS.position.set(0, 0.19, 0.22); floatGrp.add(asmS);
+var asmNPlate = circlePlate('N', '#dc2626', '#ef4444');
+asmNPlate.position.set(0, 0.44, -0.32); asmNPlate.visible = false; floatGrp.add(asmNPlate);
+var asmSPlate = circlePlate('S', '#475569', '#94a3b8');
+asmSPlate.position.set(0, 0.44, 0.32); asmSPlate.visible = false; floatGrp.add(asmSPlate);
+var asmHit = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.7, 12), HIT_MAT);
+asmHit.position.y = 0.3; asmHit.userData.act = 'tapFloat'; floatGrp.add(asmHit);
+
+var rubTag = makeTag('🧲 摩擦磁铁<div class="sub">沿同一方向摩擦钢针</div>', 'warn');
+var ndlTag = makeTag('📍 钢针<div class="sub">待单向多次摩擦磁化</div>', 'blue');
+var foamTag = makeTag('🧽 泡沫塑料<div class="sub">磁化后点击组装浮针</div>', 'amber');
+var bowlTag = makeTag('🥣 水碗<div class="sub">点击放入浮针</div>', 'blue');
+
+/* ========================================================
+   阶段 3：用自制指南针辨别大门朝向
+   ======================================================== */
+var stage3Grp = new THREE.Group();
+stage3Grp.visible = false;
+live.add(stage3Grp);
+var s3Hits = [];
+
+var HOUSE_X = 1.55, HOUSE_Z = -0.75;
+var houseGrp = new THREE.Group();
+houseGrp.position.set(HOUSE_X, 0, HOUSE_Z);
+stage3Grp.add(houseGrp);
+var hBody = mesh(new THREE.BoxGeometry(1.5, 0.95, 1.2), toon('#fef3c7'));
+hBody.position.y = 0.475; houseGrp.add(hBody);
+var hRoof = mesh(new THREE.ConeGeometry(1.28, 0.62, 4), toon('#dc2626'));
+hRoof.position.y = 1.26; hRoof.rotation.y = Math.PI / 4; houseGrp.add(hRoof);
+var hDoor = mesh(new THREE.BoxGeometry(0.34, 0.56, 0.07), toon('#92400e'));
+hDoor.position.set(-0.22, 0.28, 0.62); houseGrp.add(hDoor);
+var hKnob = mesh(new THREE.SphereGeometry(0.03, 8, 8), toon('#fde047'));
+hKnob.position.set(-0.12, 0.28, 0.67); houseGrp.add(hKnob);
+var hWin1 = mesh(new THREE.BoxGeometry(0.3, 0.3, 0.06), toon('#7dd3fc'));
+hWin1.position.set(0.35, 0.55, 0.62); houseGrp.add(hWin1);
+var hWin2 = mesh(new THREE.BoxGeometry(0.06, 0.3, 0.3), toon('#7dd3fc'));
+hWin2.position.set(0.78, 0.55, -0.1); houseGrp.add(hWin2);
+var doorHit = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.2, 0.6), HIT_MAT);
+doorHit.position.set(-0.2, 0.5, 0.7); doorHit.userData.act = 'gate'; houseGrp.add(doorHit); s3Hits.push(doorHit);
+var doorRing = makePulseRing(0.62, 0.8, '#22c55e');
+doorRing.position.set(-0.2, 0.02, 0.78); houseGrp.add(doorRing);
+
+// 地面方位盘（北朝 -z）
+var rose3Tex = ctex(200, 200, function (c) {
+  c.fillStyle = '#f1f5f9'; c.beginPath(); c.arc(100, 100, 96, 0, 6.3); c.fill();
+  c.strokeStyle = '#64748b'; c.lineWidth = 6; c.beginPath(); c.arc(100, 100, 88, 0, 6.3); c.stroke();
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = '#dc2626'; c.font = 'bold 36px "Noto Sans SC","Microsoft YaHei",sans-serif'; c.fillText('北', 100, 42);
+  c.fillStyle = '#15803d'; c.fillText('南', 100, 160);
+  c.fillStyle = '#475569'; c.font = 'bold 30px "Noto Sans SC","Microsoft YaHei",sans-serif';
+  c.fillText('东', 164, 100); c.fillText('西', 36, 100);
+});
+var rose3 = new THREE.Mesh(new THREE.CircleGeometry(0.55, 30), new THREE.MeshBasicMaterial({ map: rose3Tex, transparent: true }));
+rose3.rotation.x = -Math.PI / 2; rose3.position.set(HOUSE_X + 0.1, 0.03, 0.9); stage3Grp.add(rose3);
+
+var gateTag = makeTag('🚪 大门<div class="sub">点浮针或大门测朝向</div>', 'amber');
+
+/* ===== 通用火花粒子池 ===== */
+var fxParts = [];
+function spawnFx(x, y, z, col, spread, vy) {
+  var m = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), new THREE.MeshBasicMaterial({ color: col || '#fbbf24', transparent: true, opacity: 0.92 }));
+  m.position.set(x, y, z); scene.add(m);
+  fxParts.push({ m: m, vx: (Math.random() - 0.5) * (spread || 1.4), vy: vy === undefined ? 1.2 : vy, vz: (Math.random() - 0.5) * (spread || 1.4), life: 0.6 });
+}
+
+/* ===== 状态与进度 ===== */
+var resetGen = 0, demo = false, celebrated = false;
+var state = {
+  stage: 1,
+  spotIdx: 0,
+  magnetNear: false,
+  needleAngle: REST_ANGLE,
+  deflectEver: false, settledEver: false,
+  globeXray: false, globeEver: false, shenEver: false,
+  rubProg: 0, rubDir: 0, failEver: false,
+  magnetized: false, magnetizedEver: false,
+  foamDone: false, floating: false, floatEver: false,
+  gateReq: false, gateEver: false
+};
+var stamps = { s1: false, s2: false, s3: false };
+var found = {};
+var urgentPos = null, urgentText = '', urgentUntil = 0;
+var rubSeq = { active: false, t: 0, x0: RUB_HOME.x, y0: 0.15, z0: RUB_HOME.z, sparks: 0 };
+var asmRot = 0, asmVel = 0;
+var ASM_REST = -0.12;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v) {
+  var p = v.clone().project(camera);
+  return { x: (p.x * 0.5 + 0.5) * window.innerWidth, y: (-p.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(v3, text, cls) {
+  var p = projectToScreen(v3);
+  var el = document.createElement('div');
+  el.className = 'fword ' + (cls || '');
+  el.textContent = text;
+  el.style.left = Math.max(120, Math.min(window.innerWidth - 260, p.x)) + 'px';
+  el.style.top = Math.max(90, Math.min(window.innerHeight - 95, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2450);
+}
+function addDiscovery(key, stampId, html, speech) {
+  if (!found[key]) {
+    found[key] = true;
+    var el = document.createElement('div'); el.className = 'stk'; el.innerHTML = html;
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampId && !stamps[stampId]) {
+    stamps[stampId] = true;
+    $('#' + (stampId === 's1' ? 'st1' : (stampId === 's2' ? 'st2' : 'st3'))).classList.add('lit');
+    updateStageButtons();
+    beep([523, 659, 784], 0.18);
+  }
+  if (speech) speak(speech);
+  checkWin();
+}
+function checkWin() {
+  if (!celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, false);
+    updateStageButtons();
+    updateGuide(false);
+    safeDelay(function () {
+      burstConfetti();
+      beep([523, 659, 784, 1046], 0.26);
+      $('#winToast').classList.add('show');
+      speak('太棒啦！你已经掌握指南针的全部奥秘！快答对小测领小红花吧！', true);
+    }, 800);
+  }
+}
+function angDiff(a, b) {
+  var d = (a - b) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+function dirBucket(a) {
+  var d = angDiff(a, 0) * -1; // 0=北, 正=偏东
+  var deg = d * 180 / Math.PI;
+  if (deg > -22.5 && deg <= 22.5) return '北';
+  if (deg > 22.5 && deg <= 67.5) return '东北';
+  if (deg > 67.5 && deg <= 112.5) return '东';
+  if (deg > 112.5 && deg <= 157.5) return '东南';
+  if (deg > 157.5 || deg <= -157.5) return '南';
+  if (deg > -157.5 && deg <= -112.5) return '西南';
+  if (deg > -112.5 && deg <= -67.5) return '西';
+  return '西北';
+}
+
+function updateDataCard() {
+  var t = $('#dcTitle'), tag = $('#dcTag'), b = $('#dcBody');
+  if (state.stage === 1) {
+    t.textContent = '📋 指针偏转记录（课本P49）';
+    tag.textContent = '磁偏角 · 地磁';
+    b.innerHTML =
+      '<div class="dc-row ' + (state.magnetNear ? 'warn' : '') + '"><span>条形磁铁</span><span class="dc-val">' + (state.magnetNear ? '靠近指针（被吸引偏转）' : '已移开') + '</span></div>' +
+      '<div class="dc-row ' + (state.magnetNear ? 'warn' : 'hi') + '"><span>指针当前指向</span><span class="dc-val">' + dirBucket(state.needleAngle) + (state.magnetNear ? '（随磁铁）' : '（稳指南北·微偏东）') + '</span></div>' +
+      '<div class="dc-row ' + (state.globeXray ? 'hi' : '') + '"><span>地球磁场透视</span><span class="dc-val">' + (state.globeXray ? '开启 ✓ 地理北极=地磁S极' : '未开启') + '</span></div>' +
+      '<div class="dc-row ' + (state.shenEver ? 'hi' : '') + '"><span>沈括磁偏角笔记</span><span class="dc-val">' + (state.shenEver ? '已读 ✓ 常微偏东' : '待读') + '</span></div>';
+  } else if (state.stage === 2) {
+    t.textContent = '📋 水浮法制作进度（课本P46）';
+    tag.textContent = '单向多次摩擦';
+    var dots = '';
+    for (var i = 0; i < 3; i++) dots += (i < state.rubProg ? '●' : '○');
+    b.innerHTML =
+      '<div class="dc-row ' + (state.failEver ? 'warn' : '') + '"><span>单向摩擦进度</span><span class="dc-val">' + dots + '（同方向连续）</span></div>' +
+      '<div class="dc-row ' + (state.magnetized ? 'hi' : (state.failEver ? 'warn' : '')) + '"><span>钢针磁化状态</span><span class="dc-val">' + (state.magnetized ? '磁化成功 ✓ 有磁性' : (state.failEver ? '紊乱! 需重新单向擦' : '未磁化')) + '</span></div>' +
+      '<div class="dc-row ' + (state.foamDone ? 'hi' : '') + '"><span>泡沫组装</span><span class="dc-val">' + (state.foamDone ? '钢针插上泡沫 ✓' : '待组装') + '</span></div>' +
+      '<div class="dc-row ' + (state.floatEver ? 'hi' : '') + '"><span>水浮状态</span><span class="dc-val">' + (state.floatEver ? '浮于水面稳指南北 ✓' : (state.floating ? '旋转调整中…' : '待入水')) + '</span></div>';
+  } else {
+    t.textContent = '📋 辨方向记录（课本P52）';
+    tag.textContent = '自制指南针实测';
+    b.innerHTML =
+      '<div class="dc-row ' + (state.floatEver ? 'hi' : '') + '"><span>水浮指南针</span><span class="dc-val">' + (state.floatEver ? '可用 ✓ 稳指南北' : '先完成水浮制作') + '</span></div>' +
+      '<div class="dc-row ' + (state.gateEver ? 'hi' : '') + '"><span>指针 N 极指向</span><span class="dc-val">' + (state.gateEver ? '北方（微偏东）✓' : '待测') + '</span></div>' +
+      '<div class="dc-row ' + (state.gateEver ? 'hi' : '') + '"><span>大门朝向</span><span class="dc-val">' + (state.gateEver ? '朝南 ✓（与 N 极相反）' : '待测') + '</span></div>';
+  }
+}
+
+function updateStageButtons() {
+  [1, 2, 3].forEach(function (idx) {
+    var btn = $('#stageBtn' + idx);
+    var done = stamps['s' + idx];
+    btn.classList.toggle('active', state.stage === idx);
+    btn.classList.toggle('done-s', done);
+    var pulse = false;
+    if (!celebrated) {
+      if (idx === 2 && stamps.s1 && !stamps.s2 && state.stage === 1) pulse = true;
+      if (idx === 3 && stamps.s2 && !stamps.s3 && state.stage === 2) pulse = true;
+    }
+    btn.classList.toggle('pulse', pulse);
+  });
+}
+
+function updateGuide(doSpeak) {
+  var ico = $('#guideIco'), txt = $('#guideTxt'), gb = $('#guideBar'), pb = $('#phaseBadge');
+  gb.classList.remove('done', 'warn');
+  var msg = '';
+  if (celebrated) {
+    ico.textContent = '🏆'; gb.classList.add('done');
+    pb.textContent = '🎉 自由探索模式 · 全部 3 站已完成';
+    msg = '指南针实验全部通关！你可以继续让磁铁拨动指针、重新摩擦磁化钢针、水浮辨南北和测量大门朝向！';
+  } else if (state.stage === 1) {
+    ico.textContent = '🧭'; pb.textContent = '🧭 站 1/3：磁铁与指针 · 地磁透视';
+    if (!state.deflectEver) {
+      msg = '点击或拖动条形磁铁靠近指南针，看指针怎样紧随磁铁偏转！';
+    } else if (!state.settledEver) {
+      msg = '指针果然跟着磁铁转！现在点击磁铁把它移开（或拖远），等指针停稳，看它指回哪里！';
+    } else if (!state.globeEver) {
+      msg = '指针稳指南北！点击右侧「地球透视」，看看地球内部藏着的巨大磁铁——地理北极附近是地磁 S 极！';
+    } else if (!state.shenEver) {
+      msg = '地磁与地理极并不完全重合！点击《梦溪笔谈》，读读沈括关于磁偏角"常微偏东"的最早记载！';
+    } else {
+      gb.classList.add('done');
+      msg = '第1站完成！指南针因地球磁场而指南北，且存在磁偏角！点下方「站2：水浮法制指南针」继续！';
+    }
+  } else if (state.stage === 2) {
+    ico.textContent = '📍'; pb.textContent = '📍 站 2/3：水浮法制作指南针';
+    if (state.failEver && !state.magnetized) {
+      gb.classList.add('warn');
+      msg = '⚠️ 磁化紊乱了！来回乱擦会让磁性互相抵消！必须沿同一个方向多次摩擦钢针，点击磁铁重新单向摩擦！';
+    } else if (!state.magnetized) {
+      msg = '点击摩擦磁铁，让它沿同一个方向多次摩擦钢针（拖动摩擦也行，但千万别来回乱擦哦）！';
+    } else if (!state.foamDone) {
+      msg = '钢针磁化成功！点击泡沫塑料，把磁化钢针插上泡沫组装成浮针！';
+    } else if (!state.floatEver) {
+      msg = '点击水碗，把泡沫浮针轻轻放进水里，看它旋转着稳稳指向南北！';
+    } else {
+      gb.classList.add('done');
+      msg = '浮针稳稳指南北啦！点下方「站3：辨大门朝向」，用自制指南针测一测大门朝向！';
+    }
+  } else {
+    ico.textContent = '🏠'; pb.textContent = '🏠 站 3/3：用自制指南针辨方向';
+    if (!state.gateEver) {
+      msg = '点击水中的浮针指南针（或点大门），让它漂到大门前，看指针 N 极指北，大门便朝南！';
+    } else {
+      gb.classList.add('done');
+      msg = '自制水浮指南针成功测出大门朝南！水浮法怕晃动、不便携带，可以改用缕悬法等改进哦！';
+    }
+  }
+  txt.textContent = msg;
+  updateDataCard();
+  if (doSpeak) speak(msg, true);
+}
+
+function setupStage(num, doSpeak) {
+  state.stage = num;
+  stage1Grp.visible = (num === 1);
+  stage2Grp.visible = (num === 2 || num === 3);
+  stage3Grp.visible = (num === 3);
+  [compTag, mag1Tag, globeTag, bookTag].forEach(function (el) { el.style.display = (num === 1) ? 'block' : 'none'; });
+  [rubTag, ndlTag, foamTag, bowlTag].forEach(function (el) { el.style.display = (num === 2) ? 'block' : 'none'; });
+  [gateTag].forEach(function (el) { el.style.display = (num === 3) ? 'block' : 'none'; });
+  urgentPos = null;
+  updateStageButtons();
+  updateGuide(doSpeak);
+}
+
+/* ===== 阶段 1 逻辑 ===== */
+function cycleMagnet1() {
+  state.spotIdx = (state.spotIdx + 1) % MAG1_SPOTS.length;
+  var sp = MAG1_SPOTS[state.spotIdx];
+  mag1Goal.set(sp.x, 0.16, sp.z);
+  beep([392, 523], 0.14);
+  var d = Math.hypot(sp.x - COMP_X, sp.z - COMP_Z);
+  floatWord(new THREE.Vector3(sp.x, 0.9, sp.z), d < 2.3 ? '🧲 磁铁靠近，指针被吸引偏转！' : '🧲 磁铁移开，指针稳指南北', 'blue');
+  updateGuide(false);
+  updateDataCard();
+}
+
+function toggleGlobe() {
+  state.globeXray = !state.globeXray;
+  state.globeEver = true;
+  innerMag.visible = state.globeXray;
+  earthMat.transparent = state.globeXray;
+  earthMat.opacity = state.globeXray ? 0.2 : 1;
+  earthMat.needsUpdate = true;
+  beep(state.globeXray ? [523, 659, 784] : [392, 300], 0.18);
+  if (state.globeXray) {
+    floatWord(new THREE.Vector3(GLOBE_X, 2.2, GLOBE_Z), '🌍 透视：地理北极附近是地磁S极，地理南极附近是地磁N极！', 'gold');
+    addDiscovery('s1_globe', null, '<b>地球磁场透视：</b>地球像一颗大磁铁——磁北极（N极）在地理南极附近，磁南极（S极）在地理北极附近，所以指南针 N 极被吸向地理北方！',
+      '透视地球！地球好像内部藏着一根巨大的磁铁：磁北极在地理南极附近，磁南极在地理北极附近！指南针的北极正是因为异极相吸才指向地理北方的！');
+  } else {
+    floatWord(new THREE.Vector3(GLOBE_X, 1.8, GLOBE_Z), '🌍 已合上透视（可再点开）', 'blue');
+  }
+  if (state.deflectEver && state.settledEver && state.globeEver && state.shenEver && !stamps.s1) {
+    addDiscovery('s1_done', 's1', '<b>磁偏与地磁结论：</b>指针随磁铁偏转、移开稳指南北；地球存在磁场，磁偏角由沈括最早记载！', null);
+  }
+  updateGuide(false);
+  updateDataCard();
+}
+
+function readBook() {
+  state.shenEver = true;
+  beep([440, 554, 659], 0.16);
+  floatWord(new THREE.Vector3(BOOK_X, 1.1, BOOK_Z), '📜 "常微偏东，不全南也"——最早的磁偏角记载！', '');
+  addDiscovery('s1_shen', null, '<b>沈括《梦溪笔谈》：</b>"方家以磁石磨针锋，则能指南，然常微偏东，不全南也。"他首先发现了磁偏角！',
+    '北宋科学家沈括在梦溪笔谈里写道：磁石磨针锋能指南，但常常微微偏东，不完全指向正南！这是世界上关于磁偏角的最早记载！');
+  if (state.deflectEver && state.settledEver && state.globeEver && state.shenEver && !stamps.s1) {
+    addDiscovery('s1_done', 's1', '<b>磁偏与地磁结论：</b>指针随磁铁偏转、移开稳指南北；地球存在磁场，磁偏角由沈括最早记载！', null);
+  }
+  updateGuide(false);
+  updateDataCard();
+}
+
+/* ===== 阶段 2 逻辑 ===== */
+function startRubStroke() {
+  if (rubSeq.active) return;
+  if (state.magnetized) {
+    speak('钢针已经磁化好啦！点击泡沫塑料组装水浮针吧！');
+    return;
+  }
+  rubSeq.active = true;
+  rubSeq.t = 0;
+  rubSeq.x0 = rubMagnet.position.x;
+  rubSeq.y0 = rubMagnet.position.y;
+  rubSeq.z0 = rubMagnet.position.z;
+  rubSeq.sparks = 0;
+  beep([294, 349], 0.1);
+}
+
+function completeStroke(dir) {
+  rubSeq.active = false;
+  if (state.rubDir === 0) state.rubDir = dir;
+  if (dir === state.rubDir) {
+    state.rubProg = Math.min(3, state.rubProg + 1);
+    beep([392 + state.rubProg * 78, 523], 0.12);
+    if (state.rubProg >= 3 && !state.magnetized) {
+      state.magnetized = true;
+      state.magnetizedEver = true;
+      ndlHalfL.material = toon('#ef4444');
+      ndlHalfR.material = toon('#2563eb');
+      floatWord(new THREE.Vector3(NEEDLE_X, 0.85, NEEDLE_Z), '🧲 单向摩擦 ' + 3 + ' 次，钢针磁化成功！', '');
+      addDiscovery('s2_mag', 's2', '<b>单向磁化针：</b>沿同一方向多次摩擦后，钢针被磁化，有了磁性！',
+        '太棒啦！沿同一个方向摩擦了三次，钢针成功磁化，现在它是一根有磁性的小磁针啦！点击泡沫塑料把它组装成浮针！');
+    } else {
+      floatWord(new THREE.Vector3(NEEDLE_X, 0.75, NEEDLE_Z), '✅ 第 ' + state.rubProg + ' 次单向摩擦（保持同一方向）', 'blue');
+      speak('很好！继续保持同一个方向摩擦，一共要摩擦三次哦！');
+    }
+  } else {
+    failMagnetize();
+  }
+  updateGuide(false);
+  updateDataCard();
+}
+
+function failMagnetize() {
+  state.rubProg = 0;
+  state.rubDir = 0;
+  state.magnetized = false;
+  state.failEver = true;
+  ndlHalfL.material = toon('#9aa7b4');
+  ndlHalfR.material = toon('#9aa7b4');
+  for (var i = 0; i < 8; i++) spawnFx(NEEDLE_X, 0.3, NEEDLE_Z, '#f87171', 1.5, 1.1);
+  floatWord(new THREE.Vector3(NEEDLE_X, 0.95, NEEDLE_Z), '⚠️ 磁化紊乱！来回乱擦让磁性互相抵消了！', 'warn');
+  rubGoal.set(RUB_HOME.x, 0.15, RUB_HOME.z);
+  urgentPos = new THREE.Vector3(RUB_HOME.x, 0.7, RUB_HOME.z);
+  urgentText = '🧲 点击磁铁，沿同一方向重新摩擦！';
+  urgentUntil = performance.now() + 4500;
+  addDiscovery('s2_fail', null, '<b>安全试错：</b>来回乱擦会让磁性互相抵消（磁化紊乱），必须沿同一方向多次摩擦！',
+    '哎呀，磁化紊乱啦！来回乱擦会让钢针里的磁性互相抵消。记住口诀：沿同一个方向，多次摩擦！点击磁铁重新来！');
+}
+
+function assembleFoam() {
+  if (!state.magnetized) {
+    urgentPos = new THREE.Vector3(RUB_HOME.x, 0.7, RUB_HOME.z);
+    urgentText = '🧲 先单向摩擦磁化钢针，再来组装！';
+    urgentUntil = performance.now() + 2800;
+    beep([260, 200], 0.16);
+    speak('钢针还没有磁性呢！先点击摩擦磁铁，沿同一个方向多次摩擦钢针！');
+    return;
+  }
+  state.foamDone = true;
+  foamGrp.visible = false;
+  beep([523, 659], 0.16);
+  floatWord(new THREE.Vector3(BOWL_X, 1.0, BOWL_Z), '🧽 磁化针插上泡沫啦！点击水碗放入！', 'gold');
+  speak('磁化钢针稳稳插上泡沫塑料啦！点击水碗，把浮针轻轻放进水里！');
+  updateGuide(false);
+  updateDataCard();
+}
+
+function floatBowl() {
+  if (!state.foamDone) {
+    var hintPos = state.magnetized ? new THREE.Vector3(FOAM_X, 0.6, FOAM_Z) : new THREE.Vector3(RUB_HOME.x, 0.7, RUB_HOME.z);
+    urgentPos = hintPos;
+    urgentText = state.magnetized ? '🧽 先点击泡沫塑料组装浮针！' : '🧲 先单向摩擦磁化钢针！';
+    urgentUntil = performance.now() + 2800;
+    beep([260, 200], 0.16);
+    speak(state.magnetized ? '先点击泡沫塑料，把磁化钢针组装成浮针，再放进水里！' : '先点击摩擦磁铁单向摩擦磁化钢针，才能做水浮指南针哦！');
+    return;
+  }
+  state.floating = true;
+  floatGrp.visible = true;
+  asmRot = 3.2; asmVel = 0;
+  beep([523, 659, 784], 0.2);
+  floatWord(new THREE.Vector3(BOWL_X, 1.1, BOWL_Z), '🌊 浮针入水，旋转着寻找南北…', '');
+  speak('浮针入水啦！受地球磁场吸引，它会旋转着慢慢稳稳指向南北，耐心看它停下来！');
+  updateGuide(false);
+  updateDataCard();
+}
+
+/* ===== 阶段 3 逻辑 ===== */
+function gateTest() {
+  if (!state.floatEver) {
+    urgentPos = new THREE.Vector3(BOWL_X, 0.9, BOWL_Z);
+    urgentText = '🧭 先在站2完成水浮指南针再来测大门！';
+    urgentUntil = performance.now() + 2800;
+    beep([260, 200], 0.16);
+    speak('先完成站2的水浮指南针，让它稳稳浮在水面，才能来测大门朝向哦！');
+    return;
+  }
+  if (state.gateEver) {
+    speak('大门朝南已经测好啦！可以点浮针让它再转一次观察！');
+    asmRot = 2.6; asmVel = 0;
+    return;
+  }
+  state.gateReq = true;
+  bowlGrp.position.set(HOUSE_X - 0.2, 0, 0.95);
+  asmRot = 2.8; asmVel = 0;
+  beep([440, 554], 0.14);
+  floatWord(new THREE.Vector3(HOUSE_X - 0.2, 1.2, 0.95), '🧭 浮针漂到大门前，指针正在辨别方向…', '');
+  speak('浮针漂到大门前啦！看指针的北极稳稳指向北方，那么大门就朝着相反的南方！');
+  updateGuide(false);
+  updateDataCard();
+}
+
+function checkGateSettled() {
+  if (state.gateReq && !state.gateEver && Math.abs(angDiff(asmRot, ASM_REST)) < 0.1 && Math.abs(asmVel) < 0.2) {
+    state.gateEver = true;
+    asmNPlate.visible = true; asmSPlate.visible = true;
+    doorRing.material.opacity = 0.5;
+    floatWord(new THREE.Vector3(HOUSE_X - 0.22, 1.5, HOUSE_Z + 0.6), '🚪 指针 N 极指北 → 大门朝南 ✓', '');
+    addDiscovery('s3_gate', 's3', '<b>水浮辨南北：</b>自制指南针实测——指针 N 极指向北方（微偏东），大门朝着相反的南方！水浮法怕晃动不便携带，可用缕悬法等改进！',
+      '成功啦！自制水浮指南针的北极稳稳指向北方，所以大门朝着相反的南方！你学会自己制作指南针辨别方向啦！');
+  }
+}
+
+/* ===== 3D 拖拽 + 单点双通道 ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+var dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.9);
+var dragPt = new THREE.Vector3();
+var dragState = null;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+
+  if (state.stage === 1) {
+    var h1 = ray.intersectObjects(s1Hits, false);
+    if (h1.length) {
+      var a1 = h1[0].object.userData;
+      if (a1.dragId) {
+        dragState = { id: 'magnet1', sx: e.clientX, sy: e.clientY, moved: false };
+        cv.classList.add('grabbing'); cv.setPointerCapture(e.pointerId);
+      } else if (a1.act === 'globe') toggleGlobe();
+      else if (a1.act === 'book') readBook();
+      else if (a1.act === 'compass') {
+        beep([330, 262], 0.14);
+        floatWord(new THREE.Vector3(COMP_X, 1.2, COMP_Z), '🧭 把磁铁拖/点到指针附近试试！', 'blue');
+        speak('指南针的指针有磁性！把条形磁铁拖到指针附近，看指针跟着磁铁偏转！');
+      }
+    }
+  } else if (state.stage === 2) {
+    var h2 = ray.intersectObjects(s2Hits, false);
+    if (h2.length) {
+      var a2 = h2[0].object.userData;
+      if (a2.dragId) {
+        dragState = { id: a2.dragId, sx: e.clientX, sy: e.clientY, moved: false, minX: e.clientX, maxX: e.clientX, w0: { x: rubMagnet.position.x, z: rubMagnet.position.z } };
+        cv.classList.add('grabbing'); cv.setPointerCapture(e.pointerId);
+      } else if (a2.act === 'needle') {
+        beep([330, 262], 0.14);
+        floatWord(new THREE.Vector3(NEEDLE_X, 0.9, NEEDLE_Z), '📍 点击磁铁沿同一方向摩擦钢针！', 'blue');
+        speak('要沿同一个方向多次摩擦钢针才能磁化哦！来回乱擦会磁化紊乱！');
+      } else if (a2.act === 'foam') assembleFoam();
+      else if (a2.act === 'bowl') floatBowl();
+    }
+  } else {
+    var both = s2Hits.concat(s3Hits);
+    var h3 = ray.intersectObjects(both, false);
+    if (h3.length) {
+      var a3 = h3[0].object.userData;
+      if (a3.act === 'foam') assembleFoam();
+      else if (a3.act === 'bowl' || a3.act === 'tapFloat') gateTest();
+      else if (a3.act === 'gate') gateTest();
+      else if (a3.act === 'needle') {
+        speak('用自制的浮针指南针去测大门朝向吧！');
+      } else if (a3.act === 'tapRub') {
+        speak('钢针已经磁化好啦！快点水里的浮针去测大门朝向！');
+      }
+    }
+  }
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!dragState) return;
+  if (Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy) > 15) dragState.moved = true;
+  if (!dragState.moved) return;
+  dragState.minX = Math.min(dragState.minX, e.clientX);
+  dragState.maxX = Math.max(dragState.maxX, e.clientX);
+  setRay(e);
+  if (ray.ray.intersectPlane(dragPlane, dragPt)) {
+    if (dragState.id === 'magnet1') {
+      mag1.position.set(Math.max(-3.7, Math.min(2.7, dragPt.x)), 0.16, Math.max(-0.9, Math.min(1.95, dragPt.z)));
+      mag1Goal.copy(mag1.position);
+    } else if (dragState.id === 'rubMagnet') {
+      if (!rubSeq.active) {
+        rubMagnet.position.set(Math.max(-3.7, Math.min(0.5, dragPt.x)), 0.15, Math.max(-0.6, Math.min(1.6, dragPt.z)));
+        rubGoal.copy(rubMagnet.position);
+      }
+    }
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!dragState) return;
+  var ds = dragState; dragState = null;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+
+  if (!ds.moved) {
+    if (ds.id === 'magnet1') cycleMagnet1();
+    else if (ds.id === 'rubMagnet') startRubStroke();
+    return;
+  }
+  if (ds.id === 'magnet1') {
+    updateGuide(false);
+    updateDataCard();
+    return;
+  }
+  if (ds.id === 'rubMagnet') {
+    if (rubSeq.active) return;
+    setRay(e);
+    var hitW = null;
+    if (ray.ray.intersectPlane(dragPlane, dragPt)) hitW = { x: dragPt.x, z: dragPt.z };
+    var strokeZone = state.stage === 2;
+    // U8 视差修正：拖拽平面(y=0.9)与钢针锚(y=0.35)在同一屏幕点上 z 相差约1.4，z 判据会冤枉正常横擦，故只按「横向扫过钢针+位移够长」判定
+    if (strokeZone && hitW && ds.minX !== ds.maxX) {
+      var xStart = ds.w0.x, xEnd = hitW.x;
+      var lo = Math.min(xStart, xEnd), hi = Math.max(xStart, xEnd);
+      var swept = lo <= NEEDLE_X + 0.42 && hi >= NEEDLE_X - 0.42;
+      var dir = xEnd >= xStart ? 1 : -1;
+      if (swept && Math.abs(xEnd - xStart) > 0.5) {
+        rubMagnet.position.set(xEnd, 0.15, hitW.z);
+        completeStroke(dir);
+        return;
+      }
+    }
+    rubGoal.set(RUB_HOME.x, 0.15, RUB_HOME.z);
+    safeDelay(function () { if (!rubSeq.active) rubMagnet.position.copy(rubGoal); }, 500);
+  }
+});
+
+/* ===== 控件与自动演示 ===== */
+function resetAll() {
+  resetGen++; demo = false; stopVoice();
+  state = {
+    stage: 1,
+    spotIdx: 0,
+    magnetNear: false,
+    needleAngle: REST_ANGLE,
+    deflectEver: false, settledEver: false,
+    globeXray: false, globeEver: false, shenEver: false,
+    rubProg: 0, rubDir: 0, failEver: false,
+    magnetized: false, magnetizedEver: false,
+    foamDone: false, floating: false, floatEver: false,
+    gateReq: false, gateEver: false
+  };
+  stamps = { s1: false, s2: false, s3: false }; found = {}; celebrated = false; urgentPos = null;
+  rubSeq.active = false; rubSeq.t = 0;
+  mag1.position.set(MAG1_HOME.x, 0.16, MAG1_HOME.z); mag1Goal.set(MAG1_HOME.x, 0.16, MAG1_HOME.z);
+  needleGrp.rotation.y = REST_ANGLE; state.needleAngle = REST_ANGLE;
+  innerMag.visible = false;
+  earthMat.transparent = false; earthMat.opacity = 1; earthMat.needsUpdate = true;
+  rubMagnet.position.set(RUB_HOME.x, 0.15, RUB_HOME.z); rubGoal.set(RUB_HOME.x, 0.15, RUB_HOME.z);
+  ndlHalfL.material = toon('#9aa7b4'); ndlHalfR.material = toon('#9aa7b4');
+  foamGrp.visible = true;
+  floatGrp.visible = false; asmRot = 0; asmVel = 0;
+  asmNPlate.visible = false; asmSPlate.visible = false;
+  bowlGrp.position.set(BOWL_X, 0, BOWL_Z);
+  doorRing.material.opacity = 0;
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  setupStage(1, false);
+}
+
+$('#stageBtn1').addEventListener('click', function () { markInteracted(); setupStage(1, true); });
+$('#stageBtn2').addEventListener('click', function () { markInteracted(); setupStage(2, true); });
+$('#stageBtn3').addEventListener('click', function () { markInteracted(); setupStage(3, true); });
+$('#voiceBtn').addEventListener('click', function () { markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn); if (voiceOn) updateGuide(true); else stopVoice(); });
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () { var c = $('#notes').classList.toggle('collapsed'); this.textContent = c ? '展开' : '收起'; });
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt'); if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok'); $('#qFb').textContent = '🌸 答对啦！获得本课小红花！'; $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true); beep([523, 659, 784], 0.2); speak('答对啦！水浮法磁化钢针要沿同一个方向多次摩擦，来回乱擦会磁化紊乱！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad'); var h = b.dataset.hint || '再想想哦！'; $('#qFb').textContent = h; $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18); speak(h, true);
+  }
+});
+
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted(); if (demo) return;
+  resetAll(); demo = true;
+  speak('演示开始：磁铁绕行看指针偏转、透视地磁与磁偏角，再单向摩擦磁化钢针做水浮指南针，最后测大门朝向！', true);
+  safeDelay(function () { cycleMagnet1(); }, 600);
+  safeDelay(function () { cycleMagnet1(); }, 1600);
+  safeDelay(function () { cycleMagnet1(); }, 2600);
+  safeDelay(function () { toggleGlobe(); }, 3600);
+  safeDelay(function () { readBook(); }, 4500);
+  safeDelay(function () { setupStage(2, false); }, 5400);
+  safeDelay(function () { startRubStroke(); }, 6000);
+  safeDelay(function () { startRubStroke(); }, 7100);
+  safeDelay(function () { startRubStroke(); }, 8200);
+  safeDelay(function () { assembleFoam(); }, 9600);
+  safeDelay(function () { floatBowl(); }, 10500);
+  safeDelay(function () { setupStage(3, false); }, 11800);
+  safeDelay(function () { gateTest(); }, 12500);
+  safeDelay(function () { demo = false; resetAll(); speak('演示结束啦，轮到你亲手制作水浮指南针吧！', true); }, 15500);
+});
+
+/* ===== 标签防碰撞 + 帧循环 ===== */
+var introT0 = performance.now(), lastT = performance.now(), partTimer = 0;
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit); fit();
+
+function placeTagsSafely(list) {
+  var W = window.innerWidth, H = window.innerHeight;
+  var items = [];
+  list.forEach(function (it) {
+    if (!it.vis) { it.el.style.display = 'none'; return; }
+    it.el.style.display = 'block';
+    var sp = projectToScreen(it.pos);
+    var maxX = sp.y < 320 ? W - 268 : W - 95;
+    var x = Math.max(92, Math.min(maxX, sp.x));
+    var y = Math.max(96, Math.min(H - 86, sp.y));
+    items.push({ el: it.el, x: x, y: y, w: Math.max(120, it.el.offsetWidth || 130) });
+  });
+  for (var pass = 0; pass < 2; pass++) {
+    for (var i = 0; i < items.length; i++) {
+      for (var j = i + 1; j < items.length; j++) {
+        var a = items[i], b = items[j];
+        if (Math.abs(a.x - b.x) < (a.w + b.w) * 0.50 && Math.abs(a.y - b.y) < 38) {
+          var shift = (38 - Math.abs(a.y - b.y)) * 0.55;
+          if (a.y <= b.y) { a.y = Math.max(96, a.y - shift); b.y = Math.min(H - 86, b.y + shift); }
+          else { b.y = Math.max(96, b.y - shift); a.y = Math.min(H - 86, a.y + shift); }
+        }
+      }
+    }
+  }
+  items.forEach(function (it) { it.el.style.left = it.x + 'px'; it.el.style.top = it.y + 'px'; });
+}
+
+function updateLabelsAndCue() {
+  var list = [];
+  if (state.stage === 1) {
+    compTag.className = 'item-tag ' + (state.settledEver ? 'ok' : 'blue');
+    compTag.innerHTML = state.settledEver ? '🧭 指针稳指南北（微偏东）！' : '🧭 指南针<div class="sub">指针紧随磁铁偏转</div>';
+    mag1Tag.className = 'item-tag amber';
+    mag1Tag.innerHTML = '🧲 条形磁铁<div class="sub">点击绕行 / 拖动靠近</div>';
+    globeTag.className = 'item-tag ' + (state.globeXray ? 'ok' : 'blue');
+    globeTag.innerHTML = state.globeXray ? '🌍 地磁S极在地理北极附近！<div class="sub">再点合上</div>' : '🌍 地球透视<div class="sub">点击看地磁</div>';
+    bookTag.className = 'item-tag ' + (state.shenEver ? 'ok' : 'amber');
+    bookTag.innerHTML = state.shenEver ? '📜 沈括最早记载磁偏角！' : '📜 梦溪笔谈<div class="sub">点击读磁偏角</div>';
+    list.push({ el: compTag, vis: true, pos: new THREE.Vector3(COMP_X, 1.05, COMP_Z) });
+    list.push({ el: mag1Tag, vis: true, pos: new THREE.Vector3(mag1.position.x, 0.75, mag1.position.z) });
+    list.push({ el: globeTag, vis: true, pos: new THREE.Vector3(GLOBE_X, 2.05, GLOBE_Z) });
+    list.push({ el: bookTag, vis: true, pos: new THREE.Vector3(BOOK_X, 0.85, BOOK_Z) });
+  } else if (state.stage === 2) {
+    rubTag.className = 'item-tag ' + (state.failEver && !state.magnetized ? 'warn' : 'amber');
+    rubTag.innerHTML = state.failEver && !state.magnetized ? '⚠️ 重新单向摩擦！<div class="sub">点击磁铁</div>' : '🧲 摩擦磁铁<div class="sub">点击单向摩擦钢针</div>';
+    ndlTag.className = 'item-tag ' + (state.magnetized ? 'ok' : 'blue');
+    ndlTag.innerHTML = state.magnetized ? '📍 钢针磁化成功 ✓' : '📍 钢针<div class="sub">' + '●'.repeat(state.rubProg) + '○'.repeat(3 - state.rubProg) + ' 同向摩擦</div>';
+    foamTag.className = 'item-tag ' + (state.foamDone ? 'ok' : (state.magnetized ? 'amber' : 'blue'));
+    foamTag.innerHTML = state.foamDone ? '🧽 浮针已组装 ✓' : '🧽 泡沫塑料<div class="sub">' + (state.magnetized ? '点击组装浮针' : '磁化后可组装') + '</div>';
+    bowlTag.className = 'item-tag ' + (state.floatEver ? 'ok' : 'blue');
+    bowlTag.innerHTML = state.floatEver ? '🥣 浮针稳指南北 ✓' : '🥣 水碗<div class="sub">点击放入浮针</div>';
+    list.push({ el: rubTag, vis: true, pos: new THREE.Vector3(rubMagnet.position.x, 0.72, rubMagnet.position.z) });
+    list.push({ el: ndlTag, vis: true, pos: new THREE.Vector3(NEEDLE_X, 0.62, NEEDLE_Z) });
+    list.push({ el: foamTag, vis: state.foamDone ? true : true, pos: new THREE.Vector3(FOAM_X, 0.55, FOAM_Z) });
+    list.push({ el: bowlTag, vis: true, pos: new THREE.Vector3(BOWL_X, 0.72, BOWL_Z) });
+  } else {
+    gateTag.className = 'item-tag ' + (state.gateEver ? 'ok' : 'amber');
+    gateTag.innerHTML = state.gateEver ? '🚪 大门朝南 ✓（指针N极指北）' : '🚪 大门<div class="sub">点浮针或大门测朝向</div>';
+    list.push({ el: gateTag, vis: true, pos: new THREE.Vector3(HOUSE_X - 0.22, 1.05, HOUSE_Z + 0.6) });
+  }
+  placeTagsSafely(list);
+
+  if (celebrated || dragState || demo) { cueEl.classList.remove('show'); return; }
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentPos && performance.now() < urgentUntil) {
+    focusPos = urgentPos; focusTxt = urgentText; isUrgent = true;
+  } else if (state.stage === 1) {
+    if (!state.deflectEver) { focusPos = new THREE.Vector3(mag1.position.x, 0.8, mag1.position.z); focusTxt = '🧲 点磁铁靠近指针（或拖动它）'; }
+    else if (!state.settledEver) { focusPos = new THREE.Vector3(mag1.position.x, 0.8, mag1.position.z); focusTxt = '👆 再点磁铁移开，看指针回南北'; }
+    else if (!state.globeEver) { focusPos = new THREE.Vector3(GLOBE_X, 1.5, GLOBE_Z); focusTxt = '🌍 点击地球透视看地磁'; }
+    else if (!state.shenEver) { focusPos = new THREE.Vector3(BOOK_X, 0.9, BOOK_Z); focusTxt = '📜 点击读沈括磁偏角'; }
+    else if (!stamps.s2) {
+      cueEl.textContent = '👇 点下方「站2：水浮法制指南针」继续'; cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5) + 'px'; cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show'); return;
+    }
+  } else if (state.stage === 2) {
+    if (!state.magnetized) { focusPos = new THREE.Vector3(rubMagnet.position.x, 0.75, rubMagnet.position.z); focusTxt = '🧲 点击磁铁单向摩擦钢针'; }
+    else if (!state.foamDone) { focusPos = new THREE.Vector3(FOAM_X, 0.6, FOAM_Z); focusTxt = '🧽 点击泡沫组装浮针'; }
+    else if (!state.floatEver) { focusPos = new THREE.Vector3(BOWL_X, 0.8, BOWL_Z); focusTxt = '🥣 点击水碗放入浮针'; }
+    else if (!stamps.s3) {
+      cueEl.textContent = '👇 点下方「站3：辨大门朝向」继续'; cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5 + 135) + 'px'; cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show'); return;
+    }
+  } else {
+    if (!state.gateEver) { focusPos = new THREE.Vector3(HOUSE_X - 0.2, 0.85, 0.95); focusTxt = '🧭 点浮针漂到大门前测朝向'; }
+  }
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(150, Math.min(window.innerWidth - 280, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 96, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else cueEl.classList.remove('show');
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  live.scale.setScalar(0.01 + 0.99 * (1 - Math.pow(1 - pop, 3)));
+
+  // 站1：磁铁滑行 + 指针追踪
+  if (stage1Grp.visible) {
+    mag1.position.lerp(mag1Goal, Math.min(1, dt * 7));
+    var dx = mag1.position.x - COMP_X, dz = mag1.position.z - COMP_Z;
+    var dist = Math.hypot(dx, dz);
+    var near = dist < 2.3;
+    state.magnetNear = near;
+    var target;
+    if (near) target = Math.atan2(-dx, -dz);
+    else target = REST_ANGLE;
+    var da = angDiff(target, needleGrp.rotation.y);
+    needleGrp.rotation.y += da * Math.min(1, dt * 4.2);
+    // 角度归一化：目标在 ±π 处跳变时最短路径追逐会让原始值绕圈漂移，必须每帧收回 [-π, π]！
+    if (needleGrp.rotation.y > Math.PI) needleGrp.rotation.y -= Math.PI * 2;
+    else if (needleGrp.rotation.y < -Math.PI) needleGrp.rotation.y += Math.PI * 2;
+    state.needleAngle = needleGrp.rotation.y;
+    if (near && Math.abs(angDiff(state.needleAngle, REST_ANGLE)) > 0.9) {
+      if (!state.deflectEver) {
+        state.deflectEver = true;
+        beep([523, 659], 0.14);
+        floatWord(new THREE.Vector3(COMP_X, 1.35, COMP_Z), '🧭 指针被磁铁吸引，紧随偏转！', 'gold');
+        addDiscovery('s1_deflect', null, '<b>指针随磁铁偏转：</b>磁铁靠近时，有磁性的指针被吸引，紧随磁铁转动！',
+          '看！指南针里的指针有磁性，磁铁一靠近，指针就被吸引着紧紧跟随磁铁偏转啦！');
+        updateGuide(false);
+      }
+    }
+    if (!near && state.deflectEver && Math.abs(angDiff(state.needleAngle, REST_ANGLE)) < 0.12) {
+      if (!state.settledEver) {
+        state.settledEver = true;
+        beep([440, 523], 0.14);
+        floatWord(new THREE.Vector3(COMP_X, 1.35, COMP_Z), '🧭 磁铁移开，指针稳指南北（微偏东）！', '');
+        addDiscovery('s1_settle', null, '<b>移开稳指南北：</b>磁铁移开后，指针在地磁场作用下稳稳指回南北方向（并微微偏东）！',
+          '磁铁移开后，指针受地球磁场作用，又稳稳指回南北方向！注意看它还微微偏东一点，这就是磁偏角！');
+        if (state.globeEver && state.shenEver && !stamps.s1) {
+          addDiscovery('s1_done', 's1', '<b>磁偏与地磁结论：</b>指针随磁铁偏转、移开稳指南北；地球存在磁场，磁偏角由沈括最早记载！', null);
+        }
+        updateGuide(false);
+      }
+    }
+    compRing.material.opacity = (!celebrated && !state.deflectEver) ? (0.4 + Math.sin(tSec * 5) * 0.25) : 0.12;
+    mag1Ring.material.opacity = (!celebrated && (!state.deflectEver || !state.settledEver)) ? (0.4 + Math.sin(tSec * 5 + 1) * 0.25) : 0.12;
+    globeRing.material.opacity = (!celebrated && state.settledEver && !state.globeEver) ? (0.4 + Math.sin(tSec * 6) * 0.25) : 0.12;
+    if (state.globeXray) innerMag.rotation.y = Math.sin(tSec * 0.8) * 0.15;
+  }
+
+  // 站2：摩擦动画
+  if (stage2Grp.visible) {
+    if (rubSeq.active) {
+      rubSeq.t += dt;
+      var T = rubSeq.t;
+      if (T < 0.3) {
+        var k1 = T / 0.3;
+        rubMagnet.position.set(rubSeq.x0 + (-2.85 - rubSeq.x0) * k1, rubSeq.y0 + (0.62 - rubSeq.y0) * k1, rubSeq.z0);
+      } else if (T < 0.45) {
+        var k2 = (T - 0.3) / 0.15;
+        rubMagnet.position.set(-2.85, 0.62 - 0.44 * k2, NEEDLE_Z);
+      } else if (T < 0.95) {
+        var k3 = (T - 0.45) / 0.5;
+        rubMagnet.position.set(-2.85 + 1.1 * k3, 0.18, NEEDLE_Z);
+        partTimer += dt;
+        if (partTimer > 0.05) {
+          partTimer = 0;
+          spawnFx(rubMagnet.position.x, 0.3, NEEDLE_Z, '#fbbf24', 0.8, 0.9);
+        }
+      } else if (T < 1.15) {
+        var k4 = (T - 0.95) / 0.2;
+        rubMagnet.position.set(-1.75, 0.18 - 0.03 * k4, NEEDLE_Z);
+      } else {
+        completeStroke(1);
+        rubGoal.set(rubMagnet.position.x, 0.15, rubMagnet.position.z);
+      }
+    } else {
+      rubMagnet.position.lerp(rubGoal, Math.min(1, dt * 7));
+    }
+    ndlRing.material.opacity = (!celebrated && !state.magnetized) ? (0.4 + Math.sin(tSec * 6) * 0.25) : 0.12;
+    foamRing.material.opacity = (!celebrated && state.magnetized && !state.foamDone) ? (0.45 + Math.sin(tSec * 6) * 0.28) : 0;
+    bowlRing.material.opacity = (!celebrated && state.foamDone && !state.floatEver) ? (0.45 + Math.sin(tSec * 6) * 0.28) : 0.12;
+  }
+
+  // 浮针弹簧振荡（站2/站3）
+  if (floatGrp.visible) {
+    var acc = -6.5 * (asmRot - ASM_REST) - 1.9 * asmVel;
+    asmVel += acc * dt;
+    asmRot += asmVel * dt;
+    floatGrp.rotation.y = asmRot;
+    if (state.floating && !state.floatEver && Math.abs(angDiff(asmRot, ASM_REST)) < 0.1 && Math.abs(asmVel) < 0.25) {
+      state.floatEver = true;
+      asmNPlate.visible = true; asmSPlate.visible = true;
+      beep([523, 659, 784], 0.2);
+      floatWord(new THREE.Vector3(BOWL_X, 1.0, BOWL_Z), '🧭 浮针稳稳指向南北啦！', '');
+      addDiscovery('s2_float', null, '<b>水浮辨南北：</b>磁化浮针受地磁场作用，旋转后稳稳指向南北——水浮指南针制作成功！',
+        '成功啦！泡沫浮针在水面上稳稳指向南北，你的水浮指南针制作完成！接下来用它去辨别大门的朝向吧！');
+      if (state.stage === 2 && !stamps.s3) updateGuide(false);
+    }
+    if (state.stage === 3) checkGateSettled();
+  }
+
+  // 站3
+  if (stage3Grp.visible) {
+    doorRing.material.opacity = (!celebrated && !state.gateEver) ? (0.3 + Math.sin(tSec * 5) * 0.2) : (state.gateEver ? 0.45 : 0);
+  }
+
+  for (var i = fxParts.length - 1; i >= 0; i--) {
+    var fp = fxParts[i]; fp.life -= dt;
+    fp.m.position.x += fp.vx * dt; fp.m.position.y += fp.vy * dt; fp.m.position.z += fp.vz * dt;
+    fp.vy -= 3.2 * dt;
+    fp.m.material.opacity = Math.max(0, fp.life * 1.4);
+    if (fp.life <= 0) { scene.remove(fp.m); fxParts.splice(i, 1); }
+  }
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: Object.assign({}, state),
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    if (key === 'magnet1') return projectToScreen(new THREE.Vector3(mag1.position.x, 0.45, mag1.position.z));
+    if (key === 'compass') return projectToScreen(new THREE.Vector3(COMP_X, 0.75, COMP_Z));
+    if (key === 'globe') return projectToScreen(new THREE.Vector3(GLOBE_X, 1.15, GLOBE_Z));
+    if (key === 'book') return projectToScreen(new THREE.Vector3(BOOK_X, 0.5, BOOK_Z));
+    if (key === 'rubMagnet') return projectToScreen(new THREE.Vector3(rubMagnet.position.x, 0.4, rubMagnet.position.z));
+    if (key === 'trayNeedle') return projectToScreen(new THREE.Vector3(NEEDLE_X, 0.35, NEEDLE_Z));
+    if (key === 'rubZoneL') return projectToScreen(new THREE.Vector3(NEEDLE_X - 1.3, 0.35, NEEDLE_Z));
+    if (key === 'rubZoneR') return projectToScreen(new THREE.Vector3(NEEDLE_X + 1.3, 0.35, NEEDLE_Z));
+    if (key === 'foam') return projectToScreen(new THREE.Vector3(FOAM_X, 0.4, FOAM_Z));
+    if (key === 'bowl') return projectToScreen(new THREE.Vector3(bowlGrp.position.x, 0.55, bowlGrp.position.z));
+    if (key === 'floatComp') return projectToScreen(new THREE.Vector3(bowlGrp.position.x, 0.62, bowlGrp.position.z));
+    if (key === 'gate') return projectToScreen(new THREE.Vector3(HOUSE_X - 0.22, 0.5, HOUSE_Z + 0.65));
+    return null;
+  }
+};
+
+setupStage(1, false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

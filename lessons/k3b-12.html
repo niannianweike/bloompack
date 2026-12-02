@@ -1,0 +1,1586 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第12课 地球上的水 · 海陆百格实验与淡水仓</title>
+<style>
+:root{--accent:#0284c7;--accent-dark:#0369a1;--green:#15803d;--ink:#1e293b;--line:#cbd5e1;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#3a6b94;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#475569;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid #bfdbfe;
+  box-shadow:0 4px 16px rgba(15,23,42,.22)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid #cbd5e1;color:#334155;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#475569;font-weight:700}
+
+/* 顶中分步小助手 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(465px,calc(100vw - 640px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(240,249,255,.97);
+  border:2px solid #0284c7;box-shadow:0 6px 18px rgba(3,105,161,.22);
+  font-size:13.5px;font-weight:800;color:#0c4a6e;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid #cbd5e1;
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#334155;cursor:pointer;
+  box-shadow:0 3px 0 #94a3b8;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#e0f2fe;border:1.5px solid var(--accent);color:#075985;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(2,132,199,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上可收起窄版发现栏（D3防遮挡） */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:226px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid #bfdbfe;box-shadow:0 6px 18px rgba(15,23,42,.22)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-size:11px;font-weight:800;color:#475569;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:11px;font-weight:800;
+  border:1.5px dashed #93c5fd;color:#64748b;background:#f0f9ff;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #dbeafe;font-size:12px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#0369a1}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上状态徽章 */
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #93c5fd;
+  font-size:12.5px;font-weight:900;color:#0c4a6e;box-shadow:0 4px 12px rgba(15,23,42,.18);pointer-events:none}
+
+/* 左下实时统计读数卡（纯展示，非按钮） */
+#statCard{position:fixed;left:14px;bottom:14px;z-index:5;width:236px;padding:9px 12px;border-radius:15px;
+  background:rgba(15,23,42,.90);border:1.5px solid rgba(125,211,252,.55);color:#f8fafc;
+  box-shadow:0 6px 20px rgba(15,23,42,.34);pointer-events:none}
+.sc-title{font-size:12px;font-weight:900;color:#7dd3fc;margin-bottom:6px;display:flex;justify-content:space-between}
+.bar-row{display:flex;align-items:center;gap:7px;margin-bottom:5px;font-size:11.5px;font-weight:800}
+.bar-bg{flex:1;height:11px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden}
+.bar-fill{height:100%;border-radius:99px;transition:width .45s cubic-bezier(.2,1,.3,1)}
+.sc-foot{font-size:11px;color:#cbd5e1;font-weight:700;margin-top:4px;line-height:1.35}
+
+/* 3D 浮标与名称标签 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.tag3d{position:absolute;transform:translate(-50%,-100%);padding:4px 10px;border-radius:12px;
+  background:rgba(15,23,42,.90);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(125,211,252,.7);box-shadow:0 3px 10px rgba(0,0,0,.28);text-align:center;line-height:1.32}
+.tag3d.green{background:rgba(21,128,61,.94);border-color:#86efac}
+.tag3d.dark{background:rgba(30,41,59,.95);border-color:#93c5fd}
+.tag3d.gold{background:rgba(180,83,9,.94);border-color:#fde68a}
+.tag3d.done{background:rgba(21,128,61,.95);border-color:#86efac}
+.tag3d .sub{font-size:10px;color:#fde68a}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.42)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13.5px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.3s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+.fword.blue{background:rgba(3,105,161,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}14%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-145%) scale(1)}100%{opacity:0;transform:translate(-50%,-185%) scale(.95)}}
+
+/* 底部两阶段切换胶囊（U7：仅 2 按钮） */
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #93c5fd;box-shadow:0 8px 24px rgba(15,23,42,.26)}
+.sbtn{height:38px;padding:0 15px;border-radius:12px;border:1.5px solid #cbd5e1;
+  background:#fff;color:#334155;font-family:inherit;font-size:13.5px;font-weight:900;cursor:pointer;
+  box-shadow:0 3px 0 #cbd5e1;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #0369a1,0 0 0 0 rgba(2,132,199,.5)}50%{box-shadow:0 3px 0 #0369a1,0 0 0 8px rgba(2,132,199,0)}}
+
+/* 通关彩带 + 结论巩固弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(15,23,42,.44);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(468px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(15,23,42,.36);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🤔 先点地图前方的猜想牌：海洋大还是陆地大？</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè dì qiú shàng de shuǐ">第12课 地球上的水</div>
+    <div class="hd-sub">活页 · 课本第 50 页「绿豆黑豆百格实测 × 地球淡水仓」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🌍</span>
+  <span id="guideTxt">第1步：先猜一猜地球表面海洋大还是陆地大，点击地图前的猜想牌！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🌍 阶段 1/2：海陆面积绿豆黑豆 POE</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="cāi hǎi lù bǐ">猜海陆比</span>
+    <span class="st" id="st2" data-py="pū dòu bǎi gé">铺豆百格</span>
+    <span class="st" id="st3" data-py="chá dàn shuǐ cāng">查淡水仓</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="statCard">
+  <div class="sc-title"><span id="scTitle">📊 海陆百格实测</span><span id="scBadge">待实测</span></div>
+  <div class="bar-row"><span id="b1Lbl" style="width:62px">⚫ 海洋</span><div class="bar-bg"><div class="bar-fill" id="b1Fill" style="width:0%;background:#38bdf8"></div></div><span id="b1Val" style="width:36px;text-align:right">0%</span></div>
+  <div class="bar-row"><span id="b2Lbl" style="width:62px">🟢 陆地</span><div class="bar-bg"><div class="bar-fill" id="b2Fill" style="width:0%;background:#22c55e"></div></div><span id="b2Val" style="width:36px;text-align:right">0%</span></div>
+  <div class="sc-foot" id="scFoot">绿豆铺陆地、黑豆铺海洋，再收进 10×10 百格盘直观数格子！</div>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn on" id="tabMap" type="button">🗺️ 1.海陆百格实验</button>
+  <button class="sbtn" id="tabWaters" type="button">💧 2.地球四大水体</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la mō qīng dì qiú shuǐ jiā dǐ la">太棒啦！摸清地球水家底啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>地球表面约 <b>71% 是海洋</b>、仅约 <b>29% 是陆地</b>，因此被称为“蓝色星球”；但绝大部分水是不能直接饮用的<b>海洋咸水</b>，冰川、地下水、河流湖泊等<b>淡水占比非常小</b>！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">地球约 71% 被水覆盖，为什么科学家还说地球上可直接饮用的淡水非常宝贵？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">💧 因为绝大部分水是海洋咸水，可直接利用的淡水占比极小</button>
+        <button class="qopt" type="button" data-hint="不对哦！地球表面约71%是海洋，水量很庞大，但海水又咸又苦不能直接喝，真正可直接饮用的淡水很少！">🏜️ 因为地球表面大部分都是陆地，几乎没有水</button>
+        <button class="qopt" type="button" data-hint="再想想哦！海水含有大量盐分，是咸水，不能直接饮用或灌溉农田，只有河湖等淡水占比非常小！">🌊 因为海水本来就可以直接拿来当自来水喝</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k3b'); } catch (e) {}
+
+var LESSON_ID = 'k3b-12';
+var BOOK_PROGRESS_KEY = 'xk_k3b_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k3b'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线语音 ===== */
+var actx = null;
+function beep(freqs, dur) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.075);
+      g.gain.setValueAtTime(0.001, t + idx * 0.075);
+      g.gain.exponentialRampToValueAtTime(0.10, t + idx * 0.075 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.075 + (dur || 0.19));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.075); o.stop(t + idx * 0.075 + (dur || 0.21));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#38bdf8', '#22c55e', '#f59e0b', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 84; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 地理科学实验台（严禁 sRGBEncoding + Toon） ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#3a6b94');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 80);
+camera.position.set(-0.15, 6.2, 9.6);
+camera.lookAt(-0.35, 0.45, 0.15);
+
+// 去塑料感三光配方
+scene.add(new THREE.HemisphereLight(0xddeeff, 0x332211, 0.64));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.08);
+sunL.position.set(-5.5, 11.2, 5.8);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -8.5; sunL.shadow.camera.right = 8.5;
+sunL.shadow.camera.top = 7.5; sunL.shadow.camera.bottom = -7.5;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(6.0, 5.4, -4.6);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([108,108,108,255, 180,180,180,255, 232,232,232,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+// 蓝色星球主题背景墙 + 深胡桃木实验桌
+var wallTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#1e3a5f');
+  gr.addColorStop(0.55, '#2b5882');
+  gr.addColorStop(1, '#4c7da6');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(255,255,255,0.22)';
+  for (var i = 0; i < 45; i++) {
+    g.beginPath(); g.arc((i * 73) % w, (i * 41) % (h * 0.62), 1.3 + (i % 3) * 0.6, 0, 6.28); g.fill();
+  }
+});
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(28, 12), new THREE.MeshBasicMaterial({ map: wallTex }));
+backWall.position.set(0, 4.2, -3.9);
+scene.add(backWall);
+
+var walnutTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#533520'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 90; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(24,12,4,0.16)' : 'rgba(138,96,58,0.10)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+walnutTex.wrapS = walnutTex.wrapT = THREE.RepeatWrapping; walnutTex.repeat.set(3, 2);
+var deskFloor = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: walnutTex }));
+deskFloor.rotation.x = -Math.PI / 2; deskFloor.position.y = -0.10; deskFloor.receiveShadow = true;
+scene.add(deskFloor);
+
+var live = new THREE.Group();
+scene.add(live);
+
+// 深海军蓝实验垫（高对比，略偏左避开右上 #notes）
+var matTex = ctex(680, 420, function (g, w, h) {
+  g.fillStyle = '#122c44'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(125,211,252,0.11)'; g.lineWidth = 1.5;
+  for (var x = 34; x < w; x += 34) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 34; y < h; y += 34) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  g.strokeStyle = 'rgba(56,189,248,0.58)'; g.lineWidth = 5; g.strokeRect(10, 10, w - 20, h - 20);
+});
+var labMat = new THREE.Mesh(
+  new THREE.BoxGeometry(8.9, 0.08, 5.2),
+  [toon('#0b1e30'), toon('#0b1e30'), new THREE.MeshLambertMaterial({ map: matTex }), toon('#0b1e30'), toon('#0b1e30'), toon('#0b1e30')]
+);
+labMat.position.set(-0.55, -0.04, 0.42); labMat.receiveShadow = true;
+live.add(labMat);
+
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+
+/* ============================================================
+   阶段 1 舞台：课本 P50 世界地图 + 绿豆/黑豆勺 + 10×10 百格盘
+   ============================================================ */
+var mapStage = new THREE.Group();
+live.add(mapStage);
+
+var mapToolVis = [], mapToolHits = [], mapZoneHits = [], guessHits = [];
+
+// 1) 3D 世界地图板（左侧中心 x = -2.25, z = -0.15）
+var MAP_X = -2.25, MAP_Z = -0.15;
+var mapBoard = new THREE.Group();
+mapBoard.position.set(MAP_X, 0.04, MAP_Z);
+mapStage.add(mapBoard);
+
+var mapTex = ctex(640, 400, function (g, w, h) {
+  // 深海蓝底 + 经纬线
+  var og = g.createLinearGradient(0, 0, w, h);
+  og.addColorStop(0, '#0c4a6e'); og.addColorStop(0.5, '#0369a1'); og.addColorStop(1, '#075985');
+  g.fillStyle = og; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(186,230,253,0.18)'; g.lineWidth = 1.5;
+  for (var x = 40; x < w; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 40; y < h; y += 56) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  // 简化高清七大洲轮廓（高辨识度暖绿/沙黄）
+  g.fillStyle = '#c2a062'; g.strokeStyle = '#fef3c7'; g.lineWidth = 3;
+  function blob(pts) {
+    g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+    g.closePath(); g.fill(); g.stroke();
+  }
+  // 北美
+  blob([[65,70],[165,62],[190,120],[145,175],[105,168],[72,118]]);
+  // 南美
+  blob([[155,190],[208,202],[195,295],[162,320],[142,248]]);
+  // 欧洲+亚洲
+  blob([[275,68],[465,60],[545,98],[522,175],[445,192],[375,162],[288,142]]);
+  // 非洲
+  blob([[285,155],[360,158],[380,222],[336,298],[292,256],[272,195]]);
+  // 大洋洲
+  blob([[475,232],[552,235],[562,286],[485,292]]);
+  // 南极条带
+  blob([[140,362],[510,362],[530,388],[120,388]]);
+
+  g.fillStyle = 'rgba(255,255,255,0.88)'; g.font = 'bold 20px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText('世界地图 · 陆地(铺绿豆) / 海洋(铺黑豆)', w / 2, 28);
+});
+
+var mapFrame = mesh(new THREE.BoxGeometry(4.15, 0.14, 2.72), toon('#78350f'));
+mapFrame.position.y = 0.07; mapBoard.add(mapFrame);
+var mapSurface = new THREE.Mesh(new THREE.PlaneGeometry(3.92, 2.48), new THREE.MeshLambertMaterial({ map: mapTex }));
+mapSurface.rotation.x = -Math.PI / 2; mapSurface.position.y = 0.146; mapSurface.receiveShadow = true;
+mapBoard.add(mapSurface);
+
+// 3D 微微凸起的陆地浮雕块（增强 3D 层次 + 作为陆地区精准碰撞区！）
+var landPolys = [
+  [-1.25, -0.52, 0.72, 0.56], // 北美
+  [-0.88,  0.34, 0.42, 0.70], // 南美
+  [ 0.56, -0.50, 1.56, 0.66], // 亚欧
+  [ 0.08,  0.22, 0.62, 0.76], // 非洲
+  [ 1.24,  0.42, 0.54, 0.36]  // 大洋洲
+];
+var landMat = toon('#b89452');
+landPolys.forEach(function (lp) {
+  var c = mesh(new THREE.BoxGeometry(lp[2], 0.05, lp[3]), landMat);
+  c.position.set(lp[0], 0.168, lp[1]);
+  mapBoard.add(c);
+});
+
+// 地图碰撞分区：陆地区（精准浮雕中心+宽松热区）与海洋区（全板底）
+var landZoneHit = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.45, 1.45), HIT_MAT);
+landZoneHit.position.set(0.50, 0.30, -0.20);
+landZoneHit.userData.zone = 'land';
+mapBoard.add(landZoneHit);
+mapZoneHits.push(landZoneHit);
+
+var landZoneHit2 = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.45, 1.45), HIT_MAT);
+landZoneHit2.position.set(-1.15, 0.30, -0.15);
+landZoneHit2.userData.zone = 'land';
+mapBoard.add(landZoneHit2);
+mapZoneHits.push(landZoneHit2);
+
+var oceanZoneHit = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.35, 2.75), HIT_MAT);
+oceanZoneHit.position.set(0, 0.22, 0);
+oceanZoneHit.userData.zone = 'ocean';
+mapBoard.add(oceanZoneHit);
+mapZoneHits.push(oceanZoneHit);
+
+// 100 颗 3D 豆子实例（29 颗翡翠绿豆 + 71 颗亮泽黑豆），在地图坐标 <-> 10×10 百格盘坐标间平滑飞跃！
+var beanGeo = new THREE.SphereGeometry(0.072, 7, 5);
+beanGeo.scale(1.15, 0.68, 0.92);
+var greenBeanMat = toon('#22c55e');
+var blackBeanMat = new THREE.MeshPhongMaterial({ color: '#1e293b', shininess: 95, specular: '#7dd3fc' });
+
+var BEANS = [];
+// 生成 29 颗陆地豆子的世界坐标（精准落在 5 大陆块上）
+var landCenters = [
+  [-1.25, -0.52, 0.56, 0.40, 6],
+  [-0.88,  0.34, 0.30, 0.54, 4],
+  [ 0.56, -0.50, 1.38, 0.52, 11],
+  [ 0.08,  0.22, 0.48, 0.60, 5],
+  [ 1.24,  0.42, 0.40, 0.26, 3]
+];
+var greenMapPos = [];
+landCenters.forEach(function (lc) {
+  var cnt = lc[4], cols = Math.ceil(Math.sqrt(cnt * (lc[2] / lc[3]))), rows = Math.ceil(cnt / cols);
+  var placed = 0;
+  for (var r = 0; r < rows && placed < cnt; r++) {
+    for (var c = 0; c < cols && placed < cnt; c++) {
+      var lx = lc[0] + (cols > 1 ? ((c / (cols - 1)) - 0.5) * lc[2] : 0);
+      var lz = lc[1] + (rows > 1 ? ((r / (rows - 1)) - 0.5) * lc[3] : 0);
+      greenMapPos.push(new THREE.Vector3(MAP_X + lx, 0.23, MAP_Z + lz));
+      placed++;
+    }
+  }
+});
+
+// 判断一点是否落在陆地矩形内（供排布 71 颗海洋黑豆避开陆地）
+function inLand(lx, lz) {
+  for (var i = 0; i < landPolys.length; i++) {
+    var lp = landPolys[i];
+    if (Math.abs(lx - lp[0]) < lp[2] * 0.54 && Math.abs(lz - lp[1]) < lp[3] * 0.54) return true;
+  }
+  return false;
+}
+var oceanMapPos = [];
+for (var r = 0; r < 10 && oceanMapPos.length < 71; r++) {
+  for (var c = 0; c < 14 && oceanMapPos.length < 71; c++) {
+    var lx = -1.78 + (c / 13) * 3.56;
+    var lz = -1.08 + (r / 9) * 2.16;
+    if (!inLand(lx, lz)) {
+      oceanMapPos.push(new THREE.Vector3(MAP_X + lx, 0.21, MAP_Z + lz));
+    }
+  }
+}
+while (oceanMapPos.length < 71) {
+  oceanMapPos.push(new THREE.Vector3(MAP_X - 1.7 + (oceanMapPos.length % 10) * 0.34, 0.21, MAP_Z + 0.96));
+}
+
+// 2) 10×10 透明亚克力百格盘（右侧偏下 x = 1.45, z = 0.22，完美避开右上 #notes！）
+var TRAY_X = 1.45, TRAY_Z = 0.22;
+var trayGrp = new THREE.Group();
+trayGrp.position.set(TRAY_X, 0.04, TRAY_Z);
+mapStage.add(trayGrp);
+
+var trayBaseTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#f8fafc'; g.fillRect(0, 0, w, h);
+  var step = w / 10;
+  for (var i = 0; i <= 10; i++) {
+    g.strokeStyle = i % 5 === 0 ? '#0284c7' : '#94a3b8';
+    g.lineWidth = i % 5 === 0 ? 4 : 2;
+    g.beginPath(); g.moveTo(i * step, 0); g.lineTo(i * step, h); g.stroke();
+    g.beginPath(); g.moveTo(0, i * step); g.lineTo(w, i * step); g.stroke();
+  }
+});
+var trayFrame = mesh(new THREE.BoxGeometry(2.44, 0.14, 2.44), toon('#0369a1'));
+trayFrame.position.y = 0.07; trayGrp.add(trayFrame);
+var trayFloor = new THREE.Mesh(new THREE.PlaneGeometry(2.22, 2.22), new THREE.MeshLambertMaterial({ map: trayBaseTex }));
+trayFloor.rotation.x = -Math.PI / 2; trayFloor.position.y = 0.146; trayFloor.receiveShadow = true;
+trayGrp.add(trayFloor);
+
+// 半透明亚克力围边
+var acrylicMat = new THREE.MeshPhongMaterial({ color: '#bae6fd', transparent: true, opacity: 0.42, shininess: 110 });
+[[0, 1.16, 2.38, 0.07], [0, -1.16, 2.38, 0.07], [1.16, 0, 0.07, 2.38], [-1.16, 0, 0.07, 2.38]].forEach(function (w) {
+  var rim = new THREE.Mesh(new THREE.BoxGeometry(w[2], 0.22, w[3]), acrylicMat);
+  rim.position.set(w[0], 0.24, w[1]); trayGrp.add(rim);
+});
+
+// 百格盘顶部结果立牌（倒豆后竖起显示 71% vs 29%！）
+var traySignTex = ctex(320, 110, function (g, w, h) {
+  g.fillStyle = '#0f172a'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#38bdf8'; g.lineWidth = 7; g.strokeRect(4, 4, w - 8, h - 8);
+  g.fillStyle = '#38bdf8'; g.font = 'bold 30px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText('⚫ 海洋 71格 (71%)', w / 2, 46);
+  g.fillStyle = '#4ade80';
+  g.fillText('🟢 陆地 29格 (29%)', w / 2, 88);
+});
+var traySign = new THREE.Mesh(new THREE.PlaneGeometry(2.26, 0.78), new THREE.MeshBasicMaterial({ map: traySignTex }));
+traySign.position.set(0, 0.78, -1.15);
+traySign.visible = false;
+trayGrp.add(traySign);
+
+// 百格盘脉冲光环 + 碰撞体（点击百格盘即可收豆入盘！）
+var trayRing = new THREE.Mesh(
+  new THREE.RingGeometry(1.36, 1.50, 36),
+  new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })
+);
+trayRing.rotation.x = -Math.PI / 2; trayRing.position.y = 0.015; trayGrp.add(trayRing);
+
+var trayHit = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.9, 2.6), HIT_MAT);
+trayHit.position.y = 0.42; trayHit.userData.action = 'pour_tray';
+trayGrp.add(trayHit);
+mapZoneHits.push(trayHit);
+
+// 为 100 颗豆子绑定百格盘坐标：0..70 为黑豆海洋，71..99 为绿豆陆地
+function gridPos(idx) {
+  var r = Math.floor(idx / 10), c = idx % 10;
+  return new THREE.Vector3(TRAY_X - 0.99 + c * 0.22, 0.22, TRAY_Z - 0.99 + r * 0.22);
+}
+
+for (var bi = 0; bi < 71; bi++) {
+  var bm = new THREE.Mesh(beanGeo, blackBeanMat);
+  bm.visible = false;
+  mapStage.add(bm);
+  BEANS.push({ type: 'ocean', m: bm, mapP: oceanMapPos[bi], trayP: gridPos(bi), idx: bi, curP: oceanMapPos[bi].clone(), delay: bi * 0.008 });
+}
+for (var gi = 0; gi < 29; gi++) {
+  var gm = new THREE.Mesh(beanGeo, greenBeanMat);
+  gm.visible = false;
+  mapStage.add(gm);
+  BEANS.push({ type: 'land', m: gm, mapP: greenMapPos[gi], trayP: gridPos(71 + gi), idx: 71 + gi, curP: greenMapPos[gi].clone(), delay: gi * 0.012 });
+}
+
+// 3) 阶段 1 POE 3D 猜想牌（地图前方两个立体牌，选完即平滑收起）
+var guessGrp = new THREE.Group();
+mapStage.add(guessGrp);
+function makeGuessCard(id, x, z, bgCol, borderCol, title, sub) {
+  var cg = new THREE.Group();
+  cg.position.set(x, 0.05, z);
+  var tex = ctex(280, 128, function (g, w, h) {
+    g.fillStyle = bgCol; g.fillRect(0, 0, w, h);
+    g.strokeStyle = borderCol; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
+    g.fillStyle = '#0f172a'; g.font = 'bold 34px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText(title, w / 2, 56);
+    g.fillStyle = '#475569'; g.font = 'bold 22px "Microsoft YaHei",sans-serif';
+    g.fillText(sub, w / 2, 96);
+  });
+  var card = mesh(new THREE.BoxGeometry(1.75, 0.80, 0.12), [
+    toon(borderCol), toon(borderCol), toon(borderCol), toon(borderCol),
+    new THREE.MeshLambertMaterial({ map: tex }), toon(borderCol)
+  ]);
+  card.position.y = 0.44; card.rotation.x = -0.25;
+  cg.add(card);
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.05, 0.7), HIT_MAT);
+  hit.position.y = 0.5; hit.userData.guessId = id;
+  cg.add(hit);
+  guessHits.push(hit);
+  guessGrp.add(cg);
+  return cg;
+}
+var guessOceanCard = makeGuessCard('ocean', -3.15, 0.85, '#e0f2fe', '#0284c7', '🌊 海洋更大', '点我锁定猜想');
+var guessLandCard = makeGuessCard('land', -1.25, 0.85, '#dcfce7', '#16a34a', '🌿 陆地更大', '点我锁定猜想');
+
+// 4) 前景 2 件可拖可点 3D 豆勺工具（绿豆碗勺 + 黑豆碗勺）
+var TOOLS = {};
+function buildBeanBowlTool(id, x, z, beanHex, bowlHex, ringCol, tagTxt, tagCls) {
+  var g = new THREE.Group();
+  var bowl = mesh(new THREE.CylinderGeometry(0.42, 0.28, 0.30, 20), toon(bowlHex));
+  bowl.position.y = 0.16; g.add(bowl);
+  var mound = mesh(new THREE.SphereGeometry(0.36, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), toon(beanHex));
+  mound.scale.y = 0.52; mound.position.y = 0.27; g.add(mound);
+  // 碗里点缀 9 颗凸起小豆粒增强辨识度
+  var bMat = id === 'black_scoop' ? blackBeanMat : greenBeanMat;
+  for (var i = 0; i < 9; i++) {
+    var a = i * 0.72, rr = i === 0 ? 0 : 0.14 + (i % 2) * 0.11;
+    var db = new THREE.Mesh(beanGeo, bMat);
+    db.position.set(Math.cos(a) * rr, 0.43 - rr * 0.18, Math.sin(a) * rr);
+    g.add(db);
+  }
+  // 小木勺斜插碗边
+  var scoopHandle = mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.74, 10), toon('#b45309'));
+  scoopHandle.position.set(0.28, 0.54, 0); scoopHandle.rotation.z = -0.62; g.add(scoopHandle);
+  var scoopHead = mesh(new THREE.SphereGeometry(0.14, 12, 8), toon('#d97706'));
+  scoopHead.scale.set(1.2, 0.55, 0.9); scoopHead.position.set(0.06, 0.38, 0); g.add(scoopHead);
+
+  var homePos = new THREE.Vector3(x, 0.02, z);
+  g.position.copy(homePos);
+  mapStage.add(g);
+
+  var ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.48, 0.56, 32),
+    new THREE.MeshBasicMaterial({ color: ringCol, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false })
+  );
+  ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.012, z);
+  mapStage.add(ring);
+
+  var pulse = new THREE.Mesh(
+    new THREE.RingGeometry(0.56, 0.70, 32),
+    new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })
+  );
+  pulse.rotation.x = -Math.PI / 2; pulse.position.set(x, 0.016, z);
+  mapStage.add(pulse);
+
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(1.28, 1.15, 1.28), HIT_MAT);
+  hit.position.y = 0.46; hit.userData.isHit = true;
+  g.add(hit);
+
+  var tag = document.createElement('div');
+  tag.className = 'tag3d ' + tagCls;
+  tag.textContent = tagTxt;
+  $('#nameTags').appendChild(tag);
+
+  var rec = { id: id, g: g, home: homePos.clone(), goal: homePos.clone(), pulse: pulse, tagEl: tag, animKind: null, animT: 0 };
+  g.traverse(function (ch) {
+    if (ch.isMesh) {
+      ch.userData.toolRef = rec;
+      if (ch.userData.isHit) mapToolHits.push(ch);
+      else mapToolVis.push(ch);
+    }
+  });
+  TOOLS[id] = rec;
+}
+buildBeanBowlTool('green_scoop', -3.05, 1.98, '#22c55e', '#fef3c7', '#4ade80', '🟢 绿豆勺 · 铺陆地', 'green');
+buildBeanBowlTool('black_scoop', -1.25, 1.98, '#1e293b', '#e2e8f0', '#38bdf8', '⚫ 黑豆勺 · 铺海洋', 'dark');
+
+// 百格盘标签
+var trayTagEl = document.createElement('div');
+trayTagEl.className = 'tag3d gold';
+trayTagEl.textContent = '📊 10×10 透明百格盘';
+$('#nameTags').appendChild(trayTagEl);
+
+/* ============================================================
+   阶段 2 舞台：地球四大水体（海洋/冰川/地下水/河流湖泊）+ 3D 水柱比例尺
+   ============================================================ */
+var waterStage = new THREE.Group();
+waterStage.visible = false;
+live.add(waterStage);
+
+var wbHits = [], wbItems = {};
+var WB_DEFS = [
+  { id: 'ocean',   name: '海洋',     kind: '咸水',     x: -3.25, y: 0.42, z: -1.18, icon: '🌊', col: '#0369a1',
+    desc: '海洋（如南海）覆盖绝大部分地表，但海水是咸水，不能直接饮用！', note: '<b>海洋(咸水)：</b>占地球总水量约97.5%，味咸不可直饮' },
+  { id: 'glacier', name: '冰川',     kind: '固态淡水', x: -1.10, y: 0.42, z: -1.18, icon: '🏔️', col: '#38bdf8',
+    desc: '冰川是南北极和高山上的固态淡水，占淡水大头，但难以直接取用！', note: '<b>冰川(淡水)：</b>多藏在极地与高山，很难直接利用' },
+  { id: 'ground',  name: '地下水',   kind: '地下淡水', x: -3.25, y: 0.04, z: 1.25,  icon: '💧', col: '#0ea5e9',
+    desc: '地下水储存在地下岩石和土壤缝隙里，是珍贵的淡水资源！', note: '<b>地下水(淡水)：</b>藏在地下岩土空隙中的珍贵淡水' },
+  { id: 'river',   name: '河流湖泊', kind: '易取淡水', x: -1.10, y: 0.04, z: 1.25,  icon: '🌿', col: '#14b8a6',
+    desc: '河流与湖泊是人类最容易直接取用的淡水，但在地球总水量里仅占极小比例！', note: '<b>河流湖泊(淡水)：</b>人类主要生活淡水，占比微乎其微' }
+];
+
+// 后排阶梯展台，让海洋和冰川在视觉与射线点击上 100% 避开前排遮挡
+var wbRiser = mesh(new THREE.BoxGeometry(4.25, 0.38, 1.72), toon('#1e3a5f'));
+wbRiser.position.set(-2.18, 0.19, -1.18);
+waterStage.add(wbRiser);
+
+var waveBars = [];
+WB_DEFS.forEach(function (def) {
+  var g = new THREE.Group();
+  g.position.set(def.x, def.y, def.z);
+  waterStage.add(g);
+
+  var plinth = mesh(new THREE.BoxGeometry(1.75, 0.22, 1.48), toon('#334155'));
+  plinth.position.y = 0.11; g.add(plinth);
+
+  if (def.id === 'ocean') {
+    var sea = mesh(new THREE.BoxGeometry(1.58, 0.34, 1.30), toon('#0284c7'));
+    sea.position.y = 0.36; g.add(sea);
+    for (var w = 0; w < 3; w++) {
+      var cr = mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.50, 10), toon('#7dd3fc'));
+      cr.rotation.z = Math.PI / 2; cr.position.set(0, 0.55, -0.38 + w * 0.38); g.add(cr);
+      waveBars.push({ m: cr, ph: w * 1.4 });
+    }
+    // 迷你灯塔小礁石
+    var rock = mesh(new THREE.CylinderGeometry(0.14, 0.24, 0.22, 10), toon('#78716c'));
+    rock.position.set(0.45, 0.60, -0.25); g.add(rock);
+    var tower = mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.34, 10), toon('#f8fafc'));
+    tower.position.set(0.45, 0.82, -0.25); g.add(tower);
+    var top = mesh(new THREE.ConeGeometry(0.08, 0.12, 10), toon('#ef4444'));
+    top.position.set(0.45, 1.04, -0.25); g.add(top);
+  } else if (def.id === 'glacier') {
+    var coldSea = mesh(new THREE.BoxGeometry(1.58, 0.22, 1.30), toon('#0369a1'));
+    coldSea.position.y = 0.30; g.add(coldSea);
+    var p1 = mesh(new THREE.ConeGeometry(0.46, 0.92, 6), toon('#e0f2fe'));
+    p1.position.set(-0.22, 0.80, -0.08); g.add(p1);
+    var p2 = mesh(new THREE.ConeGeometry(0.36, 0.72, 5), toon('#f8fafc'));
+    p2.position.set(0.32, 0.72, 0.12); g.add(p2);
+    var floe = mesh(new THREE.CylinderGeometry(0.38, 0.42, 0.10, 7), toon('#bae6fd'));
+    floe.position.set(-0.08, 0.44, 0.36); g.add(floe);
+  } else if (def.id === 'ground') {
+    // 土壤+岩层剖面+底部发光蓝地下水层
+    var aq = mesh(new THREE.BoxGeometry(1.54, 0.28, 1.24), toon('#0ea5e9', { emissive: new THREE.Color('#0369a1'), emissiveIntensity: 0.35 }));
+    aq.position.y = 0.36; g.add(aq);
+    var rockL = mesh(new THREE.BoxGeometry(1.54, 0.22, 1.24), toon('#78716c'));
+    rockL.position.y = 0.60; g.add(rockL);
+    var topSoil = mesh(new THREE.BoxGeometry(1.54, 0.16, 1.24), toon('#15803d'));
+    topSoil.position.y = 0.78; g.add(topSoil);
+    // 水井小亭示意取地下水
+    var well = mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.24, 12), toon('#94a3b8'));
+    well.position.set(0, 0.96, 0); g.add(well);
+  } else {
+    // 青山河谷 + 蓝色河流 + 湖泊 + 绿色小树
+    var ground = mesh(new THREE.BoxGeometry(1.58, 0.24, 1.30), toon('#65a30d'));
+    ground.position.y = 0.32; g.add(ground);
+    var lake = mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 18), toon('#06b6d4'));
+    lake.position.set(0.24, 0.45, 0.14); g.add(lake);
+    var riv1 = mesh(new THREE.BoxGeometry(0.82, 0.07, 0.20), toon('#22d3ee'));
+    riv1.position.set(-0.28, 0.45, -0.14); riv1.rotation.y = -0.45; g.add(riv1);
+    var hill = mesh(new THREE.ConeGeometry(0.42, 0.62, 7), toon('#15803d'));
+    hill.position.set(-0.46, 0.72, -0.32); g.add(hill);
+    var tree = mesh(new THREE.ConeGeometry(0.16, 0.36, 8), toon('#16a34a'));
+    tree.position.set(0.48, 0.64, -0.35); g.add(tree);
+  }
+
+  var ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.88, 1.02, 28),
+    new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })
+  );
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; g.add(ring);
+
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.85, 1.48), HIT_MAT);
+  hit.position.y = 0.44; hit.userData.wbId = def.id;
+  g.add(hit);
+  wbHits.push(hit);
+
+  var tag = document.createElement('div');
+  tag.className = 'tag3d';
+  tag.style.display = 'none';
+  $('#nameTags').appendChild(tag);
+
+  wbItems[def.id] = { def: def, g: g, ring: ring, tagEl: tag, inspected: false };
+});
+
+// 阶段 2 右侧：3D 水体比例尺玻璃柱 + 可拉/可点对比拉杆（x = 1.48, z = 0.38，低于 #notes）
+var SCALE_X = 1.48, SCALE_Z = 0.38;
+var scaleGrp = new THREE.Group();
+scaleGrp.position.set(SCALE_X, 0.04, SCALE_Z);
+waterStage.add(scaleGrp);
+
+var scalePed = mesh(new THREE.CylinderGeometry(0.95, 1.08, 0.24, 24), toon('#1e293b'));
+scalePed.position.y = 0.12; scaleGrp.add(scalePed);
+
+// 透明量筒外壳
+var glassCyl = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.68, 0.68, 2.38, 24, 1, true),
+  new THREE.MeshPhongMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.30, side: THREE.DoubleSide, shininess: 120 })
+);
+glassCyl.position.y = 1.42; scaleGrp.add(glassCyl);
+
+var rimTop = mesh(new THREE.TorusGeometry(0.68, 0.035, 10, 28), toon('#93c5fd'));
+rimTop.rotation.x = Math.PI / 2; rimTop.position.y = 2.61; scaleGrp.add(rimTop);
+
+// 三个比例水柱（动画升起！）
+// 1. 海洋咸水 97.5%（高度 2.15）
+var colSalt = mesh(new THREE.CylinderGeometry(0.61, 0.61, 2.15, 22), toon('#0369a1'));
+colSalt.position.y = 0.24 + 2.15 / 2;
+scaleGrp.add(colSalt);
+// 2. 冰川/深层地下淡水 2.2%（薄层 0.12）
+var colIce = mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.12, 22), toon('#bae6fd'));
+colIce.position.y = 0.24 + 2.15 + 0.06;
+scaleGrp.add(colIce);
+// 3. 河湖可直接利用淡水 <0.3%（顶部发光薄薄一圈！）
+var colDrink = mesh(new THREE.CylinderGeometry(0.63, 0.63, 0.06, 22), toon('#2dd4bf', { emissive: new THREE.Color('#14b8a6'), emissiveIntensity: 0.6 }));
+colDrink.position.y = 0.24 + 2.15 + 0.12 + 0.03;
+scaleGrp.add(colDrink);
+
+// 比例尺立式说明卡（拉杆展开后显示）
+var scaleSignTex = ctex(280, 140, function (g, w, h) {
+  g.fillStyle = '#0f172a'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#38bdf8'; g.lineWidth = 6; g.strokeRect(4, 4, w - 8, h - 8);
+  g.fillStyle = '#2dd4bf'; g.font = 'bold 24px "Microsoft YaHei",sans-serif'; g.textAlign = 'left';
+  g.fillText('💧 可用淡水 <0.3%', 16, 38);
+  g.fillStyle = '#bae6fd';
+  g.fillText('🏔️ 冰川深水 ~2.2%', 16, 76);
+  g.fillStyle = '#38bdf8';
+  g.fillText('🌊 海洋咸水 97.5%', 16, 114);
+});
+var scaleSign = new THREE.Mesh(new THREE.PlaneGeometry(1.76, 0.86), new THREE.MeshBasicMaterial({ map: scaleSignTex }));
+scaleSign.position.set(0.0, 0.86, 0.96);
+scaleSign.rotation.x = -0.22;
+scaleSign.visible = false;
+scaleGrp.add(scaleSign);
+
+// 可点可拖拉杆手柄（在量筒左前侧）
+var leverGrp = new THREE.Group();
+leverGrp.position.set(-0.98, 0.45, 0.45);
+scaleGrp.add(leverGrp);
+var leverSlot = mesh(new THREE.BoxGeometry(0.14, 1.45, 0.14), toon('#475569'));
+leverSlot.position.y = 0.65; leverGrp.add(leverSlot);
+var leverKnob = mesh(new THREE.SphereGeometry(0.20, 16, 12), toon('#f59e0b'));
+leverKnob.position.y = 0.15; leverGrp.add(leverKnob);
+
+var scaleRing = new THREE.Mesh(
+  new THREE.RingGeometry(1.06, 1.22, 32),
+  new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })
+);
+scaleRing.rotation.x = -Math.PI / 2; scaleRing.position.y = 0.02; scaleGrp.add(scaleRing);
+
+var scaleHit = new THREE.Mesh(new THREE.BoxGeometry(2.55, 2.75, 2.15), HIT_MAT);
+scaleHit.position.set(-0.2, 1.35, 0.15); scaleHit.userData.wbId = 'scale';
+scaleGrp.add(scaleHit);
+wbHits.push(scaleHit);
+
+var scaleTagEl = document.createElement('div');
+scaleTagEl.className = 'tag3d gold';
+scaleTagEl.textContent = '📏 拉开3D水柱比例尺';
+scaleTagEl.style.display = 'none';
+$('#nameTags').appendChild(scaleTagEl);
+
+/* ============================================================
+   核心状态机（POE 猜想 -> 铺豆+安全试错 -> 百格实测 -> 四大水体+比例尺）
+   ============================================================ */
+var state = {
+  view: 'map',          // 'map' | 'waters'
+  prediction: null,     // 'ocean' | 'land'
+  landPaved: false,
+  oceanPaved: false,
+  trayPoured: false,
+  trayAnim: 0,          // 0 on map -> 1 in 10x10 tray
+  wrongBeanMatch: 0,
+  scalePulled: false,
+  scaleAnim: 0
+};
+var found = {}, stamps = { s1: false, s2: false, s3: false };
+var celebrated = false, demo = false, resetGen = 0;
+var curGuideSpeech = '';
+var urgentTarget = null, urgentText = '', urgentUntil = 0;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(worldPos, text, cls) {
+  var p = projectToScreen(worldPos);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(145, Math.min(window.innerWidth - 275, p.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 105, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2320);
+}
+function setUrgent(targetKey, txt) {
+  urgentTarget = targetKey;
+  urgentText = txt;
+  urgentUntil = performance.now() + 4500;
+  $('#guideBar').classList.add('warn');
+  safeDelay(function () { $('#guideBar').classList.remove('warn'); }, 3200);
+}
+
+function addDiscovery(key, stampKey, html, spoken) {
+  if (!found[key]) {
+    found[key] = true;
+    var el = document.createElement('div');
+    el.className = 'stk';
+    el.innerHTML = html;
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    var sEl = $('#' + stampKey.replace('s', 'st'));
+    if (sEl) sEl.classList.add('lit');
+  }
+  if (!demo && !celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, true);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.24);
+    $('#winToast').classList.add('show');
+    speak('太棒啦！地球海陆比例与淡水仓的秘密全都揭开啦！地球约七成一是海洋，但可直接饮用的淡水非常少！快来答对题目领小红花吧！', true);
+    updateStatCard();
+    updateGuide(false);
+    return;
+  }
+  updateStatCard();
+  updateGuide(false);
+  if (spoken && !demo) speak(spoken);
+}
+
+function updateStatCard() {
+  if (state.view === 'map') {
+    $('#scTitle').textContent = '📊 海陆百格实测';
+    $('#b1Lbl').textContent = '⚫ 海洋';
+    $('#b2Lbl').textContent = '🟢 陆地';
+    if (state.trayPoured) {
+      $('#scBadge').textContent = '71格 : 29格';
+      $('#b1Fill').style.width = '71%'; $('#b1Fill').style.background = '#38bdf8'; $('#b1Val').textContent = '71%';
+      $('#b2Fill').style.width = '29%'; $('#b2Fill').style.background = '#22c55e'; $('#b2Val').textContent = '29%';
+      $('#scFoot').textContent = '结论：地球表面约 71% 是海洋、29% 是陆地，是名副其实的“蓝色星球”！';
+    } else {
+      var oCnt = state.oceanPaved ? 71 : 0;
+      var lCnt = state.landPaved ? 29 : 0;
+      $('#scBadge').textContent = (oCnt + lCnt) + '/100 颗';
+      $('#b1Fill').style.width = oCnt + '%'; $('#b1Fill').style.background = '#38bdf8'; $('#b1Val').textContent = oCnt + '颗';
+      $('#b2Fill').style.width = lCnt + '%'; $('#b2Fill').style.background = '#22c55e'; $('#b2Val').textContent = lCnt + '颗';
+      $('#scFoot').textContent = state.landPaved && state.oceanPaved ? '豆子铺满啦！点击右侧 10×10 百格盘收豆排格！' : '绿豆铺陆地、黑豆铺海洋，再收进 10×10 百格盘直观对比！';
+    }
+  } else {
+    $('#scTitle').textContent = '💧 地球水体比例';
+    $('#b1Lbl').textContent = '🌊 咸水';
+    $('#b2Lbl').textContent = '💧 淡水';
+    if (state.scalePulled) {
+      $('#scBadge').textContent = '淡水极少！';
+      $('#b1Fill').style.width = '97.5%'; $('#b1Fill').style.background = '#0284c7'; $('#b1Val').textContent = '97.5%';
+      $('#b2Fill').style.width = '4%'; $('#b2Fill').style.background = '#2dd4bf'; $('#b2Val').textContent = '2.5%';
+      $('#scFoot').textContent = '冰川占去大部分淡水，河流湖泊等可直接利用淡水仅薄薄一格（<0.3%）！';
+    } else {
+      var n = WB_DEFS.filter(function (d) { return wbItems[d.id].inspected; }).length;
+      $('#scBadge').textContent = '已探 ' + n + '/4';
+      $('#b1Fill').style.width = '0%'; $('#b1Val').textContent = '待测';
+      $('#b2Fill').style.width = '0%'; $('#b2Val').textContent = '待测';
+      $('#scFoot').textContent = '逐一点击 4 座水体模型，再拉开右侧 3D 水柱比例尺！';
+    }
+  }
+}
+
+function updateGuide(speakIt) {
+  var bar = $('#guideBar');
+  var pb = $('#phaseBadge');
+  $('#tabMap').classList.toggle('on', state.view === 'map');
+  $('#tabWaters').classList.toggle('on', state.view === 'waters');
+  $('#tabWaters').classList.remove('pulse');
+
+  if (celebrated) {
+    pb.textContent = '🏆 全部通关 · 自由探索模式';
+    curGuideSpeech = '太棒啦！全部实验都完成啦！你可以自由切换海陆百格盘与四大水体模型继续探索！';
+    $('#guideIco').textContent = '🏆';
+  } else if (state.view === 'map') {
+    pb.textContent = '🌍 阶段 1/2：海陆面积绿豆黑豆 POE';
+    if (!state.prediction) {
+      curGuideSpeech = '第1步：先猜一猜地球表面是海洋大还是陆地大，点击地图前的猜想牌！';
+      $('#guideIco').textContent = '🤔';
+    } else if (!state.landPaved) {
+      curGuideSpeech = '第2步：拖或点左下「绿豆勺」，用绿豆铺满世界地图上的陆地部分！';
+      $('#guideIco').textContent = '🟢';
+    } else if (!state.oceanPaved) {
+      curGuideSpeech = '第3步：拖或点「黑豆勺」，用黑豆铺满世界地图上的海洋部分！';
+      $('#guideIco').textContent = '⚫';
+    } else if (!state.trayPoured) {
+      curGuideSpeech = '第4步：豆子铺满啦！点击右侧「10×10透明百格盘」，把豆子整列排出来数格子！';
+      $('#guideIco').textContent = '📊';
+    } else {
+      curGuideSpeech = '阶段1完成！点击下方「2.地球四大水体」去看看地球上淡水多不多吧！';
+      $('#guideIco').textContent = '💧';
+      $('#tabWaters').classList.add('pulse');
+    }
+  } else {
+    pb.textContent = '💧 阶段 2/2：探索地球四大水体与淡水仓';
+    var rem = WB_DEFS.filter(function (d) { return !wbItems[d.id].inspected; });
+    if (rem.length > 0) {
+      curGuideSpeech = '点击 3D 水体模型了解咸淡水（还差：' + rem.map(function (d) { return d.name; }).join('、') + '）！';
+      $('#guideIco').textContent = '🔍';
+    } else if (!state.scalePulled) {
+      curGuideSpeech = '最后一步：拉动或点击右侧「3D水柱比例尺」，揭秘淡水到底占多少！';
+      $('#guideIco').textContent = '📏';
+    } else {
+      curGuideSpeech = '四大水体已查清！切回「1.海陆百格实验」完成海陆实测吧！';
+      $('#guideIco').textContent = '🗺️';
+    }
+  }
+  bar.classList.toggle('done', celebrated);
+  $('#guideTxt').textContent = curGuideSpeech;
+  if (speakIt) speak(curGuideSpeech, true);
+}
+
+function setView(v) {
+  state.view = v;
+  mapStage.visible = (v === 'map');
+  waterStage.visible = (v === 'waters');
+  if (v === 'waters') {
+    camera.position.set(-0.25, 5.8, 9.2);
+    camera.lookAt(-0.45, 0.55, 0.20);
+  } else {
+    camera.position.set(-0.15, 6.2, 9.6);
+    camera.lookAt(-0.35, 0.45, 0.15);
+  }
+  urgentTarget = null;
+  updateStatCard();
+  updateGuide(false);
+}
+
+/* ===== 阶段 1 动作：猜想、铺豆（含安全试错）、收豆入百格盘 ===== */
+function pickGuess(gid) {
+  state.prediction = gid;
+  beep([520, 680], 0.16);
+  var txt = gid === 'ocean' ? '🌊 你猜海洋更大！用绿豆铺陆地、黑豆铺海洋来验证吧！' : '🌿 你猜陆地更大！我们来用绿豆黑豆实测检验看看对不对！';
+  floatWord(new THREE.Vector3(MAP_X, 1.35, MAP_Z + 0.4), gid === 'ocean' ? '🤔 猜想：海洋面积更大' : '🤔 猜想：陆地面积更大', 'gold');
+  addDiscovery('guess', 's1', '<b>海陆猜想：</b>预测地球上' + (gid === 'ocean' ? '海洋' : '陆地') + '面积更大', txt);
+}
+
+function paveBeans(scoopId, targetZone) {
+  var rec = TOOLS[scoopId];
+  if (!state.prediction) {
+    beep([260, 210], 0.18);
+    floatWord(new THREE.Vector3(MAP_X, 1.25, MAP_Z + 0.5), '🤔 先点地图前方的猜想牌再动手铺豆哦！', 'gold');
+    setUrgent('guess', '👆 先点猜想牌：海洋大还是陆地大？');
+    speak('实验前先猜一猜！点击地图前的猜想牌，猜海洋大还是陆地大吧！');
+    rec.goal.copy(rec.home);
+    return;
+  }
+  // 安全试错：绿豆只能铺陆地，黑豆只能铺海洋！
+  var wantZone = scoopId === 'green_scoop' ? 'land' : 'ocean';
+  if (targetZone !== wantZone) {
+    state.wrongBeanMatch++;
+    rec.goal.set(MAP_X + (targetZone === 'land' ? 0.3 : -1.2), 1.05, MAP_Z + 0.1);
+    rec.animKind = 'shake'; rec.animT = 0;
+    beep([250, 190], 0.22);
+    var errMsg = scoopId === 'black_scoop'
+      ? '⚠️ 黑豆应该铺在蓝色海洋上哦！陆地要用绿豆铺！'
+      : '⚠️ 绿豆应该铺在黄色陆地上哦！海洋要用黑豆铺！';
+    floatWord(new THREE.Vector3(MAP_X, 1.35, MAP_Z), errMsg, 'warn');
+    setUrgent(scoopId, scoopId === 'black_scoop' ? '👆 把黑豆铺到蓝色海洋区！' : '👆 把绿豆铺到黄色陆地区！');
+    speak('放错区域啦！课本第50页约定：绿豆铺陆地、黑豆铺海洋，这样收进百格盘才不会混在一起哦！');
+    safeDelay(function () { rec.goal.copy(rec.home); rec.animKind = null; }, 720);
+    return;
+  }
+  urgentTarget = null;
+  rec.goal.set(MAP_X + (wantZone === 'land' ? 0.25 : -0.45), 1.15, MAP_Z + 0.15);
+  rec.animKind = 'pour'; rec.animT = 0;
+  beep([480, 620, 760], 0.15);
+  safeDelay(function () {
+    if (wantZone === 'land') {
+      state.landPaved = true;
+      BEANS.forEach(function (b) { if (b.type === 'land') b.m.visible = true; });
+      floatWord(new THREE.Vector3(MAP_X + 0.2, 1.25, MAP_Z - 0.1), '🟢 29颗绿豆铺满世界陆地！', '');
+      if (!state.oceanPaved) speak('绿豆把地图上的陆地铺满啦！再用黑豆勺把蓝色的海洋铺满吧！');
+      else speak('陆地和海洋都铺满豆子啦！快点击右侧 10乘10 透明百格盘，把豆子收进去排整齐数一数！');
+    } else {
+      state.oceanPaved = true;
+      BEANS.forEach(function (b) { if (b.type === 'ocean') b.m.visible = true; });
+      floatWord(new THREE.Vector3(MAP_X - 0.3, 1.25, MAP_Z + 0.2), '⚫ 71颗黑豆铺满广袤海洋！', 'blue');
+      if (!state.landPaved) speak('黑豆把海洋铺满啦！再用绿豆勺把陆地也铺满吧！');
+      else speak('哇，黑豆比绿豆多好多！点击右侧 10乘10 百格盘把豆子收进去精准对比吧！');
+    }
+    updateStatCard();
+    updateGuide(false);
+  }, 300);
+  safeDelay(function () { rec.goal.copy(rec.home); rec.animKind = null; }, 820);
+}
+
+function pourIntoTray() {
+  if (!state.landPaved || !state.oceanPaved) {
+    beep([260, 200], 0.18);
+    var need = !state.landPaved ? 'green_scoop' : 'black_scoop';
+    floatWord(new THREE.Vector3(TRAY_X, 1.15, TRAY_Z), '⚠️ 请先把陆地和海洋都铺满豆子再倒进百格盘！', 'warn');
+    setUrgent(need, need === 'green_scoop' ? '👆 先用绿豆铺满陆地！' : '👆 先用黑豆铺满海洋！');
+    speak('地图还没铺满呢！先把陆地铺满绿豆、海洋铺满黑豆，再收进百格盘对比吧！');
+    return;
+  }
+  if (state.trayPoured) {
+    // 允许通关或完成后点百格盘来回演示飞豆复现！
+    state.trayAnim = 0;
+    beep([520, 660], 0.14);
+    floatWord(new THREE.Vector3(TRAY_X, 1.3, TRAY_Z), '🔄 重新整列百格：海洋71格 vs 陆地29格！', 'blue');
+    return;
+  }
+  state.trayPoured = true;
+  state.trayAnim = 0.001;
+  urgentTarget = null;
+  beep([440, 554, 659, 880], 0.20);
+  var match = state.prediction === 'ocean'
+    ? '你猜对啦！百格盘一目了然：黑豆海洋占了整整71格，绿豆陆地只有29格！'
+    : '实测结果揭晓啦！原来黑豆海洋占了71格，绿豆陆地只占29格，海洋比陆地大得多！';
+  safeDelay(function () {
+    traySign.visible = true;
+    floatWord(new THREE.Vector3(TRAY_X, 1.55, TRAY_Z), '📊 实测结果：海洋 71% vs 陆地 29%！', 'gold');
+    addDiscovery('tray71', 's2', '<b>海陆百格：</b>海洋占约71%，陆地占约29%（蓝色星球）', match + '现在点下方「2.地球四大水体」，去查查这么多水里有多少淡水吧！');
+  }, 950);
+}
+
+/* ===== 阶段 2 动作：四大水体 + 3D 比例尺 ===== */
+function inspectWaterBody(id) {
+  if (id === 'scale') {
+    pullWaterScale();
+    return;
+  }
+  var item = wbItems[id];
+  if (!item) return;
+  item.inspected = true;
+  beep([500, 660], 0.16);
+  floatWord(
+    new THREE.Vector3(item.def.x, 1.42, item.def.z),
+    item.def.icon + ' ' + item.def.name + '（' + item.def.kind + '）',
+    id === 'ocean' ? 'warn' : 'blue'
+  );
+  addDiscovery('wb_' + id, null, item.def.note, item.def.desc);
+  checkWatersDone();
+}
+
+function pullWaterScale() {
+  state.scalePulled = true;
+  beep([440, 587, 784], 0.18);
+  scaleSign.visible = true;
+  floatWord(new THREE.Vector3(SCALE_X, 2.55, SCALE_Z), '📏 海水97.5%不能直饮，可用淡水仅薄薄一格！', 'gold');
+  addDiscovery('wb_scale', null, '<b>水柱比例尺：</b>海洋咸水97.5%，河湖可用淡水不足0.3%！', '快看3D水柱比例尺！海洋咸水占了整整97.5%，冰川和深层地下水占约2.2%，真正能直接饮用的河湖淡水只剩顶部薄薄一格！');
+  checkWatersDone();
+}
+
+function checkWatersDone() {
+  var all4 = WB_DEFS.every(function (d) { return wbItems[d.id].inspected; });
+  if (all4 && state.scalePulled && !stamps.s3) {
+    addDiscovery('fresh_done', 's3', '<b>查清淡水仓：</b>地球水多但淡水极少，十分珍贵！', '');
+  }
+}
+
+/* ===== 3D 拖拽 + 单点双通道交互（U8） ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+var dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.95);
+var dragPt = new THREE.Vector3();
+var dragState = null;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+  if (state.view === 'map') {
+    // 1) 若尚未猜想，优先检测猜想牌
+    if (!state.prediction) {
+      var gh = ray.intersectObjects(guessHits, false);
+      if (gh.length) { pickGuess(gh[0].object.userData.guessId); return; }
+    }
+    // 2) 检测 3D 绿豆勺 / 黑豆勺（支持拖拽 + 单点双通道）
+    var th = ray.intersectObjects(mapToolVis, false);
+    if (!th.length) th = ray.intersectObjects(mapToolHits, false);
+    if (th.length) {
+      var rec = th[0].object.userData.toolRef;
+      if (rec) {
+        dragState = { rec: rec, sx: e.clientX, sy: e.clientY, moved: false };
+        cv.classList.add('grabbing');
+        cv.setPointerCapture(e.pointerId);
+        return;
+      }
+    }
+    // 3) 检测点击地图分区或百格盘
+    var zh = ray.intersectObjects(mapZoneHits, false);
+    if (zh.length) {
+      var u = zh[0].object.userData;
+      if (u.action === 'pour_tray') { pourIntoTray(); return; }
+      if (u.zone === 'land') { paveBeans('green_scoop', 'land'); return; }
+      if (u.zone === 'ocean') { paveBeans('black_scoop', 'ocean'); return; }
+    }
+  } else {
+    // 阶段 2：点击四大水体或拉动比例尺
+    var wh = ray.intersectObjects(wbHits, false);
+    if (wh.length) {
+      inspectWaterBody(wh[0].object.userData.wbId);
+    }
+  }
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!dragState) return;
+  if (Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy) > 15) dragState.moved = true;
+  if (dragState.moved) {
+    setRay(e);
+    if (ray.ray.intersectPlane(dragPlane, dragPt)) {
+      dragState.rec.goal.set(
+        Math.max(-4.3, Math.min(2.6, dragPt.x)),
+        0.95,
+        Math.max(-1.6, Math.min(2.5, dragPt.z))
+      );
+      dragState.rec.g.position.copy(dragState.rec.goal);
+    }
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!dragState) return;
+  var rec = dragState.rec, moved = dragState.moved;
+  dragState = null;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+
+  if (!moved) {
+    // 单点自动飞向正确区域！
+    paveBeans(rec.id, rec.id === 'green_scoop' ? 'land' : 'ocean');
+    return;
+  }
+
+  // 拖拽落点判定：检查落入地图陆地还是海洋（支持真实安全试错！）
+  setRay(e);
+  var zh = ray.intersectObjects(mapZoneHits, false);
+  var dropZone = null;
+  if (zh.length && zh[0].object.userData.zone) {
+    dropZone = zh[0].object.userData.zone;
+  } else {
+    var lx = rec.g.position.x - MAP_X, lz = rec.g.position.z - MAP_Z;
+    if (Math.abs(lx) < 2.2 && Math.abs(lz) < 1.55) {
+      dropZone = inLand(lx, lz) ? 'land' : 'ocean';
+    }
+  }
+  if (dropZone) {
+    paveBeans(rec.id, dropZone);
+  } else {
+    rec.goal.copy(rec.home);
+  }
+});
+
+/* ===== 顶部控件与自动演示 ===== */
+function resetAll() {
+  resetGen++;
+  demo = false;
+  stopVoice();
+  state = { view: 'map', prediction: null, landPaved: false, oceanPaved: false, trayPoured: false, trayAnim: 0, wrongBeanMatch: 0, scalePulled: false, scaleAnim: 0 };
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false; urgentTarget = null;
+  BEANS.forEach(function (b) { b.m.visible = false; b.m.position.copy(b.mapP); });
+  traySign.visible = false;
+  scaleSign.visible = false;
+  Object.keys(TOOLS).forEach(function (k) {
+    TOOLS[k].goal.copy(TOOLS[k].home); TOOLS[k].g.position.copy(TOOLS[k].home); TOOLS[k].animKind = null;
+  });
+  WB_DEFS.forEach(function (d) { wbItems[d.id].inspected = false; });
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  setView('map');
+}
+
+$('#tabMap').addEventListener('click', function () { markInteracted(); setView('map'); });
+$('#tabWaters').addEventListener('click', function () { markInteracted(); setView('waters'); });
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt'); if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok'); $('#qFb').textContent = '🌸 答对啦！获得本课小红花！'; $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true); beep([523, 659, 784], 0.2); speak('答对啦！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad'); var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h; $('#qFb').classList.remove('ok'); beep([260, 210], 0.18); speak(h, true);
+  }
+});
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted(); if (demo) return;
+  resetAll(); demo = true;
+  speak('演示第12课实验：先猜海陆大小，绿豆铺陆地、黑豆铺海洋，倒进百格盘数出71比29，再去查看四大水体！', true);
+  safeDelay(function () { pickGuess('ocean'); }, 450);
+  safeDelay(function () { paveBeans('green_scoop', 'land'); }, 1400);
+  safeDelay(function () { paveBeans('black_scoop', 'ocean'); }, 2500);
+  safeDelay(function () { pourIntoTray(); }, 3700);
+  safeDelay(function () { setView('waters'); }, 5400);
+  safeDelay(function () { inspectWaterBody('ocean'); }, 6100);
+  safeDelay(function () { inspectWaterBody('river'); }, 6900);
+  safeDelay(function () { pullWaterScale(); }, 7700);
+  safeDelay(function () { demo = false; resetAll(); speak('演示结束啦，快轮到你亲手铺豆测海陆吧！', true); }, 9600);
+});
+
+/* ===== 帧循环与标签/提示更新 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+function updateLabelsAndCue() {
+  var isMap = (state.view === 'map');
+  Object.keys(TOOLS).forEach(function (k) {
+    var rec = TOOLS[k];
+    rec.tagEl.style.display = isMap ? 'block' : 'none';
+    if (isMap) {
+      var sp = projectToScreen(new THREE.Vector3(rec.g.position.x, rec.g.position.y + 0.88, rec.g.position.z));
+      rec.tagEl.style.left = sp.x + 'px'; rec.tagEl.style.top = sp.y + 'px';
+    }
+  });
+  trayTagEl.style.display = isMap ? 'block' : 'none';
+  if (isMap) {
+    var tp = projectToScreen(new THREE.Vector3(TRAY_X, 0.35, TRAY_Z + 1.28));
+    trayTagEl.style.left = tp.x + 'px'; trayTagEl.style.top = (tp.y + 24) + 'px';
+    trayTagEl.textContent = state.trayPoured ? '📊 百格盘：71%海洋 vs 29%陆地' : '📊 10×10 透明百格盘';
+  }
+  WB_DEFS.forEach(function (d) {
+    var it = wbItems[d.id];
+    it.tagEl.style.display = isMap ? 'none' : 'block';
+    if (!isMap) {
+      var sp = projectToScreen(new THREE.Vector3(d.x, d.y + 1.08, d.z));
+      it.tagEl.style.left = sp.x + 'px'; it.tagEl.style.top = sp.y + 'px';
+      it.tagEl.classList.toggle('done', it.inspected);
+      it.tagEl.innerHTML = d.icon + ' ' + d.name + (it.inspected ? ' ✅' : '') + '<div class="sub">' + d.kind + '</div>';
+    }
+  });
+  scaleTagEl.style.display = isMap ? 'none' : 'block';
+  if (!isMap) {
+    var sp2 = projectToScreen(new THREE.Vector3(SCALE_X, 0.15, SCALE_Z + 1.12));
+    scaleTagEl.style.left = sp2.x + 'px'; scaleTagEl.style.top = (sp2.y + 24) + 'px';
+    scaleTagEl.textContent = state.scalePulled ? '📏 淡水极少 · 已揭秘 ✅' : '📏 点/拉 3D水柱比例尺';
+  }
+
+  if (celebrated || dragState || demo) { cueEl.classList.remove('show'); return; }
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentTarget && performance.now() < urgentUntil) {
+    isUrgent = true; focusTxt = urgentText;
+    if (TOOLS[urgentTarget]) {
+      focusPos = new THREE.Vector3(TOOLS[urgentTarget].home.x, 1.18, TOOLS[urgentTarget].home.z);
+    } else {
+      focusPos = new THREE.Vector3(MAP_X, 1.18, MAP_Z + 0.7);
+    }
+  } else if (isMap) {
+    if (!state.prediction) {
+      focusPos = new THREE.Vector3(-2.2, 1.12, 0.85);
+      focusTxt = '🤔 先点猜想牌：海洋大还是陆地大？';
+    } else if (!state.landPaved) {
+      focusPos = new THREE.Vector3(TOOLS.green_scoop.home.x, 1.18, TOOLS.green_scoop.home.z);
+      focusTxt = '👆 拖或点绿豆勺铺满陆地';
+    } else if (!state.oceanPaved) {
+      focusPos = new THREE.Vector3(TOOLS.black_scoop.home.x, 1.18, TOOLS.black_scoop.home.z);
+      focusTxt = '👆 拖或点黑豆勺铺满海洋';
+    } else if (!state.trayPoured) {
+      focusPos = new THREE.Vector3(TRAY_X, 0.95, TRAY_Z);
+      focusTxt = '📊 点百格盘收豆数格子！';
+    } else {
+      cueEl.textContent = '👇 点下方「2.地球四大水体」查淡水！';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5 + 88) + 'px';
+      cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  } else {
+    var nextWb = WB_DEFS.find(function (d) { return !wbItems[d.id].inspected; });
+    if (nextWb) {
+      focusPos = new THREE.Vector3(nextWb.x, 1.48, nextWb.z);
+      focusTxt = '👆 点击查看「' + nextWb.name + '」';
+    } else if (!state.scalePulled) {
+      focusPos = new THREE.Vector3(SCALE_X - 0.5, 1.85, SCALE_Z + 0.3);
+      focusTxt = '📏 点右侧比例尺看淡水占比！';
+    }
+  }
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(145, Math.min(window.innerWidth - 275, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 95, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  // 猜想牌显示/收起
+  guessGrp.visible = (state.view === 'map' && !state.prediction);
+  if (guessGrp.visible) {
+    guessOceanCard.position.y = 0.06 + Math.sin(tSec * 3.4) * 0.05;
+    guessLandCard.position.y = 0.06 + Math.sin(tSec * 3.4 + 1.2) * 0.05;
+  }
+
+  // 豆勺平滑移动与倾倒/摇晃动画
+  Object.keys(TOOLS).forEach(function (k) {
+    var rec = TOOLS[k];
+    if (!dragState || dragState.rec !== rec) rec.g.position.lerp(rec.goal, Math.min(1, dt * 8.5));
+    if (rec.animKind === 'pour') { rec.animT += dt; rec.g.rotation.z = -0.52; }
+    else if (rec.animKind === 'shake') { rec.animT += dt; rec.g.rotation.z = Math.sin(rec.animT * 28) * 0.28; }
+    else { rec.g.rotation.z *= 0.84; }
+
+    var pulseOn = (state.view === 'map' && state.prediction && !celebrated && !demo && (
+      (k === 'green_scoop' && !state.landPaved) ||
+      (k === 'black_scoop' && state.landPaved && !state.oceanPaved)
+    ));
+    rec.pulse.material.opacity = pulseOn ? (0.35 + Math.sin(tSec * 5.2) * 0.25) : 0;
+  });
+
+  // 100 颗豆子从地图飞进 10×10 百格盘弧线动画
+  if (state.trayPoured && state.trayAnim < 1.6) {
+    state.trayAnim = Math.min(1.6, state.trayAnim + dt * 1.15);
+  }
+  BEANS.forEach(function (b) {
+    if (!b.m.visible) return;
+    if (state.trayPoured) {
+      var u = Math.max(0, Math.min(1, (state.trayAnim - b.delay) / 0.58));
+      var su = u * u * (3 - 2 * u);
+      b.curP.lerpVectors(b.mapP, b.trayP, su);
+      b.curP.y += Math.sin(su * Math.PI) * 1.15;
+      b.m.position.copy(b.curP);
+    } else {
+      b.m.position.copy(b.mapP);
+    }
+  });
+  trayRing.material.opacity = (state.view === 'map' && state.landPaved && state.oceanPaved && !state.trayPoured)
+    ? (0.40 + Math.sin(tSec * 5.5) * 0.25) : 0;
+
+  // 阶段 2：波浪动画 + 水柱比例尺升起动画
+  waveBars.forEach(function (wb) {
+    wb.m.position.y = 0.53 + Math.sin(tSec * 3.0 + wb.ph) * 0.035;
+  });
+  var scGoal = state.scalePulled ? 1 : 0.12;
+  state.scaleAnim += (scGoal - state.scaleAnim) * Math.min(1, dt * 5.5);
+  var sa = Math.max(0.05, state.scaleAnim);
+  colSalt.scale.y = sa; colSalt.position.y = 0.24 + (2.15 * sa) / 2;
+  colIce.scale.y = sa; colIce.position.y = 0.24 + 2.15 * sa + (0.12 * sa) / 2;
+  colDrink.scale.y = sa; colDrink.position.y = 0.24 + 2.27 * sa + (0.06 * sa) / 2;
+  leverKnob.position.y = 0.15 + state.scaleAnim * 1.05;
+
+  WB_DEFS.forEach(function (d) {
+    var it = wbItems[d.id];
+    it.ring.material.opacity = (state.view === 'waters' && !it.inspected && !celebrated) ? (0.35 + Math.sin(tSec * 5) * 0.22) : 0;
+  });
+  var allWb = WB_DEFS.every(function (d) { return wbItems[d.id].inspected; });
+  scaleRing.material.opacity = (state.view === 'waters' && allWb && !state.scalePulled) ? (0.42 + Math.sin(tSec * 5.5) * 0.24) : 0;
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: {
+        view: state.view,
+        prediction: state.prediction,
+        landPaved: state.landPaved,
+        oceanPaved: state.oceanPaved,
+        trayPoured: state.trayPoured,
+        wrongBeanMatch: state.wrongBeanMatch,
+        wbInspected: WB_DEFS.filter(function (d) { return wbItems[d.id].inspected; }).map(function (d) { return d.id; }),
+        scalePulled: state.scalePulled
+      },
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    if (key === 'guess_ocean') return projectToScreen(new THREE.Vector3(-3.15, 0.45, 0.85));
+    if (key === 'guess_land') return projectToScreen(new THREE.Vector3(-1.25, 0.45, 0.85));
+    if (key === 'land_zone') return projectToScreen(new THREE.Vector3(MAP_X + 0.52, 0.22, MAP_Z - 0.48));
+    if (key === 'ocean_zone') return projectToScreen(new THREE.Vector3(MAP_X - 1.55, 0.22, MAP_Z + 0.65));
+    if (key === 'pour_tray') return projectToScreen(new THREE.Vector3(TRAY_X, 0.35, TRAY_Z));
+    if (TOOLS[key]) return projectToScreen(new THREE.Vector3(TOOLS[key].g.position.x, TOOLS[key].g.position.y + 0.40, TOOLS[key].g.position.z));
+    if (wbItems[key]) return projectToScreen(new THREE.Vector3(wbItems[key].def.x, wbItems[key].def.y + 0.45, wbItems[key].def.z));
+    if (key === 'scale') return projectToScreen(new THREE.Vector3(SCALE_X, 1.25, SCALE_Z));
+    return null;
+  }
+};
+
+updateStatCard();
+updateGuide(false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

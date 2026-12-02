@@ -1,0 +1,1836 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第14课 车动了吗 · 3D 相对运动观察舱</title>
+<style>
+:root{--accent:#15803d;--accent-dark:#166534;--gold:#d97706;--ink:#23281e;--line:#d6dfc8;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#6fa3c7;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#5d6c54;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:9px;
+  padding:7px 13px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(24,38,20,.18)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#3f5236;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.48}
+.hd-sub{font-size:11.5px;color:#5b6b52;font-weight:700}
+
+/* 顶中分步小助手 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(440px,calc(100vw - 650px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,252,240,.97);
+  border:2px solid #d97706;box-shadow:0 6px 18px rgba(105,58,12,.18);
+  font-size:13px;font-weight:800;color:#78350f;cursor:pointer;line-height:1.36;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 11px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13px;font-weight:800;color:#394a31;cursor:pointer;
+  box-shadow:0 3px 0 #c0ccb0;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid #ea580c;color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(234,88,12,.22);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上可收起窄版发现栏 */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:226px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(24,38,20,.18)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--gold)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#55664c;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:10.5px;font-weight:800;
+  border:1.5px dashed #c8d4b8;color:#7c8c72;background:#f4f8ee;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:148px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #dfe8d4;font-size:11.8px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#15803d}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上阶段徽章 */
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:7px;
+  padding:6px 12px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #b8cfa8;
+  font-size:12.2px;font-weight:900;color:#14532d;box-shadow:0 4px 12px rgba(24,38,20,.14);pointer-events:none}
+
+/* 左下 280x280 2D 高清特写观察镜（纯视觉教具，不占按钮配额） */
+#loupeBox{position:fixed;left:14px;bottom:14px;z-index:5;width:236px;padding:7px 10px 8px;border-radius:16px;
+  background:rgba(16,32,26,.93);border:2px solid rgba(134,239,172,.58);
+  box-shadow:0 8px 24px rgba(10,24,18,.36);color:#ecfdf5;pointer-events:none;transition:border-color .2s}
+#loupeBox.warn{border-color:#f87171;background:rgba(52,16,18,.94)}
+.lp-hd{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:900;margin-bottom:5px;color:#bbf7d0}
+.lp-sub{font-size:10px;color:#fde68a;font-weight:800}
+#loupeCv{width:204px;height:204px;display:block;margin:0 auto;border-radius:11px;background:#0e211b;border:1px solid rgba(167,243,208,.28)}
+.lp-ft{font-size:10.8px;font-weight:800;margin-top:5px;color:#e2f5ea;line-height:1.35;min-height:28px}
+
+/* 3D 浮标与名称标签 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.plant-tag{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:11px;
+  background:rgba(20,38,26,.92);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(187,247,208,.65);box-shadow:0 3px 10px rgba(0,0,0,.26);text-align:center;line-height:1.3}
+.plant-tag .sub{font-size:10px;color:#fde68a}
+.plant-tag.done{background:rgba(21,128,61,.95);border-color:#86efac}
+.plant-tag.warn{background:rgba(153,27,27,.95);border-color:#fca5a5}
+.tool-tag{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:99px;
+  background:rgba(21,128,61,.94);color:#fff;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid #bbf7d0;box-shadow:0 3px 10px rgba(0,0,0,.24)}
+.tool-tag.warm{background:rgba(180,83,9,.94);border-color:#fde68a}
+.tool-tag.blue{background:rgba(29,78,216,.94);border-color:#bfdbfe}
+.tool-tag.sel{background:rgba(234,88,12,.96);border-color:#fef08a;box-shadow:0 0 0 2px #fde047,0 4px 12px rgba(0,0,0,.32)}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:12.8px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.42)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.4s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}14%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-148%) scale(1)}100%{opacity:0;transform:translate(-50%,-188%) scale(.95)}}
+
+/* 底部 3 阶段切换胶囊（U7：主舞台仅 3 个按钮 <= 4） */
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #cbd9bc;box-shadow:0 8px 24px rgba(20,34,16,.24)}
+.sbtn{height:38px;padding:0 13px;border-radius:12px;border:1.5px solid #cbd9bc;background:#fff;
+  font-family:inherit;font-size:13px;font-weight:900;color:#3d4e34;cursor:pointer;
+  box-shadow:0 3px 0 #becdb0;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.active{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.done-s{border-color:#15803d;color:#14532d;background:#ecfdf5}
+.sbtn.active.done-s{background:#15803d;border-color:#166534;color:#fff;box-shadow:0 3px 0 #14532d}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #166534,0 0 0 0 rgba(21,128,61,.50)}50%{box-shadow:0 3px 0 #166534,0 0 0 8px rgba(21,128,61,0)}}
+
+/* 通关彩带 + 结论巩固弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(16,28,18,.44);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(468px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--accent);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(16,28,18,.34);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--accent);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🚦 先拉上窗帘猜一猜，再点「发车」牌出发！</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè chē dòng le ma">第14课 车动了吗</div>
+    <div class="hd-sub">活页 · 课本第 36–37 页「相对运动观察舱」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🚄</span>
+  <span id="guideTxt">活动1：点猜牌预测，拉窗帘、发车，再切换 3 个视角，揭开相对运动的秘密！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🚄 阶段 1/3：三视角揭开相对运动</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="jiē xiāng duì mì mì">揭相对秘密</span>
+    <span class="st" id="st2" data-py="huàn cān zhào pàn duàn">换参照判断</span>
+    <span class="st" id="st3" data-py="dìng fāng xiàng jù lí">定方向距离</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="loupeBox">
+  <div class="lp-hd"><span id="lpTitle">🔍 观察记录特写镜</span><span class="lp-sub" id="lpSub">相对运动</span></div>
+  <canvas id="loupeCv" width="280" height="280"></canvas>
+  <div class="lp-ft" id="lpFoot">先猜一猜，再拉窗帘、发车、换视角观察！</div>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn active" id="stageBtn1" type="button">🚄 1. 揭相对秘密</button>
+  <button class="sbtn" id="stageBtn2" type="button">🔁 2. 换参照判断</button>
+  <button class="sbtn" id="stageBtn3" type="button">📍 3. 定方向距离</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la nǐ huì pàn duàn dòng yǔ jìng la">太棒啦！你会判断动与静啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>运动和静止是<b>相对的</b>！判断一个物体是运动还是静止，要先选好<b>参照物</b>：相对参照物的<b>位置变了就是运动</b>，位置不变就是静止。参照物不同，判断结果可能不同——坐着的乘客相对座椅是静止的，相对站台大树却在运动！描述位置变化还要说清<b>方向和距离</b>。
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">行驶的列车里坐好的小乘客，下面哪种说法是正确的？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">✅ 以车厢座椅为参照物，小乘客是静止的</button>
+        <button class="qopt" type="button" data-hint="再想想哦！以站台大树为参照物，小乘客的位置一直在变，他就在运动！">😅 不管以什么为参照物，小乘客都是静止的</button>
+        <button class="qopt" type="button" data-hint="不对哦！以车厢座椅为参照物，小乘客位置没变，就是静止的呀！">🏃 不管以什么为参照物，小乘客都是运动的</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k4b'); } catch (e) {}
+
+var LESSON_ID = 'k4b-14';
+var BOOK_PROGRESS_KEY = 'xk_k4b_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k4b'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线豆包语音 ===== */
+var actx = null;
+function beep(freqs, dur, type) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.08);
+      g.gain.setValueAtTime(0.001, t + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + (dur || 0.2));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#22c55e', '#eab308', '#38bdf8', '#f43f5e', '#a855f7', '#fb923c'];
+  cfParts = [];
+  for (var i = 0; i < 84; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 场景 ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#74a8cd');
+var camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.1, 120);
+camera.position.set(-1.1, 1.85, 3.6);
+var camGoal = new THREE.Vector3(-1.1, 1.85, 3.6);
+var camTgt = new THREE.Vector3(0.6, 1.5, -2.2);
+var camTgtGoal = camTgt.clone();
+
+scene.add(new THREE.HemisphereLight(0xeef7ff, 0x352b1c, 0.64));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.12);
+sunL.position.set(-5.8, 11.5, 6.2);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -14; sunL.shadow.camera.right = 14;
+sunL.shadow.camera.top = 10; sunL.shadow.camera.bottom = -10;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(6.5, 5.5, -5.2);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([108,108,108,255, 178,178,178,255, 232,232,232,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+
+// 地面与远景（车外世界）
+var groundTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#3a6a45'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 380; i++) {
+    g.fillStyle = i % 3 === 0 ? 'rgba(70,126,74,0.28)' : 'rgba(26,54,32,0.22)';
+    g.fillRect(Math.random() * w, Math.random() * h, 4 + Math.random() * 8, 2 + Math.random() * 4);
+  }
+});
+groundTex.wrapS = groundTex.wrapT = THREE.RepeatWrapping; groundTex.repeat.set(6, 5);
+var ground = new THREE.Mesh(new THREE.PlaneGeometry(70, 50), new THREE.MeshLambertMaterial({ map: groundTex }));
+ground.rotation.x = -Math.PI / 2; ground.position.y = -0.12; ground.receiveShadow = true;
+scene.add(ground);
+
+var skyTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#5a94be'); gr.addColorStop(0.55, '#a2cde8'); gr.addColorStop(0.84, '#d9efe4'); gr.addColorStop(1, '#507d57');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(255,255,255,0.45)';
+  [[88,52,38,14],[118,48,26,11],[345,42,46,16],[386,46,28,12]].forEach(function (c) {
+    g.beginPath(); g.ellipse(c[0], c[1], c[2], c[3], 0, 0, 6.28); g.fill();
+  });
+});
+var backSky = new THREE.Mesh(new THREE.PlaneGeometry(60, 20), new THREE.MeshBasicMaterial({ map: skyTex }));
+backSky.position.set(0, 6.2, -22);
+scene.add(backSky);
+
+/* ===== 阶段1：动车观察舱 ===== */
+var stage1Grp = new THREE.Group();
+var live = new THREE.Group();
+scene.add(live);
+live.add(stage1Grp);
+
+// 轨道
+var railMat = new THREE.MeshLambertMaterial({ color: '#8a8f98' });
+for (var rz = -1; rz <= 1; rz += 2) {
+  var rail = new THREE.Mesh(new THREE.BoxGeometry(30, 0.07, 0.09), railMat);
+  rail.position.set(0, 0.1, rz * 1.1); rail.receiveShadow = true;
+  stage1Grp.add(rail);
+}
+for (var ti = -14; ti <= 14; ti += 1.4) {
+  var tie = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.06, 2.6), toon('#6b5138'));
+  tie.position.set(ti, 0.03, 0); tie.receiveShadow = true;
+  stage1Grp.add(tie);
+}
+// 第二轨道（邻车用，更远侧）
+for (var rz2 = -1; rz2 <= 1; rz2 += 2) {
+  var rail2 = new THREE.Mesh(new THREE.BoxGeometry(30, 0.07, 0.09), railMat);
+  rail2.position.set(0, 0.1, rz2 * 1.1 - 2.6); rail2.receiveShadow = true;
+  stage1Grp.add(rail2);
+}
+
+// 车厢（开口朝 +z 相机侧；窗开在背墙 -z 侧）
+var trainGrp = new THREE.Group();
+stage1Grp.add(trainGrp);
+var carFloor = mesh(new THREE.BoxGeometry(6.6, 0.16, 2.5), toon('#5b6470'));
+carFloor.position.set(0, 0.62, 0.35); trainGrp.add(carFloor);
+// 背墙（带窗洞：窗洞 y 0.95–2.05，x -2.7–2.7）
+var wallMat = toon('#e8eef4');
+var wSegs = [
+  [6.6, 0.95, 0, 1.475],   // 下段
+  [1.0, 1.1, -2.8, 2.52],  // 左柱
+  [1.0, 1.1, 2.8, 2.52]    // 右柱
+];
+wSegs.forEach(function (s) {
+  var seg = mesh(new THREE.BoxGeometry(s[0], s[1], 0.12), wallMat);
+  seg.position.set(s[2], s[3], -0.75); trainGrp.add(seg);
+});
+var wTop = mesh(new THREE.BoxGeometry(4.4, 0.32, 0.12), wallMat);
+wTop.position.set(0, 2.21, -0.75); trainGrp.add(wTop);
+var wBotBar = mesh(new THREE.BoxGeometry(4.4, 0.18, 0.16), toon('#94a3b8'));
+wBotBar.position.set(0, 0.99, -0.73); trainGrp.add(wBotBar);
+// 车顶
+var carRoof = mesh(new THREE.BoxGeometry(6.9, 0.16, 2.9), toon('#c8d2dc'));
+carRoof.position.set(0, 2.62, 0.35); trainGrp.add(carRoof);
+// 左右端墙
+var carEndL = mesh(new THREE.BoxGeometry(0.14, 2.0, 2.5), wallMat);
+carEndL.position.set(-3.25, 1.62, 0.35); trainGrp.add(carEndL);
+var carEndR = mesh(new THREE.BoxGeometry(0.14, 2.0, 2.5), wallMat);
+carEndR.position.set(3.25, 1.62, 0.35); trainGrp.add(carEndR);
+// 车窗玻璃（淡透明）
+var glass = new THREE.Mesh(new THREE.PlaneGeometry(5.3, 1.06), new THREE.MeshPhongMaterial({ color: '#cfeaff', transparent: true, opacity: 0.16, side: THREE.DoubleSide }));
+glass.position.set(0, 1.52, -0.82); trainGrp.add(glass);
+// 座椅×2 排
+function buildSeat() {
+  var g = new THREE.Group();
+  var base = mesh(new THREE.BoxGeometry(0.85, 0.28, 0.8), toon('#dc2626'));
+  base.position.y = 0.36; g.add(base);
+  var back = mesh(new THREE.BoxGeometry(0.85, 0.75, 0.16), toon('#b91c1c'));
+  back.position.set(0, 0.82, -0.32); g.add(back);
+  return g;
+}
+var seat1 = buildSeat(); seat1.position.set(-1.6, 0.7, 0.85); trainGrp.add(seat1);
+var seat2 = buildSeat(); seat2.position.set(0.4, 0.7, 0.85); trainGrp.add(seat2);
+// 小乘客
+var kid = new THREE.Group();
+var kidBody = mesh(new THREE.CylinderGeometry(0.14, 0.17, 0.4, 10), toon('#38bdf8'));
+kidBody.position.y = 0.2; kid.add(kidBody);
+var kidHead = mesh(new THREE.SphereGeometry(0.13, 12, 12), toon('#fde68a'));
+kidHead.position.y = 0.52; kid.add(kidHead);
+kid.position.set(0.4, 0.88, 0.82); trainGrp.add(kid);
+// 车轮（侧裙板+轮对）
+var wheelMat = toon('#3f4753');
+[[-2.4, 1.12], [2.4, 1.12]].forEach(function (p) {
+  var wg = new THREE.Group();
+  for (var wi = -1; wi <= 1; wi += 2) {
+    var wh = mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.14, 14), wheelMat);
+    wh.rotation.x = Math.PI / 2; wh.position.set(0, 0, wi * 0.75); wg.add(wh);
+  }
+  wg.position.set(p[0], 0.3, 0.35); trainGrp.add(wg);
+  trainGrp.userData['wheel' + (p[0] < 0 ? 'L' : 'R')] = wg;
+});
+var skirtL = mesh(new THREE.BoxGeometry(6.6, 0.42, 0.1), toon('#334155'));
+skirtL.position.set(0, 0.3, -0.85); trainGrp.add(skirtL);
+var skirtR = skirtL.clone(); skirtR.position.z = 1.55; trainGrp.add(skirtR);
+
+// 窗帘（拉上遮窗 / 拉开卷顶）
+var curtainGrp = new THREE.Group();
+var curtain = new THREE.Mesh(new THREE.PlaneGeometry(5.3, 1.18), new THREE.MeshLambertMaterial({ color: '#f5d99a', side: THREE.DoubleSide }));
+curtain.position.y = -0.59;
+var curRoll = mesh(new THREE.CylinderGeometry(0.07, 0.07, 5.3, 10), toon('#d9a648'));
+curRoll.rotation.z = Math.PI / 2; curRoll.position.y = 0.06;
+curtainGrp.add(curtain); curtainGrp.add(curRoll);
+curtainGrp.position.set(0, 2.12, -0.68); // 拉开态（顶部）
+trainGrp.add(curtainGrp);
+// 窗台窗帘导轨
+var curRail = mesh(new THREE.BoxGeometry(5.5, 0.05, 0.08), toon('#8a5a2b'));
+curRail.position.set(0, 2.42, -0.68); trainGrp.add(curRail);
+
+// 站台世界（窗外的参照景物，随发车后移）
+var worldGrp = new THREE.Group();
+stage1Grp.add(worldGrp);
+var plat = new THREE.Mesh(new THREE.BoxGeometry(46, 0.5, 3.4), new THREE.MeshLambertMaterial({ color: '#9aa2ad' }));
+plat.position.set(0, 0.0, -5.6); plat.receiveShadow = true;
+worldGrp.add(plat);
+var platEdge = new THREE.Mesh(new THREE.BoxGeometry(46, 0.52, 0.24), toon('#facc15'));
+platEdge.position.set(0, 0.01, -4.05); worldGrp.add(platEdge);
+for (var li = 0; li < 6; li++) {
+  var lp = new THREE.Group();
+  var pole = mesh(new THREE.CylinderGeometry(0.07, 0.09, 2.7, 10), toon('#475569'));
+  pole.position.y = 1.6; lp.add(pole);
+  var lamp = mesh(new THREE.SphereGeometry(0.2, 10, 10), toon('#fde68a', { emissive: '#f59e0b', emissiveIntensity: 0.5 }));
+  lamp.position.y = 3.0; lp.add(lamp);
+  lp.position.set(-12 + li * 4.6, 0.2, -5.2);
+  worldGrp.add(lp);
+}
+for (var tr2 = 0; tr2 < 7; tr2++) {
+  var tg = new THREE.Group();
+  var tk = mesh(new THREE.CylinderGeometry(0.14, 0.2, 1.7, 10), toon('#5a4028'));
+  tk.position.y = 1.1; tg.add(tk);
+  var tc = mesh(new THREE.DodecahedronGeometry(0.85, 1), toon('#2d6a3f'));
+  tc.scale.set(1.05, 0.9, 1); tc.position.y = 2.35; tg.add(tc);
+  tg.position.set(-13.8 + tr2 * 4.6, 0.2, -7.4);
+  worldGrp.add(tg);
+}
+// 站台雨棚（间距与循环周期一致 4.6，防止 world 循环回绕时跳变）
+for (var ci = 0; ci < 9; ci++) {
+  var cpost = mesh(new THREE.CylinderGeometry(0.09, 0.11, 3.1, 10), toon('#475569'));
+  cpost.position.set(-16.1 + ci * 4.6, 1.75, -6.9); worldGrp.add(cpost);
+}
+var canopy = mesh(new THREE.BoxGeometry(46, 0.16, 2.6), toon('#3b82f6'));
+canopy.position.set(0, 3.35, -6.9); worldGrp.add(canopy);
+
+// 并行邻车（同速列车）
+var neighborGrp = new THREE.Group();
+var nbBody = mesh(new THREE.BoxGeometry(6.6, 1.9, 2.3), toon('#e2e8f0'));
+nbBody.position.y = 1.5; neighborGrp.add(nbBody);
+var nbStripe = mesh(new THREE.BoxGeometry(6.65, 0.34, 2.34), toon('#2563eb'));
+nbStripe.position.y = 1.1; neighborGrp.add(nbStripe);
+var nbRoof = mesh(new THREE.BoxGeometry(6.8, 0.16, 2.5), toon('#c8d2dc'));
+nbRoof.position.y = 2.52; neighborGrp.add(nbRoof);
+var nbWin = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 0.8), new THREE.MeshBasicMaterial({ color: '#7da9d8' }));
+nbWin.position.set(0, 1.75, 1.17); neighborGrp.add(nbWin);
+neighborGrp.position.set(0, 0, -3.35);
+stage1Grp.add(neighborGrp);
+
+/* ===== 阶段1 立牌：猜牌×2 + 发车牌 + 视角牌×3 ===== */
+function makeSign(title, sub, col, w, h) {
+  var tex = ctex(240, 240, function (g, sw, sh) {
+    g.fillStyle = '#fffdf5'; g.fillRect(0, 0, sw, sh);
+    g.strokeStyle = col; g.lineWidth = 10; g.strokeRect(5, 5, sw - 10, sh - 10);
+    g.fillStyle = '#1e293b'; g.font = 'bold 34px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    var lines = String(title).split('\n');
+    lines.forEach(function (ln, i) { g.fillText(ln, sw / 2, 92 + i * 44); });
+    if (sub) {
+      g.fillStyle = '#64748b'; g.font = 'bold 20px "Microsoft YaHei",sans-serif';
+      g.fillText(sub, sw / 2, 216);
+    }
+  });
+  var grp = new THREE.Group();
+  var board = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.09), [
+    toon('#854d0e'), toon('#854d0e'), toon('#854d0e'), toon('#854d0e'),
+    new THREE.MeshLambertMaterial({ map: tex }), toon('#854d0e')
+  ]);
+  board.position.y = h * 0.55 + 0.25; board.rotation.x = -0.16; grp.add(board);
+  var leg = mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.5, 8), toon('#6b4423'));
+  leg.position.y = 0.25; grp.add(leg);
+  return grp;
+}
+var guessMoveSign = makeSign('猜：车\n动了吗', '👉 点我选', '#dc2626', 1.0, 1.0); guessMoveSign.position.set(-1.5, 0, 2.6); stage1Grp.add(guessMoveSign);
+var guessStaySign = makeSign('猜：车\n没动', '👉 点我选', '#2563eb', 1.0, 1.0); guessStaySign.position.set(1.5, 0, 2.6); stage1Grp.add(guessStaySign);
+
+var startSign = (function () {
+  var grp = new THREE.Group();
+  var texGo = ctex(240, 140, function (g, w, h) {
+    g.fillStyle = '#16a34a'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fff'; g.font = 'bold 52px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('🚦 发车', w / 2, h / 2 + 18);
+  });
+  var texStop = ctex(240, 140, function (g, w, h) {
+    g.fillStyle = '#b45309'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fff'; g.font = 'bold 52px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('🛑 停车', w / 2, h / 2 + 18);
+  });
+  var mats = [
+    toon('#854d0e'), toon('#854d0e'), toon('#854d0e'), toon('#854d0e'),
+    new THREE.MeshLambertMaterial({ map: texGo }), toon('#854d0e')
+  ];
+  var board = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.78, 0.09), mats);
+  board.position.y = 0.86; board.rotation.x = -0.18; grp.add(board);
+  var leg = mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.5, 8), toon('#6b4423'));
+  leg.position.y = 0.25; grp.add(leg);
+  grp.userData.texGo = texGo; grp.userData.texStop = texStop; grp.userData.mats = board.material;
+  grp.position.set(1.7, 0, 4.05);
+  return grp;
+})();
+stage1Grp.add(startSign);
+
+var viewSigns = {};
+[['in', '车厢内\n视角', -2.85], ['station', '站台上\n视角', 0], ['neighbor', '并行邻车\n视角', 2.85]].forEach(function (v) {
+  var s = makeSign(v[1], state_viewKey(v[0]), '#0284c7', 1.3, 1.05);
+  s.position.set(v[2], 0, 3.3);
+  stage1Grp.add(s);
+  viewSigns[v[0]] = s;
+});
+function state_viewKey(k) {
+  var map = { in: '以车厢为参照', station: '以站台为参照', neighbor: '以邻车为参照' };
+  return map[k];
+}
+
+/* ===== 阶段2：参照物判断小剧场 ===== */
+var stage2Grp = new THREE.Group();
+stage2Grp.visible = false;
+live.add(stage2Grp);
+
+var REF_INFO = {
+  chair: { name: '车厢座椅', ans: 'stay', why: '小乘客坐在座椅上，两者位置不变，相对座椅是静止的！' },
+  tree: { name: '站台大树', ans: 'move', why: '车向前开，小乘客离大树越来越远，相对大树他在运动！' },
+  lift: { name: '观光电梯', ans: 'move', why: '观光电梯在楼里上下移动，小乘客离它忽近忽远，相对电梯他在运动！' },
+  tower: { name: '缆车塔架', ans: 'move', why: '缆车塔架固定在地面上，车从它旁边开过，相对塔架小乘客在运动！' }
+};
+
+// 通用迷你立牌场景底座
+function refBase(x) {
+  var g = new THREE.Group();
+  var base = mesh(new THREE.CylinderGeometry(0.75, 0.85, 0.16, 18), toon('#334155'));
+  base.position.y = 0.08; g.add(base);
+  g.position.set(x, 0, 1.15);
+  stage2Grp.add(g);
+  return g;
+}
+// chair：座椅+小人（静止）
+var refChair = refBase(-3.5);
+(function () {
+  var seat = buildSeat(); seat.scale.setScalar(0.85); seat.position.y = 0.16; refChair.add(seat);
+  var k2 = kid.clone(); k2.scale.setScalar(0.85); k2.position.set(0.34, 1.02, 0.34); refChair.add(k2);
+})();
+// tree：大树+小车厢滑过
+var refTree = refBase(-1.2);
+var treeCar;
+(function () {
+  var tk = mesh(new THREE.CylinderGeometry(0.1, 0.14, 1.1, 10), toon('#5a4028'));
+  tk.position.y = 0.7; refTree.add(tk);
+  var tc = mesh(new THREE.DodecahedronGeometry(0.62, 1), toon('#2d6a3f'));
+  tc.position.y = 1.6; refTree.add(tc);
+  treeCar = mesh(new THREE.BoxGeometry(0.55, 0.4, 0.4), toon('#2563eb'));
+  treeCar.position.set(-1.4, 0.42, 0.45); refTree.add(treeCar);
+})();
+// lift：楼+上下轿厢
+var refLift = refBase(1.2);
+var liftCar;
+(function () {
+  var tower = mesh(new THREE.BoxGeometry(1.1, 2.2, 0.7), toon('#e2e8f0'));
+  tower.position.y = 1.18; refLift.add(tower);
+  var winTex = ctex(128, 128, function (g, w, h) {
+    g.fillStyle = '#93c5fd'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#dbeafe';
+    for (var y = 10; y < h; y += 28) for (var x = 10; x < w; x += 30) g.fillRect(x, y, 18, 14);
+  });
+  var winFace = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.9), new THREE.MeshBasicMaterial({ map: winTex }));
+  winFace.position.set(0, 1.2, 0.37); refLift.add(winFace);
+  liftCar = mesh(new THREE.BoxGeometry(0.5, 0.44, 0.2), toon('#f59e0b'));
+  liftCar.position.set(0.82, 0.6, 0.1); refLift.add(liftCar);
+})();
+// tower：塔架+缆车
+var refTower = refBase(3.5);
+var cableCar;
+(function () {
+  var t1 = mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.9, 10), toon('#475569'));
+  t1.position.set(-0.55, 1.03, 0); refTower.add(t1);
+  var t2 = t1.clone(); t2.position.x = 0.55; refTower.add(t2);
+  var cable = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.3, 6), new THREE.MeshBasicMaterial({ color: '#334155' }));
+  cable.rotation.z = Math.PI / 2; cable.position.y = 1.9; refTower.add(cable);
+  cableCar = mesh(new THREE.BoxGeometry(0.42, 0.36, 0.36), toon('#dc2626'));
+  cableCar.position.set(-0.4, 1.62, 0); refTower.add(cableCar);
+  // 地面小车载着小人开过
+  var gcar = mesh(new THREE.BoxGeometry(0.6, 0.26, 0.4), toon('#38bdf8'));
+  gcar.position.set(-1.5, 0.3, 0.5); refTower.add(gcar);
+  refTower.userData.groundCar = gcar;
+})();
+
+// 「静」「动」判断牌
+var judgeSigns = {};
+[['stay', '静 🧘', '#2563eb', -1.7], ['move', '动 🏃', '#dc2626', 1.7]].forEach(function (j) {
+  var s = makeSign(j[1], '点我作答', j[2], 1.25, 1.0);
+  s.position.set(j[3], 0, 3.5);
+  stage2Grp.add(s);
+  judgeSigns[j[0]] = s;
+});
+// 题目板
+var qBoard2 = makeSign('它俩位置\n变了吗？', '看特写镜距离曲线', '#92400e', 2.0, 1.0);
+qBoard2.position.set(0, 0, 3.5);
+stage2Grp.add(qBoard2);
+
+/* ===== 阶段3：校园立体地图 ===== */
+var stage3Grp = new THREE.Group();
+stage3Grp.visible = false;
+live.add(stage3Grp);
+
+var mapGround = new THREE.Mesh(new THREE.PlaneGeometry(15.5, 11.5), new THREE.MeshLambertMaterial({ color: '#2f5d3e' }));
+mapGround.rotation.x = -Math.PI / 2; mapGround.position.y = 0; mapGround.receiveShadow = true;
+stage3Grp.add(mapGround);
+
+// 道路：北向主路 + 东向支路
+var roadNS = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.04, 6.6), toon('#94a3b8'));
+roadNS.position.set(0, 0.02, -1.2); stage3Grp.add(roadNS);
+var roadEW = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.04, 0.62), toon('#94a3b8'));
+roadEW.position.set(1.9, 0.02, 0.9); stage3Grp.add(roadEW);
+// 中线虚线（canvas）
+var dashTex = ctex(64, 8, function (g, w, h) {
+  g.clearRect(0, 0, w, h);
+  g.fillStyle = '#fef9c3'; g.fillRect(0, 2, 34, 4);
+});
+dashTex.wrapS = THREE.RepeatWrapping; dashTex.repeat.set(10, 1);
+var dashNS = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 0.09), new THREE.MeshBasicMaterial({ map: dashTex, transparent: true }));
+dashNS.rotation.x = -Math.PI / 2; dashNS.position.set(0, 0.05, -1.2); stage3Grp.add(dashNS);
+
+// 校门（起点参照物）
+var gateGrp = new THREE.Group();
+(function () {
+  var p1 = mesh(new THREE.CylinderGeometry(0.14, 0.16, 1.1, 10), toon('#8a5a2b'));
+  p1.position.set(-0.85, 0.55, 0); gateGrp.add(p1);
+  var p2 = p1.clone(); p2.position.x = 0.85; gateGrp.add(p2);
+  var board = makeSign('🏫 校门\n（参照物）', '位置变化的起点', '#15803d', 1.9, 0.9);
+  board.position.y = 0.4; gateGrp.add(board);
+  gateGrp.position.set(0, 0, -4.4);
+})();
+stage3Grp.add(gateGrp);
+
+// 教学楼
+(function () {
+  var b = mesh(new THREE.BoxGeometry(3.0, 1.5, 1.3), toon('#e8d9b5'));
+  b.position.set(-4.6, 0.75, 2.2); stage3Grp.add(b);
+  var roof = mesh(new THREE.BoxGeometry(3.2, 0.18, 1.5), toon('#b45309'));
+  roof.position.set(-4.6, 1.58, 2.2); stage3Grp.add(roof);
+  var nameB = makeSign('教学楼', '', '#64748b', 1.4, 0.6);
+  nameB.position.set(-4.6, 0, 3.15); stage3Grp.add(nameB);
+})();
+
+// 骑车小朋友
+var rider = new THREE.Group();
+(function () {
+  var body = mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.36, 10), toon('#f97316'));
+  body.position.y = 0.5; rider.add(body);
+  var head = mesh(new THREE.SphereGeometry(0.11, 10, 10), toon('#fde68a'));
+  head.position.y = 0.78; rider.add(head);
+  var helmet = mesh(new THREE.SphereGeometry(0.13, 10, 8), toon('#2563eb'));
+  helmet.position.y = 0.84; helmet.scale.set(1, 0.7, 1); rider.add(helmet);
+  var frameB = mesh(new THREE.BoxGeometry(0.5, 0.06, 0.05), toon('#334155'));
+  frameB.position.y = 0.3; rider.add(frameB);
+  var w1 = mesh(new THREE.TorusGeometry(0.16, 0.035, 8, 16), toon('#1e293b'));
+  w1.position.set(-0.26, 0.16, 0); rider.add(w1);
+  var w2 = w1.clone(); w2.position.x = 0.26; rider.add(w2);
+  rider.userData.wheels = [w1, w2];
+  rider.position.set(0, 0, -4.0);
+  rider.rotation.y = 0;
+})();
+stage3Grp.add(rider);
+
+// 段1/段2 黄色路线残影 + 距离标签
+function makeMeasLabel(txt) {
+  var tex = ctex(256, 72, function (g, w, h) {
+    g.fillStyle = 'rgba(250,204,21,0.95)'; g.beginPath();
+    if (g.roundRect) { g.roundRect(4, 4, w - 8, h - 8, 14); g.fill(); }
+    else g.fillRect(4, 4, w - 8, h - 8);
+    g.fillStyle = '#78350f'; g.font = 'bold 34px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText(txt, w / 2, h / 2 + 12);
+  });
+  return new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.48), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+}
+var meas1 = makeMeasLabel('向北骑 30 米');
+meas1.rotation.x = -Math.PI / 2; meas1.position.set(0.62, 0.06, -2.55); meas1.rotation.z = Math.PI / 2; meas1.visible = false;
+stage3Grp.add(meas1);
+var meas2 = makeMeasLabel('向东骑 20 米');
+meas2.rotation.x = -Math.PI / 2; meas2.position.set(1.9, 0.06, 1.5); meas2.visible = false;
+stage3Grp.add(meas2);
+
+// 方向罗盘 4 箭头（北/东/南/西）
+var dirSigns = {};
+[['N', '北 ⬆️', '#16a34a', -5.6, -2.1], ['E', '东 ➡️', '#dc2626', -4.1, -2.1], ['S', '南 ⬇️', '#f59e0b', -5.6, -3.7], ['W', '西 ⬅️', '#7c3aed', -4.1, -3.7]].forEach(function (d) {
+  var s = makeSign(d[1], '点选方向', d[2], 1.0, 0.85);
+  s.position.set(d[3], 0, d[4]);
+  stage3Grp.add(s);
+  dirSigns[d[0]] = s;
+});
+// 北向指北小箭头装饰（贴在地图边）
+(function () {
+  var arrow = mesh(new THREE.ConeGeometry(0.16, 0.5, 8), toon('#16a34a'));
+  arrow.rotation.x = Math.PI / 2; arrow.position.set(-6.7, 0.1, 4.6); stage3Grp.add(arrow);
+  var nBoard = makeSign('北', '地图方向标', '#16a34a', 0.8, 0.7);
+  nBoard.position.set(-6.7, 0, 5.3); stage3Grp.add(nBoard);
+})();
+
+// 距离牌 3 块
+var distSigns = {};
+[['20', 3.6], ['30', 3.6], ['50', 3.6]].forEach(function (d, i) {
+  var s = makeSign(d[0] + '\n米', '点选距离', i === 1 ? '#15803d' : '#64748b', 1.0, 0.9);
+  s.position.set(4.4 + (i - 1) * 1.35, 0, 3.9);
+  stage3Grp.add(s);
+  distSigns[d[0]] = s;
+});
+
+// 出发 / 继续骑 牌
+var goSign = (function () {
+  var grp = new THREE.Group();
+  var tex1 = ctex(240, 140, function (g, w, h) {
+    g.fillStyle = '#16a34a'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fff'; g.font = 'bold 46px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('🚴 出发', w / 2, h / 2 + 16);
+  });
+  var tex2 = ctex(240, 140, function (g, w, h) {
+    g.fillStyle = '#0284c7'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fff'; g.font = 'bold 40px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('🚴 继续骑', w / 2, h / 2 + 14);
+  });
+  var board = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.82, 0.09), [
+    toon('#854d0e'), toon('#854d0e'), toon('#854d0e'), toon('#854d0e'),
+    new THREE.MeshLambertMaterial({ map: tex1 }), toon('#854d0e')
+  ]);
+  board.position.y = 0.9; board.rotation.x = -0.18; grp.add(board);
+  var leg = mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.5, 8), toon('#6b4423'));
+  leg.position.y = 0.25; grp.add(leg);
+  grp.userData.tex1 = tex1; grp.userData.tex2 = tex2; grp.userData.mats = board.material;
+  grp.position.set(0, 0, -5.35);
+  return grp;
+})();
+stage3Grp.add(goSign);
+
+/* ===== 280x280 2D 观察记录特写镜 ===== */
+var loupeCv = $('#loupeCv'), loupeCtx = loupeCv.getContext('2d');
+function drawLoupe(mode, title, sub, foot, isWarn) {
+  var g = loupeCtx, W = 280, H = 280;
+  $('#loupeBox').classList.toggle('warn', !!isWarn);
+  $('#lpTitle').textContent = title || '🔍 观察记录特写镜';
+  $('#lpSub').textContent = sub || '';
+  $('#lpFoot').textContent = foot || '';
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = isWarn ? '#240f12' : '#0f251d';
+  g.fillRect(0, 0, W, H);
+
+  if (mode === 'welcome') {
+    g.strokeStyle = 'rgba(134,239,172,0.22)'; g.lineWidth = 2;
+    g.beginPath(); g.arc(140, 128, 92, 0, 6.28); g.stroke();
+    g.fillStyle = '#bbf7d0'; g.font = 'bold 18px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('车动了吗？', 140, 118);
+    g.font = 'bold 14px "Microsoft YaHei",sans-serif'; g.fillStyle = '#94a3b8';
+    g.fillText('先猜 → 发车 → 拉窗帘 → 换视角', 140, 150);
+    g.fillText('运动和静止是相对的！', 140, 236);
+  } else if (mode === 'guess') {
+    g.fillStyle = '#fde68a'; g.font = 'bold 19px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('🔮 我的预测', 140, 46);
+    g.font = 'bold 17px "Microsoft YaHei",sans-serif'; g.fillStyle = '#e2f5ea';
+    g.fillText('窗帘拉着，什么也看不见…', 140, 84);
+    g.fillText('你觉得车动了吗？', 140, 110);
+    g.font = 'bold 20px "Microsoft YaHei",sans-serif';
+    g.fillStyle = state.guess === 'still' ? '#4ade80' : '#475569';
+    g.fillText(state.guess === 'still' ? '✅ 我猜：车没动' : '〇 我猜：车没动', 140, 160);
+    g.fillStyle = state.guess === 'move' ? '#4ade80' : '#475569';
+    g.fillText(state.guess === 'move' ? '✅ 我猜：车动了' : '〇 我猜：车动了', 140, 196);
+    g.font = 'bold 14px "Microsoft YaHei",sans-serif'; g.fillStyle = '#94a3b8';
+    g.fillText('预测后发车，再拉窗帘验证！', 140, 248);
+  } else if (mode === 'reveal') {
+    var guessed = state.guess;
+    var realMove = state.everMoved;
+    var right = (guessed === 'move') === realMove;
+    g.fillStyle = right ? '#4ade80' : '#fca5a5';
+    g.font = 'bold 22px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText(right ? '🎉 猜对啦！' : '🤔 真相和你猜的不一样！', 140, 60);
+    g.font = 'bold 17px "Microsoft YaHei",sans-serif'; g.fillStyle = '#e2f5ea'; g.textAlign = 'left';
+    g.fillText('我的预测：' + (guessed === 'move' ? '车动了' : (guessed === 'still' ? '车没动' : '没猜')), 26, 104);
+    g.fillText('窗帘揭开：' + (realMove ? '灯柱大树飞快后退' : '一切都静止'), 26, 134);
+    g.fillText('真相：车' + (realMove ? '在开动！' : '没开动'), 26, 164);
+    g.fillStyle = '#fde68a'; g.font = 'bold 15px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('别急！换个视角再看一次 →', 140, 220);
+  } else if (mode === 'chart') {
+    var kind = state.ref;
+    var info = kind ? REF_INFO[kind] : null;
+    g.fillStyle = '#bbf7d0'; g.font = 'bold 18px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('📏 距离-时间曲线', 140, 34);
+    // 坐标轴
+    g.strokeStyle = '#64748b'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(44, 42); g.lineTo(44, 196); g.lineTo(262, 196); g.stroke();
+    g.fillStyle = '#94a3b8'; g.font = 'bold 13px "Microsoft YaHei",sans-serif';
+    g.fillText('距离', 24, 60); g.fillText('时间', 244, 216);
+    if (info) {
+      var pts = kind === 'chair' ? [110, 110, 110, 110, 110] : (kind === 'lift' ? [110, 84, 130, 90, 128] : [110, 92, 74, 56, 40]);
+      g.strokeStyle = '#4ade80'; g.lineWidth = 4; g.beginPath();
+      pts.forEach(function (py, i) {
+        var px = 44 + i * 54 + 12;
+        if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+        g.fillStyle = '#fde047';
+        g.beginPath(); g.arc(px, py, 4.4, 0, 6.28); g.fill();
+      });
+      g.stroke();
+      var isFlat = kind === 'chair';
+      g.font = 'bold 17px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+      g.fillStyle = isFlat ? '#4ade80' : '#fde047';
+      g.fillText(isFlat ? '距离不变 → 静止' : '距离在变 → 运动', 140, 244);
+      g.font = 'bold 14px "Microsoft YaHei",sans-serif'; g.fillStyle = '#94a3b8';
+      g.fillText('以「' + info.name + '」为参照物', 140, 264);
+    } else {
+      g.fillStyle = '#94a3b8'; g.font = 'bold 15px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+      g.fillText('点一个参照物小剧场', 152, 130);
+    }
+  } else if (mode === 'chart_ok') {
+    var kind2 = state.lastAnswerRef;
+    var info2 = kind2 ? REF_INFO[kind2] : null;
+    g.fillStyle = '#4ade80'; g.font = 'bold 22px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('✅ 判断正确！', 140, 52);
+    if (info2) {
+      g.font = 'bold 16px "Microsoft YaHei",sans-serif'; g.fillStyle = '#e2f5ea';
+      wrapText(g, info2.why, 140, 100, 244, 24);
+    }
+    g.fillStyle = '#fde68a'; g.font = 'bold 15px "Microsoft YaHei",sans-serif';
+    g.fillText('距离变=运动 · 距离不变=静止', 140, 224);
+  } else if (mode === 'chart_bad') {
+    var kind3 = state.lastAnswerRef;
+    var info3 = kind3 ? REF_INFO[kind3] : null;
+    g.fillStyle = '#fca5a5'; g.font = 'bold 22px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('⚠️ 再看一眼曲线！', 140, 52);
+    if (info3) {
+      g.font = 'bold 16px "Microsoft YaHei",sans-serif'; g.fillStyle = '#fecaca';
+      var correctTxt = info3.ans === 'stay' ? '静止' : '运动';
+      g.fillText('以「' + info3.name + '」为参照物，', 140, 96);
+      g.fillText('距离' + (info3.ans === 'stay' ? '一直不变' : '一直在变') + '，', 140, 122);
+      g.fillText('小乘客应该是——「' + correctTxt + '」！', 140, 148);
+    }
+    g.fillStyle = '#4ade80'; g.font = 'bold 16px "Microsoft YaHei",sans-serif';
+    g.fillText('点「静」或「动」牌重新作答！', 140, 216);
+  } else if (mode === 'task3') {
+    g.fillStyle = '#bbf7d0'; g.font = 'bold 18px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('📍 位置变化记录单', 140, 36);
+    g.textAlign = 'left'; g.font = 'bold 16px "Microsoft YaHei",sans-serif';
+    g.fillStyle = '#e2f5ea';
+    g.fillText('第 1 段：', 24, 78);
+    g.fillStyle = state.legAns['1'] ? '#4ade80' : '#64748b';
+    g.fillText(state.legAns['1'] ? '向北骑了 30 米 ✅' : '待记录', 96, 78);
+    g.fillStyle = '#e2f5ea';
+    g.fillText('第 2 段：', 24, 118);
+    g.fillStyle = state.legAns['2'] ? '#4ade80' : '#64748b';
+    g.fillText(state.legAns['2'] ? '向东骑了 20 米 ✅' : '待记录', 96, 118);
+    g.textAlign = 'center';
+    g.font = 'bold 15px "Microsoft YaHei",sans-serif'; g.fillStyle = '#fde68a';
+    g.fillText('选好方向 + 距离就自动记录！', 140, 172);
+    var cur = state.leg === 1 && !state.legAns['1'] ? '第1段' : (state.leg === 2 && !state.legAns['2'] ? '第2段' : null);
+    if (cur) {
+      g.fillStyle = '#e2f5ea'; g.font = 'bold 16px "Microsoft YaHei",sans-serif';
+      g.fillText(cur + '已选 → 方向：' + (state.dirSel ? state.dirSel : '？') + '  距离：' + (state.distSel ? state.distSel + '米' : '？'), 140, 212);
+    }
+  } else {
+    g.strokeStyle = 'rgba(134,239,172,0.22)'; g.lineWidth = 2;
+    g.beginPath(); g.arc(140, 128, 92, 0, 6.28); g.stroke();
+    g.fillStyle = '#bbf7d0'; g.font = 'bold 17px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('车动了吗 · 记录板', 140, 138);
+  }
+}
+function wrapText(g, text, cx, y, maxW, lh) {
+  var line = '', yy = y;
+  for (var i = 0; i < text.length; i++) {
+    var test = line + text[i];
+    if (g.measureText(test).width > maxW) {
+      g.fillText(line, cx, yy); line = text[i]; yy += lh;
+    } else line = test;
+  }
+  if (line) g.fillText(line, cx, yy);
+}
+
+/* ===== 核心状态机 ===== */
+var state = {
+  stage: 1,
+  view: 'in',
+  guess: null,
+  curtainOpen: false,
+  moving: false,
+  everMoved: false,
+  viewed: { in: false, station: false, neighbor: false },
+  ref: null,
+  refOk: { chair: false, tree: false, lift: false, tower: false },
+  refWrong: { chair: false, tree: false, lift: false, tower: false },
+  lastAnswerRef: null,
+  leg: 0,
+  riding: false,
+  dirSel: null,
+  distSel: null,
+  legAns: { '1': false, '2': false },
+  busy: false
+};
+var found = {}, stamps = { s1: false, s2: false, s3: false };
+var celebrated = false, demo = false, resetGen = 0;
+var curGuideSpeech = '';
+var urgentTarget = null, urgentText = '', urgentUntil = 0;
+
+var CAM_PRESETS = {
+  in: { pos: [-1.6, 4.3, 11.8], tgt: [-0.3, 1.1, -0.6] },
+  station: { pos: [0.2, 5.4, 12.6], tgt: [0.2, 1.1, 0.2] },
+  neighbor: { pos: [3.6, 3.1, 8.6], tgt: [0, 1.3, -2.2] },
+  s2: { pos: [0.2, 6.4, 10.4], tgt: [0, 0.8, 0.3] },
+  s3: { pos: [0.3, 10.6, 8.6], tgt: [0, 0, -0.6] }
+};
+function setCam(key) {
+  var p = CAM_PRESETS[key];
+  camGoal.set(p.pos[0], p.pos[1], p.pos[2]);
+  camTgtGoal.set(p.tgt[0], p.tgt[1], p.tgt[2]);
+}
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(worldPos, text, cls) {
+  var p = projectToScreen(worldPos);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(150, Math.min(window.innerWidth - 265, p.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 105, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2420);
+}
+function setUrgent(targetKey, txt) {
+  urgentTarget = targetKey;
+  urgentText = txt;
+  urgentUntil = performance.now() + 4500;
+  $('#guideBar').classList.add('warn');
+  safeDelay(function () { $('#guideBar').classList.remove('warn'); }, 3400);
+}
+
+function addDiscovery(key, stampKey, html, spoken) {
+  if (!found[key]) {
+    found[key] = true;
+    var el = document.createElement('div');
+    el.className = 'stk';
+    el.innerHTML = html;
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    var sEl = $('#' + stampKey.replace('s', 'st'));
+    if (sEl) sEl.classList.add('lit');
+  }
+  updateStageButtons();
+  if (!demo && !celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, false);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.24);
+    $('#winToast').classList.add('show');
+    speak('太棒啦！你用三个视角发现了运动的相对性，判断对了四种参照物，还会用方向加距离描述位置变化！快来答一题领小红花吧！', true);
+    updateGuide(false);
+    return;
+  }
+  updateGuide(false);
+  if (spoken && !demo) speak(spoken);
+}
+
+function updateStageButtons() {
+  [1, 2, 3].forEach(function (n) {
+    var b = $('#stageBtn' + n);
+    b.classList.toggle('active', state.stage === n);
+    b.classList.toggle('done-s', !!stamps['s' + n]);
+    b.classList.remove('pulse');
+  });
+  if (!celebrated) {
+    if (state.stage === 1 && stamps.s1 && !stamps.s2) $('#stageBtn2').classList.add('pulse');
+    if (state.stage === 2 && stamps.s2 && !stamps.s3) $('#stageBtn3').classList.add('pulse');
+  }
+}
+
+function checkS1() {
+  if (state.stage !== 1) return;
+  if (state.everMoved && state.viewed.in && state.viewed.station && state.viewed.neighbor && !stamps.s1) {
+    addDiscovery('s1_done', 's1', '<b>相对运动：</b>同一节车厢，车内看站台飞退、站台上看车在动、邻车看两车相对静止——运动和静止是相对的！', '三个视角都体验过啦！同一个车厢，选择不同的参照物，动与静的判断就不一样——这就是运动和静止的相对性！点击下方第2关，换个参照物练判断！');
+  }
+}
+
+function pickGuess(g) {
+  if (state.moving || state.busy) return;
+  state.guess = g;
+  beep([520, 640], 0.13);
+  drawLoupe('guess', '🔮 我的预测', '先猜一猜', '选好预测就点「发车」牌出发！', false);
+  floatWord(new THREE.Vector3(g === 'move' ? -1.5 : 1.5, 1.6, 2.6), g === 'move' ? '🔮 我猜：车动了' : '🔮 我猜：车没动', 'gold');
+  speak(g === 'move' ? '你预测车动了！那点「发车」牌出发，拉上窗帘感受一下！' : '你预测车没动！那点「发车」牌出发，拉上窗帘感受一下！');
+  updateGuide(false);
+}
+
+function toggleStart() {
+  if (state.busy) return;
+  state.moving = !state.moving;
+  beep(state.moving ? [523, 659, 784] : [392, 330], 0.16);
+  startSign.userData.mats[4].map = state.moving ? startSign.userData.texStop : startSign.userData.texGo;
+  startSign.userData.mats[4].needsUpdate = true;
+  if (state.moving) {
+    state.everMoved = true;
+    floatWord(new THREE.Vector3(0, 1.9, 0.35), '🚄 呜——出发！', 'gold');
+    if (!state.viewed.in) speak('车开动啦！窗帘还拉着，你在车里感觉不到吗？拉开窗帘看看窗外吧！');
+    else speak('车继续开！切换视角牌，看看不同参照物下车是动还是静！');
+  } else {
+    floatWord(new THREE.Vector3(0, 1.9, 0.35), '🛑 到站停车', '');
+    speak('车停啦！你可以再点发车继续观察！');
+  }
+  updateGuide(false);
+}
+
+function toggleCurtain() {
+  if (state.busy) return;
+  state.curtainOpen = !state.curtainOpen;
+  beep([480, 560], 0.12);
+  if (state.curtainOpen) {
+    drawLoupe('reveal', '🔍 窗帘揭开了！', '验证预测', state.guess ? '对照特写镜里的预测和真相！' : '窗外灯柱飞退——车在动！', false);
+    floatWord(new THREE.Vector3(0, 2.4, -0.7), '🌬️ 窗帘拉开：站台灯柱飞退！', 'gold');
+    if (state.moving && state.everMoved) {
+      if (state.guess === 'still') {
+        speak('窗帘拉开，站台上的灯柱和大树飞快后退——原来车一直在开动！和你猜的不一样没关系，运动有时藏在平静的车厢里！');
+      } else if (state.guess === 'move') {
+        speak('窗帘拉开，灯柱大树飞快后退，证明车真的在开动，你猜对啦！');
+      } else {
+        speak('窗帘拉开，站台灯柱飞快后退——车在开动！再点发车和视角牌，换三个视角感受相对运动吧！');
+      }
+    } else {
+      speak('窗帘拉开了，不过车还没开哦！点「发车」牌出发再看！');
+    }
+    checkS1();
+  } else {
+    floatWord(new THREE.Vector3(0, 2.4, -0.7), '🚪 窗帘拉上', '');
+    speak('窗帘拉上啦！车里静悄悄的，你能感觉到车动没动吗？');
+  }
+  updateGuide(false);
+}
+
+function switchView(v) {
+  if (state.busy) return;
+  state.view = v;
+  setCam(v);
+  beep([500, 620, 700], 0.13);
+  if (state.moving) {
+    state.viewed[v] = true;
+    if (v === 'in') {
+      drawLoupe('welcome', '🚄 车厢内视角', '以车厢为参照', '座椅小乘客没动，窗外站台飞退！', false);
+      floatWord(new THREE.Vector3(0, 2.6, -0.7), '🚄 车内看：站台飞快后退！', '');
+      speak('车厢内视角！相对座椅和车厢，小乘客是静止的；可窗外的站台灯柱嗖嗖后退，相对站台，车在高速运动！');
+    } else if (v === 'station') {
+      drawLoupe('welcome', '🚉 站台视角', '以站台为参照', '站台不动，我们的车正在驶过！', false);
+      floatWord(new THREE.Vector3(0, 2.7, 0.35), '🚉 站台看：列车正在飞驰！', '');
+      speak('站台上视角！站台不动，我们的列车正呼啸而过——相对站台，车厢和小乘客都在运动！');
+    } else {
+      drawLoupe('welcome', '🚃 并行邻车视角', '以邻车为参照', '两车同速并行，相对彼此都静止！', false);
+      floatWord(new THREE.Vector3(0, 2.7, -3.3), '🚃 邻车看：两车像静止的一样并行！', '');
+      speak('并行邻车视角！旁边这列车和我们同速同向，两车相对彼此都静止，窗外的站台却仍在飞退——以谁为参照，判断就不一样！');
+    }
+    checkS1();
+  } else {
+    var vName = v === 'in' ? '车厢内' : (v === 'station' ? '站台上' : '并行邻车');
+    speak('现在是' + vName + '视角，车还停着。点「发车」牌，再观察相对运动吧！');
+  }
+  updateGuide(false);
+}
+
+/* ===== 阶段2 ===== */
+var refAnimT = 0;
+function pickRef(kind) {
+  if (state.busy) return;
+  state.ref = kind;
+  state.dirSel = null; state.distSel = null;
+  refAnimT = 0;
+  beep([520, 640], 0.13);
+  var info = REF_INFO[kind];
+  drawLoupe('chart', '📏 距离-时间曲线', '以' + info.name + '为参照', '曲线告诉你距离变没变！点「静」或「动」牌作答！', false);
+  floatWord(new THREE.Vector3(({ chair: -3.5, tree: -1.2, lift: 1.2, tower: 3.5 })[kind], 2.3, 1.15), '🔍 观察小剧场：' + info.name, 'gold');
+  speak('以' + info.name + '为参照物！看左下角距离曲线：距离一直变就是运动，距离不变就是静止。点「静」或「动」牌作答！');
+  updateGuide(false);
+}
+
+function judge(ans) {
+  if (!state.ref || state.busy) return;
+  var kind = state.ref;
+  var info = REF_INFO[kind];
+  var right = info.ans === ans;
+  state.lastAnswerRef = kind;
+  beep(right ? [523, 659, 784] : [260, 200, 160], 0.2, right ? 'triangle' : 'sawtooth');
+  if (right) {
+    var firstTime = !state.refOk[kind];
+    state.refOk[kind] = true;
+    drawLoupe('chart_ok', '✅ 判断正确', info.name, info.why, false);
+    var anchor = ({ chair: -3.5, tree: -1.2, lift: 1.2, tower: 3.5 })[kind];
+    floatWord(new THREE.Vector3(anchor, 2.4, 1.15), '✅ 相对' + info.name + '：' + (ans === 'stay' ? '静止' : '运动'), '');
+    if (firstTime) {
+      var done = state.refOk.chair && state.refOk.tree && state.refOk.lift && state.refOk.tower;
+      if (done && !stamps.s2) {
+        addDiscovery('s2_done', 's2', '<b>参照物判断：</b>相对座椅静止；相对大树、观光电梯、缆车塔架都在运动——参照物不同，判断不同！', '四道判断全对！小乘客相对车厢座椅是静止的，相对站台大树、观光电梯和缆车塔架都在运动——选的参照物不同，判断结果就不同！点击下方第3关，去校园地图定方向和距离！');
+      } else {
+        addDiscovery('ref_' + kind, null, '<b>' + info.name + '：</b>小乘客相对它是' + (ans === 'stay' ? '静止' : '运动') + '的。', info.why);
+      }
+    } else {
+      speak(info.why);
+    }
+    state.ref = null;
+  } else {
+    state.refWrong[kind] = true;
+    drawLoupe('chart_bad', '⚠️ 看曲线再判断', info.name, '距离' + (info.ans === 'stay' ? '不变 → 静止' : '在变 → 运动') + '！再点「静」或「动」牌！', true);
+    floatWord(new THREE.Vector3(({ chair: -3.5, tree: -1.2, lift: 1.2, tower: 3.5 })[kind], 2.4, 1.15), '⚠️ 再看一眼距离曲线！', 'warn');
+    speak('再看看距离曲线！以' + info.name + '为参照物，两者之间的距离' + (info.ans === 'stay' ? '一直没变，所以是静止' : '一直在变，所以是运动') + '。点「静」或「动」牌重新作答！');
+    setUrgent(info.ans === 'stay' ? 'judgeStay' : 'judgeMove', info.ans === 'stay' ? '🧘 应该选「静」！' : '🏃 应该选「动」！');
+  }
+  updateGuide(false);
+}
+
+/* ===== 阶段3 ===== */
+var LEG_TARGET = { 1: new THREE.Vector3(0, 0, -1.0), 2: new THREE.Vector3(2.0, 0, 0.9) };
+function rideLeg() {
+  if (state.busy || state.riding) return;
+  if (state.leg >= 2 && state.legAns['2']) {
+    speak('两段都骑完啦！你可以重玩或自由点看地图！');
+    return;
+  }
+  var nextLeg = (state.leg === 0 || state.legAns['1']) ? (state.leg === 0 ? 1 : 2) : state.leg;
+  if (state.leg === 1 && !state.legAns['1']) {
+    speak('先报出第一段的方向和距离：点罗盘选方向，点距离牌选距离！');
+    setUrgent('dirN', '⬆️ 先点罗盘选方向！');
+    return;
+  }
+  state.leg = nextLeg;
+  state.riding = true;
+  state.dirSel = null; state.distSel = null;
+  var g0 = resetGen;
+  var rideT0 = performance.now();
+  var from = rider.position.clone();
+  var to = LEG_TARGET[nextLeg];
+  rider.rotation.y = nextLeg === 1 ? 0 : Math.PI / 2;
+  beep([560, 700], 0.15);
+  var iv = setInterval(function () {
+    if (g0 !== resetGen) { clearInterval(iv); return; }
+    var k = Math.min(1, (performance.now() - rideT0) / 1900);
+    var ease = k;
+    rider.position.lerpVectors(from, to, ease);
+    rider.userData.wheels.forEach(function (w) { w.rotation.z -= 0.5; });
+    if (k >= 1) {
+      clearInterval(iv);
+      state.riding = false;
+      if (nextLeg === 1) {
+        meas1.visible = true;
+        drawLoupe('task3', '📍 位置变化记录单', '第 1 段完成', '点罗盘选方向，再点距离牌！', false);
+        floatWord(new THREE.Vector3(0, 0.9, -2.5), '📏 第一段停下！读方向标和测距尺', 'gold');
+        speak('第一段骑完停下啦！看地图方向标和黄色测距尺：这一段朝哪个方向骑了多远？点罗盘选方向，再点距离牌选距离！');
+        setUrgent('dirN', '⬆️ 点罗盘选方向');
+      } else {
+        meas2.visible = true;
+        drawLoupe('task3', '📍 位置变化记录单', '第 2 段完成', '点罗盘选方向，再点距离牌！', false);
+        floatWord(new THREE.Vector3(2.0, 0.9, 0.9), '📏 第二段停下！读方向标和测距尺', 'gold');
+        speak('第二段也停下了！看方向标和测距尺，点罗盘选方向，点距离牌选距离，报出这段的方向和距离！');
+        setUrgent('dirE', '➡️ 点罗盘选方向');
+      }
+      updateGuide(false);
+    }
+  }, 40);
+  updateGuide(false);
+}
+
+function answerLeg() {
+  if (!state.dirSel || !state.distSel || state.busy) return;
+  var correctDir = state.leg === 1 ? 'N' : 'E';
+  var correctDist = state.leg === 1 ? '30' : '20';
+  if (state.dirSel === correctDir && state.distSel === correctDist) {
+    state.legAns[String(state.leg)] = true;
+    beep([523, 659, 784, 988], 0.2);
+    var legPos = state.leg === 1 ? new THREE.Vector3(0, 1.0, -2.5) : new THREE.Vector3(2.0, 1.0, 0.9);
+    floatWord(legPos, '✅ 记录：' + (state.leg === 1 ? '向北 30 米' : '向东 20 米'), '');
+    if (state.leg === 1) {
+      addDiscovery('leg1', null, '<b>第 1 段：</b>从校门出发，向北骑了 30 米。', '记录成功！以校门为参照物，骑车小朋友向正北方向移动了 30 米。点「继续骑」牌出发下一段！');
+      goSign.userData.mats[4].map = goSign.userData.tex2;
+      goSign.userData.mats[4].needsUpdate = true;
+      setUrgent(null, '');
+      drawLoupe('task3', '📍 位置变化记录单', '第 1 段已记录', '再点「继续骑」出发下一段！', false);
+    } else {
+      addDiscovery('s3_done', 's3', '<b>位置变化：</b>从校门向北 30 米，再向东 20 米——方向+距离说清位置变化！', '太棒啦！两段位置变化都记录成功：向北 30 米，再向东 20 米。用方向加距离就能说清楚位置的变化！');
+      drawLoupe('task3', '📍 位置变化记录单', '全部完成', '方向+距离，位置变化说清楚啦！', false);
+    }
+  } else {
+    beep([260, 200, 160], 0.2, 'sawtooth');
+    floatWord(new THREE.Vector3(rider.position.x, 1.0, rider.position.z), '⚠️ 再读一次方向标和测距尺！', 'warn');
+    var hint = [];
+    if (state.dirSel !== correctDir) hint.push('方向看地图方向标：第一段朝北、第二段朝东');
+    if (state.distSel !== correctDist) hint.push('距离读黄色测距尺标签：第一段 30 米、第二段 20 米');
+    var msg = '再仔细读一读！' + hint.join('；') + '。重新点罗盘和距离牌！';
+    drawLoupe('task3', '⚠️ 再读一次读数', '第 ' + state.leg + ' 段', hint[0] + '，重新选！', true);
+    speak(msg);
+    setUrgent(correctDir === 'N' ? 'dirN' : 'dirE', '👆 重新点方向！');
+    state.dirSel = null; state.distSel = null;
+  }
+  updateGuide(false);
+}
+
+/* ===== 引导与标签 ===== */
+var TAGS = {};
+function makeTag(cls, html) {
+  var el = document.createElement('div');
+  el.className = cls;
+  el.innerHTML = html;
+  $('#nameTags').appendChild(el);
+  return el;
+}
+
+function setupStage(stageNum, announce) {
+  resetGen++;
+  state.stage = stageNum;
+  state.busy = false;
+  urgentTarget = null;
+  stage1Grp.visible = (stageNum === 1);
+  stage2Grp.visible = (stageNum === 2);
+  stage3Grp.visible = (stageNum === 3);
+  if (stageNum === 1) {
+    setCam(state.view === 'station' && !state.moving ? 'station' : (state.view === 'neighbor' ? 'neighbor' : (state.view === 'station' ? 'station' : 'in')));
+    drawLoupe(state.guess ? 'guess' : 'welcome', '🔍 观察记录特写镜', '相对运动', state.guess ? '已选预测！点发车，拉窗帘验证！' : '先猜一猜，再发车、拉窗帘、换视角！', false);
+  } else if (stageNum === 2) {
+    setCam('s2');
+    drawLoupe('chart', '📏 距离-时间曲线', '换参照判断', '点参照物小剧场看曲线，再点「静」/「动」牌！', false);
+  } else {
+    setCam('s3');
+    drawLoupe('task3', '📍 位置变化记录单', '定方向距离', '点「出发」牌，读方向标和测距尺报位置变化！', false);
+  }
+  updateStageButtons();
+  updateGuide(!!announce);
+}
+
+function updateGuide(speakIt) {
+  var bar = $('#guideBar'), pb = $('#phaseBadge');
+  if (state.stage === 1) {
+    pb.textContent = '🚄 阶段 1/3：三视角揭开相对运动';
+    if (!state.everMoved) {
+      $('#guideIco').textContent = '🔮';
+      curGuideSpeech = state.guess ? '已选好预测！点「发车」牌出发，车开起来后再拉窗帘验证！' : '第1步：点「猜」牌预测车动没动，再点「发车」牌出发！';
+    } else if (!state.curtainOpen) {
+      $('#guideIco').textContent = '🚪';
+      curGuideSpeech = '车在开！拉上窗帘感觉不到？点窗帘拉开，看看窗外发生了什么！';
+    } else {
+      var vc = (state.viewed.in ? 1 : 0) + (state.viewed.station ? 1 : 0) + (state.viewed.neighbor ? 1 : 0);
+      if (vc < 3) {
+        $('#guideIco').textContent = '🔁';
+        curGuideSpeech = '切换 3 块视角牌（已看 ' + vc + '/3）：车厢内、站台上、并行邻车，观察车动还是静！';
+      } else {
+        $('#guideIco').textContent = '✅';
+        curGuideSpeech = '相对运动的秘密揭开啦！点击下方「2. 换参照判断」继续挑战！';
+      }
+    }
+  } else if (state.stage === 2) {
+    pb.textContent = '🔁 阶段 2/3：换参照物判断动静';
+    var okCnt = (state.refOk.chair ? 1 : 0) + (state.refOk.tree ? 1 : 0) + (state.refOk.lift ? 1 : 0) + (state.refOk.tower ? 1 : 0);
+    if (okCnt < 4) {
+      $('#guideIco').textContent = '🔍';
+      curGuideSpeech = state.ref
+        ? '看距离曲线！点「静」或「动」牌判断小乘客相对它动不动！'
+        : '点一个参照物小剧场（已判对 ' + okCnt + '/4），看距离曲线再作答！';
+    } else {
+      $('#guideIco').textContent = '✅';
+      curGuideSpeech = '四题全对！点击下方「3. 定方向距离」，去校园地图描述位置变化！';
+    }
+  } else {
+    pb.textContent = '📍 阶段 3/3：定方向与距离';
+    if (!state.legAns['1']) {
+      $('#guideIco').textContent = state.leg === 1 ? '🧭' : '🚴';
+      curGuideSpeech = state.leg === 1
+        ? '第 1 段停下啦！点罗盘选方向，点距离牌选距离，报出这段位置变化！'
+        : '点「出发」牌，看小朋友从校门骑车出发，读方向标和测距尺！';
+    } else if (!state.legAns['2']) {
+      $('#guideIco').textContent = state.leg === 2 ? '🧭' : '🚴';
+      curGuideSpeech = state.leg === 2
+        ? '第 2 段停下啦！点罗盘和距离牌，报出这段的方向和距离！'
+        : '记录成功！点「继续骑」牌出发第二段！';
+    } else {
+      $('#guideIco').textContent = '🏆';
+      curGuideSpeech = '方向+距离都记录成功！也可以继续自由观察地图！';
+    }
+  }
+  bar.classList.toggle('done', celebrated);
+  $('#guideTxt').textContent = curGuideSpeech;
+  if (speakIt) speak(curGuideSpeech, true);
+}
+
+/* ===== 点击（本课以点选为主，视角与读数型交互） ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+// 命中代理表（显式 Mesh 命中 + 按阶段过滤，U8）
+var HITBOXES = [];
+function addHit(grp, radius, data, stages) {
+  var h = new THREE.Mesh(new THREE.SphereGeometry(radius, 8, 8), HIT_MAT);
+  h.position.copy(grp.position);
+  h.position.y = grp.position.y + (data.hitY !== undefined ? data.hitY : 0.95);
+  h.userData = data;
+  h.userData.stages = stages || [1, 2, 3];
+  grp.parent.add(h);
+  HITBOXES.push(h);
+  return h;
+}
+addHit(guessMoveSign, 0.85, { act: 'guessMove' }, [1]);
+addHit(guessStaySign, 0.85, { act: 'guessStay' }, [1]);
+addHit(startSign, 0.72, { act: 'start' }, [1]);
+addHit(viewSigns.in, 0.9, { act: 'viewIn' }, [1]);
+addHit(viewSigns.station, 0.9, { act: 'viewStation' }, [1]);
+addHit(viewSigns.neighbor, 0.9, { act: 'viewNeighbor' }, [1]);
+var curtainHit = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.3, 0.4), HIT_MAT);
+curtainHit.position.set(0, 1.52, -0.7);
+curtainHit.userData = { act: 'curtain', stages: [1] };
+trainGrp.add(curtainHit);
+HITBOXES.push(curtainHit);
+addHit(judgeSigns.stay, 0.95, { act: 'judgeStay' }, [2]);
+addHit(judgeSigns.move, 0.95, { act: 'judgeMove' }, [2]);
+addHit(refChair, 1.15, { act: 'refChair' }, [2], 1.35);
+addHit(refTree, 1.15, { act: 'refTree' }, [2], 1.35);
+addHit(refLift, 1.15, { act: 'refLift' }, [2], 1.35);
+addHit(refTower, 1.15, { act: 'refTower' }, [2], 1.35);
+addHit(dirSigns.N, 0.8, { act: 'dirN' }, [3]);
+addHit(dirSigns.E, 0.8, { act: 'dirE' }, [3]);
+addHit(dirSigns.S, 0.8, { act: 'dirS' }, [3]);
+addHit(dirSigns.W, 0.8, { act: 'dirW' }, [3]);
+addHit(distSigns['20'], 0.8, { act: 'dist20' }, [3]);
+addHit(distSigns['30'], 0.8, { act: 'dist30' }, [3]);
+addHit(distSigns['50'], 0.8, { act: 'dist50' }, [3]);
+addHit(goSign, 1.0, { act: 'go' }, [3]);
+
+function handleAct(act) {
+  if (state.busy) return;
+  switch (act) {
+    case 'guessMove': if (state.stage === 1) pickGuess('move'); break;
+    case 'guessStay': if (state.stage === 1) pickGuess('still'); break;
+    case 'start': if (state.stage === 1) toggleStart(); break;
+    case 'curtain': if (state.stage === 1) toggleCurtain(); break;
+    case 'viewIn': if (state.stage === 1) switchView('in'); break;
+    case 'viewStation': if (state.stage === 1) switchView('station'); break;
+    case 'viewNeighbor': if (state.stage === 1) switchView('neighbor'); break;
+    case 'judgeStay': if (state.stage === 2) judge('stay'); break;
+    case 'judgeMove': if (state.stage === 2) judge('move'); break;
+    case 'refChair': if (state.stage === 2) pickRef('chair'); break;
+    case 'refTree': if (state.stage === 2) pickRef('tree'); break;
+    case 'refLift': if (state.stage === 2) pickRef('lift'); break;
+    case 'refTower': if (state.stage === 2) pickRef('tower'); break;
+    case 'dirN': if (state.stage === 3 && state.leg > 0 && !state.riding) { state.dirSel = 'N'; state.distSel = null; beep([520, 640], 0.1); drawLoupe('task3', '📍 位置变化记录单', '第 ' + state.leg + ' 段', '方向已选「北」！再点距离牌！', false); answerLeg(); updateGuide(false); } break;
+    case 'dirE': if (state.stage === 3 && state.leg > 0 && !state.riding) { state.dirSel = 'E'; state.distSel = null; beep([520, 640], 0.1); drawLoupe('task3', '📍 位置变化记录单', '第 ' + state.leg + ' 段', '方向已选「东」！再点距离牌！', false); answerLeg(); updateGuide(false); } break;
+    case 'dirS': if (state.stage === 3 && state.leg > 0 && !state.riding) { state.dirSel = 'S'; state.distSel = null; beep([420, 520], 0.1); drawLoupe('task3', '📍 位置变化记录单', '第 ' + state.leg + ' 段', '方向已选「南」，距离还没选…再点距离牌！', false); answerLeg(); updateGuide(false); } break;
+    case 'dirW': if (state.stage === 3 && state.leg > 0 && !state.riding) { state.dirSel = 'W'; state.distSel = null; beep([420, 520], 0.1); drawLoupe('task3', '📍 位置变化记录单', '第 ' + state.leg + ' 段', '方向已选「西」，距离还没选…再点距离牌！', false); answerLeg(); updateGuide(false); } break;
+    case 'dist20': if (state.stage === 3 && state.leg > 0 && !state.riding) { state.distSel = '20'; beep([480, 600], 0.1); drawLoupe('task3', '📍 位置变化记录单', '第 ' + state.leg + ' 段', '距离已选 20 米！', false); answerLeg(); updateGuide(false); } break;
+    case 'dist30': if (state.stage === 3 && state.leg > 0 && !state.riding) { state.distSel = '30'; beep([480, 600], 0.1); drawLoupe('task3', '📍 位置变化记录单', '第 ' + state.leg + ' 段', '距离已选 30 米！', false); answerLeg(); updateGuide(false); } break;
+    case 'dist50': if (state.stage === 3 && state.leg > 0 && !state.riding) { state.distSel = '50'; beep([480, 600], 0.1); drawLoupe('task3', '📍 位置变化记录单', '第 ' + state.leg + ' 段', '距离已选 50 米！', false); answerLeg(); updateGuide(false); } break;
+    case 'go': if (state.stage === 3) rideLeg(); break;
+  }
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo || state.busy) return;
+  markInteracted();
+  setRay(e);
+  var activeBoxes = HITBOXES.filter(function (h) { return h.userData.stages.indexOf(state.stage) !== -1; });
+  var hits = ray.intersectObjects(activeBoxes, false);
+  if (hits.length) {
+    handleAct(hits[0].object.userData.act);
+    return;
+  }
+  // 窗帘拉上时整面都算窗帘（拉上态覆盖窗洞）
+  if (state.stage === 1 && !state.curtainOpen) {
+    var wh = ray.intersectObject(curtainHit, true);
+    if (wh.length) { toggleCurtain(); return; }
+  }
+});
+
+/* ===== 顶部控件、重置与演示 ===== */
+function resetAll() {
+  resetGen++;
+  demo = false;
+  stopVoice();
+  state = {
+    stage: 1, view: 'in', guess: null, curtainOpen: false, moving: false, everMoved: false,
+    viewed: { in: false, station: false, neighbor: false },
+    ref: null,
+    refOk: { chair: false, tree: false, lift: false, tower: false },
+    refWrong: { chair: false, tree: false, lift: false, tower: false },
+    lastAnswerRef: null,
+    leg: 0, riding: false, dirSel: null, distSel: null,
+    legAns: { '1': false, '2': false },
+    busy: false
+  };
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false;
+  urgentTarget = null;
+  worldGrp.position.x = 0;
+  trainGrp.position.x = 0;
+  rider.position.set(0, 0, -4.0); rider.rotation.y = 0;
+  meas1.visible = false; meas2.visible = false;
+  startSign.userData.mats[4].map = startSign.userData.texGo;
+  startSign.userData.mats[4].needsUpdate = true;
+  goSign.userData.mats[4].map = goSign.userData.tex1;
+  goSign.userData.mats[4].needsUpdate = true;
+  curtainGrp.position.y = 2.12;
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  setupStage(1, false);
+}
+
+$('#stageBtn1').addEventListener('click', function () { markInteracted(); setupStage(1, true); });
+$('#stageBtn2').addEventListener('click', function () { markInteracted(); setupStage(2, true); });
+$('#stageBtn3').addEventListener('click', function () { markInteracted(); setupStage(3, true); });
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted();
+  if (demo) return;
+  resetAll();
+  demo = true;
+  speak('演示开始：先猜一猜，发车拉窗帘验证，切三个视角看相对运动，再换参照物判断动静，最后在校园地图报出方向和距离！', true);
+  safeDelay(function () { pickGuess('still'); }, 500);
+  safeDelay(function () { toggleStart(); }, 1500);
+  safeDelay(function () { toggleCurtain(); }, 2600);
+  safeDelay(function () { switchView('station'); }, 3700);
+  safeDelay(function () { switchView('neighbor'); }, 4700);
+  safeDelay(function () { setupStage(2, false); }, 5900);
+  safeDelay(function () { pickRef('tree'); }, 6400);
+  safeDelay(function () { judge('move'); }, 7300);
+  safeDelay(function () { setupStage(3, false); }, 8400);
+  safeDelay(function () { rideLeg(); }, 8900);
+  safeDelay(function () { state.dirSel = 'N'; state.distSel = '30'; answerLeg(); }, 10100);
+  safeDelay(function () {
+    demo = false; resetAll();
+    speak('演示结束啦，轮到你亲手揭开相对运动的秘密啦！', true);
+  }, 11000);
+});
+
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt');
+  if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok');
+    $('#qFb').textContent = '🌸 答对啦！获得本课小红花！';
+    $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true);
+    beep([523, 659, 784], 0.2);
+    speak('答对啦！以车厢座椅为参照物，小乘客位置不变，是静止的；换成站台大树，他就在运动。参照物不同，判断就不同！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad');
+    var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h;
+    $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18);
+    speak(h, true);
+  }
+});
+
+/* ===== 帧循环与浮标定位 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+var SIGN_ANCHORS = {
+  guessMove: [-1.5, 1.6, 2.6], guessStay: [1.5, 1.6, 2.6], start: [1.7, 1.35, 4.05],
+  viewIn: [-2.85, 1.6, 3.3], viewStation: [0, 1.6, 3.3], viewNeighbor: [2.85, 1.6, 3.3],
+  judgeStay: [-1.7, 1.55, 3.5], judgeMove: [1.7, 1.55, 3.5], qBoard2: [0, 1.6, 3.5],
+  refChair: [-3.5, 2.3, 1.15], refTree: [-1.2, 2.3, 1.15], refLift: [1.2, 2.3, 1.15], refTower: [3.5, 2.3, 1.15],
+  dirN: [-5.6, 1.4, -2.1], dirE: [-4.1, 1.4, -2.1], dirS: [-5.6, 1.4, -3.7], dirW: [-4.1, 1.4, -3.7],
+  dist20: [3.05, 1.5, 3.9], dist30: [4.4, 1.5, 3.9], dist50: [5.75, 1.5, 3.9],
+  go: [0, 1.4, -5.35]
+};
+
+function updateLabelsAndCue() {
+  if (celebrated || demo || state.riding) {
+    cueEl.classList.remove('show');
+  }
+
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentTarget && performance.now() < urgentUntil && !celebrated && !demo && !state.riding) {
+    var ua = urgentTarget;
+    var anchorMap = {
+      judgeStay: 'judgeStay', judgeMove: 'judgeMove', dirN: 'dirN', dirE: 'dirE',
+      viewIn: 'viewIn', viewStation: 'viewStation', viewNeighbor: 'viewNeighbor'
+    };
+    if (SIGN_ANCHORS[ua]) {
+      var ua2 = SIGN_ANCHORS[ua];
+      focusPos = new THREE.Vector3(ua2[0], ua2[1], ua2[2]);
+      focusTxt = urgentText; isUrgent = true;
+    }
+  } else if (!celebrated && !demo && !state.riding) {
+    if (state.stage === 1) {
+      if (!state.guess) {
+        var ga = SIGN_ANCHORS.guessStay;
+        focusPos = new THREE.Vector3(ga[0], ga[1], ga[2]);
+        focusTxt = '🔮 点猜牌：车动了吗？';
+      } else if (!state.everMoved) {
+        var sa = SIGN_ANCHORS.start;
+        focusPos = new THREE.Vector3(sa[0], sa[1], sa[2]);
+        focusTxt = '🚦 点「发车」牌出发';
+      } else if (!state.curtainOpen) {
+        focusPos = new THREE.Vector3(0, 1.6, -0.7);
+        focusTxt = '🚪 点窗帘拉开看窗外';
+      } else {
+        var vc2 = (state.viewed.in ? 1 : 0) + (state.viewed.station ? 1 : 0) + (state.viewed.neighbor ? 1 : 0);
+        var nextV = !state.viewed.in ? 'in' : (!state.viewed.station ? 'station' : 'neighbor');
+        if (vc2 < 3) {
+          var va = SIGN_ANCHORS['view' + nextV.charAt(0).toUpperCase() + nextV.slice(1)];
+          var vNames = { in: '车厢内', station: '站台上', neighbor: '并行邻车' };
+          focusPos = new THREE.Vector3(va[0], va[1], va[2]);
+          focusTxt = '🔁 切到「' + vNames[nextV] + '」视角';
+        } else if (!stamps.s2) {
+          cueEl.textContent = '👇 点下方「2. 换参照判断」继续';
+          cueEl.classList.remove('urgent');
+          cueEl.style.left = (window.innerWidth * 0.5) + 'px';
+          cueEl.style.top = (window.innerHeight - 76) + 'px';
+          cueEl.classList.add('show');
+          return;
+        }
+      }
+    } else if (state.stage === 2) {
+      if (!state.ref) {
+        var nextRef = ['chair', 'tree', 'lift', 'tower'].find(function (k) { return !state.refOk[k]; });
+        if (nextRef) {
+          var ra = SIGN_ANCHORS['ref' + nextRef.charAt(0).toUpperCase() + nextRef.slice(1)];
+          focusPos = new THREE.Vector3(ra[0], ra[1], ra[2]);
+          focusTxt = '🔍 点参照物小剧场观察';
+        } else if (!stamps.s3) {
+          cueEl.textContent = '👇 点下方「3. 定方向距离」继续';
+          cueEl.classList.remove('urgent');
+          cueEl.style.left = (window.innerWidth * 0.5 + 145) + 'px';
+          cueEl.style.top = (window.innerHeight - 76) + 'px';
+          cueEl.classList.add('show');
+          return;
+        }
+      } else {
+        focusPos = new THREE.Vector3(0, 1.6, 3.5);
+        focusTxt = '🧘🏃 点「静」或「动」牌作答';
+      }
+    } else {
+      if (state.leg === 0) {
+        var ga2 = SIGN_ANCHORS.go;
+        focusPos = new THREE.Vector3(ga2[0], ga2[1], ga2[2]);
+        focusTxt = '🚴 点「出发」牌';
+      } else if (!state.dirSel) {
+        var da = SIGN_ANCHORS[state.leg === 1 ? 'dirN' : 'dirE'];
+        focusPos = new THREE.Vector3(da[0], da[1], da[2]);
+        focusTxt = '🧭 点罗盘选方向';
+      } else if (!state.distSel) {
+        var da2 = SIGN_ANCHORS[state.leg === 1 ? 'dist30' : 'dist20'];
+        focusPos = new THREE.Vector3(da2[0], da2[1], da2[2]);
+        focusTxt = '📏 点距离牌选距离';
+      } else if (!stamps.s3) {
+        var ga3 = SIGN_ANCHORS.go;
+        focusPos = new THREE.Vector3(ga3[0], ga3[1], ga3[2]);
+        focusTxt = '🚴 点「继续骑」牌';
+      }
+    }
+  }
+
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(155, Math.min(window.innerWidth - 275, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 96, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else if (!celebrated && !demo && !state.riding && !focusPos) {
+    // 保持现状（可能上面 return 过）
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  // 相机平滑过渡
+  camera.position.lerp(camGoal, Math.min(1, dt * 4.2));
+  camTgt.lerp(camTgtGoal, Math.min(1, dt * 4.2));
+  camera.lookAt(camTgt);
+
+  // 相对运动模拟
+  var v = 7.2;
+  if (state.moving && !demo) {
+    if (state.stage === 1 && (state.view === 'in' || state.view === 'neighbor')) {
+      // 站台世界后移（我们车与邻车相对静止）
+      worldGrp.position.x -= v * dt;
+      if (worldGrp.position.x < -13.8) worldGrp.position.x += 13.8;
+      trainGrp.userData.wheelL.rotation.x -= v * dt * 1.8;
+      trainGrp.userData.wheelR.rotation.x -= v * dt * 1.8;
+      neighborGrp.position.x = 0;
+    } else if (state.stage === 1 && state.view === 'station') {
+      // 站台视角：世界静止，我们的车前进（相机跟车平移），到 x=8.2 自动进站停车
+      trainGrp.position.x += v * dt;
+      trainGrp.userData.wheelL.rotation.x -= v * dt * 1.8;
+      trainGrp.userData.wheelR.rotation.x -= v * dt * 1.8;
+      worldGrp.position.x = 0;
+      neighborGrp.position.x = 0;
+      camGoal.x = 0.2 + trainGrp.position.x;
+      camTgtGoal.x = 0.2 + trainGrp.position.x;
+      if (trainGrp.position.x > 8.2) {
+        state.moving = false;
+        trainGrp.position.x = 8.2;
+        camGoal.x = 0.2 + trainGrp.position.x;
+        camTgtGoal.x = 0.2 + trainGrp.position.x;
+        startSign.userData.mats[4].map = startSign.userData.texGo;
+        startSign.userData.mats[4].needsUpdate = true;
+        floatWord(new THREE.Vector3(8.2, 2.2, 0.35), '🚉 前方到站，停车啦！', '');
+        speak('列车减速进站停下了！再点「发车」牌可以继续出发！');
+        updateGuide(false);
+      }
+    }
+  } else if (demo) {
+    // 演示模式：同样模拟（用 pickGuess/toggleStart/switchView 驱动 state）
+    if (state.moving) {
+      if (state.view === 'in' || state.view === 'neighbor') {
+        worldGrp.position.x -= v * dt;
+        if (worldGrp.position.x < -13.8) worldGrp.position.x += 13.8;
+      } else if (state.view === 'station') {
+        trainGrp.position.x += v * dt;
+        if (trainGrp.position.x > 8.2) { trainGrp.position.x = 8.2; }
+      }
+    }
+  }
+
+  // 窗帘动画
+  var curTargetY = state.curtainOpen ? 2.12 : 1.44;
+  curtainGrp.position.y += (curTargetY - curtainGrp.position.y) * Math.min(1, dt * 8);
+
+  // 阶段2 小剧场动画
+  if (state.stage === 2 && state.ref) {
+    refAnimT += dt;
+    var ph = (refAnimT * 0.55) % 1;
+    if (state.ref === 'tree') {
+      treeCar.position.x = -1.4 + ph * 2.6;
+    } else if (state.ref === 'lift') {
+      liftCar.position.y = 0.6 + Math.abs(Math.sin(refAnimT * 1.6)) * 1.5;
+    } else if (state.ref === 'tower') {
+      cableCar.position.x = -0.4 + ph * 0.9;
+      refTower.userData.groundCar.position.x = -1.5 + ph * 2.4;
+    }
+  }
+
+  // 骑车轮（停止时也保持静止即可）
+  if (state.riding) {
+    rider.userData.wheels.forEach(function (w) { w.rotation.z -= dt * 12; });
+  }
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: {
+        stage: state.stage,
+        view: state.view,
+        guess: state.guess,
+        moving: state.moving,
+        curtainOpen: state.curtainOpen,
+        viewedCount: (state.viewed.in ? 1 : 0) + (state.viewed.station ? 1 : 0) + (state.viewed.neighbor ? 1 : 0),
+        refOkCount: (state.refOk.chair ? 1 : 0) + (state.refOk.tree ? 1 : 0) + (state.refOk.lift ? 1 : 0) + (state.refOk.tower ? 1 : 0),
+        ref: state.ref,
+        refOk: Object.assign({}, state.refOk),
+        refWrong: Object.assign({}, state.refWrong),
+        dirSel: state.dirSel,
+        distSel: state.distSel,
+        leg: state.leg,
+        legAns: { l1: state.legAns['1'], l2: state.legAns['2'] },
+        busy: state.busy
+      },
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    var a = SIGN_ANCHORS[key];
+    if (a) return projectToScreen(new THREE.Vector3(a[0], a[1] - 0.35, a[2]));
+    if (key === 'curtain') return projectToScreen(new THREE.Vector3(trainGrp.position.x, 1.5, -0.7));
+    if (key === 'kid') return projectToScreen(new THREE.Vector3(kid.position.x + trainGrp.position.x, 1.6, 0.82));
+    if (key === 'rider') return projectToScreen(new THREE.Vector3(rider.position.x, 1.0, rider.position.z));
+    return null;
+  }
+};
+
+setupStage(1, false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

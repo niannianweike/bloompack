@@ -1,0 +1,1476 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第22课 设计抗风暴房屋模型 · 3D 微风洞与蓝图设计台</title>
+<style>
+:root{--accent:#d97706;--accent-dark:#b45309;--green:#15803d;--ink:#2a2218;--line:#e3d3b6;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#1f3b57;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center;margin:0 1.5px}
+rt{font-size:.42em;color:#72614b;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(34,26,14,.24)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#5c4b34;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#6e5e48;font-weight:700}
+
+/* 顶中分步小助手 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(460px,calc(100vw - 645px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,250,238,.97);
+  border:2px solid #d97706;box-shadow:0 6px 18px rgba(120,62,12,.22);
+  font-size:13px;font-weight:800;color:#78350f;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#4a3c28;cursor:pointer;
+  box-shadow:0 3px 0 #cdbca0;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid var(--accent);color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(217,119,6,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上可收起窄版发现栏 */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:228px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(34,26,14,.22)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#6c5c45;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:11px;font-weight:800;
+  border:1.5px dashed #d7c5a4;color:#9b8a70;background:#faf4e8;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:148px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #ece0c9;font-size:12px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#15803d}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上阶段徽标 */
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #e3b978;
+  font-size:12.5px;font-weight:900;color:#78350f;box-shadow:0 4px 12px rgba(34,26,14,.16);pointer-events:none}
+
+/* 左下纯读数 2D 工程蓝图与受力仪表板（无按钮，绝不占 U7） */
+#bpPanel{position:fixed;left:14px;bottom:14px;z-index:5;width:274px;padding:8px 10px;border-radius:16px;
+  background:rgba(12,29,48,.94);border:1.5px solid rgba(56,189,248,.60);
+  box-shadow:0 8px 22px rgba(10,18,30,.38);color:#e0f2fe;pointer-events:none}
+.bp-hd{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:900;color:#7dd3fc;margin-bottom:5px}
+.bp-tag{color:#fde047}
+#bpCv{width:252px;height:136px;display:block;border-radius:10px;background:#0a1d33;border:1px solid rgba(125,211,252,.32)}
+.bp-ft{font-size:10.5px;font-weight:800;margin-top:4px;color:#cbd5e1;display:flex;justify-content:space-between}
+
+/* 3D 浮标与名称标签 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.wt-tag{position:absolute;transform:translate(-50%,-100%);padding:4px 10px;border-radius:11px;
+  background:rgba(15,32,48,.90);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(253,230,138,.65);box-shadow:0 3px 10px rgba(0,0,0,.28);text-align:center}
+.wt-tag.fan{background:rgba(194,65,12,.95);border-color:#fde047}
+.wt-tag.ok{background:rgba(21,128,61,.95);border-color:#86efac}
+.wt-tag.bad{background:rgba(185,28,28,.95);border-color:#fecaca}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.45)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.45s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}14%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-148%) scale(1)}100%{opacity:0;transform:translate(-50%,-188%) scale(.95)}}
+
+/* 底部极简 3 阶段切换胶囊（U7 严格仅 3 按钮 <= 4） */
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:7px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #dfcaa4;box-shadow:0 8px 24px rgba(26,20,10,.28)}
+.sbtn{height:38px;padding:0 13px;border-radius:12px;border:1.5px solid #dcc8a4;background:#fff;
+  font-family:inherit;font-size:13px;font-weight:900;color:#5c4830;cursor:pointer;
+  box-shadow:0 3px 0 #d4c09e;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #b45309,0 0 0 0 rgba(217,119,6,.55)}50%{box-shadow:0 3px 0 #b45309,0 0 0 8px rgba(217,119,6,0)}}
+
+/* 通关彩带 + 结论巩固弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(28,20,10,.44);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(474px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(24,20,10,.34);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">👆 选一个房屋截面放入风洞，再点左侧鼓风机吹风！</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè shè jì kàng fēng bào fáng wū mó xíng">第22课 设计抗风暴房屋模型</div>
+    <div class="hd-sub">活页 · 课本第 93 页「微风洞结构预演与抗风暴房屋蓝图台」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">💨</span>
+  <span id="guideTxt">第1步：拖或点前方「矩形方块楼」与「圆形客家圆楼」放进风洞，再点左侧鼓风机对比风压！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">📐 阶段 1/3：微风洞横截面对比</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="héng jié duì bǐ">横截对比</span>
+    <span class="st" id="st2" data-py="zhòng xīn qiáng hòu">重心墙厚</span>
+    <span class="st" id="st3" data-py="lán tú guò shěn">蓝图过审</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="bpPanel">
+  <div class="bp-hd"><span id="bpTitle">📐 风洞气流与工程蓝图</span><span class="bp-tag" id="bpTag">待吹风检测</span></div>
+  <canvas id="bpCv" width="504" height="272"></canvas>
+  <div class="bp-ft"><span id="bpLeft">材料：瓦楞纸板 + 轻木条</span><span id="bpRight">预算 ≤ 100元</span></div>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn on" id="tab1" type="button">📐 1. 横截面对比</button>
+  <button class="sbtn" id="tab2" type="button">⚖️ 2. 重心与墙厚</button>
+  <button class="sbtn" id="tab3" type="button">📋 3. 蓝图设计台</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la kàng fēng bào lán tú shùn lì guò shěn">太棒啦！抗风暴蓝图顺利过审！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>设计抗风暴房屋既要考虑<b>需求</b>，也要兼顾<b>材料、时间与成本</b>限制；采用<b>圆形/棱形流线截面</b>（客家圆楼）、<b>下粗上细低重心</b>、<b>加厚墙体+顶层透风洞</b>（上海环球金融中心），能大幅减小风对房屋的作用力！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">客家圆楼和上海环球金融中心分别用到了哪项抗风暴设计智慧？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">🏢 圆形截面平滑导风 + 顶层开透风洞减小风压</button>
+        <button class="qopt" type="button" data-hint="不对哦！平宽矩形墙面迎风受力最大，且上重下轻很容易被强风吹倒！">📦 平宽矩形迎风 + 顶部堆重铁块</button>
+        <button class="qopt" type="button" data-hint="再想想哦！单层薄纸墙在强风下会立刻弯折开裂，需要增加墙体厚度提高抗风力！">📄 越薄的单层纸墙越能抵抗风暴</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k3b'); } catch (e) {}
+
+var LESSON_ID = 'k3b-22';
+var BOOK_PROGRESS_KEY = 'xk_k3b_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k3b'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线豆包语音 ===== */
+var actx = null;
+function beep(freqs, dur) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.08);
+      g.gain.setValueAtTime(0.001, t + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + (dur || 0.2));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#f59e0b', '#22c55e', '#38bdf8', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 84; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js r147 微风洞结构实验台 + 蓝图工作台（严禁 sRGBEncoding + Toon） ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#1e3a56');
+var camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.1, 85);
+camera.position.set(0.15, 5.55, 9.75);
+camera.lookAt(-0.45, 0.92, 0.15);
+
+// 去塑料感三光配方
+scene.add(new THREE.HemisphereLight(0xe5f2ff, 0x38281c, 0.64));
+var sunL = new THREE.DirectionalLight(0xfffaf0, 1.08);
+sunL.position.set(-5.2, 10.4, 5.8);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -8.5; sunL.shadow.camera.right = 8.5;
+sunL.shadow.camera.top = 7.5; sunL.shadow.camera.bottom = -7.5;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x88aadd, 0.30);
+rimL.position.set(6.0, 5.0, -4.5);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([108,108,108,255, 178,178,178,255, 232,232,232,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+// 工程工作室暖木桌底 + 深蓝蓝图切割垫
+var woodTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#5c3c24'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 90; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(26,13,5,0.14)' : 'rgba(155,108,64,0.10)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.repeat.set(3, 2);
+var deskFloor = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: woodTex }));
+deskFloor.rotation.x = -Math.PI / 2; deskFloor.position.y = -0.10; deskFloor.receiveShadow = true;
+scene.add(deskFloor);
+
+var live = new THREE.Group();
+scene.add(live);
+
+var matTex = ctex(760, 460, function (g, w, h) {
+  g.fillStyle = '#11304d'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(125,211,252,0.14)'; g.lineWidth = 1.5;
+  for (var x = 32; x < w; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 32; y < h; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  g.strokeStyle = 'rgba(56,189,248,0.65)'; g.lineWidth = 5; g.strokeRect(10, 10, w - 20, h - 20);
+  g.fillStyle = 'rgba(186,230,253,0.72)'; g.font = 'bold 16px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText('抗风暴房屋工程微风洞实验台 · 尺寸比例尺 1 : 20（单位：厘米 cm）', w / 2, h - 18);
+});
+var bpMat = new THREE.Mesh(
+  new THREE.BoxGeometry(9.2, 0.08, 5.4),
+  [toon('#0b2034'), toon('#0b2034'), new THREE.MeshLambertMaterial({ map: matTex }), toon('#0b2034'), toon('#0b2034'), toon('#0b2034')]
+);
+bpMat.position.set(-0.62, -0.04, 0.30); bpMat.receiveShadow = true;
+live.add(bpMat);
+
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+
+/* ===== 核心 3D 透明微风洞实验舱 ===== */
+var TUNNEL_Z = -0.55;
+var SPEC_X = -0.55;
+
+// 1. 左侧 3D 鼓风机（点击启动 9 级风暴测试！）
+var fanGrp = new THREE.Group();
+fanGrp.position.set(-3.28, 0.02, TUNNEL_Z);
+live.add(fanGrp);
+var fanBase = mesh(new THREE.BoxGeometry(1.02, 0.24, 1.35), toon('#334155')); fanBase.position.y = 0.12; fanGrp.add(fanBase);
+var fanDrum = mesh(new THREE.CylinderGeometry(0.78, 0.86, 0.92, 22), toon('#ea580c'));
+fanDrum.rotation.z = Math.PI / 2; fanDrum.position.set(0, 1.06, 0); fanGrp.add(fanDrum);
+var fanNozzle = mesh(new THREE.CylinderGeometry(0.68, 0.78, 0.34, 22), toon('#475569'));
+fanNozzle.rotation.z = Math.PI / 2; fanNozzle.position.set(0.58, 1.06, 0); fanGrp.add(fanNozzle);
+
+// 旋转扇叶组
+var fanBlades = new THREE.Group();
+fanBlades.position.set(0.52, 1.06, 0);
+fanGrp.add(fanBlades);
+var hub = mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.14, 14), toon('#facc15')); hub.rotation.z = Math.PI / 2; fanBlades.add(hub);
+for (var bi = 0; bi < 6; bi++) {
+  var bl = mesh(new THREE.BoxGeometry(0.05, 0.54, 0.16), toon('#e2e8f0'));
+  var ba = (bi / 6) * Math.PI * 2;
+  bl.position.set(0.04, Math.cos(ba) * 0.32, Math.sin(ba) * 0.32);
+  bl.rotation.x = ba;
+  fanBlades.add(bl);
+}
+// 鼓风机顶部醒目启动按钮帽
+var fanBtnMat = toon('#22c55e');
+var fanBtnCap = mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.16, 18), fanBtnMat);
+fanBtnCap.position.set(-0.08, 1.92, 0); fanGrp.add(fanBtnCap);
+var fanRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.76, 0.92, 28),
+  new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false })
+);
+fanRing.rotation.x = -Math.PI / 2; fanRing.position.set(0, 0.02, 0); fanGrp.add(fanRing);
+
+var fanHit = new THREE.Mesh(new THREE.BoxGeometry(1.65, 2.35, 1.65), HIT_MAT);
+fanHit.position.set(0.1, 1.15, 0); fanHit.userData.isFan = true; fanGrp.add(fanHit);
+
+// 2. 中部透明亚克力微风洞通道框架 + 测力转盘
+var chamberGrp = new THREE.Group();
+chamberGrp.position.set(SPEC_X, 0.02, TUNNEL_Z);
+live.add(chamberGrp);
+var deck = mesh(new THREE.BoxGeometry(4.15, 0.16, 2.05), toon('#1e293b')); deck.position.y = 0.08; chamberGrp.add(deck);
+var turntable = mesh(new THREE.CylinderGeometry(0.88, 0.94, 0.08, 28), toon('#64748b')); turntable.position.y = 0.19; chamberGrp.add(turntable);
+var sensorRingMat = new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
+var sensorRing = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.08, 32), sensorRingMat);
+sensorRing.rotation.x = -Math.PI / 2; sensorRing.position.y = 0.17; chamberGrp.add(sensorRing);
+
+// 四角铝框立柱 + 半透明顶/背亚克力风洞壁
+var postMat = toon('#94a3b8');
+[[-2.02, -0.96], [-2.02, 0.96], [2.02, -0.96], [2.02, 0.96]].forEach(function (pp) {
+  var p = mesh(new THREE.BoxGeometry(0.08, 2.22, 0.08), postMat);
+  p.position.set(pp[0], 1.24, pp[1]); chamberGrp.add(p);
+});
+var topRailF = mesh(new THREE.BoxGeometry(4.12, 0.07, 0.07), postMat); topRailF.position.set(0, 2.35, 0.96); chamberGrp.add(topRailF);
+var topRailB = mesh(new THREE.BoxGeometry(4.12, 0.07, 0.07), postMat); topRailB.position.set(0, 2.35, -0.96); chamberGrp.add(topRailB);
+var glassMat = new THREE.MeshBasicMaterial({ color: '#bae6fd', transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide });
+var backGlass = new THREE.Mesh(new THREE.PlaneGeometry(4.04, 2.18), glassMat); backGlass.position.set(0, 1.25, -0.96); chamberGrp.add(backGlass);
+var topGlass = new THREE.Mesh(new THREE.PlaneGeometry(4.04, 1.92), glassMat); topGlass.rotation.x = Math.PI / 2; topGlass.position.set(0, 2.35, 0); chamberGrp.add(topGlass);
+
+// 3. 右侧 3D 风压受力仪表柱（实时上升变色）
+var gaugeGrp = new THREE.Group();
+gaugeGrp.position.set(1.88, 0.02, TUNNEL_Z);
+live.add(gaugeGrp);
+var gaugeBase = mesh(new THREE.BoxGeometry(0.76, 0.20, 0.76), toon('#1e293b')); gaugeBase.position.y = 0.10; gaugeGrp.add(gaugeBase);
+var gaugeShell = mesh(new THREE.BoxGeometry(0.32, 1.88, 0.32), toon('#334155', { transparent: true, opacity: 0.45 }));
+gaugeShell.position.y = 1.14; gaugeGrp.add(gaugeShell);
+var gaugeBarMat = toon('#22c55e');
+var gaugeBar = mesh(new THREE.BoxGeometry(0.22, 1.0, 0.22), gaugeBarMat);
+gaugeBar.position.y = 0.72; gaugeGrp.add(gaugeBar);
+
+// 4. 3D 空气流线粒子（36 道可视风流，对比猛撞乱流 vs 圆形导风 vs 穿顶洞减压！）
+var windStreams = [];
+var streamGeo = new THREE.BoxGeometry(0.42, 0.045, 0.045);
+for (var wi = 0; wi < 36; wi++) {
+  var smat = new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.0 });
+  var sm = new THREE.Mesh(streamGeo, smat);
+  scene.add(sm);
+  windStreams.push({
+    m: sm, mat: smat,
+    x: -2.45 + Math.random() * 4.1,
+    baseY: 0.44 + (wi % 6) * 0.28,
+    baseZ: TUNNEL_Z + ((Math.floor(wi / 6) % 6) - 2.5) * 0.28,
+    spd: 3.4 + (wi % 4) * 0.45
+  });
+}
+
+/* ===== 风洞中心动态 3D 房屋试验标本 ===== */
+var specPivot = new THREE.Group();
+specPivot.position.set(SPEC_X, 0.24, TUNNEL_Z);
+live.add(specPivot);
+
+var crackTex = ctex(256, 256, function (g, w, h) {
+  g.fillStyle = '#fde68a'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#991b1b'; g.lineWidth = 6;
+  [[40,30,115,110,95,180,155,235],[185,40,128,125,215,175]].forEach(function (pts) {
+    g.beginPath(); g.moveTo(pts[0], pts[1]);
+    for (var i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
+    g.stroke();
+  });
+});
+var tulouTex = ctex(256, 180, function (g, w, h) {
+  g.fillStyle = '#d9a164'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#78350f';
+  for (var y = 32; y < h - 20; y += 44) {
+    for (var x = 16; x < w; x += 36) g.fillRect(x, y, 16, 22);
+  }
+});
+
+var specThinWallMesh = null;
+var specThinBaseMat = toon('#fde68a');
+var specCrackMat = new THREE.MeshLambertMaterial({ map: crackTex });
+
+function rebuildSpecimen(kind, bpCfg) {
+  while (specPivot.children.length) specPivot.remove(specPivot.children[0]);
+  specPivot.rotation.set(0, 0, 0);
+  specPivot.position.set(SPEC_X, 0.24, TUNNEL_Z);
+  specThinWallMesh = null;
+
+  var grp = new THREE.Group();
+  specPivot.add(grp);
+
+  if (kind === 'rect') {
+    // 矩形方块楼（宽大平直迎风面）
+    var b = mesh(new THREE.BoxGeometry(0.95, 1.56, 1.38), toon('#ef4444'));
+    b.position.y = 0.78; grp.add(b);
+    var rf = mesh(new THREE.BoxGeometry(1.04, 0.14, 1.46), toon('#991b1b'));
+    rf.position.y = 1.62; grp.add(rf);
+  } else if (kind === 'round') {
+    // 客家圆楼（圆形流线导风）
+    var cyl = mesh(new THREE.CylinderGeometry(0.68, 0.72, 1.38, 28), new THREE.MeshLambertMaterial({ map: tulouTex }));
+    cyl.position.y = 0.69; grp.add(cyl);
+    var eaves = mesh(new THREE.CylinderGeometry(0.76, 0.86, 0.24, 28), toon('#334155'));
+    eaves.position.y = 1.46; grp.add(eaves);
+  } else if (kind === 'prism') {
+    // 棱形流线塔（尖棱迎风破流）
+    var pr = mesh(new THREE.CylinderGeometry(0.66, 0.72, 1.56, 4), toon('#0284c7'));
+    pr.position.y = 0.78; grp.add(pr);
+    var cap = mesh(new THREE.ConeGeometry(0.68, 0.34, 4), toon('#38bdf8'));
+    cap.position.y = 1.72; grp.add(cap);
+  } else if (kind === 'topHeavy') {
+    // 上重下轻高重心塔（底座细、顶部重铁块）
+    var stem = mesh(new THREE.CylinderGeometry(0.22, 0.24, 1.05, 16), toon('#cbd5e1'));
+    stem.position.y = 0.52; grp.add(stem);
+    var heavyTop = mesh(new THREE.BoxGeometry(1.18, 0.66, 1.18), toon('#475569'));
+    heavyTop.position.y = 1.34; grp.add(heavyTop);
+    var ironBand = mesh(new THREE.BoxGeometry(1.22, 0.14, 1.22), toon('#dc2626'));
+    ironBand.position.y = 1.58; grp.add(ironBand);
+  } else if (kind === 'lowCG') {
+    // 下粗上细低重心塔
+    var basePlinth = mesh(new THREE.CylinderGeometry(0.78, 0.86, 0.34, 24), toon('#475569'));
+    basePlinth.position.y = 0.17; grp.add(basePlinth);
+    var taper = mesh(new THREE.CylinderGeometry(0.38, 0.76, 1.32, 24), toon('#10b981'));
+    taper.position.y = 0.98; grp.add(taper);
+    var lightRoof = mesh(new THREE.ConeGeometry(0.42, 0.28, 24), toon('#fef08a'));
+    lightRoof.position.y = 1.76; grp.add(lightRoof);
+  } else if (kind === 'thinWall') {
+    // 单层薄纸墙（0.3cm 薄壁，吹风弯折开裂）
+    var thin = mesh(new THREE.BoxGeometry(0.34, 1.54, 1.22), specThinBaseMat);
+    thin.position.y = 0.77; grp.add(thin);
+    specThinWallMesh = thin;
+  } else if (kind === 'thickHole') {
+    // 加厚墙体 + 上海环球金融中心式顶层透风洞！
+    var lower = mesh(new THREE.CylinderGeometry(0.56, 0.76, 1.08, 24), toon('#0ea5e9'));
+    lower.position.y = 0.54; grp.add(lower);
+    // 顶部左右两根厚实立柱 + 顶梁，中间真实镂空穿风！
+    var colF = mesh(new THREE.BoxGeometry(0.38, 0.62, 0.22), toon('#0284c7')); colF.position.set(0, 1.38, 0.34); grp.add(colF);
+    var colB = mesh(new THREE.BoxGeometry(0.38, 0.62, 0.22), toon('#0284c7')); colB.position.set(0, 1.38, -0.34); grp.add(colB);
+    var bridge = mesh(new THREE.BoxGeometry(0.42, 0.18, 0.92), toon('#38bdf8')); bridge.position.set(0, 1.74, 0); grp.add(bridge);
+  } else if (kind === 'blueprint') {
+    var cfg = bpCfg;
+    var isRound = cfg.shape === 'round';
+    var isLow = cfg.cg === 'low';
+    var isThick = cfg.wall === 'thick';
+    var bodyCol = isThick ? '#0ea5e9' : '#fde68a';
+
+    if (isRound) {
+      var rBot = isLow ? 0.76 : 0.30;
+      var rTop = isLow ? 0.44 : 0.68;
+      var mainCyl = mesh(new THREE.CylinderGeometry(rTop, rBot, isThick ? 1.10 : 1.48, 26), isThick ? toon(bodyCol) : specThinBaseMat);
+      mainCyl.position.y = isThick ? 0.55 : 0.74;
+      grp.add(mainCyl);
+      if (!isThick) specThinWallMesh = mainCyl;
+    } else {
+      var bW = isLow ? 0.96 : 0.42;
+      var tW = isLow ? 0.62 : 1.08;
+      var lowPart = mesh(new THREE.BoxGeometry(bW, 0.76, bW * 1.15), isThick ? toon('#f97316') : specThinBaseMat);
+      lowPart.position.y = 0.38; grp.add(lowPart);
+      var upPart = mesh(new THREE.BoxGeometry(tW, isThick ? 0.42 : 0.74, tW * 1.15), isThick ? toon('#ea580c') : specThinBaseMat);
+      upPart.position.y = isThick ? 0.96 : 1.12; grp.add(upPart);
+      if (!isThick) specThinWallMesh = upPart;
+    }
+    if (isLow) {
+      var plinth = mesh(new THREE.CylinderGeometry(0.82, 0.88, 0.16, isRound ? 24 : 4), toon('#475569'));
+      plinth.position.y = 0.08; grp.add(plinth);
+    }
+    if (isThick) {
+      // 真实顶层透风洞！
+      var p1 = mesh(new THREE.BoxGeometry(0.34, 0.58, 0.20), toon('#0284c7')); p1.position.set(0, 1.38, 0.30); grp.add(p1);
+      var p2 = mesh(new THREE.BoxGeometry(0.34, 0.58, 0.20), toon('#0284c7')); p2.position.set(0, 1.38, -0.30); grp.add(p2);
+      var br = mesh(new THREE.BoxGeometry(0.38, 0.16, 0.82), toon('#38bdf8')); br.position.set(0, 1.72, 0); grp.add(br);
+    }
+  }
+}
+
+/* ===== 前台 3D 试验模型托盘与蓝图构件选型台（拖拽+单点双通道，U7 零额外 HTML 按钮！） ===== */
+var tray1Grp = new THREE.Group(); live.add(tray1Grp);
+var tray2Grp = new THREE.Group(); tray2Grp.visible = false; live.add(tray2Grp);
+var tray3Grp = new THREE.Group(); tray3Grp.visible = false; live.add(tray3Grp);
+
+var TAB1_ITEMS = [
+  { id: 'rect',  name: '矩形方块楼', sub: '平直大挡风面', col: '#ef4444', force: 92, x: -2.05,
+    desc: '矩形横截面迎风面平直宽大，强风猛烈撞击墙面，风压高达 92N，楼体剧烈晃动！' },
+  { id: 'round', name: '圆形客家圆楼', sub: '弧面流线导风', col: '#d97706', force: 34, x: -0.55,
+    desc: '客家圆楼采用圆形横截面，风流顺着弧形墙面平缓绕过，风压骤降至 34N，稳稳抗风！' },
+  { id: 'prism', name: '棱形流线楼', sub: '尖棱破风分流', col: '#0284c7', force: 38, x: 0.95,
+    desc: '棱形横截面能将迎面强风向两侧平滑劈开分流，风压仅 38N，抗风性能优秀！' }
+];
+var TAB2_ITEMS = [
+  { id: 'topHeavy',  name: '上重下轻塔', sub: '高重心易倾倒', col: '#dc2626', force: 88, x: -2.45,
+    desc: '上重下轻重心偏高，9级风暴一吹立刻倾覆倒塌！抗风暴房屋切忌头重脚轻！' },
+  { id: 'lowCG',     name: '下粗上细楼', sub: '低重心稳如山', col: '#15803d', force: 36, x: -1.18,
+    desc: '整体下粗上细、底部宽重顶部轻巧，重心偏下，强风吹袭下纹丝不动稳如泰山！' },
+  { id: 'thinWall',  name: '单层薄纸墙', sub: '0.3cm薄壁易裂', col: '#d97706', force: 84, x: 0.08,
+    desc: '单层薄墙强度太低，强风持续压迫下立刻弯折开裂！必须增加墙体厚度！' },
+  { id: 'thickHole', name: '加厚墙+顶洞', sub: '环球中心减压', col: '#0284c7', force: 29, x: 1.35,
+    desc: '加厚墙体提升强度，顶层开透风洞（像上海环球金融中心）让强风穿洞通过，风压仅 29N！' }
+];
+var TAB3_CARDS = [
+  { id: 'bp_rect',  group: 'shape', val: 'rect',  name: '矩形截面', sub: '20元 · 阻力大', col: '#ef4444', x: -3.05 },
+  { id: 'bp_round', group: 'shape', val: 'round', name: '圆形流线', sub: '30元 · 导风强', col: '#15803d', x: -2.05 },
+  { id: 'bp_top',   group: 'cg',    val: 'top',   name: '上重下轻', sub: '20元 · 易倾倒', col: '#ef4444', x: -0.95 },
+  { id: 'bp_low',   group: 'cg',    val: 'low',   name: '下粗上细', sub: '30元 · 低重心', col: '#15803d', x: 0.05 },
+  { id: 'bp_thin',  group: 'wall',  val: 'thin',  name: '薄墙0.4cm',sub: '15元 · 易开裂', col: '#ef4444', x: 1.15 },
+  { id: 'bp_thick', group: 'wall',  val: 'thick', name: '加厚+顶洞',sub: '35元 · 强减压', col: '#0284c7', x: 2.15 }
+];
+
+var SPEC_CARDS = {}, specVisMeshes = [], specHitMeshes = [];
+var BP_CARDS = {}, bpHitMeshes = [];
+
+function buildTrayCard(parent, item, isBp) {
+  var g = new THREE.Group();
+  var tex = ctex(200, 148, function (ctx, w, h) {
+    ctx.fillStyle = '#fffdf8'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = item.col; ctx.lineWidth = 10; ctx.strokeRect(5, 5, w - 10, h - 10);
+    ctx.fillStyle = '#0f172a'; ctx.font = 'bold 29px "Microsoft YaHei",sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(item.name, w / 2, 62);
+    ctx.fillStyle = item.col; ctx.font = 'bold 21px "Microsoft YaHei",sans-serif';
+    ctx.fillText(item.sub, w / 2, 110);
+  });
+  var bMat = toon(item.col);
+  var bw = isBp ? 0.88 : 1.12;
+  var block = mesh(new THREE.BoxGeometry(bw, 0.16, 0.78), [
+    bMat, bMat, new THREE.MeshLambertMaterial({ map: tex }), bMat, bMat, bMat
+  ]);
+  block.position.y = 0.08; g.add(block);
+
+  var ledMat = toon('#94a3b8');
+  var led = mesh(new THREE.SphereGeometry(0.07, 10, 8), ledMat);
+  led.position.set(bw * 0.38, 0.20, -0.28); g.add(led);
+
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.10, 0.58, 0.90), HIT_MAT);
+  hit.position.y = 0.24; hit.userData.isHit = true; g.add(hit);
+
+  var home = new THREE.Vector3(item.x, 0.04, 1.88);
+  g.position.copy(home);
+  parent.add(g);
+
+  var rec = { id: item.id, def: item, g: g, bMat: bMat, ledMat: ledMat, home: home, goal: home.clone(), tab: isBp ? 3 : (parent === tray1Grp ? 1 : 2) };
+  if (isBp) {
+    hit.userData.bpCard = rec;
+    bpHitMeshes.push(hit);
+    BP_CARDS[item.id] = rec;
+  } else {
+    g.traverse(function (ch) {
+      if (ch.isMesh) {
+        ch.userData.specCard = rec;
+        if (ch.userData.isHit) specHitMeshes.push(ch);
+        else specVisMeshes.push(ch);
+      }
+    });
+    SPEC_CARDS[item.id] = rec;
+  }
+}
+
+TAB1_ITEMS.forEach(function (it) { buildTrayCard(tray1Grp, it, false); });
+TAB2_ITEMS.forEach(function (it) { buildTrayCard(tray2Grp, it, false); });
+TAB3_CARDS.forEach(function (it) { buildTrayCard(tray3Grp, it, true); });
+
+// 关键 3D 标签（鼓风机 + 测力柱）
+var fanTag = document.createElement('div');
+fanTag.className = 'wt-tag fan';
+fanTag.textContent = '💨 点我吹风测试';
+$('#nameTags').appendChild(fanTag);
+
+var gaugeTag = document.createElement('div');
+gaugeTag.className = 'wt-tag';
+gaugeTag.textContent = '📊 风压：0 N';
+$('#nameTags').appendChild(gaugeTag);
+
+/* ===== 状态机 ===== */
+var state = {
+  tab: 1, // 1=横截面, 2=重心与墙厚, 3=蓝图设计台
+  activeSpec: 'rect',
+  tested: {}, // 已吹风测试过的试验模型 id
+  blowing: false,
+  blowT: 0,
+  curForce: 0,
+  targetForce: 0,
+  bp: { shape: 'rect', cg: 'top', wall: 'thin' }, // 初始故意选弱方案以支持安全试错复检！
+  bpStatus: 'idle', // 'idle' | 'fail' | 'pass'
+  bpFailCount: 0
+};
+var found = {}, stamps = { s1: false, s2: false, s3: false };
+var celebrated = false, demo = false, resetGen = 0;
+var curGuideSpeech = '';
+var urgentTarget = null, urgentText = '', urgentUntil = 0;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(worldPos, text, cls) {
+  var p = projectToScreen(worldPos);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(135, Math.min(window.innerWidth - 265, p.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 105, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2480);
+}
+function setUrgent(targetKey, txt) {
+  urgentTarget = targetKey;
+  urgentText = txt;
+  urgentUntil = performance.now() + 4500;
+  $('#guideBar').classList.add('warn');
+  safeDelay(function () { $('#guideBar').classList.remove('warn'); }, 3200);
+}
+
+function addDiscovery(key, stampKey, html, spoken) {
+  if (!found[key]) {
+    found[key] = true;
+    var el = document.createElement('div');
+    el.className = 'stk';
+    el.innerHTML = html;
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    var sEl = $('#' + stampKey.replace('s', 'st'));
+    if (sEl) sEl.classList.add('lit');
+  }
+  if (!demo && !celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, true);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.24);
+    $('#winToast').classList.add('show');
+    speak('太棒啦！你用微风洞对比出全部抗风结构奥秘，还设计出预算达标、稳扛强风的蓝图！快来答对题目领小红花吧！', true);
+    updateGuide(false);
+    return;
+  }
+  updateGuide(false);
+  if (spoken && !demo) speak(spoken);
+}
+
+/* ===== 实时 2D 工程蓝图与风压图渲染（左下 #bpCv） ===== */
+var bpCv = $('#bpCv'), bpCtx = bpCv.getContext('2d');
+function getBpCost() {
+  var c = (state.bp.shape === 'round' ? 30 : 20) + (state.bp.cg === 'low' ? 30 : 20) + (state.bp.wall === 'thick' ? 35 : 15);
+  var t = (state.bp.shape === 'round' ? 12 : 8) + (state.bp.cg === 'low' ? 10 : 8) + (state.bp.wall === 'thick' ? 13 : 8);
+  return { cost: c, time: t };
+}
+
+function drawBlueprintCanvas() {
+  var g = bpCtx, w = bpCv.width, h = bpCv.height;
+  g.fillStyle = '#091c32'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(56,189,248,0.16)'; g.lineWidth = 1;
+  for (var x = 24; x < w; x += 24) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 24; y < h; y += 24) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+
+  if (state.tab < 3) {
+    var all = TAB1_ITEMS.concat(TAB2_ITEMS);
+    var cur = all.find(function (x) { return x.id === state.activeSpec; }) || TAB1_ITEMS[0];
+    $('#bpTitle').textContent = '📐 微风洞测试：' + cur.name;
+    $('#bpTag').textContent = state.tested[cur.id] ? ('风压 ' + cur.force + ' N') : '点鼓风机吹风';
+    $('#bpLeft').textContent = cur.sub;
+    $('#bpRight').textContent = cur.force > 65 ? '⚠️ 受力过大易损' : '✅ 导风减压优良';
+
+    // 绘制风洞气流剖面简图
+    g.strokeStyle = '#7dd3fc'; g.lineWidth = 3;
+    g.strokeRect(16, 18, w - 32, h - 36);
+    // 左风向箭头
+    g.fillStyle = '#38bdf8'; g.font = 'bold 22px "Microsoft YaHei",sans-serif'; g.textAlign = 'left';
+    g.fillText('💨 9级强风 →', 28, 52);
+
+    // 居中建筑简图
+    var bad = cur.force > 65;
+    g.fillStyle = bad ? 'rgba(239,68,68,0.35)' : 'rgba(34,197,94,0.35)';
+    g.strokeStyle = bad ? '#f87171' : '#4ade80'; g.lineWidth = 4;
+    if (cur.id === 'round') {
+      g.beginPath(); g.arc(255, 146, 54, 0, 6.28); g.fill(); g.stroke();
+    } else if (cur.id === 'prism') {
+      g.beginPath(); g.moveTo(192, 146); g.lineTo(255, 92); g.lineTo(318, 146); g.lineTo(255, 200); g.closePath(); g.fill(); g.stroke();
+    } else if (cur.id === 'lowCG') {
+      g.beginPath(); g.moveTo(222, 82); g.lineTo(288, 82); g.lineTo(318, 212); g.lineTo(192, 212); g.closePath(); g.fill(); g.stroke();
+    } else if (cur.id === 'topHeavy') {
+      g.fillRect(202, 74, 106, 56); g.strokeRect(202, 74, 106, 56);
+      g.fillRect(236, 130, 38, 84); g.strokeRect(236, 130, 38, 84);
+    } else if (cur.id === 'thickHole') {
+      g.fillRect(212, 74, 86, 140); g.strokeRect(212, 74, 86, 140);
+      g.fillStyle = '#091c32'; g.fillRect(232, 92, 46, 36); g.strokeStyle = '#38bdf8'; g.strokeRect(232, 92, 46, 36);
+    } else {
+      g.fillRect(210, 82, 90, 130); g.strokeRect(210, 82, 90, 130);
+    }
+    // 标注读数
+    g.fillStyle = '#fde047'; g.textAlign = 'right'; g.font = 'bold 26px "Microsoft YaHei",sans-serif';
+    g.fillText(state.tested[cur.id] ? (cur.force + ' N') : '待测', w - 30, 60);
+    g.fillStyle = bad ? '#fca5a5' : '#86efac'; g.font = 'bold 20px "Microsoft YaHei",sans-serif';
+    g.fillText(bad ? '⚠️ 乱流冲击/失稳' : '✅ 气流畅绕稳定', w - 30, 232);
+  } else {
+    // 蓝图设计台：实时绘制带尺寸标注（cm）的工程设计图！
+    var m = getBpCost();
+    $('#bpTitle').textContent = '📋 抗风暴房屋蓝图（1:20）';
+    $('#bpTag').textContent = state.bpStatus === 'pass' ? '✅ 蓝图过审' : (state.bpStatus === 'fail' ? '❌ 复检失败' : '待风洞复检');
+    $('#bpLeft').textContent = '成本 ' + m.cost + '/100元 · 工期 ' + m.time + '/40分';
+    $('#bpRight').textContent = (m.cost <= 100 && m.time <= 40) ? '✅ 符合限制条件' : '⚠️ 超预算';
+
+    // 左半：立面图 + cm 标注
+    g.strokeStyle = '#38bdf8'; g.lineWidth = 3;
+    g.beginPath();
+    if (state.bp.cg === 'low') {
+      g.moveTo(84, 52); g.lineTo(156, 52); g.lineTo(186, 214); g.lineTo(54, 214); g.closePath();
+    } else {
+      g.moveTo(58, 52); g.lineTo(182, 52); g.lineTo(148, 214); g.lineTo(92, 214); g.closePath();
+    }
+    g.stroke();
+    if (state.bp.wall === 'thick') {
+      g.strokeStyle = '#4ade80'; g.strokeRect(98, 66, 44, 32);
+      g.fillStyle = '#4ade80'; g.font = 'bold 16px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+      g.fillText('透风洞', 120, 88);
+    }
+    // 厘米尺寸标注线
+    g.fillStyle = '#fde68a'; g.font = 'bold 17px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('高 22cm', 34, 138);
+    g.fillText(state.bp.cg === 'low' ? '底宽 16cm' : '底宽 8cm', 120, 242);
+
+    // 右半：俯视横截面 + 墙厚标注 + 审核印章
+    g.strokeStyle = '#38bdf8'; g.lineWidth = state.bp.wall === 'thick' ? 8 : 2;
+    if (state.bp.shape === 'round') {
+      g.beginPath(); g.arc(348, 128, 48, 0, 6.28); g.stroke();
+    } else {
+      g.strokeRect(302, 84, 92, 88);
+    }
+    g.fillStyle = '#e0f2fe'; g.font = 'bold 18px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('截面：' + (state.bp.shape === 'round' ? '圆形' : '矩形'), 348, 210);
+    g.fillText('墙厚：' + (state.bp.wall === 'thick' ? '1.5cm(双层)' : '0.4cm(单层)'), 348, 240);
+
+    if (state.bpStatus === 'pass') {
+      g.strokeStyle = '#22c55e'; g.lineWidth = 5; g.strokeRect(376, 18, 112, 44);
+      g.fillStyle = '#4ade80'; g.font = 'bold 22px "Microsoft YaHei",sans-serif';
+      g.fillText('已过审✅', 432, 48);
+    } else if (state.bpStatus === 'fail') {
+      g.strokeStyle = '#ef4444'; g.lineWidth = 5; g.strokeRect(376, 18, 112, 44);
+      g.fillStyle = '#fca5a5'; g.font = 'bold 22px "Microsoft YaHei",sans-serif';
+      g.fillText('需改进❌', 432, 48);
+    }
+  }
+}
+
+/* ===== 同步蓝图 3D 选中高亮 ===== */
+function refreshBpCards() {
+  TAB3_CARDS.forEach(function (c) {
+    var rec = BP_CARDS[c.id];
+    var sel = state.bp[c.group] === c.val;
+    rec.ledMat.color.set(sel ? '#22c55e' : '#64748b');
+    rec.g.scale.setScalar(sel ? 1.08 : 0.96);
+  });
+}
+
+/* ===== 切换标签页 ===== */
+function switchTab(n, speakIt) {
+  state.tab = n;
+  state.blowing = false;
+  state.blowT = 0;
+  state.targetForce = 0;
+  tray1Grp.visible = (n === 1);
+  tray2Grp.visible = (n === 2);
+  tray3Grp.visible = (n === 3);
+  $('#tab1').classList.toggle('on', n === 1);
+  $('#tab2').classList.toggle('on', n === 2);
+  $('#tab3').classList.toggle('on', n === 3);
+  $('#tab2').classList.remove('pulse');
+  $('#tab3').classList.remove('pulse');
+  urgentTarget = null;
+
+  if (n === 1) {
+    state.activeSpec = 'rect';
+    rebuildSpecimen('rect');
+  } else if (n === 2) {
+    state.activeSpec = 'topHeavy';
+    rebuildSpecimen('topHeavy');
+  } else {
+    state.activeSpec = 'blueprint';
+    rebuildSpecimen('blueprint', state.bp);
+    refreshBpCards();
+  }
+  drawBlueprintCanvas();
+  updateGuide(!!speakIt);
+}
+
+function updateGuide(speakIt) {
+  var bar = $('#guideBar');
+  var pb = $('#phaseBadge');
+  $('#tab2').classList.remove('pulse');
+  $('#tab3').classList.remove('pulse');
+  if (celebrated) {
+    pb.textContent = '🏆 全部通关 · 自由风洞探索';
+    curGuideSpeech = '太棒啦！全部实验与蓝图复检通关！你可以自由切换各种建筑结构继续做风洞测试！';
+    $('#guideIco').textContent = '🏆';
+  } else if (state.tab === 1) {
+    pb.textContent = '📐 阶段 1/3：微风洞横截面对比';
+    if (!stamps.s1) {
+      if (!state.tested[state.activeSpec]) {
+        var nm1 = (TAB1_ITEMS.find(function (x) { return x.id === state.activeSpec; }) || TAB1_ITEMS[0]).name;
+        curGuideSpeech = '已放好「' + nm1 + '」，点击左侧 3D 橙色鼓风机开启吹风测风压！';
+        $('#guideIco').textContent = '💨';
+      } else {
+        var next1 = !state.tested.rect ? '矩形方块楼' : '圆形客家圆楼';
+        curGuideSpeech = '再把前方「' + next1 + '」拖或点进风洞吹风对比受力差异！';
+        $('#guideIco').textContent = '📐';
+      }
+    } else {
+      curGuideSpeech = '横截面对比完成！点击下方「2. 重心与墙厚」继续探索稳定秘诀！';
+      $('#guideIco').textContent = '⚖️';
+      $('#tab2').classList.add('pulse');
+    }
+  } else if (state.tab === 2) {
+    pb.textContent = '⚖️ 阶段 2/3：重心分布与墙体顶洞对比';
+    if (!stamps.s2) {
+      if (!state.tested[state.activeSpec]) {
+        var nm2 = (TAB2_ITEMS.find(function (x) { return x.id === state.activeSpec; }) || TAB2_ITEMS[0]).name;
+        curGuideSpeech = '已放好「' + nm2 + '」，快点左侧 3D 鼓风机吹风看它的真实抗风表现！';
+        $('#guideIco').textContent = '💨';
+      } else {
+        var next2 = TAB2_ITEMS.find(function (x) { return !state.tested[x.id]; });
+        curGuideSpeech = next2 ? ('再把「' + next2.name + '」放进风洞吹风实测对比！') : '对比完成！';
+        $('#guideIco').textContent = '⚖️';
+      }
+    } else {
+      curGuideSpeech = '重心与墙厚秘诀掌握啦！点下方「3. 蓝图设计台」选配构件并通过风洞复检！';
+      $('#guideIco').textContent = '📋';
+      $('#tab3').classList.add('pulse');
+    }
+  } else {
+    pb.textContent = '📋 阶段 3/3：抗风暴房屋蓝图设计台';
+    if (!stamps.s3) {
+      var okAll = state.bp.shape === 'round' && state.bp.cg === 'low' && state.bp.wall === 'thick';
+      if (state.bpFailCount === 0 && !okAll) {
+        curGuideSpeech = '可先点鼓风机检验默认方案弱点，或在前方选配「圆形流线+下粗上细+加厚顶洞」再复检！';
+      } else if (!okAll) {
+        curGuideSpeech = '快在前方构件台换成「圆形流线」「下粗上细」和「加厚+顶洞」，再点鼓风机复检！';
+      } else {
+        curGuideSpeech = '最优方案已选齐（95元 ≤ 100元）！点左侧鼓风机进行蓝图风洞复检过审！';
+      }
+      $('#guideIco').textContent = '📋';
+    } else {
+      curGuideSpeech = '蓝图顺利过审！请补齐前面未点亮的对比印章即可通关！';
+      $('#guideIco').textContent = '✅';
+    }
+  }
+  bar.classList.toggle('done', celebrated);
+  $('#guideTxt').textContent = curGuideSpeech;
+  if (speakIt) speak(curGuideSpeech, true);
+}
+
+/* ===== 放入试验标本 / 选配蓝图构件 ===== */
+function loadSpecimen(id) {
+  state.activeSpec = id;
+  state.blowing = false;
+  state.blowT = 0;
+  state.targetForce = 0;
+  rebuildSpecimen(id);
+  var item = TAB1_ITEMS.concat(TAB2_ITEMS).find(function (x) { return x.id === id; });
+  beep([480, 620], 0.14);
+  floatWord(new THREE.Vector3(SPEC_X, 2.15, TUNNEL_Z), '📦 已装入风洞：' + item.name, 'gold');
+  drawBlueprintCanvas();
+  updateGuide(false);
+  if (!demo) speak('已装入' + item.name + '，点击左侧橙色鼓风机开启吹风测试吧！');
+}
+
+function selectBlueprintPart(rec) {
+  var c = rec.def;
+  state.bp[c.group] = c.val;
+  state.bpStatus = 'idle';
+  state.blowing = false;
+  state.blowT = 0;
+  state.targetForce = 0;
+  rebuildSpecimen('blueprint', state.bp);
+  refreshBpCards();
+  beep([500, 650], 0.14);
+  floatWord(new THREE.Vector3(c.x, 0.95, 1.88), '📋 已选配：' + c.name, 'gold');
+  drawBlueprintCanvas();
+  updateGuide(false);
+}
+
+/* ===== 启动 3D 鼓风机风洞实测（原型 G 物理受力与安全试错复检！） ===== */
+function runWindTest() {
+  if (state.blowing) return;
+  urgentTarget = null;
+  $('#guideBar').classList.remove('warn');
+  state.blowing = true;
+  state.blowT = 1.65;
+  beep([320, 440, 560], 0.18);
+
+  if (state.tab < 3) {
+    var id = state.activeSpec;
+    var item = TAB1_ITEMS.concat(TAB2_ITEMS).find(function (x) { return x.id === id; });
+    state.targetForce = item.force;
+    state.tested[id] = true;
+    if (SPEC_CARDS[id]) SPEC_CARDS[id].ledMat.color.set('#22c55e');
+
+    safeDelay(function () {
+      var bad = item.force > 65;
+      if (id === 'thinWall' && specThinWallMesh) specThinWallMesh.material = specCrackMat;
+      floatWord(new THREE.Vector3(SPEC_X, 2.30, TUNNEL_Z), (bad ? '⚠️ ' : '✅ ') + item.name + '：风压 ' + item.force + 'N！', bad ? 'warn' : '');
+      drawBlueprintCanvas();
+
+      // 检查印章 s1（横截对比：矩形 + 圆形或棱形）
+      if (state.tab === 1 && state.tested.rect && (state.tested.round || state.tested.prism) && !stamps.s1) {
+        addDiscovery('cross', 's1', '<b>横截对比：</b>矩形迎风受力92N剧晃，圆形/棱形流线导风仅34N！', item.desc + ' 横截面对比完成！点下方「2. 重心与墙厚」继续探索！');
+      } else if (state.tab === 2 && state.tested.topHeavy && state.tested.lowCG && state.tested.thinWall && state.tested.thickHole && !stamps.s2) {
+        addDiscovery('cgwall', 's2', '<b>重心墙厚：</b>下粗上细防倾倒，加厚墙体+顶层透风洞大幅减压！', item.desc + ' 重心与墙厚全部测完啦！点下方「3. 蓝图设计台」去设计并复检你的抗风暴房屋吧！');
+      } else {
+        addDiscovery('t_' + id, null, '<b>' + item.name + '：</b>风压 ' + item.force + 'N（' + item.sub + '）', item.desc);
+      }
+    }, 620);
+  } else {
+    // 蓝图风洞复检！
+    var flaws = [];
+    if (state.bp.shape !== 'round') flaws.push('矩形迎风面受力过大');
+    if (state.bp.cg !== 'low') flaws.push('上重下轻容易倾倒');
+    if (state.bp.wall !== 'thick') flaws.push('薄墙易裂且缺少顶层透风洞');
+    var force = 31 + (state.bp.shape !== 'round' ? 28 : 0) + (state.bp.cg !== 'low' ? 18 : 0) + (state.bp.wall !== 'thick' ? 17 : 0);
+    state.targetForce = force;
+
+    safeDelay(function () {
+      if (flaws.length > 0) {
+        // 安全试错：蓝图复检不通过，精准诊断指路改进！
+        state.bpStatus = 'fail';
+        state.bpFailCount++;
+        if (state.bp.wall !== 'thick' && specThinWallMesh) specThinWallMesh.material = specCrackMat;
+        beep([260, 190, 260, 170], 0.22);
+        floatWord(new THREE.Vector3(SPEC_X, 2.35, TUNNEL_Z), '❌ 蓝图复检失败（' + force + 'N）：' + flaws[0], 'warn');
+        var nextFix = state.bp.shape !== 'round' ? 'bp_round' : (state.bp.cg !== 'low' ? 'bp_low' : 'bp_thick');
+        var fixLabel = nextFix === 'bp_round' ? '圆形流线' : (nextFix === 'bp_low' ? '下粗上细' : '加厚+顶洞');
+        setUrgent(nextFix, '🔧 换成「' + fixLabel + '」改进蓝图！');
+        drawBlueprintCanvas();
+        updateGuide(false);
+        speak('蓝图风洞复检未通过！存在' + flaws.join('、') + '的问题！快在前方构件台换成' + fixLabel + '再复检吧！');
+      } else {
+        // 蓝图过审！
+        state.bpStatus = 'pass';
+        beep([523, 659, 784, 1046], 0.20);
+        floatWord(new THREE.Vector3(SPEC_X, 2.38, TUNNEL_Z), '✅ 蓝图过审！风压仅 31N · 成本 95元达标！', '');
+        drawBlueprintCanvas();
+        addDiscovery('bp_ok', 's3', '<b>蓝图过审：</b>圆形流线+下粗上细+加厚顶洞，95元/35分稳扛强风！', '恭喜！你的抗风暴房屋蓝图风压仅31牛顿，成本95元工期35分钟全部达标，顺利通过工程师审核！');
+      }
+    }, 650);
+  }
+}
+
+/* ===== 3D 拖拽 + 单点双通道（U8） ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+var dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.90);
+var dragPt = new THREE.Vector3();
+var dragState = null;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+  // 1) 检测鼓风机点击启动
+  var fh = ray.intersectObjects([fanHit], false);
+  if (fh.length) { runWindTest(); return; }
+
+  // 2) 标签 3：蓝图选配卡点击
+  if (state.tab === 3) {
+    var bh = ray.intersectObjects(bpHitMeshes, false);
+    if (bh.length) { selectBlueprintPart(bh[0].object.userData.bpCard); }
+    return;
+  }
+
+  // 3) 标签 1 & 2：试验模型块（支持拖拽到风洞 OR 单点装入！）
+  var activeVis = specVisMeshes.filter(function (m) { return m.userData.specCard.tab === state.tab; });
+  var activeHit = specHitMeshes.filter(function (m) { return m.userData.specCard.tab === state.tab; });
+  var sh = ray.intersectObjects(activeVis, false);
+  if (!sh.length) sh = ray.intersectObjects(activeHit, false);
+  if (sh.length) {
+    var rec = sh[0].object.userData.specCard;
+    if (rec) {
+      dragState = { rec: rec, sx: e.clientX, sy: e.clientY, moved: false };
+      cv.classList.add('grabbing');
+      cv.setPointerCapture(e.pointerId);
+    }
+  }
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!dragState) return;
+  if (Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy) > 15) dragState.moved = true;
+  if (dragState.moved) {
+    setRay(e);
+    if (ray.ray.intersectPlane(dragPlane, dragPt)) {
+      dragState.rec.goal.set(
+        Math.max(-3.2, Math.min(2.2, dragPt.x)),
+        0.95,
+        Math.max(-1.4, Math.min(2.2, dragPt.z))
+      );
+      dragState.rec.g.position.copy(dragState.rec.goal);
+    }
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!dragState) return;
+  var rec = dragState.rec, moved = dragState.moved;
+  dragState = null;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+  rec.goal.copy(rec.home);
+  if (!moved || rec.g.position.z < 1.25) {
+    loadSpecimen(rec.id);
+  }
+});
+
+/* ===== 顶部控件与自动演示 ===== */
+function resetAll() {
+  resetGen++;
+  demo = false;
+  stopVoice();
+  state = {
+    tab: 1, activeSpec: 'rect', tested: {}, blowing: false, blowT: 0, curForce: 0, targetForce: 0,
+    bp: { shape: 'rect', cg: 'top', wall: 'thin' }, bpStatus: 'idle', bpFailCount: 0
+  };
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false;
+  urgentTarget = null;
+  Object.keys(SPEC_CARDS).forEach(function (k) {
+    SPEC_CARDS[k].ledMat.color.set('#94a3b8');
+    SPEC_CARDS[k].goal.copy(SPEC_CARDS[k].home);
+    SPEC_CARDS[k].g.position.copy(SPEC_CARDS[k].home);
+  });
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  switchTab(1, false);
+}
+
+$('#tab1').addEventListener('click', function () { markInteracted(); switchTab(1, false); });
+$('#tab2').addEventListener('click', function () { markInteracted(); switchTab(2, false); });
+$('#tab3').addEventListener('click', function () { markInteracted(); switchTab(3, false); });
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted();
+  voiceOn = !voiceOn;
+  this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted();
+  if (demo) return;
+  resetAll();
+  demo = true;
+  speak('演示开始：先在微风洞对比矩形和圆形圆楼受力，再看上重下轻倾倒和顶层透风洞减压！', true);
+  safeDelay(function () { runWindTest(); }, 500);
+  safeDelay(function () { loadSpecimen('round'); }, 2400);
+  safeDelay(function () { runWindTest(); }, 3100);
+  safeDelay(function () { switchTab(2, false); }, 5100);
+  safeDelay(function () { runWindTest(); }, 5700);
+  safeDelay(function () { loadSpecimen('thickHole'); }, 7600);
+  safeDelay(function () { runWindTest(); }, 8200);
+  safeDelay(function () {
+    demo = false;
+    resetAll();
+    speak('演示结束啦，轮到你亲手操作微风洞并设计抗风暴房屋蓝图吧！', true);
+  }, 10200);
+});
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt');
+  if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok');
+    $('#qFb').textContent = '🌸 答对啦！获得本课小红花！';
+    $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true);
+    beep([523, 659, 784], 0.2);
+    speak('答对啦！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad');
+    var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h;
+    $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18);
+    speak(h, true);
+  }
+});
+
+/* ===== 帧循环：空气流线 + 结构动力学反应 + 标签 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+function updateLabelsAndCue() {
+  var fp = projectToScreen(new THREE.Vector3(-3.28, 2.28, TUNNEL_Z));
+  fanTag.style.left = fp.x + 'px'; fanTag.style.top = fp.y + 'px';
+  fanTag.textContent = state.blowing ? '💨 9级风暴吹测中...' : (state.tab === 3 ? '💨 点我蓝图复检' : '💨 点我吹风测试');
+
+  var gp = projectToScreen(new THREE.Vector3(1.88, 2.22, TUNNEL_Z));
+  gaugeTag.style.left = gp.x + 'px'; gaugeTag.style.top = gp.y + 'px';
+  var fVal = Math.round(state.curForce);
+  gaugeTag.textContent = '📊 风压：' + fVal + ' N';
+  gaugeTag.className = 'wt-tag' + (fVal > 65 ? ' bad' : (fVal > 5 ? ' ok' : ''));
+
+  if (celebrated || dragState || demo || state.blowing) {
+    cueEl.classList.remove('show');
+    return;
+  }
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentTarget && performance.now() < urgentUntil) {
+    isUrgent = true;
+    focusTxt = urgentText;
+    if (BP_CARDS[urgentTarget] && state.tab === 3) {
+      var ubc = BP_CARDS[urgentTarget];
+      focusPos = new THREE.Vector3(ubc.home.x, 0.90, ubc.home.z);
+    }
+  } else if (state.tab === 1) {
+    if (!stamps.s1) {
+      if (!state.tested[state.activeSpec]) {
+        focusPos = new THREE.Vector3(-3.28, 2.65, TUNNEL_Z);
+        focusTxt = '💨 点鼓风机吹风测风压！';
+      } else {
+        var n1 = !state.tested.rect ? SPEC_CARDS.rect : SPEC_CARDS.round;
+        focusPos = new THREE.Vector3(n1.home.x, 0.90, n1.home.z);
+        focusTxt = '👆 拖或点「' + n1.def.name + '」对比';
+      }
+    } else {
+      cueEl.textContent = '👇 点下方「2. 重心与墙厚」继续测试！';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5) + 'px';
+      cueEl.style.top = (window.innerHeight - 74) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  } else if (state.tab === 2) {
+    if (!stamps.s2) {
+      if (!state.tested[state.activeSpec]) {
+        focusPos = new THREE.Vector3(-3.28, 2.65, TUNNEL_Z);
+        focusTxt = '💨 点鼓风机看抗风表现！';
+      } else {
+        var n2 = TAB2_ITEMS.find(function (x) { return !state.tested[x.id]; });
+        if (n2) {
+          focusPos = new THREE.Vector3(SPEC_CARDS[n2.id].home.x, 0.90, SPEC_CARDS[n2.id].home.z);
+          focusTxt = '👆 放入「' + n2.name + '」测试';
+        }
+      }
+    } else {
+      cueEl.textContent = '👇 点下方「3. 蓝图设计台」复检过审！';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5 + 130) + 'px';
+      cueEl.style.top = (window.innerHeight - 74) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  } else {
+    var okAll = state.bp.shape === 'round' && state.bp.cg === 'low' && state.bp.wall === 'thick';
+    if (!stamps.s3) {
+      if (state.bpFailCount === 0 || okAll) {
+        focusPos = new THREE.Vector3(-3.28, 2.65, TUNNEL_Z);
+        focusTxt = okAll ? '💨 点鼓风机蓝图复检过审！' : '💨 点鼓风机先检验当前蓝图！';
+      } else {
+        var nf = state.bp.shape !== 'round' ? BP_CARDS.bp_round : (state.bp.cg !== 'low' ? BP_CARDS.bp_low : BP_CARDS.bp_thick);
+        focusPos = new THREE.Vector3(nf.home.x, 0.90, nf.home.z);
+        focusTxt = '🔧 选配「' + nf.def.name + '」升级！';
+      }
+    }
+  }
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(145, Math.min(window.innerWidth - 275, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 95, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  // 鼓风机吹风倒计时与扇叶转速
+  if (state.blowing) {
+    state.blowT -= dt;
+    if (state.blowT <= 0) {
+      state.blowing = false;
+      state.blowT = 0;
+    }
+  }
+  fanBlades.rotation.x += dt * (state.blowing ? 24.0 : 1.8);
+  fanBtnMat.color.set(state.blowing ? '#ef4444' : '#22c55e');
+  fanRing.material.opacity = (!state.blowing && !celebrated) ? (0.35 + Math.sin(tSec * 6) * 0.25) : 0.15;
+
+  // 风压柱平滑响应
+  var goalF = state.blowing ? state.targetForce : (state.targetForce * 0.75);
+  state.curForce += (goalF - state.curForce) * Math.min(1, dt * 6.5);
+  var barH = Math.max(0.08, (state.curForce / 100) * 1.72);
+  gaugeBar.scale.y = barH;
+  gaugeBar.position.y = 0.22 + barH * 0.5;
+  var overloaded = state.curForce > 65;
+  gaugeBarMat.color.set(overloaded ? '#ef4444' : (state.curForce > 45 ? '#f59e0b' : '#22c55e'));
+  sensorRingMat.color.set(overloaded ? '#ef4444' : (state.curForce > 5 ? '#22c55e' : '#38bdf8'));
+
+  // 房屋在强风下的真实结构力学表现！
+  var curKind = state.activeSpec;
+  var isTopple = (curKind === 'topHeavy') || (curKind === 'blueprint' && state.bp.cg === 'top');
+  var isShudder = (curKind === 'rect' || curKind === 'thinWall') || (curKind === 'blueprint' && (state.bp.shape === 'rect' || state.bp.wall === 'thin'));
+  var hasPortal = (curKind === 'thickHole') || (curKind === 'blueprint' && state.bp.wall === 'thick');
+  var isStreamlined = (curKind === 'round' || curKind === 'prism' || curKind === 'lowCG' || curKind === 'thickHole') || (curKind === 'blueprint' && state.bp.shape === 'round');
+
+  if (state.blowing || state.bpStatus === 'fail' || (state.tested[curKind] && isTopple)) {
+    if (isTopple && (state.blowing || state.tested.topHeavy || state.bpStatus === 'fail')) {
+      var targetTilt = -0.82; // 一吹向右侧倾倒！
+      specPivot.rotation.z += (targetTilt - specPivot.rotation.z) * Math.min(1, dt * 5.2);
+    } else if (isShudder && state.blowing) {
+      specPivot.rotation.z = -0.14 + Math.sin(tSec * 42) * 0.11;
+    } else if (state.blowing) {
+      specPivot.rotation.z = -0.025 + Math.sin(tSec * 14) * 0.015;
+    }
+  } else {
+    specPivot.rotation.z *= 0.88;
+  }
+
+  // 36 道空气流线轨迹（矩形猛撞红乱流 vs 圆形顺畅绕流 vs 穿顶洞高速通过！）
+  windStreams.forEach(function (ws) {
+    if (!state.blowing) {
+      ws.mat.opacity *= 0.85;
+      return;
+    }
+    ws.x += ws.spd * dt;
+    if (ws.x > 1.45) ws.x = -2.48;
+    var dx = ws.x - SPEC_X;
+    var y = ws.baseY, z = ws.baseZ;
+    var nearX = Math.abs(dx) < 0.95;
+    if (hasPortal && ws.baseY > 1.32 && ws.baseY < 1.85 && Math.abs(ws.baseZ - TUNNEL_Z) < 0.34) {
+      // 穿顶层透风洞高速直线通过！
+      ws.mat.color.set('#4ade80');
+      ws.mat.opacity = 0.92;
+    } else if (nearX && !isStreamlined) {
+      // 矩形迎风猛撞：变红乱流向上/侧剧烈散射！
+      if (dx < 0) {
+        ws.mat.color.set('#f87171');
+        y += Math.sin(tSec * 25 + ws.baseZ * 8) * 0.25 + 0.18;
+        z += (ws.baseZ >= TUNNEL_Z ? 0.42 : -0.42) * (1 - Math.abs(dx));
+      } else {
+        ws.mat.color.set('#fb923c');
+      }
+      ws.mat.opacity = 0.85;
+    } else if (nearX && isStreamlined) {
+      // 圆形/棱形平滑绕过
+      var bend = Math.cos((dx / 0.95) * Math.PI * 0.5);
+      z += (ws.baseZ >= TUNNEL_Z ? 0.56 : -0.56) * bend;
+      ws.mat.color.set('#38bdf8');
+      ws.mat.opacity = 0.85;
+    } else {
+      ws.mat.color.set('#7dd3fc');
+      ws.mat.opacity = 0.72;
+    }
+    ws.m.position.set(ws.x, y, z);
+  });
+
+  // 托盘卡片平滑归位
+  Object.keys(SPEC_CARDS).forEach(function (k) {
+    var rec = SPEC_CARDS[k];
+    if (!dragState || dragState.rec !== rec) {
+      rec.g.position.lerp(rec.goal, Math.min(1, dt * 9.0));
+    }
+  });
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: {
+        tab: state.tab,
+        activeSpec: state.activeSpec,
+        testedCount: Object.keys(state.tested).length,
+        tested: Object.assign({}, state.tested),
+        blowing: state.blowing,
+        bp: Object.assign({}, state.bp),
+        bpStatus: state.bpStatus,
+        bpFailCount: state.bpFailCount
+      },
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    if (key === 'fan') return projectToScreen(new THREE.Vector3(-3.28, 1.15, TUNNEL_Z));
+    if (key === 'tunnel') return projectToScreen(new THREE.Vector3(SPEC_X, 1.0, TUNNEL_Z));
+    if (SPEC_CARDS[key]) return projectToScreen(new THREE.Vector3(SPEC_CARDS[key].g.position.x, SPEC_CARDS[key].g.position.y + 0.16, SPEC_CARDS[key].g.position.z));
+    if (BP_CARDS[key]) return projectToScreen(new THREE.Vector3(BP_CARDS[key].g.position.x, BP_CARDS[key].g.position.y + 0.16, BP_CARDS[key].g.position.z));
+    return null;
+  }
+};
+
+rebuildSpecimen('rect');
+refreshBpCards();
+drawBlueprintCanvas();
+updateGuide(false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

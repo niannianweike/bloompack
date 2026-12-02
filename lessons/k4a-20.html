@@ -1,0 +1,1639 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第20课 生活中的噪声 · 3D 分贝实测与三道防线</title>
+<style>
+:root{--accent:#d97706;--accent-dark:#b45309;--green:#15803d;--ink:#2a2218;--line:#e3d3b6;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#5b7fa3;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#72614b;font-weight:600}
+body.no-py rt{display:none}
+
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(34,26,14,.20)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#5c4b34;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#6e5e48;font-weight:700}
+
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(460px,calc(100vw - 640px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,250,238,.97);
+  border:2px solid #d97706;box-shadow:0 6px 18px rgba(120,62,12,.20);
+  font-size:13px;font-weight:800;color:#78350f;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#4a3c28;cursor:pointer;
+  box-shadow:0 3px 0 #cdbca0;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid var(--accent);color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(217,119,6,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:232px;padding:9px 10px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(34,26,14,.20)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#6c5c45;cursor:pointer}
+.stamps{display:flex;gap:3px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 1px;border-radius:8px;font-size:10px;font-weight:800;white-space:nowrap;
+  border:1.5px dashed #d7c5a4;color:#9b8a70;background:#faf4e8;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:148px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #ece0c9;font-size:12px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#15803d}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #e3b978;
+  font-size:12.5px;font-weight:900;color:#78350f;box-shadow:0 4px 12px rgba(34,26,14,.16);pointer-events:none}
+
+#dataCard{position:fixed;left:14px;bottom:14px;z-index:5;width:252px;padding:9px 11px;border-radius:15px;
+  background:rgba(26,20,16,.92);border:1.5px solid rgba(251,146,60,.60);
+  box-shadow:0 8px 22px rgba(10,18,30,.34);color:#ffedd5;pointer-events:none}
+.dc-hd{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:900;color:#fed7aa;margin-bottom:6px}
+.dc-tag{font-size:10.5px;color:#fde047;font-weight:800}
+.dc-body{font-size:11.5px;line-height:1.5;color:#f8fafc}
+.dc-row{display:flex;justify-content:space-between;align-items:center;padding:3px 6px;border-radius:7px;background:rgba(255,255,255,.07);margin-bottom:4px}
+.dc-row.hi{background:rgba(22,163,74,.28);border:1px solid rgba(134,239,172,.55);color:#bbf7d0}
+.dc-row.warn{background:rgba(220,38,38,.30);border:1px solid rgba(252,165,165,.60);color:#fecaca}
+.dc-row.mid{background:rgba(217,119,6,.24);border:1px solid rgba(253,230,138,.45);color:#fde68a}
+.dc-val{font-weight:900;color:#fde68a}
+#waveCv{display:block;width:100%;border-radius:9px;background:#0b1220;border:1px solid rgba(148,163,184,.35);margin-bottom:6px}
+
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.item-tag{position:absolute;transform:translate(-50%,-100%);padding:4px 9px;border-radius:10px;
+  background:rgba(15,34,46,.92);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(125,211,252,.72);box-shadow:0 3px 10px rgba(0,0,0,.28);text-align:center;line-height:1.28}
+.item-tag .sub{font-size:10px;color:#fde68a}
+.item-tag.ok{background:rgba(21,128,61,.94);border-color:#86efac}
+.item-tag.warn{background:rgba(185,28,28,.95);border-color:#fecaca}
+.item-tag.amber{background:rgba(146,64,14,.94);border-color:#fde68a}
+.item-tag.blue{background:rgba(3,105,161,.94);border-color:#bae6fd}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.42)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13.5px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.4s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+.fword.blue{background:rgba(2,132,199,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}16%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-145%) scale(1)}100%{opacity:0;transform:translate(-50%,-185%) scale(.95)}}
+
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #dfcaa4;box-shadow:0 8px 24px rgba(26,20,10,.26)}
+.sbtn{height:38px;padding:0 13px;border-radius:12px;border:1.5px solid #dcc8a4;background:#fff;
+  font-family:inherit;font-size:13px;font-weight:900;color:#5c4830;cursor:pointer;
+  box-shadow:0 3px 0 #d4c09c;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.active{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.done-s{border-color:#15803d;color:#14532d;background:#ecfdf5}
+.sbtn.active.done-s{background:#15803d;border-color:#166534;color:#fff;box-shadow:0 3px 0 #14532d}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #92400e,0 0 0 0 rgba(217,119,6,.52)}50%{box-shadow:0 3px 0 #92400e,0 0 0 8px rgba(217,119,6,0)}}
+
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(28,20,10,.42);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(480px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(24,20,10,.34);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🤔 先点木牌猜：什么样的声音算噪声</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè shēng huó zhōng de zào shēng">第20课 生活中的噪声</div>
+    <div class="hd-sub">活页 · 课本第 82–85 页「分贝实测与三道防线」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🔊</span>
+  <span id="guideTxt">第1站（先猜想）：自习教室、大声说话的教室、繁忙的校门口，你猜哪些声音算噪声？点木牌猜一猜！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🔊 站 1/3：三境测分贝</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="sān jìng cè fēn bèi">三境测分贝</span>
+    <span class="st" id="st2" data-py="sān fáng xiàn zhì zào">三防线治噪</span>
+    <span class="st" id="st3" data-py="hù ěr xiǎo wèi shì">护耳小卫士</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="dataCard">
+  <div class="dc-hd"><span id="dcTitle">📋 实验记录 · 场景分贝调查</span><span class="dc-tag" id="dcTag">噪声与防治</span></div>
+  <canvas id="waveCv" width="226" height="64"></canvas>
+  <div class="dc-body" id="dcBody"></div>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn active" id="stageBtn1" type="button">🔊 站1：三境测分贝</button>
+  <button class="sbtn" id="stageBtn2" type="button">🛡️ 站2：三防线治噪</button>
+  <button class="sbtn" id="stageBtn3" type="button">🎧 站3：护耳小卫士</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la xué huì fáng zhì zào shēng la">太棒啦！学会防治噪声啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>噪声是强弱、高低<b>杂乱</b>的声音，凡是妨碍休息、学习和工作的声音也属于噪声。防治噪声有三道防线：<b>① 声源处防止噪声产生</b>（禁止鸣笛）；<b>② 传播途中阻断噪声</b>（声屏障）；<b>③ 人耳接收处防止噪声进入</b>（戴耳塞）。超过 60 分贝就会让人烦躁，长时间暴露在高分贝下会<b>损伤听力</b>，一定要保护耳朵！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">公路边装声屏障、给行人戴耳塞、路口立「禁止鸣笛」牌，分别属于哪道防线？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">🛡️ 防止噪声产生（声源处）→ 阻断传播（途中）→ 防止进入人耳（接收处）</button>
+        <button class="qopt" type="button" data-hint="顺序再想想哦！禁止鸣笛是让噪声不产生，属于第一道；声屏障挡在半路是第二道；耳塞护住耳朵是第三道！">🔇 三样都是在人耳边保护的，属于同一道防线</button>
+        <button class="qopt" type="button" data-hint="不对哦！噪声是可以科学防治的：从声源、传播途径、人耳接收三个环节都能下手！">🤷 噪声没法防治，只能忍着</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k4a'); } catch (e) {}
+
+var LESSON_ID = 'k4a-20';
+var BOOK_PROGRESS_KEY = 'xk_k4a_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+$('#backBtn').addEventListener('click', function () { try { sessionStorage.setItem('xk_last_vol', 'k4a'); } catch (e) {} });
+
+/* ===== UI 提示音 ===== */
+var actx = null;
+function ensureAudio() {
+  if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function beep(freqs, dur, type) {
+  try {
+    var ctx = ensureAudio(), t = ctx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type || 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.08);
+      g.gain.setValueAtTime(0.001, t + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.10, t + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + (dur || 0.2));
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+
+/* ===== 离线 Web Audio 真实声学合成（噪声 = 白噪声 + 滤波；乐音 = 纯正弦；分贝→增益） ===== */
+function noiseBurst(dB, harsh, dur) {
+  try {
+    var ctx = ensureAudio(), len = Math.floor(ctx.sampleRate * (dur || 1.4));
+    var buf = ctx.createBuffer(1, len, ctx.sampleRate), ch = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * (i < len * 0.06 ? i / (len * 0.06) : (1 - (i - len * 0.06) / (len * 0.94)));
+    var src = ctx.createBufferSource(); src.buffer = buf;
+    var flt = ctx.createBiquadFilter();
+    if (harsh) { flt.type = 'highpass'; flt.frequency.value = 900; }
+    else { flt.type = 'lowpass'; flt.frequency.value = dB <= 45 ? 520 : 950; }
+    var g = ctx.createGain();
+    var pk = Math.min(0.12, Math.max(0.018, Math.pow(dB / 100, 1.75) * 0.30));
+    g.gain.setValueAtTime(pk, ctx.currentTime);
+    src.connect(flt); flt.connect(g); g.connect(ctx.destination); src.start();
+    if (harsh) {
+      // 车流轰鸣低频隆隆声
+      var o = ctx.createOscillator(), og = ctx.createGain();
+      o.type = 'sawtooth'; o.frequency.value = 72;
+      og.gain.setValueAtTime(0.0001, ctx.currentTime);
+      og.gain.exponentialRampToValueAtTime(pk * 0.5, ctx.currentTime + 0.05);
+      og.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + (dur || 1.4));
+      o.connect(og); og.connect(ctx.destination);
+      o.start(); o.stop(ctx.currentTime + (dur || 1.4) + 0.05);
+    }
+  } catch (e) {}
+}
+// 规则乐音（对比参照）
+function playPureTone(freq) {
+  try {
+    var ctx = ensureAudio(), t = ctx.currentTime;
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.07, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(t); o.stop(t + 1.15);
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#f59e0b', '#22c55e', '#38bdf8', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 82; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== 实时波形窗（双画面：上=规则乐音正弦参照，下=当前实测噪声杂乱波形） ===== */
+var wvC = $('#waveCv'), wvG = wvC.getContext('2d');
+var wave = { amp: 0.3, freq: 330, jag: 0.15, phase: 0, off: 0, label: '当前场景' };
+var noiseArr = [];
+for (var ni = 0; ni < 200; ni++) noiseArr.push(Math.sin(ni * 1.7) * Math.cos(ni * 0.53) + (Math.random() * 2 - 1));
+function jagAt(x) {
+  var i = Math.floor(x / 7) % 200;
+  var a = noiseArr[(i + 200) % 200], b = noiseArr[(i + 1) % 200];
+  var f = (x / 7) - Math.floor(x / 7);
+  return a + (b - a) * f;
+}
+function setWave(amp, freq, jag, label) {
+  wave.amp = Math.max(0.03, Math.min(1, amp));
+  wave.freq = Math.max(60, Math.min(1000, freq));
+  wave.jag = Math.max(0, Math.min(1, jag === undefined ? wave.jag : jag));
+  if (label) wave.label = label;
+}
+function drawTrace(g, W, yTop, yH, amp, freq, jag, col, phase, off) {
+  var cycles = Math.max(0.9, Math.min(9, freq / 105));
+  g.strokeStyle = col; g.lineWidth = 1.5; g.beginPath();
+  for (var x = 0; x <= W; x += 2) {
+    var y = Math.sin(x / W * Math.PI * 2 * cycles + phase) * (1 - jag * 0.82) + jagAt(x + off) * jag;
+    y *= amp;
+    var py = yTop + yH / 2 - y * (yH / 2 - 3);
+    if (x === 0) g.moveTo(x, py); else g.lineTo(x, py);
+  }
+  g.stroke();
+}
+function drawWave(dt) {
+  wave.phase += dt * (1.6 + wave.freq * 0.014);
+  wave.off += dt * 130;
+  var W = wvC.width, H = wvC.height, g = wvG;
+  g.fillStyle = '#0b1220'; g.fillRect(0, 0, W, H);
+  // 上半：乐音参照（规则正弦）
+  drawTrace(g, W, 4, H / 2 - 8, 0.52, 330, 0, '#60a5fa', wave.phase * 0.8, 0);
+  g.fillStyle = 'rgba(147,197,253,0.9)'; g.font = 'bold 9px sans-serif';
+  g.fillText('乐音 · 规则波形（正弦）', 6, 12);
+  // 下半：当前实测（杂乱程度随场景变化）
+  drawTrace(g, W, H / 2 + 6, H / 2 - 10, wave.amp, wave.freq, wave.jag, wave.jag > 0.55 ? '#f87171' : '#4ade80', wave.phase * 0.5, wave.off);
+  g.fillStyle = wave.jag > 0.55 ? 'rgba(248,113,113,0.95)' : 'rgba(74,222,128,0.95)';
+  g.font = 'bold 9px sans-serif';
+  g.fillText('实测 · ' + wave.label + (wave.jag > 0.55 ? '（杂乱噪声！）' : '（较规则）'), 6, H / 2 + 14);
+}
+
+/* ===== Three.js 三光去塑料感舞台 ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#5b7fa3');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 80);
+camera.position.set(0.28, 4.95, 9.85);
+camera.lookAt(-0.48, 1.25, 0.02);
+
+scene.add(new THREE.HemisphereLight(0xddeeff, 0x332211, 0.62));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.12);
+sunL.position.set(-5.2, 10.6, 5.8);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -8.5; sunL.shadow.camera.right = 8.5;
+sunL.shadow.camera.top = 7.5; sunL.shadow.bottom = -7.5;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(5.6, 5.2, -4.5);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([112,112,112,255, 182,182,182,255, 234,234,234,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+var wallTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#3e6288'); gr.addColorStop(0.55, '#729dc2'); gr.addColorStop(1, '#d7d0c2');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+});
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(26, 12), new THREE.MeshBasicMaterial({ map: wallTex }));
+backWall.position.set(-0.2, 4.2, -3.6); scene.add(backWall);
+
+var woodTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#5a3a22'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 96; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(28,14,5,0.14)' : 'rgba(154,104,60,0.09)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.repeat.set(3, 2);
+var floor = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: woodTex }));
+floor.rotation.x = -Math.PI / 2; floor.position.y = -0.05; floor.receiveShadow = true;
+scene.add(floor);
+
+var matBoard = mesh(new THREE.BoxGeometry(7.2, 0.05, 3.6), toon('#3b4e5a'));
+matBoard.position.set(-0.62, 0.0, 0.25); matBoard.castShadow = false;
+scene.add(matBoard);
+
+var live = new THREE.Group();
+scene.add(live);
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+
+function makePulseRing(r1, r2, col) {
+  var m = new THREE.Mesh(new THREE.RingGeometry(r1, r2, 32), new THREE.MeshBasicMaterial({ color: col || '#f59e0b', transparent: true, opacity: 0, side: THREE.DoubleSide }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.04;
+  return m;
+}
+function makeTag(html, cls) {
+  var el = document.createElement('div');
+  el.className = 'item-tag ' + (cls || '');
+  el.innerHTML = html;
+  $('#nameTags').appendChild(el);
+  return el;
+}
+
+function buildGuessPlaque(parent, hitList, store, id, x, z, title, sub, col) {
+  var g = new THREE.Group(); g.position.set(x, 0.04, z); parent.add(g);
+  var tex = ctex(320, 116, function (c, w, h) {
+    c.fillStyle = '#fffbeb'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = col; c.lineWidth = 10; c.strokeRect(5, 5, w - 10, h - 10);
+    c.fillStyle = '#78350f'; c.font = 'bold 30px "Noto Sans SC","Microsoft YaHei",sans-serif'; c.textAlign = 'center';
+    c.fillText(title, w / 2, 50);
+    c.fillStyle = col; c.font = 'bold 21px "Noto Sans SC","Microsoft YaHei",sans-serif';
+    c.fillText(sub, w / 2, 90);
+  });
+  var stand = mesh(new THREE.BoxGeometry(2.02, 0.74, 0.14), [toon('#b45309'), toon('#b45309'), toon('#b45309'), toon('#b45309'), new THREE.MeshBasicMaterial({ map: tex }), toon('#b45309')]);
+  stand.position.y = 0.42; stand.rotation.x = -0.32; g.add(stand);
+  var base = mesh(new THREE.BoxGeometry(2.10, 0.10, 0.42), toon('#92400e')); base.position.y = 0.05; g.add(base);
+  var hbox = new THREE.Mesh(new THREE.BoxGeometry(2.20, 0.94, 0.65), HIT_MAT); hbox.position.y = 0.45; hbox.userData.guessId = id; g.add(hbox);
+  hitList.push(hbox); store[id] = { g: g, x: x, z: z };
+}
+
+/* ========================================================
+   站 1：三境测分贝（自习38 / 吵闹68 / 校门85）
+   ======================================================== */
+var stage1Grp = new THREE.Group();
+live.add(stage1Grp);
+var s1GuessHits = [], s1ActionHits = [];
+var S1_GUESSES = {};
+
+var SCENES = {
+  study: { x: -2.45, db: 38, col: '#22c55e', name: '教室内自习', feel: '绿区 · 安静舒适' },
+  loud: { x: 0.05, db: 68, col: '#f59e0b', name: '教室内大声说话', feel: '黄区 · 烦躁干扰' },
+  gate: { x: 2.55, db: 85, col: '#dc2626', name: '繁忙时段校门口', feel: '红区 · 刺耳伤耳' }
+};
+var scenePulses = {};
+
+function buildStudyScene(x) {
+  var g = new THREE.Group(); g.position.set(x, 0.04, -0.35); stage1Grp.add(g);
+  var rm = mesh(new THREE.BoxGeometry(1.9, 1.0, 1.2), toon('#dbeafe'));
+  rm.position.y = 0.5; g.add(rm);
+  var rmIn = mesh(new THREE.BoxGeometry(1.74, 0.86, 1.05), toon('#eff6ff'));
+  rmIn.position.y = 0.47; g.add(rmIn);
+  var desk1 = mesh(new THREE.BoxGeometry(0.5, 0.3, 0.3), toon('#b45309'));
+  desk1.position.set(-0.4, 0.32, 0.1); g.add(desk1);
+  var desk2 = desk1.clone(); desk2.position.x = 0.42; g.add(desk2);
+  var lampGlow = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), new THREE.MeshBasicMaterial({ color: '#fde68a' }));
+  lampGlow.position.set(0.42, 0.75, 0.1); g.add(lampGlow);
+  var book = mesh(new THREE.BoxGeometry(0.2, 0.05, 0.26), toon('#1d4ed8'));
+  book.position.set(-0.4, 0.5, 0.1); g.add(book);
+  var tex = ctex(256, 84, function (c, w, h) {
+    c.fillStyle = '#ecfdf5'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#22c55e'; c.lineWidth = 8; c.strokeRect(4, 4, w - 8, h - 8);
+    c.fillStyle = '#14532d'; c.font = 'bold 30px "Noto Sans SC",sans-serif'; c.textAlign = 'center';
+    c.fillText('自习教室 · 安静', w / 2, 55);
+  });
+  var board = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.5), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+  board.position.set(0, 1.32, -0.35); board.rotation.x = -0.25; g.add(board);
+  var pulse = makePulseRing(1.05, 1.22, '#22c55e'); pulse.position.z = 0; g.add(pulse);
+  scenePulses.study = pulse;
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.6, 1.5), HIT_MAT);
+  hit.position.y = 0.7; hit.userData.act = 'scene_study'; g.add(hit);
+  s1ActionHits.push(hit);
+}
+function buildLoudScene(x) {
+  var g = new THREE.Group(); g.position.set(x, 0.04, -0.35); stage1Grp.add(g);
+  var rm = mesh(new THREE.BoxGeometry(1.9, 1.0, 1.2), toon('#fef3c7'));
+  rm.position.y = 0.5; g.add(rm);
+  var rmIn = mesh(new THREE.BoxGeometry(1.74, 0.86, 1.05), toon('#fffbeb'));
+  rmIn.position.y = 0.47; g.add(rmIn);
+  for (var i = 0; i < 3; i++) {
+    var kid = mesh(new THREE.SphereGeometry(0.11, 10, 8), toon('#f59e0b'));
+    kid.position.set(-0.55 + i * 0.55, 0.55, 0.15); g.add(kid);
+    var bodyK = mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.28, 10), toon('#fb923c'));
+    bodyK.position.set(-0.55 + i * 0.55, 0.36, 0.15); g.add(bodyK);
+    var arcTex = ctex(64, 40, function (c, w, h) {
+      c.strokeStyle = '#f97316'; c.lineWidth = 5;
+      c.beginPath(); c.arc(w - 8, h - 6, 14, Math.PI, Math.PI * 1.5); c.stroke();
+      c.beginPath(); c.arc(w - 8, h - 6, 22, Math.PI, Math.PI * 1.5); c.stroke();
+    });
+    var arc = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.15), new THREE.MeshBasicMaterial({ map: arcTex, transparent: true, side: THREE.DoubleSide }));
+    arc.position.set(-0.55 + i * 0.55 + 0.16, 0.72, 0.15); g.add(arc);
+  }
+  var tex = ctex(256, 84, function (c, w, h) {
+    c.fillStyle = '#fffbeb'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#f59e0b'; c.lineWidth = 8; c.strokeRect(4, 4, w - 8, h - 8);
+    c.fillStyle = '#92400e'; c.font = 'bold 30px "Noto Sans SC",sans-serif'; c.textAlign = 'center';
+    c.fillText('大声说话 · 吵闹', w / 2, 55);
+  });
+  var board = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.5), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+  board.position.set(0, 1.32, -0.35); board.rotation.x = -0.25; g.add(board);
+  var pulse = makePulseRing(1.05, 1.22, '#f59e0b'); g.add(pulse);
+  scenePulses.loud = pulse;
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.6, 1.5), HIT_MAT);
+  hit.position.y = 0.7; hit.userData.act = 'scene_loud'; g.add(hit);
+  s1ActionHits.push(hit);
+}
+function buildGateScene(x) {
+  var g = new THREE.Group(); g.position.set(x, 0.04, -0.35); stage1Grp.add(g);
+  var roadM = mesh(new THREE.BoxGeometry(1.9, 0.08, 1.2), toon('#334155'));
+  roadM.position.y = 0.3; g.add(roadM);
+  var postL = mesh(new THREE.BoxGeometry(0.14, 1.0, 0.14), toon('#475569'));
+  postL.position.set(-0.8, 0.8, -0.45); g.add(postL);
+  var postR = mesh(new THREE.BoxGeometry(0.14, 1.0, 0.14), toon('#475569'));
+  postR.position.set(0.8, 0.8, -0.45); g.add(postR);
+  var gateTop = mesh(new THREE.BoxGeometry(1.8, 0.14, 0.14), toon('#64748b'));
+  gateTop.position.set(0, 1.28, -0.45); g.add(gateTop);
+  var car1 = mesh(new THREE.BoxGeometry(0.4, 0.18, 0.22), toon('#dc2626'));
+  car1.position.set(-0.3, 0.44, 0.2); g.add(car1);
+  var car2 = mesh(new THREE.BoxGeometry(0.36, 0.16, 0.2), toon('#eab308'));
+  car2.position.set(0.45, 0.44, -0.1); g.add(car2);
+  for (var i = 0; i < 3; i++) {
+    var pax = mesh(new THREE.SphereGeometry(0.08, 8, 7), toon('#94a3b8'));
+    pax.position.set(-0.6 + i * 0.5, 0.5, 0.42); g.add(pax);
+  }
+  var honkArc = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.24), new THREE.MeshBasicMaterial({
+    map: ctex(96, 56, function (c, w, h) {
+      c.strokeStyle = '#ef4444'; c.lineWidth = 6;
+      c.beginPath(); c.arc(6, h - 8, 14, 0, Math.PI / 1.6); c.stroke();
+      c.beginPath(); c.arc(6, h - 8, 26, 0, Math.PI / 1.6); c.stroke();
+    }), transparent: true, side: THREE.DoubleSide
+  }));
+  honkArc.position.set(-0.62, 0.62, 0.2); g.add(honkArc);
+  var tex = ctex(256, 84, function (c, w, h) {
+    c.fillStyle = '#fef2f2'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#dc2626'; c.lineWidth = 8; c.strokeRect(4, 4, w - 8, h - 8);
+    c.fillStyle = '#991b1b'; c.font = 'bold 30px "Noto Sans SC",sans-serif'; c.textAlign = 'center';
+    c.fillText('繁忙校门口 · 刺耳', w / 2, 55);
+  });
+  var board = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.5), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+  board.position.set(0, 1.32, -0.35); board.rotation.x = -0.25; g.add(board);
+  var pulse = makePulseRing(1.05, 1.22, '#dc2626'); g.add(pulse);
+  scenePulses.gate = pulse;
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.7, 1.5), HIT_MAT);
+  hit.position.y = 0.75; hit.userData.act = 'scene_gate'; g.add(hit);
+  s1ActionHits.push(hit);
+}
+buildStudyScene(SCENES.study.x);
+buildLoudScene(SCENES.loud.x);
+buildGateScene(SCENES.gate.x);
+
+// 手持声级计
+var meter1Grp = new THREE.Group();
+meter1Grp.position.set(0.75, 0.04, 1.42);
+stage1Grp.add(meter1Grp);
+var mBody = mesh(new THREE.BoxGeometry(1.3, 0.95, 0.3), toon('#f8fafc'));
+mBody.position.y = 0.9; meter1Grp.add(mBody);
+var mHandle = mesh(new THREE.TorusGeometry(0.16, 0.035, 8, 16, Math.PI), toon('#f59e0b'));
+mHandle.position.set(0, 1.42, 0); meter1Grp.add(mHandle);
+var mMic = mesh(new THREE.SphereGeometry(0.12, 12, 10), toon('#334155'));
+mMic.position.set(-0.62, 1.0, 0.16); meter1Grp.add(mMic);
+var mFaceTex = ctex(360, 230, function (g, w, h) {
+  g.fillStyle = '#f8fafc'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#334155'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8);
+  var zones = [['#22c55e', 0, 45], ['#facc15', 45, 65], ['#f97316', 65, 75], ['#dc2626', 75, 100]];
+  var cx = w / 2, cy = 138, R = 92;
+  zones.forEach(function (z) {
+    var a0 = Math.PI - (z[1] / 100) * Math.PI, a1 = Math.PI - (z[2] / 100) * Math.PI;
+    g.beginPath(); g.strokeStyle = z[0]; g.lineWidth = 15;
+    g.arc(cx, cy, R, a0, a1); g.stroke();
+  });
+  g.fillStyle = '#334155'; g.font = 'bold 19px sans-serif'; g.textAlign = 'center';
+  [0, 20, 40, 60, 80, 100].forEach(function (v) {
+    var a = Math.PI - (v / 100) * Math.PI;
+    g.fillText(String(v), cx + Math.cos(a) * (R + 24), cy - Math.sin(a) * (R + 24) + 6);
+  });
+  g.font = 'bold 17px "Noto Sans SC",sans-serif';
+  g.fillText('手持声级计（分贝 dB）', cx, 212);
+});
+var mFace = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 0.8), new THREE.MeshBasicMaterial({ map: mFaceTex }));
+mFace.position.set(0.05, 0.95, 0.17); meter1Grp.add(mFace);
+var needle1Grp = new THREE.Group();
+needle1Grp.position.set(0.03, 0.62, 0.19);
+meter1Grp.add(needle1Grp);
+var needle1 = mesh(new THREE.BoxGeometry(0.03, 0.6, 0.015), toon('#dc2626'));
+needle1.position.y = 0.29; needle1Grp.add(needle1);
+var mNumTex = ctex(160, 72, function (g, w, h) {
+  g.fillStyle = '#0b1220'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#4ade80'; g.font = 'bold 40px Consolas,monospace'; g.textAlign = 'center';
+  g.fillText('-- dB', w / 2, 50);
+});
+var mNum = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.26), new THREE.MeshBasicMaterial({ map: mNumTex }));
+mNum.position.set(0.05, 0.42, 0.19); meter1Grp.add(mNum);
+var meter1Hit = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.9, 0.8), HIT_MAT);
+meter1Hit.position.y = 0.95; meter1Hit.userData.act = 'meterInfo'; meter1Grp.add(meter1Hit);
+s1ActionHits.push(meter1Hit);
+
+buildGuessPlaque(stage1Grp, s1GuessHits, S1_GUESSES, 'g1_all', -2.30, 1.62, '猜：吵了就算噪声', '妨碍学习休息都算', '#ea580c');
+buildGuessPlaque(stage1Grp, s1GuessHits, S1_GUESSES, 'g1_harsh', 0.3, 1.62, '猜：刺耳才算噪声', '难听刺耳才是噪声', '#0284c7');
+
+var sceneTag = makeTag('🏫 三大场景<div class="sub">点场景用声级计实测</div>', 'blue');
+var meter1Tag = makeTag('🔊 手持声级计<div class="sub">指针+数字实时跳</div>', 'amber');
+
+/* ========================================================
+   站 2：三道防线（禁止鸣笛 / 声屏障 / 隔音耳塞）
+   ======================================================== */
+var stage2Grp = new THREE.Group();
+stage2Grp.visible = false;
+live.add(stage2Grp);
+var s2ActionHits = [];
+
+var road2 = mesh(new THREE.BoxGeometry(6.6, 0.1, 1.3), toon('#475569'));
+road2.position.set(-0.1, 0.05, -0.15); stage2Grp.add(road2);
+var road2Line = mesh(new THREE.BoxGeometry(6.5, 0.02, 0.05), new THREE.MeshBasicMaterial({ color: '#fde047' }));
+road2Line.position.set(-0.1, 0.11, -0.15); stage2Grp.add(road2Line);
+
+// 喇叭卡车（噪声源）
+var truckGrp = new THREE.Group();
+truckGrp.position.set(-2.35, 0.1, -0.15);
+stage2Grp.add(truckGrp);
+var truckBox = mesh(new THREE.BoxGeometry(0.85, 0.5, 0.5), toon('#b91c1c'));
+truckBox.position.y = 0.4; truckGrp.add(truckBox);
+var truckCab = mesh(new THREE.BoxGeometry(0.3, 0.34, 0.48), toon('#7f1d1d'));
+truckCab.position.set(0.55, 0.32, 0); truckGrp.add(truckCab);
+var tWheels = [];
+[[-0.3, 0.26], [0.3, 0.26], [-0.3, -0.26], [0.3, -0.26]].forEach(function (wp) {
+  var w = mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.09, 12), toon('#1e293b'));
+  w.rotation.x = Math.PI / 2; w.position.set(wp[0], 0.11, wp[1]); truckGrp.add(w); tWheels.push(w);
+});
+var hornArcs = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.26), new THREE.MeshBasicMaterial({
+  map: ctex(96, 60, function (c, w, h) {
+    c.strokeStyle = '#ef4444'; c.lineWidth = 7;
+    c.beginPath(); c.arc(6, h - 8, 16, 0, Math.PI / 1.6); c.stroke();
+    c.beginPath(); c.arc(6, h - 8, 28, 0, Math.PI / 1.6); c.stroke();
+  }), transparent: true, side: THREE.DoubleSide
+}));
+hornArcs.position.set(1.05, 0.5, 0); truckGrp.add(hornArcs);
+
+// 路边行人（接收者）
+var walker = new THREE.Group();
+walker.position.set(1.75, 0.1, 0.55);
+stage2Grp.add(walker);
+var wkBody = mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.4, 10), toon('#0ea5e9'));
+wkBody.position.y = 0.3; walker.add(wkBody);
+var wkHead = mesh(new THREE.SphereGeometry(0.13, 12, 10), toon('#fde68a'));
+wkHead.position.y = 0.62; walker.add(wkHead);
+var wkLegL = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.22, 8), toon('#334155'));
+wkLegL.position.set(-0.06, 0.1, 0); walker.add(wkLegL);
+var wkLegR = wkLegL.clone(); wkLegR.position.x = 0.06; walker.add(wkLegR);
+// 房子
+var house = mesh(new THREE.BoxGeometry(0.9, 0.7, 0.7), toon('#fcd34d'));
+house.position.set(2.75, 0.4, -0.15); stage2Grp.add(house);
+var houseRoof = mesh(new THREE.ConeGeometry(0.72, 0.4, 4), toon('#b45309'));
+houseRoof.rotation.y = Math.PI / 4; houseRoof.position.set(2.75, 0.95, -0.15); stage2Grp.add(houseRoof);
+
+// 红色噪声波（从卡车向右传播，声屏障可拦截）
+var noiseArcs = [];
+for (var na = 0; na < 6; na++) {
+  var arc = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.22, 20, 1, -Math.PI / 2.6, Math.PI / 1.3), new THREE.MeshBasicMaterial({ color: '#ef4444', transparent: true, opacity: 0, side: THREE.DoubleSide }));
+  arc.rotation.y = Math.PI / 2;
+  arc.position.set(-1.7, 0.5, -0.15);
+  stage2Grp.add(arc);
+  noiseArcs.push({ m: arc, t: na / 6 });
+}
+
+// 分贝显示杆
+var poleGrp = new THREE.Group();
+poleGrp.position.set(-0.35, 0.04, 1.42);
+stage2Grp.add(poleGrp);
+var poleRod = mesh(new THREE.BoxGeometry(0.1, 1.5, 0.1), toon('#64748b'));
+poleRod.position.y = 0.75; poleGrp.add(poleRod);
+var polePanelTex = ctex(220, 110, function (g, w, h) {
+  g.fillStyle = '#450a0a'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#dc2626'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
+  g.fillStyle = '#fca5a5'; g.font = 'bold 22px "Noto Sans SC",sans-serif'; g.textAlign = 'center';
+  g.fillText('行人耳边噪声', w / 2, 30);
+  g.fillStyle = '#ef4444'; g.font = 'bold 52px Consolas,monospace';
+  g.fillText('85 dB', w / 2, 88);
+});
+var polePanel = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.5), new THREE.MeshBasicMaterial({ map: polePanelTex }));
+polePanel.position.y = 1.55; poleGrp.add(polePanel);
+var poleHit = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.0, 0.6), HIT_MAT);
+poleHit.position.y = 1.0; poleHit.userData.act = 'poleInfo'; poleGrp.add(poleHit);
+s2ActionHits.push(poleHit);
+
+function redrawPolePanel() {
+  var g = polePanelTex.image.getContext('2d');
+  var db = state.defenseDb;
+  g.fillStyle = '#450a0a'; g.fillRect(0, 0, 220, 110);
+  g.strokeStyle = db <= 45 ? '#22c55e' : (db <= 65 ? '#facc15' : '#dc2626'); g.lineWidth = 6; g.strokeRect(3, 3, 214, 104);
+  g.fillStyle = '#e2e8f0'; g.font = 'bold 22px "Noto Sans SC",sans-serif'; g.textAlign = 'center';
+  g.fillText('行人耳边噪声', 110, 30);
+  g.fillStyle = db <= 45 ? '#4ade80' : (db <= 65 ? '#fbbf24' : '#ef4444'); g.font = 'bold 52px Consolas,monospace';
+  g.fillText(Math.round(db) + ' dB', 110, 88);
+  polePanelTex.needsUpdate = true;
+}
+
+// 防线 1：禁止鸣笛牌
+var hornSignGrp = new THREE.Group();
+hornSignGrp.position.set(-1.5, 0.04, 1.05);
+stage2Grp.add(hornSignGrp);
+var hsTex = ctex(180, 180, function (g, w, h) {
+  g.fillStyle = '#dbeafe'; g.beginPath(); g.arc(w / 2, h / 2, w / 2 - 6, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#2563eb'; g.lineWidth = 14;
+  g.beginPath(); g.arc(w / 2, h / 2, w / 2 - 12, 0, Math.PI * 2); g.stroke();
+  g.font = '44px sans-serif'; g.textAlign = 'center';
+  g.fillText('📢', w / 2, h / 2 + 2);
+  g.strokeStyle = '#dc2626'; g.lineWidth = 12;
+  g.beginPath(); g.moveTo(24, h - 30); g.lineTo(w - 24, 30); g.stroke();
+  g.fillStyle = '#1e3a8a'; g.font = 'bold 26px "Noto Sans SC",sans-serif';
+  g.fillText('禁止鸣笛', w / 2, h - 2);
+});
+var hsSign = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 24), new THREE.MeshBasicMaterial({ map: hsTex }));
+hsSign.rotation.x = Math.PI / 2 - 0.25;
+hsSign.position.y = 1.0;
+hornSignGrp.add(hsSign);
+var hsPost = mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.0, 8), toon('#64748b'));
+hsPost.position.y = 0.5; hornSignGrp.add(hsPost);
+var hsPulse = makePulseRing(0.5, 0.62, '#3b82f6'); hornSignGrp.add(hsPulse);
+var hsHit = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 1.8, 12), HIT_MAT);
+hsHit.position.y = 0.9; hsHit.userData.act = 'def_horn'; hornSignGrp.add(hsHit);
+s2ActionHits.push(hsHit);
+
+// 防线 2：声屏障墙
+var wallGrp = new THREE.Group();
+wallGrp.position.set(0.35, 0.0, 0.35);
+stage2Grp.add(wallGrp);
+var wallPanel = mesh(new THREE.BoxGeometry(0.16, 1.3, 1.15), toon('#16a34a'));
+wallPanel.position.y = -0.7; wallGrp.add(wallPanel);
+var wallStripe = mesh(new THREE.BoxGeometry(0.18, 0.2, 1.17), new THREE.MeshBasicMaterial({ color: '#fde047' }));
+wallStripe.position.y = -0.7 + 0.45; wallGrp.add(wallStripe);
+var wallBase = mesh(new THREE.BoxGeometry(0.5, 0.1, 1.3), toon('#475569'));
+wallBase.position.set(0, 0.05, 0); wallGrp.add(wallBase);
+var wallPulse = makePulseRing(0.55, 0.68, '#22c55e'); wallPulse.position.set(0, 0.06, 0); wallGrp.add(wallPulse);
+var wallHit = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.8, 1.6), HIT_MAT);
+wallHit.position.y = 0.9; wallHit.userData.act = 'def_wall'; wallGrp.add(wallHit);
+s2ActionHits.push(wallHit);
+
+// 防线 3：隔音耳塞
+var plugGrp = new THREE.Group();
+plugGrp.position.set(1.35, 0.04, 1.3);
+stage2Grp.add(plugGrp);
+var plugBox = mesh(new THREE.BoxGeometry(0.4, 0.22, 0.3), toon('#f8fafc'));
+plugBox.position.y = 0.11; plugGrp.add(plugBox);
+var plugTip1 = mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.12, 10), toon('#fb7185'));
+plugTip1.position.set(-0.08, 0.26, 0); plugGrp.add(plugTip1);
+var plugTip2 = plugTip1.clone(); plugTip2.position.x = 0.08; plugGrp.add(plugTip2);
+var plugTex = ctex(150, 76, function (g, w, h) {
+  g.fillStyle = '#ecfdf5'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#16a34a'; g.lineWidth = 7; g.strokeRect(3, 3, w - 6, h - 6);
+  g.fillStyle = '#166534'; g.font = 'bold 26px "Noto Sans SC",sans-serif'; g.textAlign = 'center';
+  g.fillText('隔音耳塞', w / 2, 50);
+});
+var plugSign = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.32), new THREE.MeshBasicMaterial({ map: plugTex, side: THREE.DoubleSide }));
+plugSign.position.y = 0.52; plugSign.rotation.x = -0.3; plugGrp.add(plugSign);
+var plugPulse = makePulseRing(0.4, 0.5, '#22c55e'); plugGrp.add(plugPulse);
+var plugHit = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.2, 12), HIT_MAT);
+plugHit.position.y = 0.6; plugHit.userData.act = 'def_plug'; plugGrp.add(plugHit);
+s2ActionHits.push(plugHit);
+
+var hornTag = makeTag('📢 防线1：禁止鸣笛牌<div class="sub">声源处防止噪声产生</div>', 'blue');
+var wallTag = makeTag('🧱 防线2：公路声屏障<div class="sub">传播途中阻断噪声</div>', 'amber');
+var plugTag = makeTag('🎧 防线3：隔音耳塞<div class="sub">接收处防止进入人耳</div>', 'blue');
+var poleTag = makeTag('📊 行人耳边噪声<div class="sub">启用防线实时降分贝</div>', 'warn');
+
+/* ========================================================
+   站 3：护耳小卫士（安全试错：错误做法警示 → 正确做法）
+   ======================================================== */
+var stage3Grp = new THREE.Group();
+stage3Grp.visible = false;
+live.add(stage3Grp);
+var s3ActionHits = [];
+
+// 大喇叭噪声源
+var speakerGrp = new THREE.Group();
+speakerGrp.position.set(-1.15, 0.04, -0.35);
+stage3Grp.add(speakerGrp);
+var spkBox = mesh(new THREE.BoxGeometry(0.6, 0.9, 0.4), toon('#334155'));
+spkBox.position.y = 0.45; speakerGrp.add(spkBox);
+var spkCone = mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.12, 16), toon('#1e293b'));
+spkCone.rotation.x = Math.PI / 2; spkCone.position.set(0, 0.6, 0.24); speakerGrp.add(spkCone);
+var spkWave = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.3), new THREE.MeshBasicMaterial({
+  map: ctex(110, 66, function (c, w, h) {
+    c.strokeStyle = '#ef4444'; c.lineWidth = 7;
+    c.beginPath(); c.arc(8, h - 8, 16, 0, Math.PI / 1.7); c.stroke();
+    c.beginPath(); c.arc(8, h - 8, 30, 0, Math.PI / 1.7); c.stroke();
+    c.beginPath(); c.arc(8, h - 8, 44, 0, Math.PI / 1.7); c.stroke();
+  }), transparent: true, side: THREE.DoubleSide
+}));
+spkWave.position.set(0.55, 0.62, 0.22); speakerGrp.add(spkWave);
+var spkHit = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.3, 0.7), HIT_MAT);
+spkHit.position.y = 0.6; spkHit.userData.act = 'spkInfo'; speakerGrp.add(spkHit);
+s3ActionHits.push(spkHit);
+
+// 小朋友
+var kidGrp = new THREE.Group();
+kidGrp.position.set(0.9, 0.04, 0.3);
+stage3Grp.add(kidGrp);
+var kidBody = mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.5, 12), toon('#22c55e'));
+kidBody.position.y = 0.4; kidGrp.add(kidBody);
+var kidHead = mesh(new THREE.SphereGeometry(0.16, 14, 12), toon('#fde68a'));
+kidHead.position.y = 0.8; kidGrp.add(kidHead);
+var kidLegL = mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.26, 8), toon('#1e3a8a'));
+kidLegL.position.set(-0.07, 0.13, 0); kidGrp.add(kidLegL);
+var kidLegR = kidLegL.clone(); kidLegR.position.x = 0.07; kidGrp.add(kidLegR);
+// 手臂（捂耳动画用）
+var kidArmL = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.3, 8), toon('#22c55e'));
+kidArmL.position.set(-0.15, 0.55, 0.05); kidArmL.rotation.z = 0.5; kidGrp.add(kidArmL);
+var kidArmR = kidArmL.clone(); kidArmR.position.x = 0.15; kidArmR.rotation.z = -0.5; kidGrp.add(kidArmR);
+// 防噪耳罩（初始隐藏）
+var muffsGrp = new THREE.Group();
+muffsGrp.visible = false;
+kidGrp.add(muffsGrp);
+var mufL = mesh(new THREE.SphereGeometry(0.09, 10, 8), toon('#16a34a'));
+mufL.position.set(-0.17, 0.82, 0); muffsGrp.add(mufL);
+var mufR = mufL.clone(); mufR.position.x = 0.17; muffsGrp.add(mufR);
+var mufBand = mesh(new THREE.TorusGeometry(0.17, 0.02, 6, 16, Math.PI), toon('#166534'));
+mufBand.position.y = 0.84; muffsGrp.add(mufBand);
+// 耳机（错误做法，初始隐藏）
+var phonesGrp = new THREE.Group();
+phonesGrp.visible = false;
+kidGrp.add(phonesGrp);
+var phL = mesh(new THREE.SphereGeometry(0.1, 10, 8), toon('#a855f7'));
+phL.position.set(-0.18, 0.82, 0); phonesGrp.add(phL);
+var phR = phL.clone(); phR.position.x = 0.18; phonesGrp.add(phR);
+var phBand = mesh(new THREE.TorusGeometry(0.18, 0.022, 6, 16, Math.PI), toon('#7e22ce'));
+phBand.position.y = 0.85; phonesGrp.add(phBand);
+// 音符粒子
+var notes = [];
+for (var nn = 0; nn < 4; nn++) {
+  var noteTex = ctex(64, 64, function (c, w, h) {
+    c.font = '46px sans-serif'; c.textAlign = 'center';
+    c.fillText('🎵', w / 2, 46);
+  });
+  var note = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.2), new THREE.MeshBasicMaterial({ map: noteTex, transparent: true }));
+  note.visible = false;
+  kidGrp.add(note);
+  notes.push(note);
+}
+
+function buildGuardProp(x, z, col, title, sub, actId, wide) {
+  var g = new THREE.Group(); g.position.set(x, 0.04, z); stage3Grp.add(g);
+  var tex = ctex(wide ? 250 : 190, 96, function (c, w, h) {
+    c.fillStyle = '#fffbeb'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = col; c.lineWidth = 8; c.strokeRect(4, 4, w - 8, h - 8);
+    c.fillStyle = '#78350f'; c.font = 'bold 28px "Noto Sans SC",sans-serif'; c.textAlign = 'center';
+    c.fillText(title, w / 2, 42);
+    c.font = 'bold 20px "Noto Sans SC",sans-serif';
+    c.fillText(sub, w / 2, 76);
+  });
+  var board = new THREE.Mesh(new THREE.BoxGeometry(wide ? 1.05 : 0.8, 0.5, 0.08), [toon('#b45309'), toon('#b45309'), toon('#b45309'), toon('#b45309'), new THREE.MeshBasicMaterial({ map: tex }), toon('#b45309')]);
+  board.position.y = 0.42; board.rotation.x = -0.28; g.add(board);
+  var base2 = mesh(new THREE.BoxGeometry(wide ? 0.8 : 0.6, 0.08, 0.3), toon('#92400e')); base2.position.y = 0.04; g.add(base2);
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(wide ? 1.25 : 1.0, 1.0, 0.6), HIT_MAT);
+  hit.position.y = 0.45; hit.userData.act = actId; g.add(hit);
+  s3ActionHits.push(hit);
+  return g;
+}
+var earHandGrp = buildGuardProp(-2.35, 1.35, '#dc2626', '❌ 只捂一只耳朵', '错误做法快警惕', 'wrong_ear');
+var loudPhoneGrp = buildGuardProp(-0.75, 1.5, '#dc2626', '❌ 高音量耳机', '错误做法快警惕', 'wrong_phone');
+var awayGrp = buildGuardProp(2.0, 1.5, '#16a34a', '✅ 远离噪声源', '快步走到安静处', 'good_away');
+var goodPlugGrp = buildGuardProp(2.95, 1.15, '#16a34a', '✅ 戴防噪耳塞', '护住双耳', 'good_plug');
+var volKnobGrp = buildGuardProp(0.9, 1.62, '#16a34a', '✅ 控制耳机音量', '调到安全音量', 'good_vol', true);
+
+var guardTagW = makeTag('⚠️ 错误做法<div class="sub">点错误做法看护耳警示</div>', 'warn');
+var guardTagR = makeTag('✅ 正确做法<div class="sub">远离噪声 · 防噪耳塞 · 控音量</div>', 'ok');
+
+/* ===== 状态与进度 ===== */
+var resetGen = 0, demo = false, celebrated = false;
+var state = {
+  stage: 1,
+  pred1: null,
+  scenes: { study: false, loud: false, gate: false },
+  curScene: null, targetDb: null, shownDb: 0, mNumTxt: '-- dB',
+  defenses: { horn: false, wall: false, plug: false }, defenseDb: 85,
+  wrongEar: false, wrongPhone: false,
+  good: { away: false, plug: false, vol: false },
+  kidMode: 'normal',
+  wallUp: 0, signPlanted: false
+};
+var stamps = { s1: false, s2: false, s3: false };
+var found = {};
+var urgentPos = null, urgentText = '', urgentUntil = 0;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v) {
+  var p = v.clone().project(camera);
+  return { x: (p.x * 0.5 + 0.5) * window.innerWidth, y: (-p.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(v3, text, cls) {
+  var p = projectToScreen(v3);
+  var el = document.createElement('div');
+  el.className = 'fword ' + (cls || '');
+  el.textContent = text;
+  el.style.left = Math.max(120, Math.min(window.innerWidth - 260, p.x)) + 'px';
+  el.style.top = Math.max(90, Math.min(window.innerHeight - 95, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2450);
+}
+function addDiscovery(key, stampId, html, speech) {
+  if (!found[key]) {
+    found[key] = true;
+    var el = document.createElement('div'); el.className = 'stk'; el.innerHTML = html;
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampId && !stamps[stampId]) {
+    stamps[stampId] = true;
+    $('#' + (stampId === 's1' ? 'st1' : (stampId === 's2' ? 'st2' : 'st3'))).classList.add('lit');
+    updateStageButtons();
+    beep([523, 659, 784], 0.18);
+  }
+  if (speech) speak(speech);
+  checkWin();
+}
+function checkWin() {
+  if (!celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, false);
+    updateStageButtons();
+    updateGuide(false);
+    safeDelay(function () {
+      burstConfetti();
+      beep([523, 659, 784, 1046], 0.26);
+      $('#winToast').classList.add('show');
+      speak('太棒啦！你已经学会测量噪声和三道防线啦！快答对小测领小红花吧！', true);
+    }, 800);
+  }
+}
+
+function dbZone(db) { return db <= 45 ? '绿区 · 舒适' : (db <= 70 ? '黄区 · 烦躁' : '红区 · 刺耳伤耳'); }
+
+function updateDataCard() {
+  var t = $('#dcTitle'), tag = $('#dcTag'), b = $('#dcBody');
+  if (state.stage === 1) {
+    t.textContent = '📋 课本P82 · 三场景分贝记录';
+    tag.textContent = '声级计实测';
+    b.innerHTML =
+      '<div class="dc-row ' + (state.scenes.study ? 'hi' : '') + '"><span>教室内自习</span><span class="dc-val">' + (state.scenes.study ? '38dB ' + dbZone(38) + ' ✓' : '待实测') + '</span></div>' +
+      '<div class="dc-row ' + (state.scenes.loud ? 'mid' : '') + '"><span>教室内大声说话</span><span class="dc-val">' + (state.scenes.loud ? '68dB ' + dbZone(68) + ' ✓' : '待实测') + '</span></div>' +
+      '<div class="dc-row ' + (state.scenes.gate ? 'warn' : '') + '"><span>繁忙时段校门口</span><span class="dc-val">' + (state.scenes.gate ? '85dB ' + dbZone(85) + ' ✓' : '待实测') + '</span></div>';
+  } else if (state.stage === 2) {
+    t.textContent = '🛡️ 课本P84 · 三道防线改造记录';
+    tag.textContent = '声源→途中→接收';
+    b.innerHTML =
+      '<div class="dc-row ' + (state.defenses.horn ? 'hi' : '') + '"><span>① 声源处：禁止鸣笛</span><span class="dc-val">' + (state.defenses.horn ? '已启用 ✓' : '待启用') + '</span></div>' +
+      '<div class="dc-row ' + (state.defenses.wall ? 'hi' : '') + '"><span>② 途中：公路声屏障</span><span class="dc-val">' + (state.defenses.wall ? '已启用 ✓' : '待启用') + '</span></div>' +
+      '<div class="dc-row ' + (state.defenses.plug ? 'hi' : '') + '"><span>③ 接收处：隔音耳塞</span><span class="dc-val">' + (state.defenses.plug ? '已启用 ✓' : '待启用') + '</span></div>' +
+      '<div class="dc-row ' + (state.defenseDb <= 45 ? 'hi' : 'warn') + '"><span>行人耳边噪声</span><span class="dc-val">' + Math.round(state.defenseDb) + ' dB（' + dbZone(state.defenseDb) + '）</span></div>';
+  } else {
+    t.textContent = '🎧 护耳小卫士 · 暴露在高分贝下会损伤听力！';
+    tag.textContent = '安全试错';
+    b.innerHTML =
+      '<div class="dc-row ' + (state.wrongEar || state.wrongPhone ? 'warn' : '') + '"><span>错误做法警示</span><span class="dc-val">' + ((state.wrongEar || state.wrongPhone) ? '已警惕 ✓' : '点错误做法试试') + '</span></div>' +
+      '<div class="dc-row ' + (state.good.away ? 'hi' : '') + '"><span>✅ 远离噪声源</span><span class="dc-val">' + (state.good.away ? '耳边约45dB ✓' : '待行动') + '</span></div>' +
+      '<div class="dc-row ' + (state.good.plug ? 'hi' : '') + '"><span>✅ 戴防噪耳塞</span><span class="dc-val">' + (state.good.plug ? '双耳已护住 ✓' : '待行动') + '</span></div>' +
+      '<div class="dc-row ' + (state.good.vol ? 'hi' : '') + '"><span>✅ 控制耳机音量</span><span class="dc-val">' + (state.good.vol ? '降到60%安全 ✓' : '待行动') + '</span></div>';
+  }
+}
+
+function updateStageButtons() {
+  [1, 2, 3].forEach(function (idx) {
+    var btn = $('#stageBtn' + idx);
+    var done = stamps['s' + idx];
+    btn.classList.toggle('active', state.stage === idx);
+    btn.classList.toggle('done-s', done);
+    var pulse = false;
+    if (!celebrated) {
+      if (idx === 2 && stamps.s1 && !stamps.s2 && state.stage === 1) pulse = true;
+      if (idx === 3 && stamps.s2 && !stamps.s3 && state.stage === 2) pulse = true;
+    }
+    btn.classList.toggle('pulse', pulse);
+  });
+}
+
+function updateGuide(doSpeak) {
+  var ico = $('#guideIco'), txt = $('#guideTxt'), gb = $('#guideBar'), pb = $('#phaseBadge');
+  gb.classList.remove('done', 'warn');
+  var msg = '';
+  if (celebrated) {
+    ico.textContent = '🏆'; gb.classList.add('done');
+    pb.textContent = '🎉 自由探索模式 · 全部 3 站已完成';
+    msg = '噪声防治全部通关！你可以继续实测三个场景、反复启用三道防线、试试各种护耳做法！';
+  } else if (state.stage === 1) {
+    ico.textContent = '🔊'; pb.textContent = '🔊 站 1/3：三境测分贝';
+    if (!state.pred1) {
+      msg = '第1步（先猜想）：你觉得只有刺耳难听的声音才是噪声，还是妨碍学习休息的声音也算噪声？点木牌猜一猜！';
+    } else if (!(state.scenes.study && state.scenes.loud && state.scenes.gate)) {
+      var ns = !state.scenes.study ? '自习教室' : (!state.scenes.loud ? '大声说话的教室' : '繁忙校门口');
+      msg = '第2步：拿起声级计，点击「' + ns + '」场景实测分贝，对比波形是规则还是杂乱！';
+    } else {
+      gb.classList.add('done');
+      msg = '第1站完成！38dB安静舒适、68dB吵人烦躁、85dB刺耳伤耳！超过60分贝人就烦躁，大声说话影响自习也是噪声！点下方「站2」继续！';
+    }
+  } else if (state.stage === 2) {
+    ico.textContent = '🛡️'; pb.textContent = '🛡️ 站 2/3：三道防线治噪';
+    var dcnt = (state.defenses.horn ? 1 : 0) + (state.defenses.wall ? 1 : 0) + (state.defenses.plug ? 1 : 0);
+    if (dcnt === 0) {
+      msg = '第1步：点「禁止鸣笛」牌，在声源处防止噪声产生，看分贝降15！';
+    } else if (dcnt === 1) {
+      msg = '第2步：点「声屏障」墙，在传播途中阻断噪声，红波会被墙拦住！';
+    } else if (dcnt === 2) {
+      msg = '第3步：点「隔音耳塞」，在接收处防止噪声进入人耳，分贝降到安全绿区！';
+    } else {
+      gb.classList.add('done');
+      msg = '第2站完成！三道防线全部启用，85dB一路降到40dB安全绿区！点下方「站3」学习护耳！';
+    }
+  } else {
+    ico.textContent = '🎧'; pb.textContent = '🎧 站 3/3：护耳小卫士';
+    var gcnt = (state.good.away ? 1 : 0) + (state.good.plug ? 1 : 0) + (state.good.vol ? 1 : 0);
+    var wrongDone = state.wrongEar || state.wrongPhone;
+    if (!wrongDone) {
+      msg = '第1步（安全试错）：点「只捂一只耳朵」或「高音量耳机」，看看为什么这些做法不行！';
+    } else if (gcnt < 3) {
+      var ng = !state.good.away ? '远离噪声源' : (!state.good.plug ? '戴防噪耳塞' : '控制耳机音量');
+      msg = '第2步：点正确做法「' + ng + '」，保护听力！（已完成' + gcnt + '/3）';
+    } else {
+      gb.classList.add('done');
+      msg = '第3站完成！长时间暴露在高分贝下会损伤听力：要远离噪声源、戴防噪耳塞、控制耳机音量！';
+    }
+  }
+  txt.textContent = msg;
+  updateDataCard();
+  if (doSpeak) speak(msg, true);
+}
+
+function setupStage(num, doSpeak) {
+  state.stage = num;
+  stage1Grp.visible = (num === 1);
+  stage2Grp.visible = (num === 2);
+  stage3Grp.visible = (num === 3);
+  [sceneTag, meter1Tag].forEach(function (el) { el.style.display = (num === 1) ? 'block' : 'none'; });
+  [hornTag, wallTag, plugTag, poleTag].forEach(function (el) { el.style.display = (num === 2) ? 'block' : 'none'; });
+  [guardTagW, guardTagR].forEach(function (el) { el.style.display = (num === 3) ? 'block' : 'none'; });
+  s1GuessVis(num === 1 && !state.pred1);
+  urgentPos = null;
+  updateStageButtons();
+  updateGuide(doSpeak);
+}
+function s1GuessVis(v) { for (var k in S1_GUESSES) S1_GUESSES[k].g.visible = v; }
+
+/* ===== 站 1 逻辑 ===== */
+function pickPred1(id) {
+  state.pred1 = id;
+  s1GuessVis(false);
+  beep([440, 587], 0.16);
+  floatWord(new THREE.Vector3(-1.0, 1.75, 1.62), id === 'g1_all' ? '🤔 猜想：妨碍学习休息也算噪声' : '🤔 猜想：只有刺耳的才算噪声', 'gold');
+  speak(id === 'g1_all'
+    ? '你猜凡是妨碍学习休息的声音也算噪声！快拿声级计把三个场景都实测一遍吧！'
+    : '你猜只有刺耳难听的才算噪声？快用声级计实测三个场景，看大声说话影不影响自习！');
+  updateGuide(false);
+}
+
+function measureScene(key) {
+  if (!state.pred1) {
+    urgentPos = new THREE.Vector3(-1.0, 1.05, 1.62);
+    urgentText = '🤔 先点木牌猜一猜什么算噪声！'; urgentUntil = performance.now() + 2600;
+    beep([260, 200], 0.16);
+    speak('先点桌前木牌猜一猜什么样的声音算噪声，再开始实测吧！');
+    return;
+  }
+  var sc = SCENES[key];
+  state.curScene = key;
+  state.targetDb = sc.db;
+  state.scenes[key] = true;
+  noiseBurst(sc.db, key === 'gate');
+  setWave(key === 'study' ? 0.24 : (key === 'loud' ? 0.6 : 0.9), key === 'gate' ? 220 : 330, key === 'study' ? 0.18 : (key === 'loud' ? 0.72 : 0.95), sc.name);
+  var tone = key === 'gate' ? 'warn' : (key === 'loud' ? 'gold' : '');
+  floatWord(new THREE.Vector3(sc.x, 1.6, -0.35), '🔊 ' + sc.name + '：' + sc.db + 'dB ' + sc.feel, tone);
+  var speechMap = {
+    study: '声级计显示自习教室约38分贝，在绿色舒适区，很安静，适合学习！',
+    loud: '教室内大声说话冲到68分贝，黄区烦躁！虽然不刺耳，但妨碍大家学习，也属于噪声！',
+    gate: '繁忙校门口高达85分贝，红区刺耳伤耳！车流轰鸣杂乱刺耳，是典型的强噪声！'
+  };
+  addDiscovery('s1_' + key, null, '<b>' + sc.name + '：</b>' + sc.db + 'dB，' + sc.feel + '！', speechMap[key]);
+  var all = state.scenes.study && state.scenes.loud && state.scenes.gate;
+  if (all && !stamps.s1) {
+    addDiscovery('s1_done', 's1', '<b>三境对比结论：</b>超过60分贝人就烦躁；凡是妨碍学习休息的声音也属于噪声！', null);
+  }
+  updateGuide(false);
+}
+
+/* ===== 站 2 逻辑 ===== */
+function applyDefense(kind) {
+  if (state.defenses[kind]) {
+    speak('这道防线已经启用啦！三道防线可以同时起作用，行人耳边的噪声就能降到安全绿区！');
+    return;
+  }
+  state.defenses[kind] = true;
+  state.defenseDb = Math.max(40, state.defenseDb - 15);
+  redrawPolePanel();
+  noiseBurst(state.defenseDb, false, 1.1);
+  beep([523, 659], 0.16);
+  var info = {
+    horn: { txt: '📢 防线1启用：禁止鸣笛，噪声不产生了！85→70dB', pos: new THREE.Vector3(-1.5, 1.7, 1.05), disc: '<b>防线1（声源处）：</b>设立禁止鸣笛标志，防止噪声产生！', spk: '第一道防线启用！在声源处设立禁止鸣笛标志，喇叭不乱鸣笛，防止噪声产生，分贝降到70！' },
+    wall: { txt: '🧱 防线2启用：声屏障拦截声波！→55dB', pos: new THREE.Vector3(0.35, 1.8, 0.35), disc: '<b>防线2（传播途中）：</b>公路加装声屏障，阻断噪声传播！', spk: '第二道防线启用！在噪声传播途中加装声屏障，红色声波被墙拦住，分贝降到55！' },
+    plug: { txt: '🎧 防线3启用：隔音耳塞护耳！→40dB 安全区', pos: new THREE.Vector3(1.35, 1.3, 1.3), disc: '<b>防线3（接收处）：</b>戴隔音耳塞，防止噪声进入人耳！', spk: '第三道防线启用！在人耳接收处戴上隔音耳塞，防止噪声进入耳朵，分贝降到40分贝安全绿区！' }
+  }[kind];
+  floatWord(info.pos, info.txt, '');
+  addDiscovery('s2_' + kind, null, info.disc, info.spk);
+  if (kind === 'horn') { state.signPlanted = true; hornSignGrp.position.set(-1.15, 0.04, 0.42); }
+  if (kind === 'plug') { muffsGrp.visible = true; walker.add(muffsDemo()); }
+  var all = state.defenses.horn && state.defenses.wall && state.defenses.plug;
+  if (all && !stamps.s2) {
+    addDiscovery('s2_done', 's2', '<b>三道防线结论：</b>声源处防产生→途中阻断传播→接收处防入耳，85dB一路降到40dB安全绿区！', null);
+  }
+  updateGuide(false);
+}
+function muffsDemo() {
+  var g = new THREE.Group();
+  var m1 = mesh(new THREE.SphereGeometry(0.08, 10, 8), toon('#16a34a'));
+  m1.position.set(-0.15, 0.6, 0); g.add(m1);
+  var m2 = m1.clone(); m2.position.x = 0.15; g.add(m2);
+  return g;
+}
+
+/* ===== 站 3 逻辑 ===== */
+function guardAction(kind) {
+  if (kind === 'wrong_ear' || kind === 'wrong_phone') {
+    var isEar = kind === 'wrong_ear';
+    if (isEar) state.wrongEar = true; else state.wrongPhone = true;
+    beep([220, 180], 0.2);
+    setWave(0.8, 250, 0.95, '高噪声暴露');
+    if (isEar) {
+      state.kidMode = 'ear';
+      kidArmL.rotation.z = 2.6; kidArmL.position.set(-0.05, 0.62, 0.12);
+      floatWord(new THREE.Vector3(kidGrp.position.x, 1.5, kidGrp.position.z), '⚠️ 护耳警示：只捂一只耳朵挡不住噪声，另一只耳朵仍在受伤！', 'warn');
+      addDiscovery('s3_ear', null, '<b>护耳警示：</b>只捂一只耳朵，另一只耳朵仍长时间暴露在高分贝下会损伤听力！',
+        '护耳警示！只捂住一只耳朵，另一只耳朵还是完全暴露在高分贝噪声里，长时间这样两侧听力都会受伤哦！');
+    } else {
+      state.kidMode = 'phone';
+      phonesGrp.visible = true;
+      notes.forEach(function (n2) { n2.visible = true; });
+      floatWord(new THREE.Vector3(kidGrp.position.x, 1.5, kidGrp.position.z), '⚠️ 护耳警示：长时间戴高音量耳机听音乐会损伤听力！', 'warn');
+      addDiscovery('s3_phone', null, '<b>护耳警示：</b>高音量耳机长时间听音乐，听力会悄悄受损！',
+        '护耳警示！耳机音量开得太大，长时间听音乐会慢慢损伤听力，一定要控制音量、缩短时间！');
+      urgentPos = new THREE.Vector3(0.9, 1.2, 1.62);
+      urgentText = '✅ 快点「控制耳机音量」改成安全做法！';
+      urgentUntil = performance.now() + 4500;
+    }
+    if (isEar) {
+      urgentPos = new THREE.Vector3(2.0, 1.2, 1.5);
+      urgentText = '✅ 改用正确做法：远离噪声源 / 戴防噪耳塞 / 控制音量！';
+      urgentUntil = performance.now() + 4500;
+    }
+    updateGuide(false);
+    return;
+  }
+  // 正确做法
+  if (kind === 'good_away') {
+    state.good.away = true;
+    state.kidMode = 'away';
+    kidGrp.userData.targetX = -2.6;
+    playPureTone(440);
+    setWave(0.22, 330, 0.2, '远离后的安静处');
+    floatWord(new THREE.Vector3(-2.6, 1.2, 0.3), '✅ 远离噪声源：耳边降到约45dB 安全区！', '');
+    addDiscovery('s3_away', null, '<b>正确做法：</b>快速远离噪声源，噪声随距离迅速变小！',
+      '做对啦！快速远离大喇叭，声音随距离变大而迅速减弱，耳边只剩45分贝左右的安静环境！');
+  } else if (kind === 'good_plug') {
+    state.good.plug = true;
+    state.kidMode = 'muffs';
+    muffsGrp.visible = true;
+    playPureTone(523);
+    setWave(0.16, 330, 0.15, '耳塞后的防护');
+    floatWord(new THREE.Vector3(kidGrp.position.x, 1.45, kidGrp.position.z), '✅ 戴防噪耳塞：双耳护住，噪声进不来！', '');
+    addDiscovery('s3_plug', null, '<b>正确做法：</b>戴防噪耳塞/耳罩，把双耳都护住！',
+      '做对啦！绿色防噪耳罩把两只耳朵都护住，噪声再也进不来啦！');
+  } else if (kind === 'good_vol') {
+    state.good.vol = true;
+    if (state.kidMode === 'phone') {
+      notes.forEach(function (n2) { n2.visible = false; });
+    }
+    state.kidMode = state.kidMode === 'phone' ? 'phoneSafe' : state.kidMode;
+    playPureTone(659);
+    setWave(0.2, 440, 0.15, '安全音量');
+    floatWord(new THREE.Vector3(0.9, 1.3, 1.62), '✅ 音量调到60%以内：安全！', '');
+    addDiscovery('s3_vol', null, '<b>正确做法：</b>控制耳机音量在60%以内，遵循60-60原则！',
+      '做对啦！耳机音量调到最大音量的六成以内，每次不超过60分钟，又开心又不伤耳！');
+  }
+  var gAll = state.good.away && state.good.plug && state.good.vol;
+  var wrongDone = state.wrongEar || state.wrongPhone;
+  if (gAll && wrongDone && !stamps.s3) {
+    addDiscovery('s3_done', 's3', '<b>护耳小卫士结论：</b>远离噪声源、戴防噪耳塞、控制耳机音量，三招保护听力！', null);
+  }
+  updateGuide(false);
+}
+
+/* ===== 3D 交互 ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+
+  if (state.stage === 1) {
+    if (state.pred1 === null) {
+      var gh1 = ray.intersectObjects(s1GuessHits, false);
+      if (gh1.length) { pickPred1(gh1[0].object.userData.guessId); return; }
+    }
+    var ah1 = ray.intersectObjects(s1ActionHits, false);
+    if (ah1.length) {
+      var a1 = ah1[0].object.userData.act;
+      if (a1 === 'scene_study') measureScene('study');
+      else if (a1 === 'scene_loud') measureScene('loud');
+      else if (a1 === 'scene_gate') measureScene('gate');
+      else if (a1 === 'meterInfo') {
+        speak('这是手持声级计！用它测量声音的强弱，单位是分贝：绿区安静舒适，黄区吵人烦躁，红区刺耳伤耳！');
+        floatWord(new THREE.Vector3(0.75, 1.9, 1.42), '🔊 声级计：绿区舒适 / 黄区烦躁 / 红区伤耳', 'blue');
+      }
+    }
+  } else if (state.stage === 2) {
+    var ah2 = ray.intersectObjects(s2ActionHits, false);
+    if (ah2.length) {
+      var a2 = ah2[0].object.userData.act;
+      if (a2 === 'def_horn') applyDefense('horn');
+      else if (a2 === 'def_wall') applyDefense('wall');
+      else if (a2 === 'def_plug') applyDefense('plug');
+      else if (a2 === 'poleInfo') {
+        speak('这是行人耳边的噪声分贝显示屏！每启用一道防线，分贝就下降15，三道防线全部启用就降到安全绿区！');
+        floatWord(new THREE.Vector3(-0.35, 2.1, 1.42), '📊 每道防线约降15分贝！', 'gold');
+      }
+    }
+  } else if (state.stage === 3) {
+    var ah3 = ray.intersectObjects(s3ActionHits, false);
+    if (ah3.length) {
+      var a3 = ah3[0].object.userData.act;
+      if (a3 === 'wrong_ear' || a3 === 'wrong_phone') guardAction(a3);
+      else if (a3 === 'good_away') guardAction('good_away');
+      else if (a3 === 'good_plug') guardAction('good_plug');
+      else if (a3 === 'good_vol') guardAction('good_vol');
+      else if (a3 === 'spkInfo') {
+        speak('这是一个大功率喇叭，正发出85分贝左右的高分贝噪声！长时间待在旁边耳朵会受伤，要学会保护自己！');
+        floatWord(new THREE.Vector3(-1.15, 1.5, -0.35), '⚠️ 高分贝喇叭 · 耳边约85dB', 'warn');
+      }
+    }
+  }
+});
+
+/* ===== 控件与自动演示 ===== */
+function resetAll() {
+  resetGen++; demo = false; stopVoice();
+  state = {
+    stage: 1,
+    pred1: null,
+    scenes: { study: false, loud: false, gate: false },
+    curScene: null, targetDb: null, shownDb: 0, mNumTxt: '-- dB',
+    defenses: { horn: false, wall: false, plug: false }, defenseDb: 85,
+    wrongEar: false, wrongPhone: false,
+    good: { away: false, plug: false, vol: false },
+    kidMode: 'normal',
+    wallUp: 0, signPlanted: false
+  };
+  stamps = { s1: false, s2: false, s3: false }; found = {}; celebrated = false; urgentPos = null;
+  needle1Grp.rotation.z = 0.95; state.shownDb = 0;
+  redrawPolePanel();
+  hornSignGrp.position.set(-1.5, 0.04, 1.05);
+  wallPanel.position.y = -0.7; wallStripe.position.y = -0.25; state.wallUp = 0;
+  muffsGrp.visible = false; phonesGrp.visible = false;
+  notes.forEach(function (n2) { n2.visible = false; });
+  kidGrp.position.set(0.9, 0.04, 0.3); kidGrp.userData.targetX = null;
+  kidArmL.rotation.z = 0.5; kidArmL.position.set(-0.15, 0.55, 0.05);
+  setWave(0.3, 330, 0.15, '当前场景');
+  s1GuessVis(true);
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  setupStage(1, false);
+}
+
+$('#stageBtn1').addEventListener('click', function () { markInteracted(); setupStage(1, true); });
+$('#stageBtn2').addEventListener('click', function () { markInteracted(); setupStage(2, true); });
+$('#stageBtn3').addEventListener('click', function () { markInteracted(); setupStage(3, true); });
+$('#voiceBtn').addEventListener('click', function () { markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn); if (voiceOn) updateGuide(true); else stopVoice(); });
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () { var c = $('#notes').classList.toggle('collapsed'); this.textContent = c ? '展开' : '收起'; });
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt'); if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok'); $('#qFb').textContent = '🌸 答对啦！获得本课小红花！'; $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true); beep([523, 659, 784], 0.2); speak('答对啦！从声源处防止产生、传播途中阻断、人耳接收处防止进入，三道防线一起保护听力！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad'); var h = b.dataset.hint || '再想想哦！'; $('#qFb').textContent = h; $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18); speak(h, true);
+  }
+});
+
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted(); if (demo) return;
+  resetAll(); demo = true;
+  speak('演示开始：先猜后实测三个场景分贝，再启用三道防线降分贝，最后学会护耳三招！', true);
+  safeDelay(function () { pickPred1('g1_all'); }, 500);
+  safeDelay(function () { measureScene('study'); }, 1500);
+  safeDelay(function () { measureScene('loud'); }, 2900);
+  safeDelay(function () { measureScene('gate'); }, 4300);
+  safeDelay(function () { setupStage(2, false); }, 5800);
+  safeDelay(function () { applyDefense('horn'); }, 6500);
+  safeDelay(function () { applyDefense('wall'); }, 7900);
+  safeDelay(function () { applyDefense('plug'); }, 9300);
+  safeDelay(function () { setupStage(3, false); }, 10800);
+  safeDelay(function () { guardAction('wrong_ear'); }, 11400);
+  safeDelay(function () { guardAction('good_away'); }, 12200);
+  safeDelay(function () { guardAction('good_plug'); }, 12800);
+  safeDelay(function () { guardAction('good_vol'); }, 13350);
+  safeDelay(function () { demo = false; resetAll(); speak('演示结束啦，轮到你亲手测一测、护一护耳朵吧！', true); }, 13900);
+});
+
+/* ===== 标签防碰撞 + 帧循环 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit); fit();
+
+function placeTagsSafely(list) {
+  var W = window.innerWidth, H = window.innerHeight;
+  var items = [];
+  list.forEach(function (it) {
+    if (!it.vis) { it.el.style.display = 'none'; return; }
+    it.el.style.display = 'block';
+    var sp = projectToScreen(it.pos);
+    var maxX = sp.y < 320 ? W - 268 : W - 95;
+    var x = Math.max(92, Math.min(maxX, sp.x));
+    var y = Math.max(96, Math.min(H - 86, sp.y));
+    items.push({ el: it.el, x: x, y: y, w: Math.max(120, it.el.offsetWidth || 130) });
+  });
+  for (var pass = 0; pass < 2; pass++) {
+    for (var i = 0; i < items.length; i++) {
+      for (var j = i + 1; j < items.length; j++) {
+        var a = items[i], b = items[j];
+        if (Math.abs(a.x - b.x) < (a.w + b.w) * 0.50 && Math.abs(a.y - b.y) < 38) {
+          var shift = (38 - Math.abs(a.y - b.y)) * 0.55;
+          if (a.y <= b.y) { a.y = Math.max(96, a.y - shift); b.y = Math.min(H - 86, b.y + shift); }
+          else { b.y = Math.max(96, b.y - shift); a.y = Math.min(H - 86, a.y + shift); }
+        }
+      }
+    }
+  }
+  items.forEach(function (it) { it.el.style.left = it.x + 'px'; it.el.style.top = it.y + 'px'; });
+}
+
+function updateLabelsAndCue() {
+  var list = [];
+  if (state.stage === 1) {
+    sceneTag.className = 'item-tag ' + ((state.scenes.study && state.scenes.loud && state.scenes.gate) ? 'ok' : 'blue');
+    var doneN = (state.scenes.study ? 1 : 0) + (state.scenes.loud ? 1 : 0) + (state.scenes.gate ? 1 : 0);
+    sceneTag.innerHTML = doneN === 3 ? '✅ 三大场景全部实测完！' : '🏫 三大场景<div class="sub">点场景用声级计实测（已测' + doneN + '/3）</div>';
+    list.push({ el: sceneTag, vis: true, pos: new THREE.Vector3(0.05, 1.55, -0.35) });
+    list.push({ el: meter1Tag, vis: true, pos: new THREE.Vector3(0.75, 1.65, 1.42) });
+  } else if (state.stage === 2) {
+    hornTag.className = 'item-tag ' + (state.defenses.horn ? 'ok' : 'blue');
+    hornTag.innerHTML = state.defenses.horn ? '✅ 声源处：噪声不产生！' : '📢 防线1：禁止鸣笛牌<div class="sub">点它在声源处禁鸣</div>';
+    wallTag.className = 'item-tag ' + (state.defenses.wall ? 'ok' : 'amber');
+    wallTag.innerHTML = state.defenses.wall ? '✅ 途中：红波被拦住！' : '🧱 防线2：公路声屏障<div class="sub">点它升起隔音墙</div>';
+    plugTag.className = 'item-tag ' + (state.defenses.plug ? 'ok' : 'blue');
+    plugTag.innerHTML = state.defenses.plug ? '✅ 接收处：耳朵护住了！' : '🎧 防线3：隔音耳塞<div class="sub">点它给行人戴上</div>';
+    list.push({ el: hornTag, vis: true, pos: new THREE.Vector3(-1.15, 1.75, state.defenses.horn ? 0.42 : 1.05) });
+    list.push({ el: wallTag, vis: true, pos: new THREE.Vector3(0.35, 1.55, 0.35) });
+    list.push({ el: plugTag, vis: true, pos: new THREE.Vector3(1.35, 1.0, 1.3) });
+    list.push({ el: poleTag, vis: true, pos: new THREE.Vector3(-0.35, 2.0, 1.42) });
+  } else {
+    guardTagW.className = 'item-tag ' + ((state.wrongEar || state.wrongPhone) ? 'warn' : 'amber');
+    guardTagW.innerHTML = (state.wrongEar || state.wrongPhone) ? '⚠️ 已看护耳警示！' : '⚠️ 错误做法<div class="sub">点错误做法看护耳警示</div>';
+    guardTagR.className = 'item-tag ' + ((state.good.away && state.good.plug && state.good.vol) ? 'ok' : 'amber');
+    var gn = (state.good.away ? 1 : 0) + (state.good.plug ? 1 : 0) + (state.good.vol ? 1 : 0);
+    guardTagR.innerHTML = gn === 3 ? '✅ 护耳三招全学会！' : '✅ 正确做法<div class="sub">三招护耳（已学' + gn + '/3）</div>';
+    list.push({ el: guardTagW, vis: true, pos: new THREE.Vector3(-1.55, 1.1, 1.45) });
+    list.push({ el: guardTagR, vis: true, pos: new THREE.Vector3(1.95, 1.1, 1.5) });
+  }
+  placeTagsSafely(list);
+
+  if (celebrated || demo) { cueEl.classList.remove('show'); return; }
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentPos && performance.now() < urgentUntil) {
+    focusPos = urgentPos; focusTxt = urgentText; isUrgent = true;
+  } else if (state.stage === 1) {
+    if (!state.pred1) { focusPos = new THREE.Vector3(-1.0, 1.05, 1.62); focusTxt = '🤔 先点木牌猜：什么声音算噪声'; }
+    else if (!(state.scenes.study && state.scenes.loud && state.scenes.gate)) {
+      var sx = !state.scenes.study ? -2.45 : (!state.scenes.loud ? 0.05 : 2.55);
+      focusPos = new THREE.Vector3(sx, 1.2, -0.35);
+      focusTxt = '🔊 点' + (!state.scenes.study ? '自习教室' : (!state.scenes.loud ? '吵闹教室' : '繁忙校门口')) + '实测分贝';
+    }
+    else if (!stamps.s2) {
+      cueEl.textContent = '👇 点下方「站2：三防线治噪」继续'; cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5) + 'px'; cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show'); return;
+    }
+  } else if (state.stage === 2) {
+    var dcnt2 = (state.defenses.horn ? 1 : 0) + (state.defenses.wall ? 1 : 0) + (state.defenses.plug ? 1 : 0);
+    if (dcnt2 === 0) { focusPos = new THREE.Vector3(-1.5, 1.2, 1.05); focusTxt = '📢 点「禁止鸣笛」牌（声源处）'; }
+    else if (dcnt2 === 1) { focusPos = new THREE.Vector3(0.35, 1.2, 0.35); focusTxt = '🧱 点「声屏障」拦截声波（途中）'; }
+    else if (dcnt2 === 2) { focusPos = new THREE.Vector3(1.35, 0.9, 1.3); focusTxt = '🎧 点「隔音耳塞」护耳（接收处）'; }
+    else if (!stamps.s3) {
+      cueEl.textContent = '👇 点下方「站3：护耳小卫士」继续'; cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5) + 'px'; cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show'); return;
+    }
+  } else {
+    var wrongDone3 = state.wrongEar || state.wrongPhone;
+    if (!wrongDone3) { focusPos = new THREE.Vector3(-2.35, 0.95, 1.35); focusTxt = '⚠️ 点「只捂一只耳朵」看护耳警示'; }
+    else if (!(state.good.away && state.good.plug && state.good.vol)) {
+      var gx = !state.good.away ? 2.0 : (!state.good.plug ? 2.95 : 0.9);
+      focusPos = new THREE.Vector3(gx, 0.95, 1.5);
+      focusTxt = '✅ 点' + (!state.good.away ? '「远离噪声源」' : (!state.good.plug ? '「戴防噪耳塞」' : '「控制耳机音量」'));
+    }
+  }
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(150, Math.min(window.innerWidth - 280, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 96, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else cueEl.classList.remove('show');
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  live.scale.setScalar(0.01 + 0.99 * (1 - Math.pow(1 - pop, 3)));
+
+  // 站1：声级计指针与数字跳变 + 场景脉冲圈
+  if (state.targetDb !== null) {
+    var tgtAng = 0.95 - (state.targetDb / 100) * 1.9;
+    needle1Grp.rotation.z += (tgtAng - needle1Grp.rotation.z) * Math.min(1, dt * 4);
+    var prevDb = state.shownDb;
+    state.shownDb += (state.targetDb - state.shownDb) * Math.min(1, dt * 4);
+    if (Math.abs(state.shownDb - prevDb) > 0.4) {
+      var g = mNumTex.image.getContext('2d');
+      g.fillStyle = '#0b1220'; g.fillRect(0, 0, 160, 72);
+      g.fillStyle = state.shownDb >= 75 ? '#f87171' : (state.shownDb >= 65 ? '#fbbf24' : '#4ade80');
+      g.font = 'bold 40px Consolas,monospace'; g.textAlign = 'center';
+      g.fillText(Math.round(state.shownDb) + ' dB', 80, 50);
+      mNumTex.needsUpdate = true;
+    }
+  }
+  Object.keys(scenePulses).forEach(function (k2) {
+    var on = state.curScene === k2 && stage1Grp.visible;
+    scenePulses[k2].material.opacity = on ? (0.4 + Math.sin(tSec * 6) * 0.3) : 0;
+  });
+
+  // 站2：噪声波从卡车向右传播（声屏障拦截）
+  if (stage2Grp.visible) {
+    noiseArcs.forEach(function (na2) {
+      na2.t = (na2.t + dt * 0.42) % 1;
+      var x = -1.7 + na2.t * 3.9;
+      var hornOff = state.defenses.horn;
+      var blocked = state.defenses.wall && x > 0.42;
+      var passedWalker = x > 1.6;
+      if (blocked) {
+        na2.m.material.opacity = Math.max(0, 0.75 * (1 - (x - 0.42) / 0.35));
+      } else {
+        na2.m.material.opacity = Math.max(0, 0.72 * (1 - na2.t * 0.55));
+      }
+      na2.m.position.x = x;
+      var sc2 = hornOff ? 0.45 + na2.t * 0.4 : 0.5 + na2.t * 1.15;
+      na2.m.scale.setScalar(sc2);
+      na2.m.material.color.set(hornOff ? '#fb923c' : '#ef4444');
+    });
+    tWheels.forEach(function (w) { w.rotation.z -= dt * 3; });
+    hornArcs.material.opacity = state.defenses.horn ? 0.35 : (0.7 + Math.sin(tSec * 9) * 0.25);
+    // 声屏障升起动画
+    if (state.defenses.wall && state.wallUp < 1) {
+      state.wallUp = Math.min(1, state.wallUp + dt * 1.4);
+      wallPanel.position.y = -0.7 + state.wallUp * 1.32;
+      wallStripe.position.y = wallPanel.position.y + 0.45;
+    } else if (!state.defenses.wall && state.wallUp > 0) {
+      state.wallUp = Math.max(0, state.wallUp - dt * 1.4);
+      wallPanel.position.y = -0.7 + state.wallUp * 1.32;
+      wallStripe.position.y = wallPanel.position.y + 0.45;
+    }
+    hsPulse.material.opacity = !state.defenses.horn && !celebrated ? (0.4 + Math.sin(tSec * 5) * 0.3) : 0;
+    wallPulse.material.opacity = !state.defenses.wall && state.defenses.horn && !celebrated ? (0.4 + Math.sin(tSec * 5) * 0.3) : 0;
+    plugPulse.material.opacity = !state.defenses.plug && state.defenses.wall && !celebrated ? (0.4 + Math.sin(tSec * 5) * 0.3) : 0;
+  }
+
+  // 站3：小朋友走向安静区 + 音符飘动
+  if (stage3Grp.visible) {
+    if (kidGrp.userData.targetX !== null && kidGrp.userData.targetX !== undefined) {
+      kidGrp.position.x += (kidGrp.userData.targetX - kidGrp.position.x) * Math.min(1, dt * 1.6);
+    }
+    notes.forEach(function (n2, i2) {
+      if (!n2.visible) return;
+      var ph = (tSec * 0.5 + i2 * 0.25) % 1;
+      n2.position.set(0.3 + ph * 0.8, 1.0 + Math.sin(i2 * 2 + tSec * 2) * 0.15 + ph * 0.4, 0.2);
+      n2.material.opacity = 1 - ph;
+    });
+    spkWave.material.opacity = 0.6 + Math.sin(tSec * 8) * 0.3;
+    spkWave.scale.setScalar(1 + Math.sin(tSec * 8) * 0.08);
+  }
+
+  drawWave(dt);
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: Object.assign({}, state),
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    if (S1_GUESSES[key]) return projectToScreen(new THREE.Vector3(S1_GUESSES[key].x, 0.45, S1_GUESSES[key].z));
+    if (key === 'sceneStudy') return projectToScreen(new THREE.Vector3(SCENES.study.x, 0.9, -0.35));
+    if (key === 'sceneLoud') return projectToScreen(new THREE.Vector3(SCENES.loud.x, 0.9, -0.35));
+    if (key === 'sceneGate') return projectToScreen(new THREE.Vector3(SCENES.gate.x, 0.9, -0.35));
+    if (key === 'meter1') return projectToScreen(new THREE.Vector3(0.75, 1.0, 1.42));
+    if (key === 'hornSign') return projectToScreen(new THREE.Vector3(hornSignGrp.position.x, 1.1, hornSignGrp.position.z));
+    if (key === 'wall') return projectToScreen(new THREE.Vector3(0.35, 0.8, 0.35));
+    if (key === 'plug') return projectToScreen(new THREE.Vector3(1.35, 0.6, 1.3));
+    if (key === 'pole') return projectToScreen(new THREE.Vector3(-0.35, 1.5, 1.42));
+    if (key === 'earHand') return projectToScreen(new THREE.Vector3(-2.35, 0.6, 1.35));
+    if (key === 'loudPhone') return projectToScreen(new THREE.Vector3(-0.75, 0.6, 1.5));
+    if (key === 'awaySign') return projectToScreen(new THREE.Vector3(2.0, 0.6, 1.5));
+    if (key === 'goodPlug') return projectToScreen(new THREE.Vector3(2.95, 0.6, 1.15));
+    if (key === 'volKnob') return projectToScreen(new THREE.Vector3(0.9, 0.6, 1.62));
+    if (key === 'kid') return projectToScreen(new THREE.Vector3(kidGrp.position.x, 0.8, kidGrp.position.z));
+    return null;
+  }
+};
+
+setupStage(1, false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

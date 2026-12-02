@@ -1,0 +1,1622 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第3课 风的形成 · 3D 风的形成模拟箱与海陆热岛</title>
+<style>
+:root{--accent:#d97706;--accent-dark:#b45309;--green:#15803d;--ink:#2a2218;--line:#e3d3b6;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#598ab0;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#72614b;font-weight:600}
+body.no-py rt{display:none}
+
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(34,26,14,.20)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#5c4b34;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#6e5e48;font-weight:700}
+
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(460px,calc(100vw - 640px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,250,238,.97);
+  border:2px solid #d97706;box-shadow:0 6px 18px rgba(120,62,12,.20);
+  font-size:13px;font-weight:800;color:#78350f;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#4a3c28;cursor:pointer;
+  box-shadow:0 3px 0 #cdbca0;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid var(--accent);color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(217,119,6,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:232px;padding:9px 10px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(34,26,14,.20)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#6c5c45;cursor:pointer}
+.stamps{display:flex;gap:3px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 1px;border-radius:8px;font-size:10px;font-weight:800;white-space:nowrap;
+  border:1.5px dashed #d7c5a4;color:#9b8a70;background:#faf4e8;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:148px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #ece0c9;font-size:12px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#15803d}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #e3b978;
+  font-size:12.5px;font-weight:900;color:#78350f;box-shadow:0 4px 12px rgba(34,26,14,.16);pointer-events:none}
+
+#dataCard{position:fixed;left:14px;bottom:14px;z-index:5;width:252px;padding:9px 11px;border-radius:15px;
+  background:rgba(15,30,44,.92);border:1.5px solid rgba(125,211,252,.58);
+  box-shadow:0 8px 22px rgba(10,18,30,.34);color:#e0f2fe;pointer-events:none}
+.dc-hd{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:900;color:#bae6fd;margin-bottom:6px}
+.dc-tag{font-size:10.5px;color:#fde047;font-weight:800}
+.dc-body{font-size:11.5px;line-height:1.5;color:#f8fafc}
+.dc-row{display:flex;justify-content:space-between;align-items:center;padding:3px 6px;border-radius:7px;background:rgba(255,255,255,.07);margin-bottom:4px}
+.dc-row.hi{background:rgba(22,163,74,.28);border:1px solid rgba(134,239,172,.55);color:#bbf7d0}
+.dc-row.warn{background:rgba(220,38,38,.30);border:1px solid rgba(252,165,165,.60);color:#fecaca}
+.dc-val{font-weight:900;color:#fde68a}
+
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.item-tag{position:absolute;transform:translate(-50%,-100%);padding:4px 9px;border-radius:10px;
+  background:rgba(15,34,46,.92);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(125,211,252,.72);box-shadow:0 3px 10px rgba(0,0,0,.28);text-align:center;line-height:1.28}
+.item-tag .sub{font-size:10px;color:#fde68a}
+.item-tag.ok{background:rgba(21,128,61,.94);border-color:#86efac}
+.item-tag.warn{background:rgba(185,28,28,.95);border-color:#fecaca}
+.item-tag.amber{background:rgba(146,64,14,.94);border-color:#fde68a}
+.item-tag.blue{background:rgba(3,105,161,.94);border-color:#bae6fd}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.42)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13.5px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.4s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+.fword.blue{background:rgba(2,132,199,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}16%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-145%) scale(1)}100%{opacity:0;transform:translate(-50%,-185%) scale(.95)}}
+
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #dfcaa4;box-shadow:0 8px 24px rgba(26,20,10,.26)}
+.sbtn{height:38px;padding:0 13px;border-radius:12px;border:1.5px solid #dcc8a4;background:#fff;
+  font-family:inherit;font-size:13px;font-weight:900;color:#5c4830;cursor:pointer;
+  box-shadow:0 3px 0 #d4c09c;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.active{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.done-s{border-color:#15803d;color:#14532d;background:#ecfdf5}
+.sbtn.active.done-s{background:#15803d;border-color:#166534;color:#fff;box-shadow:0 3px 0 #14532d}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #92400e,0 0 0 0 rgba(217,119,6,.52)}50%{box-shadow:0 3px 0 #92400e,0 0 0 8px rgba(217,119,6,0)}}
+
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(28,20,10,.42);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(486px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(24,20,10,.34);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">💨 拖或点折扇吹动风车感受风！</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè fēng de xíng chéng">第3课 风的形成</div>
+    <div class="hd-sub">活页 · 课本第 9–12 页「风的形成模拟箱与海陆热岛」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">💨</span>
+  <span id="guideTxt">第1站（造风体验）：生活中有哪些办法制造风？试着用折扇、小电扇或气吹球吹动风车，感受空气流动！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">💨 站 1/3：造风初体验</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="zào fēng chū tǐ yàn">造风初体验</span>
+    <span class="st" id="st2" data-py="mó nǐ shí yàn xiāng">模拟实验箱</span>
+    <span class="st" id="st3" data-py="hǎi lù yǔ rè dǎo">海陆与热岛</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="dataCard">
+  <div class="dc-hd"><span id="dcTitle">💨 造风记录 · 空气流动</span><span class="dc-tag" id="dcTag">实测现象</span></div>
+  <div class="dc-body" id="dcBody"></div>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn active" id="stageBtn1" type="button">💨 站1：造风体验</button>
+  <button class="sbtn" id="stageBtn2" type="button">📦 站2：风的形成箱</button>
+  <button class="sbtn" id="stageBtn3" type="button">🌊 站3：海陆与热岛</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la pò jiě fēng de xíng chéng mì mì">太棒啦！破解风的形成秘密！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b><b>空气流动形成了风</b>！在太阳这根“大蜡烛”照射下，各地冷热不均：受热处的空气上升，周围较冷空气流动过来补充，就形成了自然界的风！海边<b>白天吹海风（海→陆）</b>、<b>夜晚吹陆风（陆→海）</b>，城市里近地面风<b>从郊区吹向市区</b>（城市热岛环流）！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">白天在海边，阳光晒得陆地温度高、海面温度低，这时近地面的风往哪边吹？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">🌊 从凉爽的海洋吹向温暖的陆地（海风）</button>
+        <button class="qopt" type="button" data-hint="再想想哦！白天陆地热、空气上升，海面凉爽的空气会流动过来补充，所以风是从海吹向陆！">☀️ 从温暖的陆地吹向凉爽的海洋（陆风）</button>
+        <button class="qopt" type="button" data-hint="不对哦！冷热不均必然引起空气流动，白天海边会吹来凉爽的海风！">❌ 空气一动不动，海边白天没有风</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k4a'); } catch (e) {}
+
+var LESSON_ID = 'k4a-03';
+var BOOK_PROGRESS_KEY = 'xk_k4a_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+$('#backBtn').addEventListener('click', function () { try { sessionStorage.setItem('xk_last_vol', 'k4a'); } catch (e) {} });
+
+/* ===== 轻音效 + 豆包语音 ===== */
+var actx = null;
+function ensureAudio() {
+  if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function beep(freqs, dur, type) {
+  try {
+    var ctx = ensureAudio(), t = ctx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type || 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.08);
+      g.gain.setValueAtTime(0.001, t + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + (dur || 0.2));
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+function sfxWind(dur) {
+  try {
+    var ctx = ensureAudio(), len = Math.floor(ctx.sampleRate * (dur || 0.55));
+    var buf = ctx.createBuffer(1, len, ctx.sampleRate), ch = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) {
+      var env = Math.sin((i / len) * Math.PI);
+      ch[i] = (Math.random() * 2 - 1) * env;
+    }
+    var src = ctx.createBufferSource(); src.buffer = buf;
+    var flt = ctx.createBiquadFilter(); flt.type = 'bandpass'; flt.frequency.value = 620; flt.Q.value = 1.6;
+    var g = ctx.createGain(); g.gain.value = 0.09;
+    src.connect(flt); flt.connect(g); g.connect(ctx.destination); src.start();
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#f59e0b', '#22c55e', '#38bdf8', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 82; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 三光去塑料感舞台 ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#598ab0');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 80);
+camera.position.set(0.26, 4.95, 9.95);
+camera.lookAt(-0.52, 1.25, 0.05);
+
+var hemiL = new THREE.HemisphereLight(0xddeeff, 0x332211, 0.62);
+scene.add(hemiL);
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.12);
+sunL.position.set(-5.2, 10.6, 5.8);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -8.5; sunL.shadow.camera.right = 8.5;
+sunL.shadow.camera.top = 7.5; sunL.shadow.camera.bottom = -7.5;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(5.6, 5.2, -4.5);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([112,112,112,255, 182,182,182,255, 234,234,234,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+var wallDayTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#3e77a8'); gr.addColorStop(0.58, '#87bddc'); gr.addColorStop(1, '#dce9e4');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+});
+var wallNightTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#0f172a'); gr.addColorStop(0.65, '#1e3a5f'); gr.addColorStop(1, '#334155');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#fef9c3';
+  for (var i = 0; i < 42; i++) {
+    g.beginPath(); g.arc((i * 73) % w, (i * 29) % (h * 0.65), 1.2 + (i % 3) * 0.7, 0, Math.PI * 2); g.fill();
+  }
+});
+var backWallMat = new THREE.MeshBasicMaterial({ map: wallDayTex });
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(26, 12), backWallMat);
+backWall.position.set(-0.2, 4.2, -3.6); scene.add(backWall);
+
+var woodTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#5a3a22'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 96; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(28,14,5,0.14)' : 'rgba(154,104,60,0.09)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.repeat.set(3, 2);
+var floor = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: woodTex }));
+floor.rotation.x = -Math.PI / 2; floor.position.y = -0.05; floor.receiveShadow = true;
+scene.add(floor);
+
+var deskPad = mesh(new THREE.BoxGeometry(7.4, 0.05, 3.7), toon('#36525e'));
+deskPad.position.set(-0.62, 0.0, 0.25); deskPad.castShadow = false;
+scene.add(deskPad);
+
+var live = new THREE.Group();
+scene.add(live);
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+var GLASS_MAT = new THREE.MeshPhongMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.20, shininess: 110, depthWrite: false, side: THREE.DoubleSide });
+
+function makePulseRing(r1, r2, col) {
+  var m = new THREE.Mesh(new THREE.RingGeometry(r1, r2, 32), new THREE.MeshBasicMaterial({ color: col || '#f59e0b', transparent: true, opacity: 0, side: THREE.DoubleSide }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.04;
+  return m;
+}
+function makeTag(html, cls) {
+  var el = document.createElement('div');
+  el.className = 'item-tag ' + (cls || '');
+  el.innerHTML = html;
+  $('#nameTags').appendChild(el);
+  return el;
+}
+function buildPinwheel(scale) {
+  var g = new THREE.Group();
+  var hub = mesh(new THREE.CylinderGeometry(0.10 * scale, 0.10 * scale, 0.12 * scale, 14), toon('#fef08a'));
+  hub.rotation.x = Math.PI / 2; g.add(hub);
+  var cols = ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6'];
+  for (var i = 0; i < 4; i++) {
+    var arm = new THREE.Group();
+    arm.rotation.z = i * Math.PI / 2;
+    var blade = mesh(new THREE.BoxGeometry(0.42 * scale, 0.18 * scale, 0.03 * scale), toon(cols[i]));
+    blade.position.set(0.24 * scale, 0.07 * scale, 0);
+    blade.rotation.x = 0.28;
+    arm.add(blade); g.add(arm);
+  }
+  return g;
+}
+function build3DArrow(len, col) {
+  var g = new THREE.Group();
+  var shaft = mesh(new THREE.CylinderGeometry(0.048, 0.048, len * 0.72, 10), new THREE.MeshBasicMaterial({ color: col }));
+  shaft.rotation.z = -Math.PI / 2; shaft.position.x = -len * 0.14; g.add(shaft);
+  var head = mesh(new THREE.ConeGeometry(0.13, len * 0.34, 12), new THREE.MeshBasicMaterial({ color: col }));
+  head.rotation.z = -Math.PI / 2; head.position.x = len * 0.34; g.add(head);
+  return g;
+}
+
+/* ========================================================
+   阶段 1：造风初体验（折扇 / 小电扇 / 气吹球 → 风车）
+   ======================================================== */
+var stage1Grp = new THREE.Group();
+live.add(stage1Grp);
+var s1DragHits = [], s1ActionHits = [];
+
+var PW1_X = -0.50, PW1_Z = -0.25;
+var pw1Stand = new THREE.Group();
+pw1Stand.position.set(PW1_X, 0.04, PW1_Z);
+stage1Grp.add(pw1Stand);
+var pw1Base = mesh(new THREE.CylinderGeometry(0.55, 0.62, 0.12, 20), toon('#92400e'));
+pw1Base.position.y = 0.06; pw1Stand.add(pw1Base);
+var pw1Pole = mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.85, 12), toon('#d97706'));
+pw1Pole.position.y = 0.98; pw1Stand.add(pw1Pole);
+var pw1Wheel = buildPinwheel(1.45);
+pw1Wheel.position.set(0, 1.88, 0.12); pw1Stand.add(pw1Wheel);
+// 彩带风向飘带
+var ribbon = mesh(new THREE.BoxGeometry(0.75, 0.10, 0.02), toon('#fb7185'));
+ribbon.position.set(0.40, 1.38, 0); pw1Stand.add(ribbon);
+
+// 1. 折扇（左前，可拖可点）
+var FAN_HOME = new THREE.Vector3(-2.80, 0.55, 0.58);
+var fanGrp = new THREE.Group();
+fanGrp.position.copy(FAN_HOME);
+stage1Grp.add(fanGrp);
+for (var f = -3; f <= 3; f++) {
+  var rib = mesh(new THREE.BoxGeometry(0.08, 0.72, 0.03), toon(f % 2 === 0 ? '#f59e0b' : '#fef3c7'));
+  rib.position.set(Math.sin(f * 0.24) * 0.35, 0.22, 0);
+  rib.rotation.z = -f * 0.24;
+  fanGrp.add(rib);
+}
+var fanHandle = mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.42, 10), toon('#78350f'));
+fanHandle.position.y = -0.22; fanGrp.add(fanHandle);
+var fanPulse = makePulseRing(0.50, 0.66, '#f59e0b');
+fanPulse.position.y = -0.48; fanGrp.add(fanPulse);
+var fanHit = new THREE.Mesh(new THREE.BoxGeometry(1.30, 1.25, 0.85), HIT_MAT);
+fanHit.position.y = 0.12; fanHit.userData.dragId = 'handFan'; fanGrp.add(fanHit);
+s1DragHits.push(fanHit);
+var fanGoal = FAN_HOME.clone();
+
+// 2. 桌面小电扇（中前，点击开关）
+var EFAN_X = -1.25, EFAN_Z = 1.25;
+var efanGrp = new THREE.Group();
+efanGrp.position.set(EFAN_X, 0.04, EFAN_Z);
+stage1Grp.add(efanGrp);
+var efBase = mesh(new THREE.CylinderGeometry(0.38, 0.42, 0.12, 18), toon('#0284c7'));
+efBase.position.y = 0.06; efanGrp.add(efBase);
+var efNeck = mesh(new THREE.CylinderGeometry(0.08, 0.10, 0.55, 12), toon('#e2e8f0'));
+efNeck.position.y = 0.38; efanGrp.add(efNeck);
+var efCage = mesh(new THREE.TorusGeometry(0.48, 0.04, 10, 24), toon('#38bdf8'));
+efCage.position.set(0, 0.90, 0); efCage.rotation.y = 0.45; efanGrp.add(efCage);
+var efRotor = buildPinwheel(0.85);
+efRotor.position.set(0, 0.90, 0); efRotor.rotation.y = 0.45; efanGrp.add(efRotor);
+var efBtn = mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.08, 12), toon('#22c55e'));
+efBtn.position.set(0, 0.15, 0.24); efanGrp.add(efBtn);
+var efPulse = makePulseRing(0.50, 0.64, '#38bdf8');
+efanGrp.add(efPulse);
+var efHit = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.38, 0.95), HIT_MAT);
+efHit.position.y = 0.68; efHit.userData.act = 'toggleEfan'; efanGrp.add(efHit);
+s1ActionHits.push(efHit);
+
+// 3. 吹气球囊（前右，可点可拖）
+var BLOW_HOME = new THREE.Vector3(1.42, 0.36, 0.72);
+var blowGrp = new THREE.Group();
+blowGrp.position.copy(BLOW_HOME);
+stage1Grp.add(blowGrp);
+var blBulb = mesh(new THREE.SphereGeometry(0.42, 18, 14), toon('#ec4899'));
+blBulb.scale.set(1.15, 0.92, 0.92); blowGrp.add(blBulb);
+var blNozzle = mesh(new THREE.ConeGeometry(0.08, 0.48, 12), toon('#334155'));
+blNozzle.rotation.z = Math.PI / 2; blNozzle.position.x = -0.52; blowGrp.add(blNozzle);
+var blPulse = makePulseRing(0.48, 0.64, '#ec4899');
+blPulse.position.y = -0.30; blowGrp.add(blPulse);
+var blHit = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.95, 0.95), HIT_MAT);
+blHit.userData.dragId = 'blower'; blowGrp.add(blHit);
+s1DragHits.push(blHit);
+var blowGoal = BLOW_HOME.clone();
+
+var pw1Tag = makeTag('🌀 彩色风车<div class="sub">静止 · 等风吹动</div>', 'blue');
+var fanTag = makeTag('💨 折扇<div class="sub">拖或点扇出微风</div>', 'amber');
+var efanTag = makeTag('🌀 小电扇：关<div class="sub">点击开关吹大风</div>', 'blue');
+var blowTag = makeTag('💨 吹气球<div class="sub">拖或点挤压吹风</div>', 'amber');
+
+/* ========================================================
+   阶段 2：课本 P10 经典风的形成实验箱 POE（含封堵进风口试错！）
+   ======================================================== */
+var stage2Grp = new THREE.Group();
+stage2Grp.visible = false;
+live.add(stage2Grp);
+var s2GuessHits = [], s2ActionHits = [];
+
+var BOX_X = -0.52, BOX_Z = -0.25;
+var boxGrp = new THREE.Group();
+boxGrp.position.set(BOX_X, 0.04, BOX_Z);
+stage2Grp.add(boxGrp);
+
+// 实验箱底座与框架（清晰透明亚克力，不抢内部射线！）
+var boxFloor = mesh(new THREE.BoxGeometry(2.96, 0.14, 1.56), toon('#475569'));
+boxFloor.position.y = 0.07; boxGrp.add(boxFloor);
+var boxRoofL = mesh(new THREE.BoxGeometry(1.60, 0.10, 1.52), toon('#64748b'));
+boxRoofL.position.set(-0.68, 1.98, 0); boxGrp.add(boxRoofL);
+var boxRoofR = mesh(new THREE.BoxGeometry(0.55, 0.10, 1.52), toon('#64748b'));
+boxRoofR.position.set(1.20, 1.98, 0); boxGrp.add(boxRoofR);
+var boxWallBack = new THREE.Mesh(new THREE.PlaneGeometry(2.90, 1.88), new THREE.MeshBasicMaterial({ color: '#1e293b', transparent: true, opacity: 0.42 }));
+boxWallBack.position.set(0, 1.04, -0.74); boxGrp.add(boxWallBack);
+var boxWallFront = new THREE.Mesh(new THREE.PlaneGeometry(2.90, 1.88), GLASS_MAT);
+boxWallFront.position.set(0, 1.04, 0.75); boxGrp.add(boxWallFront);
+var boxWallRight = new THREE.Mesh(new THREE.PlaneGeometry(1.50, 1.88), GLASS_MAT);
+boxWallRight.rotation.y = Math.PI / 2; boxWallRight.position.set(1.45, 1.04, 0); boxGrp.add(boxWallRight);
+// 左侧板带明显进风口圆环
+var intakeRing = mesh(new THREE.TorusGeometry(0.32, 0.06, 12, 24), toon('#38bdf8'));
+intakeRing.rotation.y = Math.PI / 2; intakeRing.position.set(-1.46, 0.68, 0); boxGrp.add(intakeRing);
+
+// 顶部透明出风口烟囱 + 出风口风车
+var chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.42, 0.92, 22, 1, true), GLASS_MAT);
+chimney.position.set(0.52, 2.44, 0); boxGrp.add(chimney);
+var chimRim = mesh(new THREE.TorusGeometry(0.38, 0.035, 10, 22), toon('#94a3b8'));
+chimRim.rotation.x = Math.PI / 2; chimRim.position.set(0.52, 2.90, 0); boxGrp.add(chimRim);
+var boxPinwheel = buildPinwheel(0.86);
+boxPinwheel.position.set(0.52, 3.06, 0.08); boxGrp.add(boxPinwheel);
+var pwRod = mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.35, 8), toon('#94a3b8'));
+pwRod.position.set(0.52, 2.92, -0.18); boxGrp.add(pwRod);
+
+// 箱内蜡烛（正对烟囱下方，可点击点燃/熄灭）
+var boxCandleGrp = new THREE.Group();
+boxCandleGrp.position.set(0.52, 0.14, 0);
+boxGrp.add(boxCandleGrp);
+var bcDish = mesh(new THREE.CylinderGeometry(0.28, 0.24, 0.06, 18), toon('#cbd5e1'));
+bcDish.position.y = 0.03; boxCandleGrp.add(bcDish);
+var bcBody = mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.50, 14), toon('#fef3c7'));
+bcBody.position.y = 0.31; boxCandleGrp.add(bcBody);
+var bcFlame = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.30, 12), new THREE.MeshBasicMaterial({ color: '#f97316' }));
+bcFlame.position.y = 0.72; bcFlame.visible = false; boxCandleGrp.add(bcFlame);
+var bcFlameIn = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.18, 10), new THREE.MeshBasicMaterial({ color: '#fef08a' }));
+bcFlameIn.position.y = 0.69; bcFlameIn.visible = false; boxCandleGrp.add(bcFlameIn);
+var bcPulse = makePulseRing(0.36, 0.50, '#f97316');
+boxCandleGrp.add(bcPulse);
+var bcHit = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 1.25, 14), HIT_MAT);
+bcHit.position.y = 0.58; bcHit.userData.act = 'boxCandle'; boxCandleGrp.add(bcHit);
+s2ActionHits.push(bcHit);
+
+// 箱外左侧香柱（可点击点燃！）
+var INC_X = BOX_X - 2.08, INC_Z = BOX_Z;
+var incGrp = new THREE.Group();
+incGrp.position.set(INC_X, 0.04, INC_Z);
+stage2Grp.add(incGrp);
+var incBase = mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.12, 16), toon('#78350f'));
+incBase.position.y = 0.06; incGrp.add(incBase);
+var incStick = mesh(new THREE.CylinderGeometry(0.025, 0.028, 0.62, 10), toon('#a16207'));
+incStick.position.y = 0.42; incGrp.add(incStick);
+var incTip = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), new THREE.MeshBasicMaterial({ color: '#475569' }));
+incTip.position.y = 0.74; incGrp.add(incTip);
+var incPulse = makePulseRing(0.34, 0.48, '#f59e0b');
+incGrp.add(incPulse);
+var incHit = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 1.25, 14), HIT_MAT);
+incHit.position.y = 0.55; incHit.userData.act = 'incense'; incGrp.add(incHit);
+s2ActionHits.push(incHit);
+
+// 进风口活动挡板（安全试错：点一下落下封堵进风口，烟进不去风车立刻停转！）
+var baffleGrp = new THREE.Group();
+baffleGrp.position.set(-1.52, 1.48, 0);
+boxGrp.add(baffleGrp);
+var bafBoard = mesh(new THREE.BoxGeometry(0.10, 0.76, 0.76), toon('#dc2626'));
+baffleGrp.add(bafBoard);
+var bafKnob = mesh(new THREE.SphereGeometry(0.09, 10, 8), toon('#fde047'));
+bafKnob.position.set(-0.08, 0, 0); baffleGrp.add(bafKnob);
+var bafHit = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.98, 0.98), HIT_MAT);
+bafHit.userData.act = 'baffle'; baffleGrp.add(bafHit);
+s2ActionHits.push(bafHit);
+
+// 站2 猜想木牌（点香后、点蜡烛前弹出！）
+var s2GuessGrp = new THREE.Group();
+s2GuessGrp.visible = false;
+stage2Grp.add(s2GuessGrp);
+var S2_GUESSES = {};
+function buildPlaque(parent, hitList, store, id, x, z, title, sub, col, keyName) {
+  var g = new THREE.Group(); g.position.set(x, 0.04, z); parent.add(g);
+  var tex = ctex(320, 116, function (c, w, h) {
+    c.fillStyle = '#fffbeb'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = col; c.lineWidth = 10; c.strokeRect(5, 5, w - 10, h - 10);
+    c.fillStyle = '#78350f'; c.font = 'bold 29px "Noto Sans SC","Microsoft YaHei",sans-serif'; c.textAlign = 'center';
+    c.fillText(title, w / 2, 52);
+    c.fillStyle = col; c.font = 'bold 21px "Noto Sans SC","Microsoft YaHei",sans-serif';
+    c.fillText(sub, w / 2, 92);
+  });
+  var stand = mesh(new THREE.BoxGeometry(2.05, 0.74, 0.14), [toon('#b45309'), toon('#b45309'), toon('#b45309'), toon('#b45309'), new THREE.MeshBasicMaterial({ map: tex }), toon('#b45309')]);
+  stand.position.y = 0.40; stand.rotation.x = -0.32; g.add(stand);
+  var base = mesh(new THREE.BoxGeometry(2.12, 0.10, 0.40), toon('#92400e')); base.position.y = 0.05; g.add(base);
+  var hbox = new THREE.Mesh(new THREE.BoxGeometry(2.22, 0.94, 0.62), HIT_MAT); hbox.position.y = 0.42; hbox.userData[keyName] = id; g.add(hbox);
+  hitList.push(hbox); store[id] = { g: g, x: x, z: z };
+}
+buildPlaque(s2GuessGrp, s2GuessHits, S2_GUESSES, 'guess_in', -1.80, 1.65, '猜：烟吸进转风车', '热空气上升抽进冷烟', '#ea580c', 'guessId');
+buildPlaque(s2GuessGrp, s2GuessHits, S2_GUESSES, 'guess_straight', 0.62, 1.65, '猜：烟照样直向上', '蜡烛不会影响箱外烟', '#0284c7', 'guessId');
+
+var incTag = makeTag('🔥 箱外香柱：未点<div class="sub">先点香看冷态烟雾</div>', 'amber');
+var boxCandleTag = makeTag('🔥 箱内蜡烛：未点<div class="sub">点击点燃蜡烛</div>', 'warn');
+var baffleTag = makeTag('进风口挡板：打开<div class="sub">可点此封堵试错</div>', 'blue');
+var boxPwTag = makeTag('🌀 出风口风车：静止', 'blue');
+
+/* ========================================================
+   阶段 3：3D 沿海海陆风（昼/夜）+ 城市热岛环流
+   ======================================================== */
+var stage3Grp = new THREE.Group();
+stage3Grp.visible = false;
+live.add(stage3Grp);
+var s3ActionHits = [];
+
+// 沿海沙盘组（白天海风 / 夜晚陆风）
+var coastGrp = new THREE.Group();
+coastGrp.position.set(-0.55, 0.04, -0.25);
+stage3Grp.add(coastGrp);
+
+// 左半陆地（x: -2.4..0）+ 右半海洋（x: 0..2.4）
+var landMat = toon('#65a30d');
+var landSlab = mesh(new THREE.BoxGeometry(2.55, 0.34, 2.05), landMat);
+landSlab.position.set(-1.28, 0.17, 0); coastGrp.add(landSlab);
+var beachSlab = mesh(new THREE.BoxGeometry(0.45, 0.24, 2.05), toon('#facc15'));
+beachSlab.position.set(0.05, 0.12, 0); coastGrp.add(beachSlab);
+var seaMat = new THREE.MeshPhongMaterial({ color: '#0284c7', shininess: 95 });
+var seaSlab = mesh(new THREE.BoxGeometry(2.45, 0.22, 2.05), seaMat);
+seaSlab.position.set(1.38, 0.11, 0); coastGrp.add(seaSlab);
+
+// 陆地小屋 + 海岸风向标旗（随风向实时摆动！）
+var houseBody = mesh(new THREE.BoxGeometry(0.62, 0.46, 0.56), toon('#fef3c7'));
+houseBody.position.set(-1.72, 0.56, -0.22); coastGrp.add(houseBody);
+var houseRoof = mesh(new THREE.ConeGeometry(0.50, 0.38, 4), toon('#dc2626'));
+houseRoof.rotation.y = Math.PI / 4; houseRoof.position.set(-1.72, 0.96, -0.22); coastGrp.add(houseRoof);
+var flagPole = mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.85, 8), toon('#475569'));
+flagPole.position.set(-0.35, 0.72, 0.35); coastGrp.add(flagPole);
+var coastFlag = new THREE.Group();
+coastFlag.position.set(-0.35, 1.06, 0.35); coastGrp.add(coastFlag);
+var flagCloth = mesh(new THREE.BoxGeometry(0.46, 0.20, 0.03), toon('#ef4444'));
+flagCloth.position.x = -0.23; coastFlag.add(flagCloth); // 默认向左（海→陆，海风！）
+// 小帆船
+var boatHull = mesh(new THREE.BoxGeometry(0.55, 0.16, 0.26), toon('#92400e'));
+boatHull.position.set(1.45, 0.28, 0.20); coastGrp.add(boatHull);
+var boatSail = mesh(new THREE.ConeGeometry(0.22, 0.58, 3), toon('#f8fafc'));
+boatSail.position.set(1.45, 0.62, 0.20); coastGrp.add(boatSail);
+
+// 天空 3D 太阳 / 月亮（可点击切换昼夜！）
+var skyOrb = new THREE.Group();
+skyOrb.position.set(-1.55, 2.75, -0.85);
+coastGrp.add(skyOrb);
+var sunBall = new THREE.Mesh(new THREE.SphereGeometry(0.34, 18, 14), new THREE.MeshBasicMaterial({ color: '#fde047' }));
+skyOrb.add(sunBall);
+var moonBall = new THREE.Mesh(new THREE.SphereGeometry(0.30, 18, 14), new THREE.MeshBasicMaterial({ color: '#fef9c3' }));
+moonBall.visible = false; skyOrb.add(moonBall);
+var orbHit = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 10), HIT_MAT);
+orbHit.userData.act = 'toggleDayNight'; skyOrb.add(orbHit);
+s3ActionHits.push(orbHit);
+
+// 沿海 3D 静态巨型风向箭头（昼夜严格方向校准！）
+var dayArrows = new THREE.Group();
+coastGrp.add(dayArrows);
+// 白天海风：左陆地上升(红) + 高空左→右(橙) + 右海面下沉(蓝) + 近地面右→左 海吹向陆(亮青蓝！)
+var dUp = build3DArrow(0.95, '#ef4444'); dUp.rotation.z = Math.PI / 2; dUp.position.set(-1.45, 1.65, 0.25); dayArrows.add(dUp);
+var dTop = build3DArrow(1.25, '#fb923c'); dTop.position.set(-0.05, 2.52, 0.25); dayArrows.add(dTop); // 指向 +X (陆→海高空)
+var dDn = build3DArrow(0.95, '#38bdf8'); dDn.rotation.z = -Math.PI / 2; dDn.position.set(1.35, 1.65, 0.25); dayArrows.add(dDn);
+var dSurf = build3DArrow(1.35, '#06b6d4'); dSurf.rotation.z = Math.PI; dSurf.position.set(-0.05, 0.82, 0.45); dayArrows.add(dSurf); // 指向 -X (海→陆 近地面海风!)
+
+var nightArrows = new THREE.Group();
+nightArrows.visible = false;
+coastGrp.add(nightArrows);
+// 夜晚陆风：右海面上升(红) + 高空右→左(橙) + 左陆地下沉(蓝) + 近地面左→右 陆吹向海(亮青蓝！)
+var nUp = build3DArrow(0.95, '#ef4444'); nUp.rotation.z = Math.PI / 2; nUp.position.set(1.35, 1.65, 0.25); nightArrows.add(nUp);
+var nTop = build3DArrow(1.25, '#fb923c'); nTop.rotation.z = Math.PI; nTop.position.set(-0.05, 2.52, 0.25); nightArrows.add(nTop); // 指向 -X (海→陆高空)
+var nDn = build3DArrow(0.95, '#38bdf8'); nDn.rotation.z = -Math.PI / 2; nDn.position.set(-1.45, 1.65, 0.25); nightArrows.add(nDn);
+var nSurf = build3DArrow(1.35, '#38bdf8'); nSurf.position.set(-0.05, 0.82, 0.45); nightArrows.add(nSurf); // 指向 +X (陆→海 近地面陆风!)
+
+// 城市热岛环流沙盘（左右郊区绿地 + 中央高楼市区）
+var urbanGrp = new THREE.Group();
+urbanGrp.position.set(-0.55, 0.04, -0.25);
+urbanGrp.visible = false;
+stage3Grp.add(urbanGrp);
+var subL = mesh(new THREE.BoxGeometry(1.55, 0.24, 2.05), toon('#22c55e')); subL.position.set(-1.95, 0.12, 0); urbanGrp.add(subL);
+var subR = mesh(new THREE.BoxGeometry(1.55, 0.24, 2.05), toon('#22c55e')); subR.position.set(1.95, 0.12, 0); urbanGrp.add(subR);
+var cityPad = mesh(new THREE.BoxGeometry(2.35, 0.26, 2.05), toon('#475569')); cityPad.position.set(0, 0.13, 0); urbanGrp.add(cityPad);
+// 市区高楼群
+[[-0.65, 0.95, -0.25, '#f97316'], [0.0, 1.32, -0.15, '#ef4444'], [0.62, 1.05, -0.28, '#f59e0b'], [-0.30, 0.72, 0.36, '#fb923c'], [0.42, 0.82, 0.34, '#f97316']].forEach(function (b) {
+  var bld = mesh(new THREE.BoxGeometry(0.46, b[1], 0.46), toon(b[3]));
+  bld.position.set(b[0], 0.26 + b[1] * 0.5, b[2]); urbanGrp.add(bld);
+});
+// 郊区绿树
+[-2.2, -1.55, 1.55, 2.2].forEach(function (tx) {
+  var trk = mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.40, 8), toon('#78350f'));
+  trk.position.set(tx, 0.42, -0.15); urbanGrp.add(trk);
+  var crn = mesh(new THREE.SphereGeometry(0.28, 12, 10), toon('#15803d'));
+  crn.position.set(tx, 0.72, -0.15); urbanGrp.add(crn);
+});
+// 城市热岛双环流 3D 箭头：中央上升 + 高空向左右分流 + 两侧下沉 + 近地面从两侧郊区吹向中央市区！
+var uUp = build3DArrow(0.90, '#ef4444'); uUp.rotation.z = Math.PI / 2; uUp.position.set(0, 2.05, 0.28); urbanGrp.add(uUp);
+var uTopL = build3DArrow(0.95, '#fb923c'); uTopL.rotation.z = Math.PI; uTopL.position.set(-1.15, 2.62, 0.28); urbanGrp.add(uTopL);
+var uTopR = build3DArrow(0.95, '#fb923c'); uTopR.position.set(1.15, 2.62, 0.28); urbanGrp.add(uTopR);
+var uDnL = build3DArrow(0.85, '#38bdf8'); uDnL.rotation.z = -Math.PI / 2; uDnL.position.set(-2.05, 1.75, 0.28); urbanGrp.add(uDnL);
+var uDnR = build3DArrow(0.85, '#38bdf8'); uDnR.rotation.z = -Math.PI / 2; uDnR.position.set(2.05, 1.75, 0.28); urbanGrp.add(uDnR);
+var uInL = build3DArrow(0.95, '#06b6d4'); uInL.position.set(-1.25, 0.78, 0.45); urbanGrp.add(uInL); // 指向 +X (左郊区→市区)
+var uInR = build3DArrow(0.95, '#06b6d4'); uInR.rotation.z = Math.PI; uInR.position.set(1.25, 0.78, 0.45); urbanGrp.add(uInR); // 指向 -X (右郊区→市区)
+
+// 站3 流动气流粒子（同时服务于海陆风和城市热岛！）
+var natureParts = [];
+for (var np = 0; np < 24; np++) {
+  var nm = new THREE.Mesh(new THREE.SphereGeometry(0.062, 8, 6), new THREE.MeshBasicMaterial({ color: '#38bdf8' }));
+  stage3Grp.add(nm);
+  natureParts.push({ m: nm, t: np / 24, side: np % 2 === 0 ? -1 : 1 });
+}
+
+// 站3 桌前 3 块可点 3D 沙盘切换木牌（U7 零多余 HTML 按钮！）
+var s3ModeGrp = new THREE.Group();
+stage3Grp.add(s3ModeGrp);
+var S3_MODES = {};
+buildPlaque(s3ModeGrp, s3ActionHits, S3_MODES, 'day_sea', -2.45, 1.72, '☀️ 白天海风', '风从海吹向陆', '#ea580c', 'modeId');
+buildPlaque(s3ModeGrp, s3ActionHits, S3_MODES, 'night_land', -0.42, 1.72, '🌙 夜晚陆风', '风从陆吹向海', '#2563eb', 'modeId');
+buildPlaque(s3ModeGrp, s3ActionHits, S3_MODES, 'urban_island', 1.62, 1.72, '🏙️ 城市热岛', '郊区风吹向市区', '#15803d', 'modeId');
+
+var leftZoneTag = makeTag('☀️ 陆地：32℃（暖·上升）', 'warn');
+var rightZoneTag = makeTag('🌊 海面：24℃（凉·下沉）', 'blue');
+var windDirTag = makeTag('💨 近地面海风：海洋 → 陆地', 'ok');
+
+/* ===== 粒子系统（造风气流 + 实验箱烟雾） ===== */
+var windParts = [], smokeParts = [];
+function spawnWindStreak(x, y, z, vx) {
+  var m = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.035, 0.035), new THREE.MeshBasicMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.85 }));
+  m.position.set(x, y, z); scene.add(m);
+  windParts.push({ m: m, vx: vx, life: 0.9 });
+}
+function spawnSmoke() {
+  var m = new THREE.Mesh(new THREE.SphereGeometry(0.068, 8, 6), new THREE.MeshBasicMaterial({ color: '#e2e8f0', transparent: true, opacity: 0.85 }));
+  m.position.set(INC_X, 0.80, INC_Z + (Math.random() - 0.5) * 0.12);
+  scene.add(m);
+  smokeParts.push({ m: m, t: 0, mode: (state.candleLit && !state.baffleClosed) ? 'sucked' : 'straight' });
+}
+
+/* ===== 状态与进度 ===== */
+var resetGen = 0, demo = false, celebrated = false;
+var state = {
+  stage: 1,
+  usedHandFan: false,
+  efanOn: false,
+  usedEfan: false,
+  usedBlower: false,
+  fanWaveT: 0,
+  blowWaveT: 0,
+  pw1Speed: 0,
+  incenseLit: false,
+  predBox: null,
+  candleLit: false,
+  baffleClosed: false,
+  triedBaffle: false,
+  sawWindSpin: false,
+  boxPwSpeed: 0,
+  natureMode: 'day_sea', // day_sea | night_land | urban_island
+  visitedDay: false,
+  visitedNight: false,
+  visitedUrban: false
+};
+var stamps = { s1: false, s2: false, s3: false };
+var found = {};
+var urgentPos = null, urgentText = '', urgentUntil = 0;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v) {
+  var p = v.clone().project(camera);
+  return { x: (p.x * 0.5 + 0.5) * window.innerWidth, y: (-p.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(v3, text, cls) {
+  var p = projectToScreen(v3);
+  var el = document.createElement('div');
+  el.className = 'fword ' + (cls || '');
+  el.textContent = text;
+  el.style.left = Math.max(120, Math.min(window.innerWidth - 260, p.x)) + 'px';
+  el.style.top = Math.max(90, Math.min(window.innerHeight - 95, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2450);
+}
+function addDiscovery(key, stampId, html, speech) {
+  if (!found[key]) {
+    found[key] = true;
+    var el = document.createElement('div'); el.className = 'stk'; el.innerHTML = html;
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampId && !stamps[stampId]) {
+    stamps[stampId] = true;
+    $('#' + (stampId === 's1' ? 'st1' : (stampId === 's2' ? 'st2' : 'st3'))).classList.add('lit');
+    updateStageButtons();
+    beep([523, 659, 784], 0.18);
+  }
+  if (speech) speak(speech);
+  checkWin();
+}
+function checkWin() {
+  if (!celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, false);
+    updateStageButtons();
+    updateGuide(false);
+    safeDelay(function () {
+      burstConfetti();
+      beep([523, 659, 784, 1046], 0.26);
+      $('#winToast').classList.add('show');
+      speak('太棒啦！你已经完全弄懂风的形成、海陆风与城市热岛环流！快答对小测领小红花吧！', true);
+    }, 800);
+  }
+}
+
+function updateDataCard() {
+  var t = $('#dcTitle'), tag = $('#dcTag'), b = $('#dcBody');
+  if (state.stage === 1) {
+    var cnt = (state.usedHandFan ? 1 : 0) + (state.usedEfan ? 1 : 0) + (state.usedBlower ? 1 : 0);
+    t.textContent = '💨 站1 · 造风方法记录';
+    tag.textContent = cnt + '/3 种已体验';
+    b.innerHTML =
+      '<div class="dc-row ' + (state.usedHandFan ? 'hi' : '') + '"><span>扇折扇推动空气</span><span class="dc-val">' + (state.usedHandFan ? '风车转动 ✓' : '待体验') + '</span></div>' +
+      '<div class="dc-row ' + (state.usedEfan ? 'hi' : '') + '"><span>开小电扇送风</span><span class="dc-val">' + (state.usedEfan ? '风车飞转 ✓' : '待体验') + '</span></div>' +
+      '<div class="dc-row ' + (state.usedBlower ? 'hi' : '') + '"><span>挤吹气球吹风</span><span class="dc-val">' + (state.usedBlower ? '阵风吹动 ✓' : '可体验') + '</span></div>';
+  } else if (state.stage === 2) {
+    t.textContent = '📦 课本P10 · 实验箱观察';
+    tag.textContent = '烟路与风车';
+    var smokeDesc = !state.incenseLit ? '未点香' : (state.candleLit && !state.baffleClosed ? '水平吸入→烟囱上升' : '在箱外直向上飘');
+    var pwDesc = (state.candleLit && !state.baffleClosed) ? '飞速旋转 ✓' : (state.baffleClosed ? '进风受阻·停转!' : '静止不动');
+    b.innerHTML =
+      '<div class="dc-row ' + (state.incenseLit ? 'hi' : '') + '"><span>烟雾飘动路线</span><span class="dc-val">' + smokeDesc + '</span></div>' +
+      '<div class="dc-row ' + (state.baffleClosed ? 'warn' : (state.candleLit ? 'hi' : '')) + '"><span>出风口风车状态</span><span class="dc-val">' + pwDesc + '</span></div>' +
+      '<div class="dc-row ' + (state.triedBaffle ? 'hi' : '') + '"><span>封堵进风口对照</span><span class="dc-val">' + (state.triedBaffle ? '实证断流停风 ✓' : '点挡板试错') + '</span></div>';
+  } else {
+    t.textContent = '🌊 大自然的热力环流';
+    tag.textContent = '冷热不均成风';
+    var m = state.natureMode;
+    b.innerHTML =
+      '<div class="dc-row ' + (m === 'day_sea' ? 'hi' : '') + '"><span>☀️ 白天海风</span><span class="dc-val">陆32℃ 海24℃ · 海→陆</span></div>' +
+      '<div class="dc-row ' + (m === 'night_land' ? 'hi' : '') + '"><span>🌙 夜晚陆风</span><span class="dc-val">陆18℃ 海23℃ · 陆→海</span></div>' +
+      '<div class="dc-row ' + (m === 'urban_island' ? 'hi' : '') + '"><span>🏙️ 城市热岛</span><span class="dc-val">市34℃ 郊27℃ · 郊→市</span></div>';
+  }
+}
+
+function updateStageButtons() {
+  [1, 2, 3].forEach(function (idx) {
+    var btn = $('#stageBtn' + idx);
+    var done = stamps['s' + idx];
+    btn.classList.toggle('active', state.stage === idx);
+    btn.classList.toggle('done-s', done);
+    var pulse = false;
+    if (!celebrated) {
+      if (idx === 2 && stamps.s1 && !stamps.s2 && state.stage === 1) pulse = true;
+      if (idx === 3 && stamps.s2 && !stamps.s3 && state.stage === 2) pulse = true;
+    }
+    btn.classList.toggle('pulse', pulse);
+  });
+}
+
+function updateGuide(doSpeak) {
+  var ico = $('#guideIco'), txt = $('#guideTxt'), gb = $('#guideBar'), pb = $('#phaseBadge');
+  gb.classList.remove('done', 'warn');
+  var msg = '';
+  if (celebrated) {
+    ico.textContent = '🏆'; gb.classList.add('done');
+    pb.textContent = '🎉 自由探索模式 · 全部 3 站已完成';
+    msg = '风的形成三站全部通关！你可以自由造风、开关实验箱挡板和切换白天海风、夜晚陆风与城市热岛！';
+  } else if (state.stage === 1) {
+    ico.textContent = '💨'; pb.textContent = '💨 站 1/3：造风初体验';
+    if (!state.usedHandFan) msg = '第1步：拖动或点击左侧「折扇」，扇动空气吹转彩色风车！';
+    else if (!state.usedEfan) msg = '折扇造出微风啦！再点击桌前「小电扇」开关，感受更强的持续空气流动！';
+    else {
+      gb.classList.add('done');
+      msg = '第1站完成！原来空气流动起来就是风！点下方「站2：风的形成箱」揭秘大自然怎么起风！';
+    }
+  } else if (state.stage === 2) {
+    ico.textContent = '📦'; pb.textContent = '📦 站 2/3：课本P10 风的形成实验箱 POE';
+    if (!state.incenseLit) {
+      msg = '第1步（冷态观察）：先点击实验箱外左侧的「香柱」点燃它，看没点蜡烛时烟往哪飘、风车转不转！';
+    } else if (!state.predBox) {
+      msg = '第2步（先猜想）：冷态时烟直向上飘、风车不动！如果点燃箱内蜡烛，你猜烟和风车会怎样？点桌前木牌猜一猜！';
+    } else if (!state.candleLit) {
+      msg = '第3步（点燃验证）：点击实验箱里面的「蜡烛」点燃它，仔细观察香柱的烟雾路线和顶部风车！';
+    } else if (!state.triedBaffle) {
+      msg = '第4步（安全试错对照）：热空气上升把冷烟吸进箱内吹转风车啦！点击红色「进风口挡板」堵住进风口试试看！';
+    } else if (state.baffleClosed) {
+      gb.classList.add('warn');
+      msg = '进风口被堵住了，冷空气进不来、风车立刻停转！再次点击红色挡板打开进风口，恢复风的流动！';
+    } else {
+      gb.classList.add('done');
+      msg = '第2站完成！点下方「站3：海陆与热岛」探索大海白天夜里的风和城市热岛环流！';
+    }
+  } else {
+    ico.textContent = '🌊'; pb.textContent = '🌊 站 3/3：海陆风与城市热岛环流';
+    if (!state.visitedNight) msg = '现在是☀️白天海风：陆地热、海面凉，近地面风从海吹向陆！点下方「🌙 夜晚陆风」木牌（或点太阳）看夜晚变化！';
+    else if (!state.visitedUrban) msg = '夜晚陆地凉、海面暖，风向反转变成陆风（陆→海）！再点右前「🏙️ 城市热岛」木牌观察市区与郊区的风！';
+    else {
+      gb.classList.add('done');
+      msg = '海陆昼夜风与城市热岛环流全部探索完毕！';
+    }
+  }
+  txt.textContent = msg;
+  updateDataCard();
+  if (doSpeak) speak(msg, true);
+}
+
+function updateSkyForStage() {
+  var isNight = (state.stage === 3 && state.natureMode === 'night_land');
+  backWallMat.map = isNight ? wallNightTex : wallDayTex;
+  backWallMat.needsUpdate = true;
+  scene.background.set(isNight ? '#1e3a5f' : '#598ab0');
+  sunL.intensity = isNight ? 0.58 : 1.12;
+  hemiL.intensity = isNight ? 0.42 : 0.62;
+}
+
+function setupStage(num, doSpeak) {
+  state.stage = num;
+  stage1Grp.visible = (num === 1);
+  stage2Grp.visible = (num === 2);
+  stage3Grp.visible = (num === 3);
+  [pw1Tag, fanTag, efanTag, blowTag].forEach(function (el) { el.style.display = (num === 1) ? 'block' : 'none'; });
+  [incTag, boxCandleTag, baffleTag, boxPwTag].forEach(function (el) { el.style.display = (num === 2) ? 'block' : 'none'; });
+  [leftZoneTag, rightZoneTag, windDirTag].forEach(function (el) { el.style.display = (num === 3) ? 'block' : 'none'; });
+  urgentPos = null;
+  if (num === 3) {
+    state.visitedDay = true;
+    applyNatureMode(state.natureMode, false);
+  }
+  updateSkyForStage();
+  updateStageButtons();
+  updateGuide(doSpeak);
+}
+
+/* ===== 阶段 1 逻辑 ===== */
+function checkS1Stamp() {
+  var cnt = (state.usedHandFan ? 1 : 0) + (state.usedEfan ? 1 : 0) + (state.usedBlower ? 1 : 0);
+  if (cnt >= 2 && !stamps.s1) {
+    addDiscovery('s1_done', 's1', '<b>造风规律：</b>无论是扇折扇、开电扇还是吹气，都是让空气流动起来形成了风！', null);
+  }
+}
+
+function waveHandFan() {
+  state.usedHandFan = true;
+  state.fanWaveT = 1.15;
+  state.pw1Speed = Math.max(state.pw1Speed, 6.8);
+  sfxWind(0.5);
+  for (var i = 0; i < 6; i++) spawnWindStreak(FAN_HOME.x + 0.65, 1.0 + Math.random() * 0.85, PW1_Z + (Math.random() - 0.5) * 0.4, 4.2);
+  floatWord(new THREE.Vector3(PW1_X, 2.55, PW1_Z), '💨 扇动折扇！空气流动吹转风车啦！', '');
+  addDiscovery('s1_fan', null, '<b>扇折扇造风：</b>扇面推动周围空气流动，彩色风车呼呼转动！',
+    '呼呼！折扇把周围空气推向风车，空气流动形成风，风车转起来啦！再点桌前小电扇试试！');
+  checkS1Stamp();
+  updateGuide(false);
+}
+
+function toggleElectricFan() {
+  state.efanOn = !state.efanOn;
+  if (state.efanOn) {
+    state.usedEfan = true;
+    efBtn.material.color.set('#ef4444');
+    sfxWind(0.65);
+    floatWord(new THREE.Vector3(PW1_X, 2.55, PW1_Z), '🌀 小电扇开启！强风带动风车飞速旋转！', '');
+    addDiscovery('s1_efan', null, '<b>开小电扇造风：</b>扇叶高速旋转推动空气持续流动，风车飞转！',
+      '小电扇吹出强劲而稳定的风，风车飞速旋转，彩带也直直飘起来啦！点下方站2探究大自然怎么起风吧！');
+    checkS1Stamp();
+  } else {
+    efBtn.material.color.set('#22c55e');
+    beep([320, 260], 0.12);
+    floatWord(new THREE.Vector3(EFAN_X, 1.55, EFAN_Z), '小电扇已关闭，风慢慢停下来', 'gold');
+  }
+  updateGuide(false);
+}
+
+function puffBlower() {
+  state.usedBlower = true;
+  state.blowWaveT = 0.85;
+  state.pw1Speed = Math.max(state.pw1Speed, 7.6);
+  sfxWind(0.4);
+  for (var i = 0; i < 6; i++) spawnWindStreak(BLOW_HOME.x - 0.55, 1.0 + Math.random() * 0.7, PW1_Z + (Math.random() - 0.5) * 0.3, -4.5);
+  floatWord(new THREE.Vector3(PW1_X, 2.55, PW1_Z), '💨 挤出空气形成阵风，吹动风车！', 'blue');
+  addDiscovery('s1_blow', null, '<b>吹气球造风：</b>挤出的空气高速流动也能吹转风车！',
+    '噗！挤压吹气球把里面的空气高速挤出来，也能形成一阵风吹转风车！');
+  checkS1Stamp();
+  updateGuide(false);
+}
+
+/* ===== 阶段 2 逻辑（课本 P10 风的形成实验箱） ===== */
+function checkS2Stamp() {
+  if (state.incenseLit && state.predBox && state.sawWindSpin && state.triedBaffle && !state.baffleClosed) {
+    addDiscovery('s2_done', 's2', '<b>风的形成原理：</b>箱内空气受热上升，箱外冷空气从进风口补充形成风！', null);
+  }
+}
+
+function toggleIncense() {
+  if (!state.incenseLit) {
+    state.incenseLit = true;
+    incTip.material.color.set('#f97316');
+    if (!state.predBox) s2GuessGrp.visible = true;
+    beep([440, 554], 0.16);
+    floatWord(new THREE.Vector3(INC_X, 1.55, INC_Z), '🔥 香柱点燃！没点蜡烛时，烟直直向上飘，风车不动！', 'gold');
+    addDiscovery('s2_cold', null, '<b>冷态观察：</b>未点箱内蜡烛，烟在箱外直向上飘，出风口风车静止！',
+      '看！箱内蜡烛还没点燃时，香柱的烟直直往天上飘，箱顶的风车一动不动！先点桌前木牌猜一猜：点燃箱内蜡烛后烟和风车会怎样？');
+    updateGuide(false);
+  } else {
+    beep([380, 440], 0.12);
+    floatWord(new THREE.Vector3(INC_X, 1.45, INC_Z), '香柱正在冒烟帮助我们看清空气流动路径！', 'gold');
+  }
+}
+
+function pickPredBox(id) {
+  state.predBox = id;
+  s2GuessGrp.visible = false;
+  beep([440, 587], 0.16);
+  floatWord(new THREE.Vector3(BOX_X, 2.65, BOX_Z), id === 'guess_in' ? '🤔 猜想：烟会被吸进箱内吹转风车' : '🤔 猜想：烟仍直向上飘风车不动', 'gold');
+  speak(id === 'guess_in'
+    ? '你猜烟会被吸进箱内吹转风车！快点实验箱里面的蜡烛点燃验证吧！'
+    : '你猜烟还是直向上飘！究竟会不会被吸进箱子呢？快点燃箱内蜡烛亲眼看看吧！');
+  updateGuide(false);
+}
+
+function toggleBoxCandle() {
+  if (!state.incenseLit) {
+    urgentPos = new THREE.Vector3(INC_X, 1.25, INC_Z);
+    urgentText = '🔥 先点箱外香柱观察冷态烟雾！'; urgentUntil = performance.now() + 2600;
+    beep([260, 200], 0.16);
+    speak('请先点击箱子外面左侧的香柱，观察没点蜡烛时的现象哦！');
+    return;
+  }
+  if (!state.predBox) {
+    urgentPos = new THREE.Vector3(-0.60, 1.05, 1.65);
+    urgentText = '🤔 先点桌前木牌猜一猜再点蜡烛！'; urgentUntil = performance.now() + 2600;
+    beep([260, 200], 0.16);
+    speak('先点桌前木牌猜一猜点燃蜡烛后烟会往哪飘，再点燃蜡烛验证！');
+    return;
+  }
+  state.candleLit = !state.candleLit;
+  bcFlame.visible = state.candleLit;
+  bcFlameIn.visible = state.candleLit;
+  if (state.candleLit) {
+    sfxWind(0.65);
+    if (!state.baffleClosed) {
+      state.sawWindSpin = true;
+      floatWord(new THREE.Vector3(BOX_X, 3.25, BOX_Z), '💨 烟被水平吸进进风口，冲出烟囱吹转风车！', '');
+      addDiscovery('s2_hot', null, '<b>点燃蜡烛成风：</b>热空气上升冲出烟囱，把箱外冷烟水平吸进进风口，风车飞转！',
+        '太神奇啦！箱内空气受热沿烟囱上升，把箱外的冷烟水平吸进左侧进风口，吹得顶部风车飞速旋转！现在点红色挡板堵住进风口试试对照！');
+    } else {
+      floatWord(new THREE.Vector3(BOX_X - 1.5, 1.85, BOX_Z), '⚠️ 进风口被堵住了，打开挡板才能形成风！', 'warn');
+    }
+  } else {
+    beep([320, 260], 0.14);
+    floatWord(new THREE.Vector3(BOX_X + 0.5, 1.65, BOX_Z), '熄灭蜡烛，空气不再受热上升，风车慢停', 'gold');
+  }
+  checkS2Stamp();
+  updateGuide(false);
+}
+
+function toggleBaffle() {
+  if (!state.candleLit) {
+    urgentPos = new THREE.Vector3(BOX_X + 0.52, 1.15, BOX_Z);
+    urgentText = '🔥 先点燃箱内蜡烛看风车转起来，再堵进风口对照！';
+    urgentUntil = performance.now() + 2800;
+    beep([260, 200], 0.16);
+    speak('先点燃箱内蜡烛让风车转起来，再拉下挡板封堵进风口做安全试错对照哦！');
+    return;
+  }
+  state.baffleClosed = !state.baffleClosed;
+  if (state.baffleClosed) {
+    state.triedBaffle = true;
+    beep([260, 195], 0.20);
+    floatWord(new THREE.Vector3(BOX_X - 1.2, 2.25, BOX_Z), '⚠️ 封堵进风口！冷空气进不来，风车迅速停转！', 'warn');
+    urgentPos = new THREE.Vector3(BOX_X - 1.52, 1.35, BOX_Z);
+    urgentText = '✅ 再点红色挡板打开进风口，恢复风！';
+    urgentUntil = performance.now() + 4500;
+    addDiscovery('s2_baffle', null, '<b>封堵进风口试错：</b>堵住进风口后空气无法补充流动，风车立刻停转！',
+      '你看！挡板堵住进风口后，箱外冷空气进不来补充，空气流动中断，烟进不去、风车也迅速停转啦！再点一下挡板打开它吧！');
+  } else {
+    urgentPos = null;
+    sfxWind(0.55);
+    floatWord(new THREE.Vector3(BOX_X, 3.15, BOX_Z), '💨 打开进风口！空气重新流动，风车又飞转啦！', '');
+    speak('打开进风口，冷空气立刻涌进箱内补充，风车又飞速转起来啦！这就是空气流动形成风的直接证据！');
+  }
+  checkS2Stamp();
+  updateGuide(false);
+}
+
+/* ===== 阶段 3 逻辑（海陆风 + 城市热岛） ===== */
+function applyNatureMode(mode, doVoice) {
+  state.natureMode = mode;
+  var isUrban = (mode === 'urban_island');
+  coastGrp.visible = !isUrban;
+  urbanGrp.visible = isUrban;
+  if (mode === 'day_sea') {
+    state.visitedDay = true;
+    sunBall.visible = true; moonBall.visible = false;
+    dayArrows.visible = true; nightArrows.visible = false;
+    landMat.color.set('#65a30d'); seaMat.color.set('#0284c7');
+    coastFlag.rotation.y = 0; // 旗帜飘向 -X (海 → 陆，海风！)
+    if (doVoice) {
+      sfxWind(0.5);
+      floatWord(new THREE.Vector3(-0.55, 2.55, 0), '🌊 白天海风：陆地32℃暖空气上升，风从海吹向陆！', 'blue');
+      addDiscovery('s3_day', null, '<b>白天海风：</b>白天陆地升温快、空气上升，近地面风从海吹向陆！',
+        '白天太阳照射下，陆地温度32度比海面24度高，陆地热空气上升，凉爽的海面空气流向陆地补充，吹来凉爽的海风！');
+    }
+  } else if (mode === 'night_land') {
+    state.visitedNight = true;
+    sunBall.visible = false; moonBall.visible = true;
+    dayArrows.visible = false; nightArrows.visible = true;
+    landMat.color.set('#3f6212'); seaMat.color.set('#0369a1');
+    coastFlag.rotation.y = Math.PI; // 旗帜飘向 +X (陆 → 海，陆风！)
+    if (doVoice) {
+      sfxWind(0.5);
+      floatWord(new THREE.Vector3(-0.55, 2.55, 0), '🌙 夜晚陆风：海面23℃较暖空气上升，风从陆吹向海！', 'gold');
+      addDiscovery('s3_night', null, '<b>夜晚陆风：</b>夜晚陆地降温快、海面较暖，近地面风从陆吹向海！',
+        '到了夜晚，陆地降温很快变成18度，海面降温慢还有23度，海面较暖空气上升，陆地冷空气流向海洋，风向反转变成陆风！');
+    }
+  } else {
+    state.visitedUrban = true;
+    if (doVoice) {
+      sfxWind(0.5);
+      floatWord(new THREE.Vector3(-0.55, 2.65, 0), '🏙️ 城市热岛环流：市区34℃热空气上升，近地面风从郊区吹向市区！', '');
+      addDiscovery('s3_urban', null, '<b>城市热岛环流：</b>市区气温高空气上升，近地面风从两侧郊区吹向市区！',
+        '看城市热岛环流！市区高楼密集气温高，热空气从中央上升，高空流向郊区，近地面凉爽的空气就从左右两侧郊区不断吹向市区！');
+    }
+  }
+  updateSkyForStage();
+  if (state.visitedDay && state.visitedNight && state.visitedUrban && !stamps.s3) {
+    addDiscovery('s3_done', 's3', '<b>自然界的风：</b>冷热不均引起空气对流，造就白天海风、夜晚陆风和城市热岛环流！', null);
+  }
+  updateGuide(false);
+}
+
+/* ===== 3D 拖拽 + 单点双通道 ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+var dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.95);
+var dragPt = new THREE.Vector3();
+var dragState = null;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+
+  if (state.stage === 1) {
+    var dh1 = ray.intersectObjects(s1DragHits, false);
+    if (dh1.length) {
+      var id1 = dh1[0].object.userData.dragId;
+      dragState = {
+        id: id1,
+        g: id1 === 'handFan' ? fanGrp : blowGrp,
+        home: id1 === 'handFan' ? FAN_HOME : BLOW_HOME,
+        goal: id1 === 'handFan' ? fanGoal : blowGoal,
+        sx: e.clientX, sy: e.clientY, moved: false
+      };
+      cv.classList.add('grabbing'); cv.setPointerCapture(e.pointerId); return;
+    }
+    var ah1 = ray.intersectObjects(s1ActionHits, false);
+    if (ah1.length && ah1[0].object.userData.act === 'toggleEfan') toggleElectricFan();
+  } else if (state.stage === 2) {
+    if (s2GuessGrp.visible) {
+      var gh2 = ray.intersectObjects(s2GuessHits, false);
+      if (gh2.length) { pickPredBox(gh2[0].object.userData.guessId); return; }
+    }
+    var ah2 = ray.intersectObjects(s2ActionHits, false);
+    if (ah2.length) {
+      var act2 = ah2[0].object.userData.act;
+      if (act2 === 'incense') toggleIncense();
+      else if (act2 === 'boxCandle') toggleBoxCandle();
+      else if (act2 === 'baffle') toggleBaffle();
+    }
+  } else if (state.stage === 3) {
+    var ah3 = ray.intersectObjects(s3ActionHits, false);
+    if (ah3.length) {
+      var u = ah3[0].object.userData;
+      if (u.modeId) applyNatureMode(u.modeId, true);
+      else if (u.act === 'toggleDayNight') applyNatureMode(state.natureMode === 'day_sea' ? 'night_land' : 'day_sea', true);
+    }
+  }
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!dragState) return;
+  if (Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy) > 15) dragState.moved = true;
+  if (!dragState.moved) return;
+  setRay(e);
+  if (ray.ray.intersectPlane(dragPlane, dragPt)) {
+    dragState.g.position.set(Math.max(-3.5, Math.min(2.4, dragPt.x)), 0.85, Math.max(-1.2, Math.min(1.6, dragPt.z)));
+    dragState.goal.copy(dragState.g.position);
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!dragState) return;
+  var ds = dragState; dragState = null;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+
+  if (!ds.moved) {
+    if (ds.id === 'handFan') waveHandFan();
+    else if (ds.id === 'blower') puffBlower();
+    return;
+  }
+  var p = ds.g.position;
+  if (Math.hypot(p.x - PW1_X, p.z - PW1_Z) < 2.2) {
+    if (ds.id === 'handFan') waveHandFan();
+    else if (ds.id === 'blower') puffBlower();
+  }
+  ds.goal.copy(ds.home);
+});
+
+/* ===== 控件与自动演示 ===== */
+function resetAll() {
+  resetGen++; demo = false; stopVoice();
+  state = {
+    stage: 1, usedHandFan: false, efanOn: false, usedEfan: false, usedBlower: false,
+    fanWaveT: 0, blowWaveT: 0, pw1Speed: 0,
+    incenseLit: false, predBox: null, candleLit: false, baffleClosed: false, triedBaffle: false, sawWindSpin: false, boxPwSpeed: 0,
+    natureMode: 'day_sea', visitedDay: false, visitedNight: false, visitedUrban: false
+  };
+  stamps = { s1: false, s2: false, s3: false }; found = {}; celebrated = false; urgentPos = null;
+  efBtn.material.color.set('#22c55e');
+  incTip.material.color.set('#475569');
+  bcFlame.visible = false; bcFlameIn.visible = false;
+  s2GuessGrp.visible = false;
+  baffleGrp.position.y = 1.48;
+  fanGoal.copy(FAN_HOME); fanGrp.position.copy(FAN_HOME);
+  blowGoal.copy(BLOW_HOME); blowGrp.position.copy(BLOW_HOME);
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  setupStage(1, false);
+}
+
+$('#stageBtn1').addEventListener('click', function () { markInteracted(); setupStage(1, true); });
+$('#stageBtn2').addEventListener('click', function () { markInteracted(); setupStage(2, true); });
+$('#stageBtn3').addEventListener('click', function () { markInteracted(); setupStage(3, true); });
+$('#voiceBtn').addEventListener('click', function () { markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn); if (voiceOn) updateGuide(true); else stopVoice(); });
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () { var c = $('#notes').classList.toggle('collapsed'); this.textContent = c ? '展开' : '收起'; });
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt'); if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok'); $('#qFb').textContent = '🌸 答对啦！获得本课小红花！'; $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true); beep([523, 659, 784], 0.2); speak('答对啦！白天陆地热空气上升，海面凉空气吹向陆地形成海风！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad'); var h = b.dataset.hint || '再想想哦！'; $('#qFb').textContent = h; $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18); speak(h, true);
+  }
+});
+
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted(); if (demo) return;
+  resetAll(); demo = true;
+  speak('演示开始：先扇折扇、开小电扇感受风，再操作风的形成实验箱观察烟雾吸入与挡板试错，最后切换海陆风和城市热岛！', true);
+  safeDelay(function () { waveHandFan(); }, 500);
+  safeDelay(function () { toggleElectricFan(); }, 1500);
+  safeDelay(function () { setupStage(2, false); }, 2700);
+  safeDelay(function () { toggleIncense(); }, 3400);
+  safeDelay(function () { pickPredBox('guess_in'); }, 4500);
+  safeDelay(function () { toggleBoxCandle(); }, 5400);
+  safeDelay(function () { toggleBaffle(); }, 6800);
+  safeDelay(function () { toggleBaffle(); }, 8200);
+  safeDelay(function () { setupStage(3, false); }, 9400);
+  safeDelay(function () { applyNatureMode('night_land', true); }, 10400);
+  safeDelay(function () { applyNatureMode('urban_island', true); }, 11800);
+  safeDelay(function () { demo = false; resetAll(); speak('演示结束啦，快轮到你亲手探索风的形成吧！', true); }, 13600);
+});
+
+/* ===== 浮标防互撞 + 帧循环 ===== */
+var introT0 = performance.now(), lastT = performance.now(), smokeT = 0, efWindT = 0;
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit); fit();
+
+function placeTagsSafely(list) {
+  var W = window.innerWidth, H = window.innerHeight;
+  var items = [];
+  list.forEach(function (it) {
+    if (!it.vis) { it.el.style.display = 'none'; return; }
+    it.el.style.display = 'block';
+    var sp = projectToScreen(it.pos);
+    var maxX = sp.y < 320 ? W - 268 : W - 95;
+    var x = Math.max(92, Math.min(maxX, sp.x));
+    var y = Math.max(96, Math.min(H - 86, sp.y));
+    items.push({ el: it.el, x: x, y: y, w: Math.max(120, it.el.offsetWidth || 130) });
+  });
+  for (var pass = 0; pass < 2; pass++) {
+    for (var i = 0; i < items.length; i++) {
+      for (var j = i + 1; j < items.length; j++) {
+        var a = items[i], b = items[j];
+        if (Math.abs(a.x - b.x) < (a.w + b.w) * 0.50 && Math.abs(a.y - b.y) < 38) {
+          var shift = (38 - Math.abs(a.y - b.y)) * 0.55;
+          if (a.y <= b.y) { a.y = Math.max(96, a.y - shift); b.y = Math.min(H - 86, b.y + shift); }
+          else { b.y = Math.max(96, b.y - shift); a.y = Math.min(H - 86, a.y + shift); }
+        }
+      }
+    }
+  }
+  items.forEach(function (it) { it.el.style.left = it.x + 'px'; it.el.style.top = it.y + 'px'; });
+}
+
+function updateLabelsAndCue() {
+  var list = [];
+  if (state.stage === 1) {
+    pw1Tag.className = 'item-tag ' + (state.pw1Speed > 1.2 ? 'ok' : 'blue');
+    pw1Tag.innerHTML = state.pw1Speed > 1.2 ? '🌀 风车迎风飞转！' : '🌀 彩色风车<div class="sub">空气静止不动</div>';
+    efanTag.className = 'item-tag ' + (state.efanOn ? 'ok' : 'blue');
+    efanTag.innerHTML = state.efanOn ? '🌀 小电扇：运转中' : '🌀 小电扇：关<div class="sub">点击开启吹风</div>';
+    list.push({ el: pw1Tag, vis: true, pos: new THREE.Vector3(PW1_X, 2.55, PW1_Z) });
+    list.push({ el: fanTag, vis: true, pos: new THREE.Vector3(fanGrp.position.x, fanGrp.position.y + 0.95, fanGrp.position.z) });
+    list.push({ el: efanTag, vis: true, pos: new THREE.Vector3(EFAN_X, 1.55, EFAN_Z) });
+    list.push({ el: blowTag, vis: true, pos: new THREE.Vector3(blowGrp.position.x, blowGrp.position.y + 0.72, blowGrp.position.z) });
+  } else if (state.stage === 2) {
+    incTag.className = 'item-tag ' + (state.incenseLit ? 'ok' : 'amber');
+    incTag.innerHTML = state.incenseLit ? '🔥 箱外香柱：冒烟中' : '🔥 箱外香柱<div class="sub">先点击点燃香柱</div>';
+    boxCandleTag.className = 'item-tag ' + (state.candleLit ? 'ok' : 'warn');
+    boxCandleTag.innerHTML = state.candleLit ? '🔥 箱内蜡烛：燃烧中' : '🔥 箱内蜡烛<div class="sub">点击点燃蜡烛</div>';
+    baffleTag.className = 'item-tag ' + (state.baffleClosed ? 'warn' : 'blue');
+    baffleTag.innerHTML = state.baffleClosed ? '⚠️ 进风口已封堵！<div class="sub">点此重新打开</div>' : '进风口挡板：打开<div class="sub">点此封堵试错</div>';
+    boxPwTag.className = 'item-tag ' + (state.boxPwSpeed > 1.2 ? 'ok' : (state.baffleClosed ? 'warn' : 'blue'));
+    boxPwTag.innerHTML = state.boxPwSpeed > 1.2 ? '🌀 出风口风车：飞转!' : (state.baffleClosed ? '⚠️ 进风堵住·风车停转' : '🌀 出风口风车：静止');
+    list.push({ el: incTag, vis: true, pos: new THREE.Vector3(INC_X, 1.15, INC_Z + 0.25) });
+    list.push({ el: baffleTag, vis: true, pos: new THREE.Vector3(BOX_X - 1.55, 2.02, BOX_Z) });
+    list.push({ el: boxCandleTag, vis: true, pos: new THREE.Vector3(BOX_X + 0.55, 1.22, BOX_Z + 0.55) });
+    list.push({ el: boxPwTag, vis: true, pos: new THREE.Vector3(BOX_X + 0.52, 3.55, BOX_Z) });
+  } else {
+    var m = state.natureMode;
+    if (m === 'day_sea') {
+      leftZoneTag.className = 'item-tag warn'; leftZoneTag.innerHTML = '☀️ 陆地：32℃<div class="sub">温度高·热空气上升 ↑</div>';
+      rightZoneTag.className = 'item-tag blue'; rightZoneTag.innerHTML = '🌊 海面：24℃<div class="sub">温度低·冷空气下沉 ↓</div>';
+      windDirTag.className = 'item-tag ok'; windDirTag.innerHTML = '💨 近地面海风：海洋 → 陆地';
+      list.push({ el: leftZoneTag, vis: true, pos: new THREE.Vector3(-2.10, 1.72, -0.25) });
+      list.push({ el: rightZoneTag, vis: true, pos: new THREE.Vector3(0.95, 1.72, -0.25) });
+      list.push({ el: windDirTag, vis: true, pos: new THREE.Vector3(-0.55, 0.72, 0.78) });
+    } else if (m === 'night_land') {
+      leftZoneTag.className = 'item-tag blue'; leftZoneTag.innerHTML = '🌙 陆地：18℃<div class="sub">降温快·冷空气下沉 ↓</div>';
+      rightZoneTag.className = 'item-tag warn'; rightZoneTag.innerHTML = '🌊 海面：23℃<div class="sub">相对暖·热空气上升 ↑</div>';
+      windDirTag.className = 'item-tag amber'; windDirTag.innerHTML = '💨 近地面陆风：陆地 → 海洋';
+      list.push({ el: leftZoneTag, vis: true, pos: new THREE.Vector3(-2.10, 1.72, -0.25) });
+      list.push({ el: rightZoneTag, vis: true, pos: new THREE.Vector3(0.95, 1.72, -0.25) });
+      list.push({ el: windDirTag, vis: true, pos: new THREE.Vector3(-0.55, 0.72, 0.78) });
+    } else {
+      leftZoneTag.className = 'item-tag blue'; leftZoneTag.innerHTML = '🌳 两侧郊区：27℃<div class="sub">较凉·冷空气下沉 ↓</div>';
+      rightZoneTag.className = 'item-tag warn'; rightZoneTag.innerHTML = '🏙️ 市区：34℃<div class="sub">温度高·热空气上升 ↑</div>';
+      windDirTag.className = 'item-tag ok'; windDirTag.innerHTML = '💨 近地面风：两侧郊区 → 中央市区';
+      list.push({ el: leftZoneTag, vis: true, pos: new THREE.Vector3(-2.45, 1.55, -0.25) });
+      list.push({ el: rightZoneTag, vis: true, pos: new THREE.Vector3(-0.55, 2.35, -0.25) });
+      list.push({ el: windDirTag, vis: true, pos: new THREE.Vector3(-0.55, 0.65, 0.82) });
+    }
+  }
+  placeTagsSafely(list);
+
+  if (celebrated || dragState || demo) { cueEl.classList.remove('show'); return; }
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentPos && performance.now() < urgentUntil) {
+    focusPos = urgentPos; focusTxt = urgentText; isUrgent = true;
+  } else if (state.stage === 1) {
+    if (!state.usedHandFan) { focusPos = new THREE.Vector3(FAN_HOME.x, 1.48, FAN_HOME.z); focusTxt = '💨 拖或点折扇吹动风车'; }
+    else if (!state.usedEfan) { focusPos = new THREE.Vector3(EFAN_X, 1.72, EFAN_Z); focusTxt = '🌀 点小电扇开关吹强风'; }
+    else if (!stamps.s2) {
+      cueEl.textContent = '👇 点下方「站2：风的形成箱」继续'; cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5) + 'px'; cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show'); return;
+    }
+  } else if (state.stage === 2) {
+    if (!state.incenseLit) { focusPos = new THREE.Vector3(INC_X, 1.38, INC_Z); focusTxt = '🔥 第1步：点箱外香柱看冷烟'; }
+    else if (!state.predBox) { focusPos = new THREE.Vector3(-0.60, 1.05, 1.65); focusTxt = '🤔 点木牌猜点蜡烛后烟往哪飘'; }
+    else if (!state.candleLit) { focusPos = new THREE.Vector3(BOX_X + 0.52, 1.45, BOX_Z); focusTxt = '🔥 点箱内蜡烛看烟被吸入转风车'; }
+    else if (!state.triedBaffle) { focusPos = new THREE.Vector3(BOX_X - 1.52, 2.25, BOX_Z); focusTxt = '🧪 试错：点红色挡板堵住进风口试试'; }
+    else if (state.baffleClosed) { focusPos = new THREE.Vector3(BOX_X - 1.52, 1.45, BOX_Z); focusTxt = '✅ 再点挡板打开恢复空气流动！'; isUrgent = true; }
+    else if (!stamps.s3) {
+      cueEl.textContent = '👇 点下方「站3：海陆与热岛」继续'; cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5 + 135) + 'px'; cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show'); return;
+    }
+  } else {
+    if (!state.visitedNight) { focusPos = new THREE.Vector3(-0.42, 1.02, 1.72); focusTxt = '🌙 点「夜晚陆风」木牌看风向反转'; }
+    else if (!state.visitedUrban) { focusPos = new THREE.Vector3(1.62, 1.02, 1.72); focusTxt = '🏙️ 点「城市热岛」看郊区风吹向市区'; }
+  }
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(150, Math.min(window.innerWidth - 280, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 96, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else cueEl.classList.remove('show');
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  live.scale.setScalar(0.01 + 0.99 * (1 - Math.pow(1 - pop, 3)));
+
+  // 站1 造风动画
+  if (stage1Grp.visible) {
+    if (!dragState || dragState.id !== 'handFan') fanGrp.position.lerp(fanGoal, Math.min(1, dt * 8));
+    if (!dragState || dragState.id !== 'blower') blowGrp.position.lerp(blowGoal, Math.min(1, dt * 8));
+    if (state.fanWaveT > 0) {
+      state.fanWaveT = Math.max(0, state.fanWaveT - dt);
+      fanGrp.rotation.y = Math.sin(tSec * 22) * 0.55;
+    } else fanGrp.rotation.y *= 0.85;
+    if (state.blowWaveT > 0) {
+      state.blowWaveT = Math.max(0, state.blowWaveT - dt);
+      blBulb.scale.set(1.15 - Math.sin(state.blowWaveT * 10) * 0.25, 0.92, 0.92);
+    } else blBulb.scale.set(1.15, 0.92, 0.92);
+    if (state.efanOn) {
+      efRotor.rotation.z -= dt * 16;
+      state.pw1Speed = Math.max(state.pw1Speed, 9.5);
+      efWindT += dt;
+      if (efWindT > 0.14) { efWindT = 0; spawnWindStreak(EFAN_X + 0.2, 0.9 + Math.random() * 0.7, EFAN_Z - 0.3, 3.2); }
+    } else {
+      state.pw1Speed = Math.max(0, state.pw1Speed - dt * 2.4);
+    }
+    pw1Wheel.rotation.z -= state.pw1Speed * dt;
+    ribbon.rotation.z = Math.min(0.65, state.pw1Speed * 0.055) + Math.sin(tSec * (4 + state.pw1Speed)) * 0.08;
+    fanPulse.material.opacity = (!celebrated && !state.usedHandFan) ? (0.4 + Math.sin(tSec * 5) * 0.28) : 0;
+    efPulse.material.opacity = (!celebrated && state.usedHandFan && !state.usedEfan) ? (0.4 + Math.sin(tSec * 5) * 0.28) : 0;
+  }
+
+  // 站2 实验箱动画
+  if (stage2Grp.visible) {
+    var tgtBafY = state.baffleClosed ? 0.68 : 1.48;
+    baffleGrp.position.y += (tgtBafY - baffleGrp.position.y) * Math.min(1, dt * 8);
+    if (state.candleLit) {
+      var flk = (state.baffleClosed ? 0.72 : 1.0) + Math.sin(tSec * 20) * 0.12;
+      bcFlame.scale.set(1, flk, 1);
+      bcFlameIn.scale.set(1, flk * 0.9, 1);
+    }
+    var windActive = state.candleLit && !state.baffleClosed;
+    state.boxPwSpeed += ((windActive ? 10.5 : 0) - state.boxPwSpeed) * Math.min(1, dt * 3.2);
+    boxPinwheel.rotation.z -= state.boxPwSpeed * dt;
+    if (state.incenseLit) {
+      smokeT += dt;
+      if (smokeT > 0.11) { smokeT = 0; spawnSmoke(); }
+    }
+    incPulse.material.opacity = (!celebrated && !state.incenseLit) ? (0.4 + Math.sin(tSec * 5) * 0.28) : 0;
+    bcPulse.material.opacity = (!celebrated && state.predBox && !state.candleLit) ? (0.4 + Math.sin(tSec * 5) * 0.28) : 0;
+  }
+
+  // 站3 昼夜海陆风 + 城市热岛粒子环流（严格核对运动方向！）
+  if (stage3Grp.visible) {
+    var m = state.natureMode;
+    coastFlag.rotation.z = Math.sin(tSec * 7) * 0.09;
+    boatHull.position.y = 0.28 + Math.sin(tSec * 2.5) * 0.03;
+    natureParts.forEach(function (np) {
+      np.t = (np.t + dt * 0.24) % 1;
+      var u = np.t, x = 0, y = 1, col = '#38bdf8';
+      if (m === 'day_sea') {
+        // 白天海风：左陆地上升(-2.0) → 高空左→右(-2.0→+0.8) → 右海面下沉(+0.8) → 近地面右→左 海吹向陆(+0.8→-2.0)
+        if (u < 0.25) { var k = u / 0.25; x = -2.0; y = 0.65 + k * 1.95; col = '#ef4444'; }
+        else if (u < 0.50) { var k2 = (u - 0.25) / 0.25; x = -2.0 + k2 * 2.8; y = 2.60; col = '#fb923c'; }
+        else if (u < 0.75) { var k3 = (u - 0.50) / 0.25; x = 0.8; y = 2.60 - k3 * 1.95; col = '#38bdf8'; }
+        else { var k4 = (u - 0.75) / 0.25; x = 0.8 - k4 * 2.8; y = 0.65; col = '#06b6d4'; }
+      } else if (m === 'night_land') {
+        // 夜晚陆风：右海面上升(+0.8) → 高空右→左(+0.8→-2.0) → 左陆地下沉(-2.0) → 近地面左→右 陆吹向海(-2.0→+0.8)
+        if (u < 0.25) { var k5 = u / 0.25; x = 0.8; y = 0.65 + k5 * 1.95; col = '#ef4444'; }
+        else if (u < 0.50) { var k6 = (u - 0.25) / 0.25; x = 0.8 - k6 * 2.8; y = 2.60; col = '#fb923c'; }
+        else if (u < 0.75) { var k7 = (u - 0.50) / 0.25; x = -2.0; y = 2.60 - k7 * 1.95; col = '#38bdf8'; }
+        else { var k8 = (u - 0.75) / 0.25; x = -2.0 + k8 * 2.8; y = 0.65; col = '#38bdf8'; }
+      } else {
+        // 城市热岛双环流：中央市区(-0.55)上升 → 高空向左右郊区(-2.60 / +1.50) → 郊区下沉 → 近地面郊区→市区！
+        var s = np.side; // -1 左环, +1 右环
+        var subX = -0.55 + s * 2.05;
+        if (u < 0.25) { var q1 = u / 0.25; x = -0.55 + s * 0.14; y = 0.75 + q1 * 1.95; col = '#ef4444'; }
+        else if (u < 0.50) { var q2 = (u - 0.25) / 0.25; x = (-0.55 + s * 0.14) + (subX - (-0.55 + s * 0.14)) * q2; y = 2.70; col = '#fb923c'; }
+        else if (u < 0.75) { var q3 = (u - 0.50) / 0.25; x = subX; y = 2.70 - q3 * 1.95; col = '#38bdf8'; }
+        else { var q4 = (u - 0.75) / 0.25; x = subX + (-0.55 - subX) * q4; y = 0.75; col = '#06b6d4'; }
+      }
+      np.m.position.set(x, y, 0.25);
+      np.m.material.color.set(col);
+    });
+  }
+
+  // 造风粒子更新
+  for (var i = windParts.length - 1; i >= 0; i--) {
+    var wp = windParts[i]; wp.life -= dt;
+    wp.m.position.x += wp.vx * dt;
+    wp.m.material.opacity = Math.max(0, wp.life);
+    if (wp.life <= 0 || !stage1Grp.visible) { scene.remove(wp.m); windParts.splice(i, 1); }
+  }
+
+  // 实验箱烟雾物理轨迹更新（冷态直向上 vs 热态水平吸入→烟囱冲出！）
+  for (var j = smokeParts.length - 1; j >= 0; j--) {
+    var sp = smokeParts[j]; sp.t += dt;
+    var activeFlow = state.candleLit && !state.baffleClosed;
+    if (activeFlow) {
+      // 0..0.45s: 水平吸进左进风口; 0.45..1.1s: 横穿箱底向蜡烛; 1.1..2.1s: 受热冲出烟囱!
+      if (sp.t < 0.45) {
+        var f1 = sp.t / 0.45;
+        sp.m.position.set(INC_X + f1 * 0.72, 0.78 - f1 * 0.08, INC_Z);
+        sp.m.material.color.set('#cbd5e1');
+      } else if (sp.t < 1.15) {
+        var f2 = (sp.t - 0.45) / 0.70;
+        sp.m.position.set(BOX_X - 1.36 + f2 * 1.88, 0.70 + f2 * 0.22, BOX_Z);
+        sp.m.material.color.set('#fde68a');
+      } else {
+        var f3 = (sp.t - 1.15) / 1.05;
+        sp.m.position.set(BOX_X + 0.52 + Math.sin(tSec * 8 + j) * 0.08, 0.92 + f3 * 2.55, BOX_Z);
+        sp.m.material.color.set('#fb923c');
+      }
+      sp.m.material.opacity = Math.max(0, 1 - sp.t / 2.25);
+      if (sp.t > 2.25 || !stage2Grp.visible) { scene.remove(sp.m); smokeParts.splice(j, 1); }
+    } else {
+      // 冷态或封堵进风口：烟在箱外直直向上飘散
+      sp.m.position.y += dt * 1.25;
+      sp.m.position.x = INC_X + Math.sin(tSec * 4 + j) * 0.06;
+      sp.m.material.color.set('#e2e8f0');
+      sp.m.material.opacity = Math.max(0, 1 - sp.t / 1.85);
+      if (sp.t > 1.85 || !stage2Grp.visible) { scene.remove(sp.m); smokeParts.splice(j, 1); }
+    }
+  }
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: Object.assign({}, state),
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    if (S2_GUESSES[key]) return projectToScreen(new THREE.Vector3(S2_GUESSES[key].x, 0.40, S2_GUESSES[key].z));
+    if (S3_MODES[key]) return projectToScreen(new THREE.Vector3(S3_MODES[key].x, 0.40, S3_MODES[key].z));
+    if (key === 'handFan') return projectToScreen(new THREE.Vector3(fanGrp.position.x, fanGrp.position.y + 0.10, fanGrp.position.z));
+    if (key === 'efan') return projectToScreen(new THREE.Vector3(EFAN_X, 0.72, EFAN_Z));
+    if (key === 'blower') return projectToScreen(new THREE.Vector3(blowGrp.position.x, blowGrp.position.y, blowGrp.position.z));
+    if (key === 'incense') return projectToScreen(new THREE.Vector3(INC_X, 0.55, INC_Z));
+    if (key === 'boxCandle') return projectToScreen(new THREE.Vector3(BOX_X + 0.52, 0.58, BOX_Z));
+    if (key === 'baffle') return projectToScreen(new THREE.Vector3(BOX_X - 1.52, baffleGrp.position.y + 0.04, BOX_Z));
+    if (key === 'skyOrb') return projectToScreen(new THREE.Vector3(-0.55 - 1.55, 2.79, -1.10));
+    return null;
+  }
+};
+
+setupStage(1, false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

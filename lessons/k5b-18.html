@@ -1,0 +1,1379 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第18课 昼夜与地球自转 · 日出破案实验台</title>
+<style>
+:root{--accent:#7c3aed;--accent-dark:#6d28d9;--green:#15803d;--amber:#d97706;--ink:#1e293b;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#141a40;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#475569;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid #c4b5fd;
+  box-shadow:0 4px 16px rgba(15,23,42,.28)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid #cbd5e1;color:#334155;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#475569;font-weight:700}
+
+/* 顶中步进引导条 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(460px,calc(100vw - 650px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(245,243,255,.97);
+  border:2px solid #7c3aed;box-shadow:0 6px 18px rgba(109,40,217,.26);
+  font-size:13px;font-weight:800;color:#4c1d95;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid #cbd5e1;
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#334155;cursor:pointer;
+  box-shadow:0 3px 0 #94a3b8;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ede9fe;border:1.5px solid var(--accent);color:#5b21b6;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(124,58,237,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上窄版可收起发现栏 + 原型I点击回放 */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:234px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid #c4b5fd;box-shadow:0 6px 18px rgba(15,23,42,.28)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-size:11px;font-weight:800;color:#475569;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:11px;font-weight:800;
+  border:1.5px dashed #c4b5fd;color:#64748b;background:#f5f3ff;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #ede9fe;border-left:3.5px solid #7c3aed;
+  font-size:11.8px;font-weight:700;line-height:1.38;cursor:pointer;transition:all .15s;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk:hover{background:#f5f3ff;border-color:#a78bfa}
+.stk.playing{background:#fef3c7;border-left-color:#d97706}
+.stk b{color:#6d28d9}
+.stk .replay-hint{display:inline-block;margin-top:2px;font-size:10px;color:#7c3aed;font-weight:800}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上状态徽章 */
+#phaseBadge{position:fixed;left:14px;top:78px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #c4b5fd;
+  font-size:12.5px;font-weight:900;color:#4c1d95;box-shadow:0 4px 12px rgba(15,23,42,.22);pointer-events:none}
+
+/* 左下 2D 破案档案窗 */
+#dataPanel{position:fixed;left:14px;bottom:14px;z-index:5;width:258px;padding:9px 10px;border-radius:16px;
+  background:rgba(20,14,44,.93);border:1.5px solid rgba(196,181,253,.55);color:#f8fafc;
+  box-shadow:0 8px 24px rgba(15,23,42,.42);pointer-events:none}
+.dp-hdr{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;font-weight:900;color:#c4b5fd;margin-bottom:5px}
+.dp-tag{padding:1px 7px;border-radius:99px;font-size:10.5px;font-weight:900;background:#6d28d9;color:#ede9fe}
+.dp-tag.ok{background:#15803d;color:#dcfce7}
+.dp-tag.bad{background:#dc2626;color:#fff}
+#rotCv{display:block;width:100%;height:64px;border-radius:10px;background:#120a2c;border:1px solid rgba(148,163,184,.28);margin-bottom:6px}
+.dp-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px}
+.dp-cell{padding:4px 5px;border-radius:8px;background:rgba(255,255,255,.06);border:1px solid rgba(148,163,184,.25);
+  font-size:10.6px;font-weight:800;color:#94a3b8;display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.3}
+.dp-cell .rank{font-size:12px}
+.dp-cell.got{background:rgba(124,58,237,.24);border-color:#c4b5fd;color:#ede9fe}
+.dp-cell.east{background:rgba(2,132,199,.22);border-color:#7dd3fc;color:#e0f2fe}
+
+/* 3D 浮标与名称标签 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.tag3d{position:absolute;transform:translate(-50%,-100%);padding:3.5px 9px;border-radius:11px;
+  background:rgba(15,23,42,.90);color:#f8fafc;font-size:11px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(196,181,253,.72);box-shadow:0 3px 10px rgba(0,0,0,.30);text-align:center;line-height:1.3}
+.tag3d.active{background:rgba(124,58,237,.96);border-color:#fde047;box-shadow:0 0 0 2px rgba(250,204,21,.55)}
+.tag3d.done{background:rgba(21,128,61,.95);border-color:#86efac}
+.tag3d.gold{background:rgba(180,83,9,.95);border-color:#fde68a}
+.tag3d.warn{background:rgba(185,28,28,.95);border-color:#fca5a5}
+.tag3d.blue{background:rgba(3,105,161,.95);border-color:#7dd3fc}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 13px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:12.5px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.36);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.44)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-5px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.30);animation:popFloat 2.3s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+.fword.blue{background:rgba(91,33,182,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-60%) scale(.80)}15%{opacity:1;transform:translate(-50%,-105%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-145%) scale(1)}100%{opacity:0;transform:translate(-50%,-185%) scale(.95)}}
+
+/* 底部精简辅助胶囊（U7：仅 1 个按钮） */
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #c4b5fd;box-shadow:0 8px 24px rgba(15,23,42,.28)}
+.sbtn{height:38px;padding:0 15px;border-radius:12px;border:1.5px solid #cbd5e1;
+  background:#fff;color:#334155;font-family:inherit;font-size:13px;font-weight:900;cursor:pointer;
+  box-shadow:0 3px 0 #cbd5e1;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #6d28d9,0 0 0 0 rgba(124,58,237,.5)}50%{box-shadow:0 3px 0 #6d28d9,0 0 0 8px rgba(124,58,237,0)}}
+
+/* 通关彩带与巩固弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(15,23,42,.48);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(476px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(15,23,42,.38);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🎯 先点「方式一」卡：地轴正对太阳会怎样？</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè zhòu yè yǔ dì qiú zì zhuàn">第18课 昼夜与地球自转</div>
+    <div class="hd-sub">活页 · 课本第 45 页「两种自转方式对比 × 上海乌鲁木齐日出破案」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🧭</span>
+  <span id="guideTxt">第1步：先点后排「方式一·地轴正对太阳」卡，再点蓝色箭头让地球转一整圈，看昼夜会不会交替！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🧭 阶段 1/3：两种自转方式对比</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="dì zhóu duì bǐ">地轴对比</span>
+    <span class="st" id="st2" data-py="fǎn zhuǎn pò àn">反转破案</span>
+    <span class="st" id="st3" data-py="dōng xiān lí míng">东先黎明</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="dataPanel">
+  <div class="dp-hdr"><span>🕵️ 自转方向破案档案</span><span class="dp-tag" id="caseBadge">破案中</span></div>
+  <canvas id="rotCv" width="238" height="64"></canvas>
+  <div class="dp-grid" id="dpGrid">
+    <div class="dp-cell" id="rank_shanghai"><span class="rank">?</span><span>上海 4:49</span></div>
+    <div class="dp-cell" id="rank_wuhan"><span class="rank">?</span><span>武汉 5:23</span></div>
+    <div class="dp-cell" id="rank_wulumuqi"><span class="rank">?</span><span>乌市 6:27</span></div>
+  </div>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn" id="explodeBtn" type="button">🔭 地轴透视</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la pò jiě dì qiú zì zhuǎn mì mǎ la">太棒啦！破解地球自转密码啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>地球自转是昼夜交替的原因：地轴必须<b>竖直于阳光</b>（不能指向太阳），地球才能一面朝太阳转进白昼、一面背对太阳转入黑夜。地球<b>自西向东</b>旋转（北极上空看是逆时针），东边的地方先穿过晨线迎来黎明，所以上海的日出（4:49）比乌鲁木齐（6:27）早，越往东越先看见太阳！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">同一天，上海 4:49 日出、乌鲁木齐 6:27 日出，为什么上海先看到太阳？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-hint="不对哦！两座城市到太阳的距离几乎没有差别，和远近没关系！">📏 上海离太阳更近，所以先被照亮</button>
+        <button class="qopt" type="button" data-hint="反啦！刚刚试转过：自东向西转会让乌鲁木齐先日出，和真实时间矛盾！">🔄 地球自东向西转，乌鲁木齐先亮</button>
+        <button class="qopt" type="button" data-ok="1">🌍 地球自西向东自转，东边先穿过晨线迎来日出</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k5b'); } catch (e) {}
+
+var LESSON_ID = 'k5b-18';
+var BOOK_PROGRESS_KEY = 'xk_k5b_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k5b'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线语音 ===== */
+var actx = null;
+function beep(freqs, dur) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.075);
+      g.gain.setValueAtTime(0.001, t + idx * 0.075);
+      g.gain.exponentialRampToValueAtTime(0.10, t + idx * 0.075 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.075 + (dur || 0.19));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.075); o.stop(t + idx * 0.075 + (dur || 0.21));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#38bdf8', '#22c55e', '#f59e0b', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 86; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 自转破案实验台 ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#141a40');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 90);
+var CAM_HOME = new THREE.Vector3(7.9, 6.2, 7.6);
+var CAM_LOOK = new THREE.Vector3(-0.30, 1.35, -0.30);
+camera.position.copy(CAM_HOME);
+camera.lookAt(CAM_LOOK);
+
+scene.add(new THREE.HemisphereLight(0xddeeff, 0x2a2438, 0.60));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.10);
+sunL.position.set(-5.5, 11.2, 5.8);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -9; sunL.shadow.camera.right = 9;
+sunL.shadow.camera.top = 8; sunL.shadow.camera.bottom = -8;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(6.5, 5.0, -4.2);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([102,102,102,255, 178,178,178,255, 232,232,232,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+// 星空墙 + 深胡桃木桌 + 紫夜观测垫
+var wallTex = ctex(1024, 512, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#0a0924'); gr.addColorStop(0.65, '#181345'); gr.addColorStop(1, '#251d5e');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 230; i++) {
+    var a = 0.25 + Math.random() * 0.75;
+    g.fillStyle = 'rgba(' + (220 + Math.floor(Math.random() * 35)) + ',' + (220 + Math.floor(Math.random() * 35)) + ',255,' + a.toFixed(2) + ')';
+    var r = Math.random() * 1.5 + 0.4;
+    g.beginPath(); g.arc(Math.random() * w, Math.random() * h * 0.92, r, 0, 6.29); g.fill();
+  }
+});
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(40, 16), new THREE.MeshBasicMaterial({ map: wallTex }));
+backWall.position.set(0, 5.2, -6.2); scene.add(backWall);
+
+var walnutTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#3d2415'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 90; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(18,8,2,0.18)' : 'rgba(120,78,46,0.10)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+walnutTex.wrapS = walnutTex.wrapT = THREE.RepeatWrapping; walnutTex.repeat.set(3, 2);
+var deskFloor = new THREE.Mesh(new THREE.PlaneGeometry(50, 40), new THREE.MeshLambertMaterial({ map: walnutTex }));
+deskFloor.rotation.x = -Math.PI / 2; deskFloor.position.y = -0.10; deskFloor.receiveShadow = true;
+scene.add(deskFloor);
+
+var matTex = ctex(1024, 640, function (g, w, h) {
+  g.fillStyle = '#1c1440'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(196,181,253,0.16)'; g.lineWidth = 1.5;
+  for (var x = 24; x < w; x += 32) { g.beginPath(); g.moveTo(x, 16); g.lineTo(x, h - 16); g.stroke(); }
+  for (var y = 24; y < h; y += 32) { g.beginPath(); g.moveTo(16, y); g.lineTo(w - 16, y); g.stroke(); }
+  g.strokeStyle = '#a78bfa'; g.lineWidth = 4; g.strokeRect(14, 14, w - 28, h - 28);
+  g.strokeStyle = 'rgba(196,181,253,0.55)'; g.lineWidth = 2; g.strokeRect(22, 22, w - 44, h - 44);
+  // 中国东部示意 + 日出弧线
+  g.strokeStyle = '#fde047'; g.lineWidth = 3;
+  g.beginPath(); g.arc(w * 0.8, h * 0.32, 40, Math.PI * 0.9, Math.PI * 1.9); g.stroke();
+  g.fillStyle = '#fde047';
+  g.beginPath(); g.arc(w * 0.8 - 40, h * 0.32, 8, 0, 6.29); g.fill();
+  g.fillStyle = '#c4b5fd'; g.font = 'bold 24px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText('东边先日出 · 破案实验台', w * 0.8, h * 0.32 + 74);
+  g.fillStyle = 'rgba(221,214,254,0.7)'; g.font = 'bold 20px "Microsoft YaHei",sans-serif'; g.textAlign = 'left';
+  g.fillText('ROTATION DETECTIVE LAB 18', 36, 52);
+});
+var bpMat2 = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.08, 6.2), new THREE.MeshLambertMaterial({ map: matTex }));
+bpMat2.position.set(-0.45, -0.05, -0.20); bpMat2.receiveShadow = true;
+scene.add(bpMat2);
+
+var live = new THREE.Group();
+scene.add(live);
+
+/* ===== 核心几何 ===== */
+var GC = new THREE.Vector3(-0.10, 1.62, -0.25);
+var R = 1.30;
+var SUN_AZ = 100;      // 太阳固定方位
+var SHELF_Y = 1.02;
+var Y_AXIS = new THREE.Vector3(0, 1, 0);
+
+function sunDir() {
+  var a = SUN_AZ * Math.PI / 180;
+  return new THREE.Vector3(Math.sin(a), 0.22, Math.cos(a)).normalize();
+}
+
+/* ===== 地球仪：底座 + 支杆 + 球体 + 姿态组 ===== */
+var standBase = mesh(new THREE.CylinderGeometry(0.85, 1.0, 0.16, 24), toon('#3a2d55'));
+standBase.position.set(GC.x, 0.08, GC.z + 0.25);
+live.add(standBase);
+var standCol = mesh(new THREE.CylinderGeometry(0.09, 0.12, GC.y - 0.10, 12), toon('#5c5478'));
+standCol.position.set(GC.x, (GC.y - 0.10) / 2 + 0.10, GC.z + 0.25);
+live.add(standCol);
+
+// 姿态组（地轴方式切换时整体倾斜）→ 自转组（绕自身地轴旋转）
+var globeTilt = new THREE.Group();
+globeTilt.position.copy(GC);
+live.add(globeTilt);
+var globeSpin = new THREE.Group();
+globeTilt.add(globeSpin);
+
+var earthTex = ctex(1024, 512, function (g, w, h) {
+  var og = g.createLinearGradient(0, 0, 0, h);
+  og.addColorStop(0, '#123f7e'); og.addColorStop(0.5, '#155aa6'); og.addColorStop(1, '#123f7e');
+  g.fillStyle = og; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(255,255,255,0.10)';
+  for (var x = 0; x <= w; x += w / 12) g.fillRect(x - 1, 0, 2, h);
+  for (var y = 0; y <= h; y += h / 6) g.fillRect(0, y - 1, w, 2);
+  g.strokeStyle = 'rgba(255,255,255,0.22)'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
+  function land(pts, col) {
+    g.fillStyle = col; g.beginPath();
+    pts.forEach(function (p, i) { i ? g.lineTo(p[0] * w, p[1] * h) : g.moveTo(p[0] * w, p[1] * h); });
+    g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(20,60,20,0.4)'; g.lineWidth = 2; g.stroke();
+  }
+  land([[0.55,0.22],[0.66,0.16],[0.78,0.20],[0.86,0.28],[0.83,0.38],[0.76,0.44],[0.68,0.42],[0.62,0.50],[0.55,0.44],[0.50,0.32]], '#4c7c3f');
+  land([[0.47,0.44],[0.53,0.42],[0.56,0.56],[0.51,0.68],[0.47,0.60],[0.45,0.50]], '#5d8a46');
+  land([[0.46,0.30],[0.53,0.28],[0.55,0.36],[0.47,0.38]], '#6b9451');
+  land([[0.16,0.24],[0.28,0.20],[0.33,0.28],[0.30,0.40],[0.24,0.44],[0.18,0.36]], '#4c7c3f');
+  land([[0.30,0.56],[0.38,0.54],[0.40,0.66],[0.35,0.78],[0.30,0.68]], '#5d8a46');
+  land([[0.85,0.66],[0.93,0.64],[0.95,0.72],[0.88,0.75]], '#6b9451');
+  land([[0.30,0.10],[0.36,0.10],[0.34,0.18],[0.29,0.16]], '#7f9db0');
+});
+var earthMat = toon('#3f6fae', { map: earthTex });
+var globe = mesh(new THREE.SphereGeometry(R, 44, 30), earthMat);
+globeSpin.add(globe);
+
+// 地轴红白杆
+var axisRodGrp = new THREE.Group();
+globeTilt.add(axisRodGrp);
+var rodLen = R * 2.5;
+var rodNorth = mesh(new THREE.CylinderGeometry(0.035, 0.035, rodLen / 2, 10), toon('#ef4444'));
+rodNorth.position.y = rodLen / 4; axisRodGrp.add(rodNorth);
+var rodSouth = mesh(new THREE.CylinderGeometry(0.035, 0.035, rodLen / 2, 10), toon('#f8fafc'));
+rodSouth.position.y = -rodLen / 4; axisRodGrp.add(rodSouth);
+var poleN = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfca5a5 }));
+poleN.position.y = rodLen / 2; axisRodGrp.add(poleN);
+var tagN = document.createElement('div');
+tagN.className = 'tag3d warn';
+tagN.textContent = '🧭 北极（地轴北端）';
+$('#nameTags').appendChild(tagN);
+
+// 原型H透视件：晨昏剖切盘 + 自转方向大箭头（两段式）
+var xrayGrp = new THREE.Group();
+globeTilt.add(xrayGrp);
+var dawnDisc = new THREE.Mesh(new THREE.CircleGeometry(R * 1.16, 36), new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false }));
+xrayGrp.add(dawnDisc);
+var spinArrowRing = new THREE.Mesh(new THREE.TorusGeometry(R * 1.32, 0.045, 8, 40), new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.4 }));
+spinArrowRing.rotation.x = Math.PI / 2;
+xrayGrp.add(spinArrowRing);
+
+/* ===== 三座城市（课本P45：上海4:49 / 乌鲁木齐6:27 / 实践参照武汉） ===== */
+var CITIES = [
+  { id: 'shanghai', name: '上海', lon: 121, lat: 31, time: '4:49' },
+  { id: 'wuhan', name: '武汉', lon: 114, lat: 30, time: '5:23' },
+  { id: 'wulumuqi', name: '乌鲁木齐', lon: 87, lat: 43, time: '6:27' }
+];
+var cityTags = {};
+CITIES.forEach(function (c) {
+  var lr = c.lat * Math.PI / 180, or = c.lon * Math.PI / 180;
+  var dir = new THREE.Vector3(Math.cos(lr) * Math.sin(or), Math.sin(lr), Math.cos(lr) * Math.cos(or));
+  var pole = mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 6), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
+  pole.position.copy(dir.clone().multiplyScalar(R + 0.07));
+  globeSpin.add(pole);
+  var head = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+  head.position.copy(dir.clone().multiplyScalar(R + 0.17));
+  globeSpin.add(head);
+  c.pin = head;
+  var glow = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0 }));
+  glow.position.copy(dir.clone().multiplyScalar(R + 0.17));
+  globeSpin.add(glow);
+  c.glowMesh = glow;
+  var el = document.createElement('div');
+  el.className = 'tag3d gold';
+  el.textContent = c.name;
+  $('#nameTags').appendChild(el);
+  cityTags[c.id] = el;
+});
+
+function cityWorldDir(c) {
+  var lr = c.lat * Math.PI / 180, or = c.lon * Math.PI / 180;
+  return new THREE.Vector3(Math.cos(lr) * Math.sin(or), Math.sin(lr), Math.cos(lr) * Math.cos(or));
+}
+function lightDirFlat() {
+  var a = SUN_AZ * Math.PI / 180;
+  return new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
+}
+function cityLit(c) {
+  var v = cityWorldDir(c).applyQuaternion(globeSpin.quaternion).applyQuaternion(globeTilt.quaternion);
+  return v.dot(lightDirFlat()) > 0.03;
+}
+
+/* ===== 固定太阳手电筒 ===== */
+var flashGrp = new THREE.Group();
+live.add(flashGrp);
+var fbody = mesh(new THREE.CylinderGeometry(0.20, 0.23, 0.62, 14), toon('#f59e0b'));
+flashGrp.add(fbody);
+var fhead = mesh(new THREE.CylinderGeometry(0.30, 0.22, 0.22, 14), toon('#d97706'));
+fhead.position.y = 0.40; flashGrp.add(fhead);
+var flens = new THREE.Mesh(new THREE.CircleGeometry(0.27, 14), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+flens.position.y = 0.52; flens.rotation.x = -Math.PI / 2;
+flashGrp.add(flens);
+var beamMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.15, side: THREE.DoubleSide, depthWrite: false });
+var ORBIT_R = 3.55;
+var beam = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.62, ORBIT_R - R - 0.35, 16, 1, true), beamMat);
+flashGrp.add(beam);
+var flashTagEl = document.createElement('div');
+flashTagEl.className = 'tag3d gold';
+flashTagEl.textContent = '🔦 太阳光（固定不动）';
+$('#nameTags').appendChild(flashTagEl);
+
+/* ===== 旋转方向踏板（蓝=自西向东 / 琥珀=自东向西） ===== */
+function makePaddle(x, z, color, label) {
+  var g = new THREE.Group();
+  var base = mesh(new THREE.CylinderGeometry(0.42, 0.5, 0.14, 18), toon('#312e5f'));
+  base.position.y = 0.07; g.add(base);
+  var arrShaft = mesh(new THREE.BoxGeometry(0.62, 0.10, 0.20), toon(color));
+  arrShaft.position.set(0.08, 0.20, 0); g.add(arrShaft);
+  var arrHead = mesh(new THREE.ConeGeometry(0.17, 0.34, 12), toon(color));
+  arrHead.rotation.z = -Math.PI / 2;
+  arrHead.position.set(0.52, 0.20, 0); g.add(arrHead);
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.85, 1.0), new THREE.MeshBasicMaterial({ visible: false }));
+  hit.position.y = 0.32; hit.userData = { act: label };
+  g.add(hit);
+  var pulse = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.70, 24), new THREE.MeshBasicMaterial({ color: color === '#2563eb' ? 0x60a5fa : 0xfbbf24, transparent: true, opacity: 0, side: THREE.DoubleSide }));
+  pulse.rotation.x = -Math.PI / 2; pulse.position.y = 0.04; g.add(pulse);
+  var el = document.createElement('div');
+  el.className = 'tag3d ' + (color === '#2563eb' ? 'blue' : 'gold');
+  el.textContent = label === 'east' ? '⟲ 自西向东转一圈' : '⟳ 自东向西转一圈';
+  $('#nameTags').appendChild(el);
+  g.position.set(x, 0.10, z);
+  live.add(g);
+  return { g: g, pulse: pulse, tagEl: el, id: label };
+}
+var padEast = makePaddle(GC.x + 2.05, GC.z + 1.95, '#2563eb', 'east');
+var padWest = makePaddle(GC.x - 2.05, GC.z + 1.95, '#d97706', 'west');
+
+/* ===== 后排 2 张方式卡 ===== */
+var cardGrp = new THREE.Group();
+live.add(cardGrp);
+var cardHits = [];
+function makeModeCard(id, x, z, title, sub, bg, border) {
+  var tex = ctex(340, 150, function (g, w, h) {
+    g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    g.strokeStyle = border; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
+    g.fillStyle = '#0f172a'; g.font = 'bold 28px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText(title, w / 2, 64);
+    g.fillStyle = '#475569'; g.font = 'bold 19px "Microsoft YaHei",sans-serif';
+    g.fillText(sub, w / 2, 110);
+  });
+  var card = mesh(new THREE.BoxGeometry(1.72, 0.76, 0.08), new THREE.MeshBasicMaterial({ map: tex }));
+  card.position.set(x, SHELF_Y, z);
+  card.rotation.x = -0.22;
+  card.userData = { cardId: id };
+  cardGrp.add(card);
+  cardHits.push(card);
+  var el = document.createElement('div');
+  el.className = 'tag3d';
+  el.textContent = title;
+  $('#nameTags').appendChild(el);
+  return { card: card, tagEl: el, id: id };
+}
+var cardPole = makeModeCard('pole', -2.95, 1.55, '方式一：地轴正对太阳', '转一圈会昼夜交替吗', '#fef3c7', '#d97706');
+cardPole.card.rotation.y = 0.30;
+var cardVert = makeModeCard('vert', 2.60, 1.55, '方式二：地轴竖直于阳光', '再转一圈对比看看', '#ede9fe', '#7c3aed');
+cardVert.card.rotation.y = -0.30;
+
+/* ===== 投影与浮字 ===== */
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(v3, text, cls) {
+  var sp = projectToScreen(v3);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(170, Math.min(window.innerWidth - 270, sp.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 105, sp.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { el.remove(); }, 2350);
+}
+
+/* ===== 状态与安全延时 ===== */
+var resetGen = 0, demo = false;
+function safeDelay(fn, ms) {
+  var gen = resetGen;
+  return setTimeout(function () { if (gen === resetGen) fn(); }, ms);
+}
+
+var state = null;
+function freshState() {
+  return {
+    axisMode: null,          // null | 'pole' | 'vert'
+    spinYaw: -0.95,
+    drive: null,             // {dir, remaining}
+    dragYaw: false,
+    tiltProgress: 0,         // 0竖直 → 1正对太阳
+    spinAccum: 0,
+    spinWindowDir: 0,
+    sunriseOrder: [],
+    poleSpun: 0,
+    vertSpun: 0,
+    wrongAxis: 0,
+    wrongDir: 0,
+    modeSwitchAt: 0,
+    exploded: false
+  };
+}
+state = freshState();
+globeSpin.rotation.y = state.spinYaw;
+
+var found = {}, stamps = { s1: false, s2: false, s3: false }, celebrated = false;
+var urgentTarget = null, urgentText = '', urgentUntil = 0;
+function setUrgent(target, text, ms) {
+  urgentTarget = target; urgentText = text; urgentUntil = performance.now() + (ms || 5600);
+}
+
+/* ===== 2D 破案档案 ===== */
+var rotCv = $('#rotCv'), rotCtx = rotCv.getContext('2d');
+function drawRotDial() {
+  var w = rotCv.width, h = rotCv.height, g = rotCtx;
+  g.clearRect(0, 0, w, h);
+  g.fillStyle = '#120a2c'; g.fillRect(0, 0, w, h);
+  // 方向盘
+  var cx0 = 38, cy0 = h / 2, rr = 23;
+  g.strokeStyle = 'rgba(196,181,253,0.5)'; g.lineWidth = 1.5;
+  g.beginPath(); g.arc(cx0, cy0, rr, 0, 6.29); g.stroke();
+  var ang = state.spinYaw;
+  g.strokeStyle = '#fde047'; g.lineWidth = 2.5;
+  g.beginPath(); g.arc(cx0, cy0, rr * 0.66, -ang, -ang + 4.2); g.stroke();
+  g.fillStyle = '#fde047';
+  var hx = cx0 + Math.cos(-ang + 4.2) * rr * 0.66, hy = cy0 + Math.sin(-ang + 4.2) * rr * 0.66;
+  g.beginPath(); g.arc(hx, hy, 3.4, 0, 6.29); g.fill();
+  // 读数
+  g.textAlign = 'left'; g.font = 'bold 11px "Microsoft YaHei",sans-serif';
+  var modeTxt = state.axisMode === 'pole' ? '地轴正对太阳' : (state.axisMode === 'vert' ? '地轴竖直于阳光' : '未选方式');
+  g.fillStyle = state.axisMode === 'pole' ? '#fca5a5' : '#c4b5fd';
+  g.fillText('方式：' + modeTxt, 74, 22);
+  var dirTxt = state.drive ? (state.drive.dir > 0 ? '⟲ 自西向东转动中…' : '⟳ 自东向西转动中…') : (state.spinWindowDir > 0 ? '上一圈：⟲ 自西向东' : (state.spinWindowDir < 0 ? '上一圈：⟳ 自东向西' : '点方向踏板转一圈'));
+  g.fillStyle = '#e9d5ff';
+  g.fillText(dirTxt, 74, 42);
+  g.fillStyle = stamps.s3 ? '#4ade80' : '#94a3b8';
+  g.fillText(stamps.s3 ? '✅ 东边先日出 破案成功' : '目标：找出谁先日出', 74, 58);
+  var badge = $('#caseBadge');
+  if (state.axisMode === 'pole') { badge.textContent = '⚠️ 方式一试错中'; badge.className = 'dp-tag bad'; }
+  else if (stamps.s3) { badge.textContent = '✅ 破案成功'; badge.className = 'dp-tag ok'; }
+  else { badge.textContent = '破案中'; badge.className = 'dp-tag'; }
+}
+function drawRankCells() {
+  var order = state.sunriseOrder.slice(0, 3);
+  CITIES.forEach(function (c) {
+    var cell = $('#rank_' + c.id);
+    var idx = order.indexOf(c.id);
+    cell.firstElementChild.textContent = idx >= 0 ? ['🥇', '🥈', '🥉'][idx] : '?';
+    cell.className = 'dp-cell' + (idx === 0 ? ' got' : (idx > 0 ? ' east' : ''));
+  });
+}
+
+/* ===== 发现记录（原型 I 回放） ===== */
+var snapRegistry = {};
+function addDiscovery(id, stampKey, html, spoken, snap) {
+  if (!found[id]) {
+    found[id] = true;
+    var item = document.createElement('div');
+    item.className = 'stk';
+    item.dataset.snap = id;
+    item.innerHTML = html + '<br><span class="replay-hint">↺ 点击回放此实验</span>';
+    if (snap) snapRegistry[id] = snap;
+    item.addEventListener('click', function () {
+      markInteracted();
+      replaySnap(id, item);
+    });
+    $('#ntList').appendChild(item);
+    $('#ntList').scrollTop = $('#ntList').scrollHeight;
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    $('#st' + stampKey.slice(1)).classList.add('lit');
+  }
+  if (spoken) speak(spoken);
+  updateGuide(false);
+  checkWin();
+}
+function replaySnap(id, el) {
+  var sn = snapRegistry[id];
+  if (!sn) return;
+  $$('.stk').forEach(function (n) { n.classList.remove('playing'); });
+  if (el) el.classList.add('playing');
+  state.axisMode = sn.mode || 'vert';
+  state.modeSwitchAt = performance.now();
+  state.sunriseOrder = [];
+  state.exploded = false;
+  drawRankCells();
+  beep([520, 680], 0.14);
+  floatWord(new THREE.Vector3(GC.x, GC.y + R + 0.75, GC.z), '↺ 回放实验', 'blue');
+  if (sn.spin) {
+    safeDelay(function () {
+      state.drive = { dir: sn.spin > 0 ? 1 : -1, remaining: Math.PI * 2, spinId: 'replay' };
+    }, 500);
+  }
+  if (sn.replaySpeech) speak(sn.replaySpeech);
+}
+
+function checkWin() {
+  if (celebrated || demo) return;
+  if (stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, false);
+    beep([523, 659, 784, 1046], 0.24);
+    burstConfetti();
+    updateGuide(false);
+    safeDelay(function () {
+      $('#winToast').classList.add('show');
+      speak('破案成功！地球自西向东自转，东边的地方先穿过晨线迎来日出，所以上海的日出比乌鲁木齐早！快答对下面的小问题领取小红花吧！', true);
+    }, 680);
+  }
+}
+
+/* ===== 引导 ===== */
+var curGuideSpeech = '';
+function updateGuide(alsoSpeak) {
+  var bar = $('#guideBar'), ico = $('#guideIco'), txt = $('#guideTxt'), ph = $('#phaseBadge');
+  bar.classList.remove('done', 'warn');
+
+  if (celebrated) {
+    bar.classList.add('done'); ico.textContent = '🏆';
+    txt.textContent = '通关啦！可自由换方式、双方向转圈、拖动地球或点击发现卡回放实验！';
+    ph.textContent = '🏆 破案成功 · 自由自转实验室';
+    curGuideSpeech = '通关啦！你可以继续换方式、换方向转圈，或者直接拖动地球自由探索！';
+  } else if (!stamps.s1) {
+    if (!state.poleSpun) {
+      if (state.axisMode !== 'pole') {
+        ico.textContent = '🎯';
+        txt.textContent = '第1步：点后排「方式一·地轴正对太阳」卡，让地轴倒向太阳！';
+        ph.textContent = '🧭 阶段 1/3：方式一 · 地轴正对太阳';
+        curGuideSpeech = '第一步，点击方式一卡片，让地轴正对太阳，再转一圈看看昼夜会不会交替！';
+      } else {
+        ico.textContent = '🧭';
+        txt.textContent = '地轴已倒向太阳！点蓝色或琥珀色踏板，让地球转一整圈，盯着三座城市！';
+        ph.textContent = '🧭 阶段 1/3：转一圈看昼夜交替';
+        curGuideSpeech = '地轴已经倒向太阳啦！点一个方向踏板让地球转一整圈，仔细盯着三座城市有没有昼夜交替！';
+      }
+    } else {
+      if (state.axisMode !== 'vert') {
+        bar.classList.add('warn'); ico.textContent = '⚠️';
+        txt.textContent = '方式一永远极昼无交替！点「方式二·地轴竖直于阳光」卡换回来！';
+        ph.textContent = '🧭 阶段 1/3：切换方式二';
+        curGuideSpeech = '看到了吗？地轴正对太阳时转一整圈永远是白昼，没有昼夜交替！快点方式二卡片换回来吧！';
+      } else {
+        ico.textContent = '🧭';
+        txt.textContent = '方式二就位！再点踏板转一整圈——这次昼夜交替出现了吗？';
+        ph.textContent = '🧭 阶段 1/3：方式二 · 昼夜交替验证';
+        curGuideSpeech = '方式二就位！再点踏板转一整圈，这次注意看城市是不是轮流进入白昼和黑夜啦！';
+      }
+    }
+  } else if (!stamps.s2) {
+    if (state.axisMode !== 'vert') {
+      bar.classList.add('warn'); ico.textContent = '🎯';
+      txt.textContent = '破案要用方式二！先点「方式二·地轴竖直于阳光」卡！';
+      ph.textContent = '🕵️ 阶段 2/3：日出破案准备';
+      curGuideSpeech = '破案要用正确的方式哦！先点方式二卡片，让地轴竖直于阳光！';
+    } else {
+      ico.textContent = '🕵️';
+      txt.textContent = '第2步：上海4:49日出、乌鲁木齐6:27日出。分别用两个踏板转圈，找出谁先迎来日出！';
+      ph.textContent = '🕵️ 阶段 2/3：反转破案';
+      curGuideSpeech = '第二步，破案时间到！上海4点49分日出，乌鲁木齐6点27分日出。用两个踏板分别转一圈，看看哪个方向才能让上海先日出！';
+    }
+  } else if (!stamps.s3) {
+    ico.textContent = '🌅';
+    txt.textContent = '第3步：再自西向东转一圈，记录上海、武汉、乌鲁木齐三城日出的先后顺序！';
+    ph.textContent = '🌅 阶段 3/3：东先黎明排序';
+    curGuideSpeech = '第三步，再自西向东转一圈，把上海、武汉、乌鲁木齐三座城市日出的先后顺序记录下来吧！';
+  }
+  if (alsoSpeak) speak(curGuideSpeech);
+}
+
+/* ===== 姿态切换 ===== */
+function setAxisMode(m) {
+  markInteracted();
+  if (state.axisMode === m) {
+    speak('已经选中这张方式卡啦，点方向踏板让地球转一圈试试吧！');
+    return;
+  }
+  state.axisMode = m;
+  state.modeSwitchAt = performance.now();
+  state.sunriseOrder = [];
+  drawRankCells();
+  beep([500, 660], 0.15);
+  if (m === 'pole') {
+    floatWord(new THREE.Vector3(GC.x, GC.y + R + 0.85, GC.z), '🎯 地轴倒向太阳！', 'gold');
+    speak('方式一启动！地轴的北极倒向太阳，保持这个姿势让地球转一圈，看看昼夜会不会交替！');
+  } else {
+    floatWord(new THREE.Vector3(new THREE.Vector3(GC.x, GC.y + R + 0.85, GC.z).x, GC.y + R + 0.85, GC.z), '🧭 地轴竖直于阳光！', 'blue');
+    speak('方式二启动！地轴竖直于阳光。再转一圈对比一下，这次城市会不会轮流进入白昼和黑夜呢？');
+  }
+  updateGuide(false);
+}
+
+/* ===== 转圈踏板 ===== */
+function startSpin(dir) {
+  markInteracted();
+  if (!state.axisMode) {
+    beep([260, 200], 0.16);
+    setUrgent('cardPole', '🎯 先点一张方式卡！', 5200);
+    speak('先点击后排的方式卡，选好地轴的姿势，再让地球转起来吧！');
+    return;
+  }
+  if (state.drive) return;
+  state.drive = { dir: dir, remaining: Math.PI * 2, spinId: Date.now() };
+  state.sunriseOrder = [];
+  drawRankCells();
+  beep([480, 620], 0.14);
+  urgentTarget = null;
+}
+
+/* ===== 日出事件与破案判定 ===== */
+function onSunrise(cid, atNow) {
+  if (atNow - state.modeSwitchAt < 800) return;
+  if (state.sunriseOrder.indexOf(cid) === -1) state.sunriseOrder.push(cid);
+  var c = CITIES.find(function (x) { return x.id === cid; });
+  var dir = state.drive ? state.drive.dir : state.spinWindowDir;
+  beep([620, 830], 0.16);
+  floatWord(new THREE.Vector3(GC.x, GC.y + R + 1.0, GC.z), '🌅 ' + c.name + ' 日出！(' + c.time + ')', 'gold');
+  drawRankCells();
+  if (state.sunriseOrder.length === 3) onFullOrder(dir);
+}
+function onSunset(cid, atNow) {
+  if (atNow - state.modeSwitchAt < 800) return;
+}
+function onFullOrder(dir) {
+  var order = state.sunriseOrder.slice();
+  // 期望的地理事实：上海(121E) → 武汉(114E) → 乌鲁木齐(87E)
+  if (dir > 0 && order[0] === 'shanghai' && order[1] === 'wuhan' && order[2] === 'wulumuqi') {
+    if (!stamps.s2) {
+      addDiscovery(
+        'east_case', 's2',
+        '<b>反转破案：</b>自西向东转，上海先冲过晨线日出，与实测 4:49 &lt; 6:27 吻合！',
+        '破案成功！只有自西向东自转，东边的上海才会先穿过晨线迎来日出，这和上海4点49分、乌鲁木齐6点27分日出的真实时间完全吻合！',
+        { mode: 'vert', spin: 1, replaySpeech: '回放破案：自西向东转一圈，上海先日出，武汉跟上，乌鲁木齐最后！' }
+      );
+    }
+    if (!stamps.s3) {
+      addDiscovery(
+        'east_order', 's3',
+        '<b>东先黎明：</b>日出顺序 上海→武汉→乌鲁木齐，越往东越先见到太阳！',
+        '三座城市的日出顺序是上海、武汉、乌鲁木齐！地球自西向东转，位置越东边的地方越先迎来黎明！',
+        { mode: 'vert', spin: 1, replaySpeech: '回放日出排序：上海第一，武汉第二，乌鲁木齐第三，越东越先亮！' }
+      );
+    }
+  } else if (dir < 0 && order[0] === 'wulumuqi') {
+    state.wrongDir++;
+    addDiscovery(
+      'west_fail', null,
+      '<b>试错·自东向西：</b>乌鲁木齐先日出，与实测 6:27 晚于上海<b>矛盾</b>！',
+      '警报！自东向西转一圈，西边的乌鲁木齐反而先日出了，可实际上它6点27分才日出，比上海晚得多！矛盾说明地球不可能自东向西转！',
+      { mode: 'vert', spin: -1, replaySpeech: '回放反向试错：自东向西转，乌鲁木齐先日出，和真实时间矛盾！' }
+    );
+    beep([240, 175, 130], 0.24);
+    floatWord(new THREE.Vector3(GC.x, GC.y + R + 1.15, GC.z), '⚠️ 与实测矛盾！换蓝色踏板试试！', 'warn');
+    setUrgent('padEast', '⟲ 改按「自西向东」破案！', 7000);
+  }
+}
+
+/* ===== 每圈完成判定 ===== */
+function onSpinComplete(dir) {
+  if (state.axisMode === 'pole') {
+    state.poleSpun++;
+    state.wrongAxis++;
+    if (state.poleSpun === 1) {
+      addDiscovery(
+        'pole_fail', null,
+        '<b>方式一试错：</b>地轴正对太阳转一整圈，三城<b>始终白天（极昼）</b>，无昼夜交替！',
+        '看！地轴正对太阳时，地球转了一整圈，三座城市始终待在白昼里（北半球极昼），昼夜根本没有交替！所以地球自转时地轴不能指向太阳！',
+        { mode: 'pole', spin: 1, replaySpeech: '回放方式一试错：地轴正对太阳，转一整圈也永远黑夜，没有昼夜交替！' }
+      );
+      beep([240, 175, 130], 0.24);
+      floatWord(new THREE.Vector3(GC.x, GC.y + R + 1.15, GC.z), '⚠️ 转一整圈也没有昼夜交替！', 'warn');
+      setUrgent('cardVert', '🎯 换「方式二」恢复昼夜交替！', 7500);
+    } else {
+      floatWord(new THREE.Vector3(GC.x, GC.y + R + 1.0, GC.z), '还是整圈极昼哦！', 'warn');
+    }
+    drawRotDial();
+    return;
+  }
+  // vert
+  if (state.sunriseOrder.length >= 2) {
+    state.vertSpun++;
+    if (!stamps.s1) {
+      addDiscovery(
+        'vert_ok', 's1',
+        '<b>地轴对比：</b>地轴竖直于阳光时，地球自转产生昼夜交替！',
+        '对比成功！地轴竖直于阳光时，城市在转圈中轮流穿过白昼和黑夜，昼夜交替出现啦！这就是地球自转产生的昼夜交替！',
+        { mode: 'vert', spin: 1, replaySpeech: '回放方式二：地轴竖直于阳光，转一圈城市轮流经历昼与夜！' }
+      );
+    }
+  } else {
+    state.vertSpun++;
+    floatWord(new THREE.Vector3(GC.x, GC.y + R + 1.0, GC.z), '昼夜交替出现啦！再看谁先日出！', 'blue');
+  }
+  state.spinWindowDir = dir;
+  drawRotDial();
+  updateGuide(false);
+}
+
+/* ===== 3D 拖拽 + 单点双通道 ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+var dragState = null;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+var paddleHits = [];
+[padEast, padWest].forEach(function (p) {
+  p.g.traverse(function (o) { if (o.isMesh && o.userData.act) paddleHits.push(o); });
+});
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+  // U8 最近命中优先：踏板/方式卡/地球统一按距离排序，防背景遮挡物抢射线
+  var hits = ray.intersectObjects(paddleHits.concat(cardHits, [globe]), false);
+  if (!hits.length) return;
+  var obj = hits[0].object;
+  if (obj.userData && obj.userData.act) { startSpin(obj.userData.act === 'east' ? 1 : -1); return; }
+  if (obj.userData && obj.userData.cardId) { setAxisMode(obj.userData.cardId); return; }
+  // 拖动地球自由转
+  dragState = { kind: 'globe', sx: e.clientX, sy: e.clientY, lastX: e.clientX, moved: false };
+  cv.classList.add('grabbing'); cv.setPointerCapture(e.pointerId);
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!dragState) return;
+  if (Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy) > 15) dragState.moved = true;
+  if (dragState.moved) {
+    var dx = e.clientX - dragState.lastX;
+    dragState.lastX = e.clientX;
+    var dyaw = dx * 0.012;
+    state.spinYaw += dyaw;
+    state.spinAccum += Math.abs(dyaw);
+    state.spinWindowDir = dyaw > 0 ? 1 : (dyaw < 0 ? -1 : state.spinWindowDir);
+    processLitTransitions();
+    if (state.spinAccum >= Math.PI * 2) {
+      state.spinAccum = 0;
+      onSpinComplete(state.spinWindowDir);
+    }
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!dragState) return;
+  dragState = null;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+});
+
+/* ===== 昼夜过渡检测（每帧） ===== */
+var prevLit = null;
+function processLitTransitions() {
+  var now = performance.now();
+  // 姿态未收敛前不判定日出（防倾斜动画误报，对低帧率稳健）
+  var tq = tiltQuat();
+  var ang = 2 * Math.acos(Math.min(1, Math.abs(globeTilt.quaternion.dot(tq))));
+  if (ang > 0.05 || now - state.modeSwitchAt < 300) { prevLit = null; return; }
+  var cur = {};
+  CITIES.forEach(function (c) { cur[c.id] = cityLit(c); });
+  if (prevLit) {
+    CITIES.forEach(function (c) {
+      if (!prevLit[c.id] && cur[c.id]) onSunrise(c.id, now);
+      else if (prevLit[c.id] && !cur[c.id]) onSunset(c.id, now);
+    });
+  }
+  prevLit = cur;
+}
+
+/* ===== 控件绑定 ===== */
+function resetAll() {
+  resetGen++; demo = false; stopVoice();
+  state = freshState();
+  prevLit = null;
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false; urgentTarget = null;
+  snapRegistry = {};
+  globeSpin.rotation.y = 0;
+  globeTilt.quaternion.identity();
+  xrayGrp.visible = false;
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  $('#explodeBtn').classList.remove('on');
+  drawRotDial(); drawRankCells(); updateGuide(false);
+}
+
+$('#explodeBtn').addEventListener('click', function () {
+  markInteracted();
+  state.exploded = !state.exploded;
+  this.classList.toggle('on', state.exploded);
+  beep([520, 660], 0.13);
+  if (state.exploded) speak('地轴透视开启！蓝色的晨昏剖切面把地球分成昼与夜两半，黄色圆环就是地球自转的方向！');
+  else speak('收起透视啦！可以再点一次随时打开地轴结构！');
+});
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt'); if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok'); $('#qFb').textContent = '🌸 答对啦！获得本课小红花！'; $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true); beep([523, 659, 784], 0.2); speak('答对啦！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad'); var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h; $('#qFb').classList.remove('ok'); beep([260, 210], 0.18); speak(h, true);
+  }
+});
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted(); if (demo) return;
+  resetAll(); demo = true;
+  speak('演示第18课昼夜与地球自转：先试方式一地轴正对太阳转一圈没有昼夜交替，再换方式二，最后自西向东转一圈破案：上海先日出！', true);
+  safeDelay(function () { setAxisMode('pole'); }, 450);
+  safeDelay(function () { startSpin(1); }, 1400);
+  safeDelay(function () { setAxisMode('vert'); }, 6300);
+  safeDelay(function () { startSpin(1); }, 7300);
+  safeDelay(function () { demo = false; resetAll(); speak('演示结束啦，轮到你亲手转动地球，找出谁先迎来日出吧！', true); }, 12300);
+});
+
+/* ===== 帧循环 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+function clampCuePos(sx, sy) {
+  var W = window.innerWidth, H = window.innerHeight;
+  var x = Math.max(150, Math.min(W - 285, sx));
+  var y = Math.max(102, Math.min(H - 92, sy));
+  if (x < 292 && y > H - 265) y = H - 270;
+  return { x: x, y: y };
+}
+
+function tiltQuat() {
+  if (state.axisMode === 'pole') {
+    var a = SUN_AZ * Math.PI / 180;
+    var u = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a));
+    return new THREE.Quaternion().setFromAxisAngle(u, Math.PI / 2);
+  }
+  return new THREE.Quaternion();
+}
+
+function updateLabelsAndCue() {
+  CITIES.forEach(function (c) {
+    var world = cityWorldDir(c).applyQuaternion(globeSpin.quaternion).applyQuaternion(globeTilt.quaternion);
+    var sp = projectToScreen(GC.clone().add(world.multiplyScalar(R + 0.38)));
+    var el = cityTags[c.id];
+    el.style.left = Math.max(90, Math.min(window.innerWidth - 210, sp.x)) + 'px';
+    el.style.top = Math.max(96, sp.y) + 'px';
+    var lit = cityLit(c);
+    el.textContent = c.name + (lit ? ' ☀️' : ' 🌙');
+    el.className = 'tag3d ' + (lit ? 'gold' : 'night') + (c.glowT ? ' glow' : '');
+  });
+  // 地轴北极标签
+  var nWorld = new THREE.Vector3(0, rodLen / 2 + 0.28, 0).applyQuaternion(globeTilt.quaternion);
+  var np = projectToScreen(GC.clone().add(nWorld));
+  tagN.style.left = Math.max(90, Math.min(window.innerWidth - 210, np.x)) + 'px';
+  tagN.style.top = Math.max(96, np.y) + 'px';
+  // 手电筒
+  var sa = SUN_AZ * Math.PI / 180;
+  var fpos = new THREE.Vector3(GC.x + Math.sin(sa) * ORBIT_R, GC.y + 0.95, GC.z + Math.cos(sa) * ORBIT_R);
+  var fp = projectToScreen(fpos.clone().add(new THREE.Vector3(0, 0.85, 0)));
+  flashTagEl.style.left = fp.x + 'px'; flashTagEl.style.top = fp.y + 'px';
+  // 方式卡
+  [cardPole, cardVert].forEach(function (cd) {
+    var sp = projectToScreen(new THREE.Vector3(cd.card.position.x, SHELF_Y + 0.68, cd.card.position.z));
+    cd.tagEl.style.left = sp.x + 'px'; cd.tagEl.style.top = sp.y + 'px';
+    var on = state.axisMode === cd.id;
+    cd.tagEl.className = 'tag3d' + (on ? (cd.id === 'pole' ? ' warn' : ' done') : '');
+  });
+  // 踏板
+  [padEast, padWest].forEach(function (p) {
+    var sp = projectToScreen(p.g.position.clone().add(new THREE.Vector3(0, 0.62, 0)));
+    p.tagEl.style.left = sp.x + 'px'; p.tagEl.style.top = sp.y + 'px';
+  });
+
+  if (celebrated || dragState || demo) { cueEl.classList.remove('show'); return; }
+  var focusPos = null, focusTxt = '', isUrgent = false;
+
+  if (urgentTarget && performance.now() < urgentUntil) {
+    isUrgent = true; focusTxt = urgentText;
+    if (urgentTarget === 'cardPole') focusPos = new THREE.Vector3(cardPole.card.position.x, SHELF_Y + 0.5, cardPole.card.position.z);
+    else if (urgentTarget === 'cardVert') focusPos = new THREE.Vector3(cardVert.card.position.x, SHELF_Y + 0.5, cardVert.card.position.z);
+    else if (urgentTarget === 'padEast') focusPos = padEast.g.position.clone().add(new THREE.Vector3(0, 0.5, 0));
+    else if (urgentTarget === 'padWest') focusPos = padWest.g.position.clone().add(new THREE.Vector3(0, 0.5, 0));
+  } else if (!stamps.s1) {
+    if (!state.poleSpun && state.axisMode !== 'pole') {
+      focusPos = new THREE.Vector3(cardPole.card.position.x, SHELF_Y + 0.5, cardPole.card.position.z);
+      focusTxt = '🎯 先点「方式一」卡试错！';
+    } else if (state.axisMode === 'pole' && !state.drive) {
+      focusPos = padEast.g.position.clone().add(new THREE.Vector3(0, 0.5, 0));
+      focusTxt = '🧭 点踏板让地球转一整圈！';
+    } else if (state.axisMode !== 'vert') {
+      focusPos = new THREE.Vector3(cardVert.card.position.x, SHELF_Y + 0.5, cardVert.card.position.z);
+      focusTxt = '⚠️ 换「方式二」恢复昼夜交替！';
+    } else if (!state.drive) {
+      focusPos = padEast.g.position.clone().add(new THREE.Vector3(0, 0.5, 0));
+      focusTxt = '🧭 再转一圈看昼夜交替！';
+    }
+  } else if (!stamps.s2) {
+    if (state.axisMode !== 'vert') {
+      focusPos = new THREE.Vector3(cardVert.card.position.x, SHELF_Y + 0.5, cardVert.card.position.z);
+      focusTxt = '🎯 破案前先点「方式二」卡！';
+    } else if (!state.drive) {
+      focusPos = padWest.g.position.clone().add(new THREE.Vector3(0, 0.5, 0));
+      focusTxt = '🕵️ 分别试两个方向，找出谁先日出！';
+    }
+  } else if (!stamps.s3) {
+    if (!state.drive) {
+      focusPos = padEast.g.position.clone().add(new THREE.Vector3(0, 0.5, 0));
+      focusTxt = '🌅 自西向东再转一圈，排出日出顺序！';
+    }
+  }
+
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    var cl = clampCuePos(sc.x, sc.y);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = cl.x + 'px';
+    cueEl.style.top = cl.y + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  // 姿态平滑切换
+  var targetQ = tiltQuat();
+  globeTilt.quaternion.slerp(targetQ, Math.min(1, dt * 4.5));
+
+  // 自转驱动（踏板转一圈）
+  if (state.drive && !dragState) {
+    var step = state.drive.dir * dt * 2.1;
+    var remainAbs = Math.abs(state.drive.remaining);
+    if (Math.abs(step) > remainAbs) step = state.drive.dir * remainAbs;
+    state.spinYaw += step;
+    state.drive.remaining -= Math.abs(step);
+    state.spinAccum = Math.PI * 2 - state.drive.remaining;
+    processLitTransitions();
+    if (state.drive.remaining <= 0.0001) {
+      var dir = state.drive.dir;
+      state.drive = null;
+      state.spinAccum = 0;
+      onSpinComplete(dir);
+    }
+  } else {
+    processLitTransitions();
+  }
+  globeSpin.rotation.y = state.spinYaw;
+
+  // 原型H透视件两段式
+  var targetE = state.exploded ? 1 : 0;
+  xrayGrp.userData.e = (xrayGrp.userData.e || 0) + (targetE - (xrayGrp.userData.e || 0)) * Math.min(1, dt * 4.2);
+  var eAmt = xrayGrp.userData.e;
+  var cut = eAmt * eAmt * (3 - 2 * eAmt);
+  xrayGrp.visible = eAmt > 0.02;
+  // 晨昏盘法线对准太阳（世界系）：盘默认面朝+Z；local = parent⁻¹ · world
+  var dq = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), sunDir());
+  dawnDisc.quaternion.copy(globeTilt.quaternion.clone().invert()).multiply(dq);
+  dawnDisc.material.opacity = cut * 0.26;
+  spinArrowRing.material.opacity = cut * 0.5;
+  spinArrowRing.rotation.z += dt * (state.drive ? state.drive.dir * 1.4 : 0.25);
+  rodNorth.material.color.setHex(state.axisMode === 'pole' ? 0xf97316 : 0xef4444);
+
+  // 日出发光脉冲
+  CITIES.forEach(function (c) {
+    if (c._glowT === undefined) c._glowT = 0;
+    c._glowT = Math.max(0, c._glowT - dt * 0.8);
+    c.glowMesh.material.opacity = c._glowT * 0.8;
+  });
+
+  // 太阳手电筒定位与姿态（固定方位）
+  var sa = SUN_AZ * Math.PI / 180;
+  var fpos = new THREE.Vector3(GC.x + Math.sin(sa) * ORBIT_R, GC.y + 0.95, GC.z + Math.cos(sa) * ORBIT_R);
+  flashGrp.position.copy(fpos);
+  var aim = GC.clone().sub(flashGrp.position).normalize();
+  flashGrp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), aim);
+  beam.position.y = (ORBIT_R - R - 0.35) / 2 + 0.55;
+  beamMat.opacity = 0.13 + Math.sin(tSec * 2.2) * 0.04;
+
+  // 相机固定
+  camera.lookAt(CAM_LOOK);
+
+  // 脉冲环
+  var pAlpha = 0.36 + Math.sin(tSec * 5.6) * 0.25;
+  var nextPad = null;
+  if (!celebrated && !demo) {
+    if (!state.axisMode || (state.axisMode === 'pole' && !state.drive && !state.poleSpun)) nextPad = padEast;
+    else if (state.axisMode === 'pole' && !state.drive) nextPad = padEast;
+    else if (state.axisMode === 'vert' && !state.drive && !stamps.s2) nextPad = padWest;
+    else if (state.axisMode === 'vert' && !state.drive && stamps.s2 && !stamps.s3) nextPad = padEast;
+  }
+  padEast.pulse.material.opacity = (nextPad === padEast) ? pAlpha : 0;
+  padWest.pulse.material.opacity = (nextPad === padWest) ? pAlpha : 0;
+  [cardPole, cardVert].forEach(function (cd) {
+    var need = (!celebrated && !demo) && ((!stamps.s1 && ((cd.id === 'pole' && !state.poleSpun) || (cd.id === 'vert' && state.poleSpun >= 1 && state.axisMode !== 'vert'))) || (stamps.s1 && !stamps.s2 && cd.id === 'vert' && state.axisMode !== 'vert'));
+    cd.card.position.y = SHELF_Y + (need ? Math.sin(tSec * 3.2) * 0.05 : 0);
+  });
+
+  // 日出发光触发标记
+  CITIES.forEach(function (c) {
+    if (c._flashAt && performance.now() - c._flashAt < 900) c._glowT = 1;
+  });
+
+  drawRotDial();
+  drawRankCells();
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+// 在 onSunrise 里触发发光
+var _origOnSunrise = onSunrise;
+onSunrise = function (cid, atNow) {
+  var c = CITIES.find(function (x) { return x.id === cid; });
+  if (c) c._flashAt = performance.now();
+  _origOnSunrise(cid, atNow);
+};
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: {
+        axisMode: state.axisMode,
+        poleSpun: state.poleSpun,
+        vertSpun: state.vertSpun,
+        wrongAxis: state.wrongAxis,
+        wrongDir: state.wrongDir,
+        sunriseOrder: state.sunriseOrder.slice(),
+        exploded: state.exploded,
+        spinning: !!state.drive,
+        spinYaw: Math.round(state.spinYaw * 100) / 100,
+        driveRemain: state.drive ? Math.round(state.drive.remaining * 100) / 100 : null
+      },
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    if (key === 'padEast') return projectToScreen(padEast.g.position.clone().add(new THREE.Vector3(0, 0.25, 0)));
+    if (key === 'padWest') return projectToScreen(padWest.g.position.clone().add(new THREE.Vector3(0, 0.25, 0)));
+    if (key === 'cardPole') return projectToScreen(cardPole.card.position.clone());
+    if (key === 'cardVert') return projectToScreen(cardVert.card.position.clone());
+    if (key === 'globe') return projectToScreen(GC.clone());
+    if (key === 'sun') {
+      var sa = SUN_AZ * Math.PI / 180;
+      return projectToScreen(new THREE.Vector3(GC.x + Math.sin(sa) * ORBIT_R, GC.y + 0.95, GC.z + Math.cos(sa) * ORBIT_R));
+    }
+    for (var i = 0; i < CITIES.length; i++) {
+      var c = CITIES[i];
+      if (c.id === key) {
+        var world = cityWorldDir(c).applyQuaternion(globeSpin.quaternion).applyQuaternion(globeTilt.quaternion);
+        return projectToScreen(GC.clone().add(world.multiplyScalar(R + 0.17)));
+      }
+    }
+    return null;
+  }
+};
+
+drawRotDial();
+drawRankCells();
+updateGuide(false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

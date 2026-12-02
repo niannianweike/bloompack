@@ -1,0 +1,1683 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第7课 为什么能看到物体 · 暗室光源与暗盒光路实验台</title>
+<style>
+:root{--accent:#0284c7;--accent-dark:#0369a1;--amber:#d97706;--green:#15803d;--ink:#1e293b;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0b1526;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#475569;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid #93c5fd;
+  box-shadow:0 4px 18px rgba(2,6,23,.45)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid #cbd5e1;color:#334155;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#475569;font-weight:700}
+
+/* 顶中分步小助手 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(460px,calc(100vw - 650px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(240,249,255,.97);
+  border:2px solid #0284c7;box-shadow:0 6px 20px rgba(2,6,23,.38);
+  font-size:13.5px;font-weight:800;color:#0c4a6e;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid #cbd5e1;
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#334155;cursor:pointer;
+  box-shadow:0 3px 0 #64748b;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#fef3c7;border:1.5px solid #d97706;color:#92400e;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(217,119,6,.3);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上可收起窄版发现栏（D3防遮挡） */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:226px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid #93c5fd;box-shadow:0 6px 20px rgba(2,6,23,.45)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-size:11px;font-weight:800;color:#475569;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:11px;font-weight:800;
+  border:1.5px dashed #93c5fd;color:#64748b;background:#f0f9ff;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #dbeafe;font-size:11.8px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#0369a1}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上状态徽章 + 安全护目镜提示 */
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(15,23,42,.92);border:1.5px solid #38bdf8;
+  font-size:12.5px;font-weight:900;color:#e0f2fe;box-shadow:0 4px 14px rgba(2,6,23,.4);pointer-events:none}
+#safetyBadge{position:fixed;left:14px;top:114px;z-index:5;display:flex;align-items:center;gap:6px;
+  padding:5px 12px;border-radius:99px;background:rgba(120,53,15,.92);border:1.5px solid #f59e0b;
+  font-size:11.5px;font-weight:900;color:#fef3c7;box-shadow:0 4px 12px rgba(2,6,23,.38);pointer-events:none}
+#safetyBadge.ok{background:rgba(20,83,45,.92);border-color:#4ade80;color:#dcfce7}
+
+/* 左下 2D 暗室记录表 & 暗盒观察孔/光路剖面窗（纯读数，非按钮） */
+#dataPanel{position:fixed;left:14px;bottom:14px;z-index:5;width:258px;padding:9px 10px;border-radius:16px;
+  background:rgba(10,19,36,.94);border:1.5px solid rgba(125,211,252,.52);color:#f8fafc;
+  box-shadow:0 8px 26px rgba(2,6,23,.55);pointer-events:none}
+.dp-hdr{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;font-weight:900;color:#7dd3fc;margin-bottom:5px}
+.dp-tag{padding:1px 7px;border-radius:99px;font-size:10.5px;font-weight:900;background:#0369a1;color:#e0f2fe}
+.dp-tag.dark{background:#334155;color:#fde68a}
+.dp-tag.ok{background:#15803d;color:#dcfce7}
+#panelCv{display:block;width:100%;height:212px;border-radius:10px;background:#07101f;border:1px solid rgba(148,163,184,.28)}
+
+/* 3D 浮标与名称标签 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.tag3d{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:11px;
+  background:rgba(15,23,42,.92);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(125,211,252,.65);box-shadow:0 3px 10px rgba(0,0,0,.38);text-align:center;line-height:1.3}
+.tag3d.active{background:rgba(2,132,199,.96);border-color:#fde047;box-shadow:0 0 0 2px rgba(250,204,21,.55)}
+.tag3d.done{background:rgba(21,128,61,.95);border-color:#86efac}
+.tag3d.gold{background:rgba(180,83,9,.96);border-color:#fde68a}
+.tag3d.warn{background:rgba(185,28,28,.96);border-color:#fca5a5}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.38);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.48)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.36);animation:popFloat 2.4s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+.fword.blue{background:rgba(3,105,161,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}14%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-145%) scale(1)}100%{opacity:0;transform:translate(-50%,-185%) scale(.95)}}
+
+/* 底部两阶段切换胶囊（U7：严格仅 2 按钮） */
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #93c5fd;box-shadow:0 8px 24px rgba(2,6,23,.48)}
+.sbtn{height:38px;padding:0 15px;border-radius:12px;border:1.5px solid #cbd5e1;
+  background:#fff;color:#334155;font-family:inherit;font-size:13.5px;font-weight:900;cursor:pointer;
+  box-shadow:0 3px 0 #cbd5e1;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #0369a1,0 0 0 0 rgba(2,132,199,.55)}50%{box-shadow:0 3px 0 #0369a1,0 0 0 8px rgba(2,132,199,0)}}
+
+/* 通关彩带 + 结论巩固弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(2,6,23,.55);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(476px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(2,6,23,.5);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🕶️ 先点护目镜佩戴，保护眼睛不直视强光源！</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè wèi shén me néng kàn dào wù tǐ">第7课 为什么能看到物体</div>
+    <div class="hd-sub">活页 · 课本第 30–33 页「暗室辨光源 × 暗盒光路解密」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🕶️</span>
+  <span id="guideTxt">安全第一步：先点击左侧桌上的「护目镜」，实验时不要直视强光源！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">💡 阶段 1/2：暗室 8 物品光源检测</div>
+<div id="safetyBadge">⚠️ 安全提示：不能直视光源 · 请先戴护目镜</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="àn shì biàn yuán">暗室辨源</span>
+    <span class="st" id="st2" data-py="àn hé shí zhèng">暗盒实证</span>
+    <span class="st" id="st3" data-py="guāng lù jiě mì">光路解密</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="dataPanel">
+  <div class="dp-hdr"><span id="dpTitle">📊 暗室观察记录表 (P31)</span><span class="dp-tag" id="dpBadge">已测 0/8</span></div>
+  <canvas id="panelCv" width="238" height="212"></canvas>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn on" id="tabRoom" type="button">💡 1.暗室辨光源</button>
+  <button class="sbtn" id="tabBox" type="button">📦 2.暗盒与光路解密</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la pò jiě kàn dào wù tǐ de mì mì la">太棒啦！破解看到物体的秘密啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b><b>光源</b>（亮台灯、点亮蜡烛、亮屏手机、开着电视、萤火虫等）自己能发光，发出的光进入眼睛使我们看到它；<b>镜子、水晶、盆栽、电风扇、月亮</b>都不是光源，必须有光源发出的光照射到它们表面，再<b>反射进入我们的眼睛</b>，我们才能看到！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">夜晚天上的月亮亮晶晶的，而走进没有窗户的漆黑密室却什么都看不见，哪种说法最科学？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">🌙 月亮不是光源，它反射了太阳光进入人眼；密室里无光入眼所以看不见</button>
+        <button class="qopt" type="button" data-hint="不对哦！镜子、水晶和月亮自己都不会发光，关掉外部光源后它们都是一片漆黑！">✨ 月亮和镜子自己都会发光，所以它们都是天然光源</button>
+        <button class="qopt" type="button" data-hint="不对哦！人眼自己不能发光，没有光从物体射进眼睛里，等再久也看不见物体！">👀 只要在漆黑密室等几分钟，眼睛自己发光就能看清物体</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k6a'); } catch (e) {}
+
+var LESSON_ID = 'k6a-07';
+var BOOK_PROGRESS_KEY = 'xk_k6a_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k6a'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线豆包语音 ===== */
+var actx = null;
+function beep(freqs, dur) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.075);
+      g.gain.setValueAtTime(0.001, t + idx * 0.075);
+      g.gain.exponentialRampToValueAtTime(0.09, t + idx * 0.075 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.075 + (dur || 0.19));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.075); o.stop(t + idx * 0.075 + (dur || 0.21));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#38bdf8', '#22c55e', '#f59e0b', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 84; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 光学暗室实验台（严禁 sRGBEncoding + MeshToonMaterial） ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#0b1526');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 80);
+camera.position.set(0.0, 5.15, 9.65);
+camera.lookAt(-0.25, 0.88, 0.05);
+
+// 暗室三光体系（开灯明亮清晰，关灯高对比暗蓝但轮廓仍清晰可读！）
+var hemiL = new THREE.HemisphereLight(0xcbe2ff, 0x1e293b, 0.68);
+scene.add(hemiL);
+var keyL = new THREE.DirectionalLight(0xfffcf0, 1.05);
+keyL.position.set(-4.8, 10.5, 5.8);
+keyL.castShadow = true;
+keyL.shadow.mapSize.set(1024, 1024);
+keyL.shadow.camera.left = -8.5; keyL.shadow.camera.right = 8.5;
+keyL.shadow.camera.top = 7.5; keyL.shadow.camera.bottom = -7.5;
+keyL.shadow.bias = -0.001;
+scene.add(keyL);
+var rimL = new THREE.DirectionalLight(0x7dd3fc, 0.34);
+rimL.position.set(5.5, 4.8, -4.5);
+scene.add(rimL);
+
+// 测试台局部点光源（仅放光源物品时亮起！）
+var itemPtLight = new THREE.PointLight(0xffe58f, 0, 7.5);
+itemPtLight.position.set(-0.35, 1.15, 0.68);
+scene.add(itemPtLight);
+
+// 暗盒内部手电筒点光源
+var boxPtLight = new THREE.PointLight(0xfff3b0, 0, 5.0);
+boxPtLight.position.set(-0.25, 1.05, 0.25);
+scene.add(boxPtLight);
+
+var ramp = new THREE.DataTexture(new Uint8Array([102,102,102,255, 178,178,178,255, 232,232,232,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+// 暗室背景墙 + 深胡桃木实验台 + 光学蓝黑网格垫
+var wallTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#07101f'); gr.addColorStop(0.65, '#10203a'); gr.addColorStop(1, '#182d4d');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(125,211,252,0.06)'; g.lineWidth = 2;
+  for (var x = 0; x < w; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 0; y < h; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+});
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(30, 14), new THREE.MeshBasicMaterial({ map: wallTex }));
+backWall.position.set(0, 4.4, -4.2); scene.add(backWall);
+
+var deskTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#2b2019'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 80; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(10,6,4,0.22)' : 'rgba(92,68,48,0.12)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+deskTex.wrapS = deskTex.wrapT = THREE.RepeatWrapping; deskTex.repeat.set(3, 2);
+var deskFloor = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: deskTex }));
+deskFloor.rotation.x = -Math.PI / 2; deskFloor.position.y = -0.10; deskFloor.receiveShadow = true;
+scene.add(deskFloor);
+
+var live = new THREE.Group();
+scene.add(live);
+
+var matTex = ctex(720, 440, function (g, w, h) {
+  g.fillStyle = '#0d1b30'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(56,189,248,0.12)'; g.lineWidth = 1.5;
+  for (var x = 36; x < w; x += 36) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 36; y < h; y += 36) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  g.strokeStyle = 'rgba(56,189,248,0.52)'; g.lineWidth = 5; g.strokeRect(10, 10, w - 20, h - 20);
+  g.fillStyle = 'rgba(186,230,253,0.72)'; g.font = 'bold 16px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText('光学暗室探究实验台 · 实测物品在黑暗中能否发光与被看到', w / 2, h - 18);
+});
+var labMat = new THREE.Mesh(
+  new THREE.BoxGeometry(9.0, 0.08, 5.2),
+  [toon('#0a1526'), toon('#0a1526'), new THREE.MeshLambertMaterial({ map: matTex }), toon('#0a1526'), toon('#0a1526'), toon('#0a1526')]
+);
+labMat.position.set(-0.30, -0.04, 0.20); labMat.receiveShadow = true;
+live.add(labMat);
+
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+
+/* ============================================================
+   阶段 1 舞台：暗室 8 物光源检测室 + 护目镜 + 月亮彩蛋 + 暗室开关
+   ============================================================ */
+var roomStage = new THREE.Group();
+live.add(roomStage);
+
+var roomHits = [];
+
+// 双层暗室物品展架（整体偏中左，严格避开右上 #notes！）
+var shelfBack = mesh(new THREE.BoxGeometry(5.55, 1.38, 0.85), toon('#283548'));
+shelfBack.position.set(-0.95, 0.69, -2.02); roomStage.add(shelfBack);
+var shelfFront = mesh(new THREE.BoxGeometry(5.55, 0.24, 0.90), toon('#334155'));
+shelfFront.position.set(-0.95, 0.12, -0.82); roomStage.add(shelfFront);
+
+// 8 件课本 P31 物品 + 1 彩蛋（月亮）定义
+var ITEMS_DATA = [
+  { id: 'mirror',  name: '镜子',     icon: '🔲', isSource: false, row: 0, x: -2.90, z: -2.02, y: 1.38, core: true,
+    wrongSpoken: '仔细看暗室！关掉房间灯后，镜子一片漆黑根本看不见！镜子自己不会发光，只是反射了别的灯光，它不是光源哦！',
+    okNote: '<b>镜子：</b>不是光源，黑暗中不可见（只会反光）',
+    okSpoken: '判断正确！镜子自己不会发光，在完全黑暗的暗室里是看不见的，它不是光源！' },
+  { id: 'phone',   name: '亮屏手机', icon: '📱', isSource: true,  row: 0, x: -1.60, z: -2.02, y: 1.38, core: true,
+    wrongSpoken: '你看！关掉暗室灯后，亮屏手机依然发着清晰的光，自己能发光的物体就是光源哦！',
+    okNote: '<b>亮屏手机：</b>是光源，黑暗中能被看到',
+    okSpoken: '太棒啦！亮屏手机的屏幕自己发光，在黑暗中依然能被看到，它是光源！' },
+  { id: 'tv',      name: '打开电视', icon: '📺', isSource: true,  row: 0, x: -0.30, z: -2.02, y: 1.38, core: true,
+    wrongSpoken: '你看暗室里，打开的电视机屏幕一直在自己发光，黑暗中清清楚楚，它是光源哦！',
+    okNote: '<b>打开电视：</b>是光源，黑暗中能被看到',
+    okSpoken: '没错！打开的电视机自己发光，黑暗中能被看到，它是光源！' },
+  { id: 'fan',     name: '开电风扇', icon: '🌀', isSource: false, row: 0, x:  1.00, z: -2.02, y: 1.38, core: true,
+    wrongSpoken: '电风扇虽然通电在转，但关掉暗室灯后它一片漆黑！不会自己发光，所以不是光源哦！',
+    okNote: '<b>打开电风扇：</b>不是光源，通电转动但不发光',
+    okSpoken: '判断精准！电风扇虽然通电在转，但自己不发光，关灯后就看不见了，不是光源！' },
+  { id: 'lamp',    name: '亮台灯',   icon: '💡', isSource: true,  row: 1, x: -2.90, z: -0.82, y: 0.24, core: true,
+    wrongSpoken: '亮着的台灯在漆黑的暗室里照得暖洋洋的，自己能发光，它是典型的光源哦！',
+    okNote: '<b>亮着的台灯：</b>是光源，黑暗中发出明亮灯光',
+    okSpoken: '对啦！亮着的台灯自己能发出明亮的光，在黑暗中清晰可见，是光源！' },
+  { id: 'plant',   name: '盆栽',     icon: '🌿', isSource: false, row: 1, x: -1.60, z: -0.82, y: 0.24, core: true,
+    wrongSpoken: '关掉暗室灯后，绿色的盆栽一下子隐没在黑暗里！植物自己不会发光，不是光源哦！',
+    okNote: '<b>盆栽：</b>不是光源，黑暗中不可见',
+    okSpoken: '答对啦！盆栽自己不会发光，没有灯光照射时在黑暗中看不见，不是光源！' },
+  { id: 'candle',  name: '点亮蜡烛', icon: '🕯️', isSource: true,  row: 1, x: -0.30, z: -0.82, y: 0.24, core: true,
+    wrongSpoken: '你看暗室里跳动的金色烛火！点亮的蜡烛自己能发光，它是光源哦！',
+    okNote: '<b>点亮的蜡烛：</b>是光源，烛焰黑暗中清晰发亮',
+    okSpoken: '答对啦！点亮的蜡烛火焰自己会发光，在黑暗中能看到，是光源！' },
+  { id: 'crystal', name: '水晶',     icon: '💎', isSource: false, row: 1, x:  1.00, z: -0.82, y: 0.24, core: true,
+    wrongSpoken: '快看暗室！关掉房间大灯后，水晶的光芒立刻消失变黑！水晶自己不会发光，只是反射灯光，不是光源哦！',
+    okNote: '<b>水晶：</b>不是光源，关灯即黑（仅反射外来光）',
+    okSpoken: '破除迷思啦！水晶开灯时亮晶晶只是在反射灯光，关灯后一片漆黑，它不是光源！' },
+  { id: 'moon',    name: '月亮彩蛋', icon: '🌙', isSource: false, row: 2, x:  2.35, z: -0.82, y: 0.24, core: false,
+    wrongSpoken: '好多人都会猜错！把模拟太阳光关掉后，月亮立刻暗成一团！月亮自己不会发光，只是反射太阳光，不是光源哦！',
+    okNote: '<b>月亮彩蛋(P33)：</b>不是光源！夜晚见月是因它反射了太阳光',
+    okSpoken: '太棒啦！月亮本身并不发光，晚上我们能看到月亮是因为它反射了太阳光！' }
+];
+
+var TEST_POS = new THREE.Vector3(-0.35, 0.22, 0.72);
+var ROOM_ITEMS = {};
+var fanBladesMesh = null, candleFlameMesh = null;
+
+function buildItemMesh(it) {
+  var g = new THREE.Group();
+  var glowMeshes = [], nonGlowMeshes = [];
+
+  if (it.id === 'mirror') {
+    var stand = mesh(new THREE.BoxGeometry(0.56, 0.08, 0.36), toon('#475569')); stand.position.y = 0.04; g.add(stand);
+    var frame = mesh(new THREE.BoxGeometry(0.58, 0.66, 0.09), toon('#334155')); frame.position.y = 0.42; frame.rotation.x = -0.12; g.add(frame);
+    var face = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.46, 0.54),
+      new THREE.MeshPhongMaterial({ color: '#cbd5e1', specular: '#ffffff', shininess: 160, emissive: '#1e3a5f', emissiveIntensity: 0.25 })
+    );
+    face.position.set(0, 0.42, 0.052); face.rotation.x = -0.12; g.add(face);
+    nonGlowMeshes.push(stand, frame, face);
+  } else if (it.id === 'phone') {
+    var pBase = mesh(new THREE.BoxGeometry(0.42, 0.07, 0.30), toon('#1e293b')); pBase.position.y = 0.035; g.add(pBase);
+    var body = mesh(new THREE.BoxGeometry(0.36, 0.62, 0.06), toon('#0f172a')); body.position.y = 0.38; body.rotation.x = -0.18; g.add(body);
+    var scrTex = ctex(128, 180, function (ctx, w, h) {
+      var gr = ctx.createLinearGradient(0, 0, w, h);
+      gr.addColorStop(0, '#38bdf8'); gr.addColorStop(1, '#818cf8');
+      ctx.fillStyle = gr; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 28px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('12:00', w / 2, 72);
+      ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(w / 2, 122, 22, 0, 6.28); ctx.fill();
+    });
+    var scr = new THREE.Mesh(new THREE.PlaneGeometry(0.30, 0.52), new THREE.MeshBasicMaterial({ map: scrTex }));
+    scr.position.set(0, 0.38, 0.034); scr.rotation.x = -0.18; g.add(scr);
+    glowMeshes.push(scr);
+  } else if (it.id === 'tv') {
+    var leg = mesh(new THREE.BoxGeometry(0.42, 0.08, 0.28), toon('#1e293b')); leg.position.y = 0.04; g.add(leg);
+    var tvBox = mesh(new THREE.BoxGeometry(0.76, 0.54, 0.10), toon('#0f172a')); tvBox.position.y = 0.38; g.add(tvBox);
+    var tvTex = ctex(180, 120, function (ctx, w, h) {
+      var gr = ctx.createLinearGradient(0, 0, 0, h);
+      gr.addColorStop(0, '#0ea5e9'); gr.addColorStop(0.65, '#34d399'); gr.addColorStop(1, '#15803d');
+      ctx.fillStyle = gr; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(138, 34, 18, 0, 6.28); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 22px "Microsoft YaHei",sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('科学频道', w / 2, 78);
+    });
+    var tvScr = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.44), new THREE.MeshBasicMaterial({ map: tvTex }));
+    tvScr.position.set(0, 0.38, 0.056); g.add(tvScr);
+    glowMeshes.push(tvScr);
+  } else if (it.id === 'fan') {
+    var fBase = mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.08, 16), toon('#475569')); fBase.position.y = 0.04; g.add(fBase);
+    var fPole = mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.36, 12), toon('#64748b')); fPole.position.y = 0.24; g.add(fPole);
+    var cage = mesh(new THREE.TorusGeometry(0.28, 0.025, 8, 22), toon('#94a3b8')); cage.position.set(0, 0.50, 0.04); g.add(cage);
+    var blades = new THREE.Group(); blades.position.set(0, 0.50, 0.05);
+    var hub = mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.06, 12), toon('#0284c7')); hub.rotation.x = Math.PI / 2; blades.add(hub);
+    for (var bi = 0; bi < 3; bi++) {
+      var bl = mesh(new THREE.BoxGeometry(0.11, 0.24, 0.02), toon('#38bdf8'));
+      var ba = (bi / 3) * Math.PI * 2;
+      bl.position.set(Math.cos(ba) * 0.13, Math.sin(ba) * 0.13, 0);
+      bl.rotation.z = ba - Math.PI / 2;
+      blades.add(bl);
+    }
+    g.add(blades); fanBladesMesh = blades;
+    nonGlowMeshes.push(fBase, fPole, cage);
+  } else if (it.id === 'lamp') {
+    var lBase = mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.08, 16), toon('#b45309')); lBase.position.y = 0.04; g.add(lBase);
+    var lStem = mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.44, 12), toon('#d97706')); lStem.position.y = 0.28; g.add(lStem);
+    var lShade = new THREE.Mesh(
+      new THREE.ConeGeometry(0.32, 0.34, 18, 1, true),
+      new THREE.MeshBasicMaterial({ color: '#fef08a', side: THREE.DoubleSide })
+    );
+    lShade.position.y = 0.56; g.add(lShade);
+    var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+    bulb.position.y = 0.48; g.add(bulb);
+    var halo = new THREE.Mesh(
+      new THREE.SphereGeometry(0.36, 14, 12),
+      new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.26, depthWrite: false })
+    );
+    halo.position.y = 0.50; g.add(halo);
+    glowMeshes.push(lShade, bulb, halo);
+  } else if (it.id === 'plant') {
+    var pot = mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.30, 14), toon('#c2410c')); pot.position.y = 0.15; g.add(pot);
+    var soil = mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.04, 14), toon('#451a03')); soil.position.y = 0.30; g.add(soil);
+    for (var li = 0; li < 5; li++) {
+      var la = (li / 5) * Math.PI * 2;
+      var leaf = mesh(new THREE.ConeGeometry(0.11, 0.36, 7), toon(li % 2 === 0 ? '#16a34a' : '#22c55e'));
+      leaf.position.set(Math.cos(la) * 0.12, 0.44, Math.sin(la) * 0.12);
+      leaf.rotation.z = -Math.cos(la) * 0.48; leaf.rotation.x = Math.sin(la) * 0.48;
+      g.add(leaf); nonGlowMeshes.push(leaf);
+    }
+    nonGlowMeshes.push(pot, soil);
+  } else if (it.id === 'candle') {
+    var dish = mesh(new THREE.CylinderGeometry(0.24, 0.20, 0.06, 16), toon('#94a3b8')); dish.position.y = 0.03; g.add(dish);
+    var wax = mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.42, 14), toon('#fef3c7')); wax.position.y = 0.26; g.add(wax);
+    var flame = new THREE.Group(); flame.position.y = 0.56;
+    var fOuter = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.22, 12), new THREE.MeshBasicMaterial({ color: '#f97316' }));
+    var fInner = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), new THREE.MeshBasicMaterial({ color: '#fef08a' }));
+    fInner.position.y = -0.02;
+    var fHalo = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), new THREE.MeshBasicMaterial({ color: '#fb923c', transparent: true, opacity: 0.30, depthWrite: false }));
+    flame.add(fOuter, fInner, fHalo); g.add(flame);
+    candleFlameMesh = flame;
+    glowMeshes.push(fOuter, fInner, fHalo);
+  } else if (it.id === 'crystal') {
+    var cBase = mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.07, 14), toon('#334155')); cBase.position.y = 0.035; g.add(cBase);
+    var crMat = new THREE.MeshPhongMaterial({ color: '#7dd3fc', specular: '#ffffff', shininess: 180, transparent: true, opacity: 0.88 });
+    var cr1 = mesh(new THREE.OctahedronGeometry(0.24, 0), crMat); cr1.scale.set(0.85, 1.45, 0.85); cr1.position.y = 0.38; g.add(cr1);
+    var cr2 = mesh(new THREE.OctahedronGeometry(0.16, 0), crMat); cr2.scale.set(0.8, 1.25, 0.8); cr2.position.set(0.18, 0.26, 0.06); cr2.rotation.z = -0.35; g.add(cr2);
+    nonGlowMeshes.push(cBase, cr1, cr2);
+  } else if (it.id === 'moon') {
+    var mBase = mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.10, 16), toon('#1e3a5f')); mBase.position.y = 0.05; g.add(mBase);
+    var mStem = mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.24, 10), toon('#64748b')); mStem.position.y = 0.20; g.add(mStem);
+    var mTex = ctex(160, 160, function (ctx, w, h) {
+      ctx.fillStyle = '#e2e8f0'; ctx.fillRect(0, 0, w, h);
+      [[42,50,18],[96,68,24],[66,112,15],[124,116,13],[34,104,11]].forEach(function (c) {
+        ctx.fillStyle = 'rgba(100,116,139,0.45)'; ctx.beginPath(); ctx.arc(c[0], c[1], c[2], 0, 6.28); ctx.fill();
+      });
+    });
+    var moonBall = mesh(new THREE.SphereGeometry(0.28, 20, 16), new THREE.MeshPhongMaterial({ map: mTex, shininess: 12 }));
+    moonBall.position.y = 0.56; g.add(moonBall);
+    nonGlowMeshes.push(mBase, mStem, moonBall);
+  }
+
+  var ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.36, 0.45, 24),
+    new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })
+  );
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; g.add(ring);
+
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.05, 0.95), HIT_MAT);
+  hit.position.y = 0.45; hit.userData.itemId = it.id; g.add(hit);
+  roomHits.push(hit);
+
+  var home = new THREE.Vector3(it.x, it.y, it.z);
+  g.position.copy(home);
+  roomStage.add(g);
+
+  var tag = document.createElement('div');
+  tag.className = 'tag3d';
+  $('#nameTags').appendChild(tag);
+
+  ROOM_ITEMS[it.id] = { it: it, g: g, home: home, goal: home.clone(), ring: ring, tagEl: tag, tested: false, nonGlow: nonGlowMeshes };
+}
+ITEMS_DATA.forEach(buildItemMesh);
+
+// 中央暗室测试底座
+var pedGrp = new THREE.Group(); pedGrp.position.set(TEST_POS.x, 0.02, TEST_POS.z); roomStage.add(pedGrp);
+var pedDisk = mesh(new THREE.CylinderGeometry(0.68, 0.76, 0.20, 28), toon('#1e293b')); pedDisk.position.y = 0.10; pedGrp.add(pedDisk);
+var pedGlowRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.72, 0.84, 32),
+  new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false })
+);
+pedGlowRing.rotation.x = -Math.PI / 2; pedGlowRing.position.y = 0.03; pedGrp.add(pedGlowRing);
+
+// 左侧 3D 护目镜（实验安全第一步！）
+var goggleGrp = new THREE.Group(); goggleGrp.position.set(-2.20, 0.04, 1.08); roomStage.add(goggleGrp);
+var gPad = mesh(new THREE.CylinderGeometry(0.46, 0.50, 0.08, 22), toon('#0f172a')); gPad.position.y = 0.04; goggleGrp.add(gPad);
+var gL1 = mesh(new THREE.BoxGeometry(0.28, 0.18, 0.08), toon('#0c4a6e')); gL1.position.set(-0.17, 0.20, 0.04); goggleGrp.add(gL1);
+var gL2 = mesh(new THREE.BoxGeometry(0.28, 0.18, 0.08), toon('#0c4a6e')); gL2.position.set( 0.17, 0.20, 0.04); goggleGrp.add(gL2);
+var gBridge = mesh(new THREE.BoxGeometry(0.12, 0.05, 0.06), toon('#f59e0b')); gBridge.position.set(0, 0.22, 0.05); goggleGrp.add(gBridge);
+var gRim1 = mesh(new THREE.BoxGeometry(0.32, 0.22, 0.04), toon('#f59e0b')); gRim1.position.set(-0.17, 0.20, 0.01); goggleGrp.add(gRim1);
+var gRim2 = mesh(new THREE.BoxGeometry(0.32, 0.22, 0.04), toon('#f59e0b')); gRim2.position.set( 0.17, 0.20, 0.01); goggleGrp.add(gRim2);
+var gRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.50, 0.62, 26),
+  new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false })
+);
+gRing.rotation.x = -Math.PI / 2; gRing.position.y = 0.02; goggleGrp.add(gRing);
+var gHit = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.85, 1.15), HIT_MAT);
+gHit.position.y = 0.30; gHit.userData.roomAction = 'goggles'; goggleGrp.add(gHit); roomHits.push(gHit);
+var goggleTagEl = document.createElement('div'); goggleTagEl.className = 'tag3d gold'; $('#nameTags').appendChild(goggleTagEl);
+
+// 右前 3D 暗室大灯总开关（点我关/开暗室灯光！）
+var swGrp = new THREE.Group(); swGrp.position.set(1.52, 0.04, 0.96); roomStage.add(swGrp);
+var swBox = mesh(new THREE.BoxGeometry(0.84, 0.34, 0.72), toon('#1e293b')); swBox.position.y = 0.17; swGrp.add(swBox);
+var swLever = mesh(new THREE.BoxGeometry(0.28, 0.36, 0.14), toon('#f59e0b')); swLever.position.set(0, 0.42, 0); swGrp.add(swLever);
+var swBulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), new THREE.MeshBasicMaterial({ color: '#fde047' }));
+swBulb.position.set(0, 0.38, 0.26); swGrp.add(swBulb);
+var swRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.54, 0.66, 26),
+  new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })
+);
+swRing.rotation.x = -Math.PI / 2; swRing.position.y = 0.02; swGrp.add(swRing);
+var swHit = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.05, 1.15), HIT_MAT);
+swHit.position.y = 0.42; swHit.userData.roomAction = 'toggleLight'; swGrp.add(swHit); roomHits.push(swHit);
+var swTagEl = document.createElement('div'); swTagEl.className = 'tag3d active'; $('#nameTags').appendChild(swTagEl);
+
+// 前排两张 3D 判定牌（选中物品后亮起：是光源 vs 不是光源）
+var judgeGrp = new THREE.Group();
+roomStage.add(judgeGrp);
+function makeCard3D(x, z, bgCol, bdCol, t1, t2, udKey, udVal, targetArr, parentGrp) {
+  var cg = new THREE.Group(); cg.position.set(x, 0.05, z);
+  var tex = ctex(280, 124, function (g, w, h) {
+    g.fillStyle = bgCol; g.fillRect(0, 0, w, h);
+    g.strokeStyle = bdCol; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
+    g.fillStyle = '#0f172a'; g.font = 'bold 31px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText(t1, w / 2, 54);
+    g.fillStyle = '#475569'; g.font = 'bold 20px "Microsoft YaHei",sans-serif';
+    g.fillText(t2, w / 2, 94);
+  });
+  var card = mesh(new THREE.BoxGeometry(1.82, 0.78, 0.12), [
+    toon(bdCol), toon(bdCol), toon(bdCol), toon(bdCol), new THREE.MeshBasicMaterial({ map: tex }), toon(bdCol)
+  ]);
+  card.position.y = 0.44; card.rotation.x = -0.25; cg.add(card);
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(1.96, 1.08, 0.65), HIT_MAT);
+  hit.position.y = 0.48; hit.userData[udKey] = udVal; cg.add(hit);
+  targetArr.push(hit); parentGrp.add(cg);
+  return cg;
+}
+var judgeYesCard = makeCard3D(-1.32, 1.88, '#fef9c3', '#d97706', '✨ 是光源', '黑暗中能自己发光', 'judgeVal', 'yes', roomHits, judgeGrp);
+var judgeNoCard  = makeCard3D( 0.76, 1.88, '#e0f2fe', '#0284c7', '🌑 不是光源', '黑暗中看不见它', 'judgeVal', 'no', roomHits, judgeGrp);
+judgeGrp.visible = false;
+
+/* ============================================================
+   阶段 2 舞台：课本 P32 暗盒实验 + 原型 H 剖面光路 + 囊萤夜读
+   ============================================================ */
+var boxStage = new THREE.Group();
+boxStage.visible = false;
+live.add(boxStage);
+var boxHits = [];
+
+// 暗盒主体（位于中央偏左 x = -0.35, z = 0.15）
+var BOX_X = -0.35, BOX_Z = 0.15;
+var boxGrp = new THREE.Group(); boxGrp.position.set(BOX_X, 0.04, BOX_Z); boxStage.add(boxGrp);
+
+var cardMat = toon('#3b2f2f');
+var innerMat = toon('#161b26');
+// 底、后、左、右、顶（前板可下滑透视实现原型 H 剖面！）
+var bFloor = mesh(new THREE.BoxGeometry(3.4, 0.10, 2.0), cardMat); bFloor.position.y = 0.05; boxGrp.add(bFloor);
+var bBack  = mesh(new THREE.BoxGeometry(3.4, 1.82, 0.10), innerMat); bBack.position.set(0, 0.96, -0.95); boxGrp.add(bBack);
+var bLeft  = mesh(new THREE.BoxGeometry(0.10, 1.82, 2.0), cardMat); bLeft.position.set(-1.65, 0.96, 0); boxGrp.add(bLeft);
+var bRight = mesh(new THREE.BoxGeometry(0.10, 1.82, 2.0), cardMat); bRight.position.set( 1.65, 0.96, 0); boxGrp.add(bRight);
+var bTop   = mesh(new THREE.BoxGeometry(3.4, 0.10, 2.0), cardMat); bTop.position.set(0, 1.88, 0); boxGrp.add(bTop);
+
+// 可透明/滑开的暗盒前壁（原型 H 剖面盖板）
+var frontPanelMat = new THREE.MeshLambertMaterial({ color: '#473939', transparent: true, opacity: 0.96 });
+var bFront = new THREE.Mesh(new THREE.BoxGeometry(3.32, 1.76, 0.08), frontPanelMat);
+bFront.position.set(0, 0.96, 0.96); boxGrp.add(bFront);
+
+var boxTitleTex = ctex(256, 72, function (g, w, h) {
+  g.fillStyle = '#1e293b'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#f59e0b'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
+  g.fillStyle = '#fef3c7'; g.font = 'bold 24px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText('不透光暗盒 (P32)', w / 2, 46);
+});
+var boxLbl = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 0.44), new THREE.MeshBasicMaterial({ map: boxTitleTex, transparent: true, opacity: 1 }));
+boxLbl.position.set(0, 1.38, 1.01); boxGrp.add(boxLbl);
+
+// 盒内手电筒（左侧固定，开关伸出顶面可直接点击！）
+var flGrp = new THREE.Group(); flGrp.position.set(-1.20, 1.15, -0.15); boxGrp.add(flGrp);
+var flBody = mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.62, 16), toon('#0284c7')); flBody.rotation.z = -Math.PI / 2; flGrp.add(flBody);
+var flHead = mesh(new THREE.CylinderGeometry(0.22, 0.15, 0.18, 16), toon('#334155')); flHead.rotation.z = -Math.PI / 2; flHead.position.x = 0.36; flGrp.add(flHead);
+var flLensMat = new THREE.MeshBasicMaterial({ color: '#334155' });
+var flLens = new THREE.Mesh(new THREE.CircleGeometry(0.18, 16), flLensMat); flLens.rotation.y = Math.PI / 2; flLens.position.x = 0.46; flGrp.add(flLens);
+
+// 暗盒顶面红色手电筒开关按钮（直接点击开/关盒内手电筒！）
+var boxSwGrp = new THREE.Group(); boxSwGrp.position.set(-1.05, 1.94, -0.05); boxGrp.add(boxSwGrp);
+var bSwBase = mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.12, 18), toon('#1e293b')); bSwBase.position.y = 0.06; boxSwGrp.add(bSwBase);
+var bSwCapMat = toon('#ef4444');
+var bSwCap = mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.18, 16), bSwCapMat); bSwCap.position.y = 0.20; boxSwGrp.add(bSwCap);
+var bSwRing = new THREE.Mesh(new THREE.RingGeometry(0.38, 0.48, 24), new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
+bSwRing.rotation.x = -Math.PI / 2; bSwRing.position.y = 0.03; boxSwGrp.add(bSwRing);
+var bSwHit = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.95, 1.05), HIT_MAT);
+bSwHit.position.y = 0.30; bSwHit.userData.boxAction = 'toggleFlash'; boxSwGrp.add(bSwHit); boxHits.push(bSwHit);
+
+// 暗盒顶面右侧「剖面透视手柄」（原型 H：点击展开暗盒光路剖面！）
+var cutGrp = new THREE.Group(); cutGrp.position.set(0.85, 1.94, -0.05); boxGrp.add(cutGrp);
+var cutBase = mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.12, 18), toon('#0f172a')); cutBase.position.y = 0.06; cutGrp.add(cutBase);
+var cutKnob = mesh(new THREE.OctahedronGeometry(0.22, 0), toon('#38bdf8')); cutKnob.position.y = 0.30; cutGrp.add(cutKnob);
+var cutRing = new THREE.Mesh(new THREE.RingGeometry(0.38, 0.48, 24), new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
+cutRing.rotation.x = -Math.PI / 2; cutRing.position.y = 0.03; cutGrp.add(cutRing);
+var cutHit = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.95, 1.05), HIT_MAT);
+cutHit.position.y = 0.30; cutHit.userData.boxAction = 'toggleCut'; cutGrp.add(cutHit); boxHits.push(cutHit);
+
+// 盒内右侧不发光物体：棕色小熊模型（🧸）
+var bearGrp = new THREE.Group(); bearGrp.position.set(1.02, 0.12, -0.10); boxGrp.add(bearGrp);
+var bearMat = toon('#b45309');
+var bearBelly = toon('#fde68a');
+var bBody = mesh(new THREE.SphereGeometry(0.34, 16, 12), bearMat); bBody.scale.set(1, 1.15, 0.9); bBody.position.y = 0.36; bearGrp.add(bBody);
+var bTummy = mesh(new THREE.SphereGeometry(0.21, 14, 10), bearBelly); bTummy.position.set(-0.18, 0.34, 0.14); bearGrp.add(bTummy);
+var bHead = mesh(new THREE.SphereGeometry(0.27, 16, 12), bearMat); bHead.position.y = 0.84; bearGrp.add(bHead);
+var bEar1 = mesh(new THREE.SphereGeometry(0.10, 12, 10), bearMat); bEar1.position.set(-0.16, 1.07, 0.14); bearGrp.add(bEar1);
+var bEar2 = mesh(new THREE.SphereGeometry(0.10, 12, 10), bearMat); bEar2.position.set( 0.16, 1.07, -0.14); bearGrp.add(bEar2);
+var bEye1 = mesh(new THREE.SphereGeometry(0.04, 8, 8), toon('#0f172a')); bEye1.position.set(-0.22, 0.88, 0.12); bearGrp.add(bEye1);
+var bEye2 = mesh(new THREE.SphereGeometry(0.04, 8, 8), toon('#0f172a')); bEye2.position.set(-0.14, 0.88, 0.22); bearGrp.add(bEye2);
+
+// 左侧加装墨镜片的观察孔 + 外部观察人眼模型（点击观察孔执行观察！）
+var peepGrp = new THREE.Group(); peepGrp.position.set(-1.72, 0.72, 0.45); boxGrp.add(peepGrp);
+var peepTube = mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.32, 18), toon('#0284c7')); peepTube.rotation.z = Math.PI / 2; peepGrp.add(peepTube);
+var sunglassLens = new THREE.Mesh(
+  new THREE.CircleGeometry(0.20, 18),
+  new THREE.MeshPhongMaterial({ color: '#0f172a', specular: '#7dd3fc', shininess: 140, transparent: true, opacity: 0.78 })
+);
+sunglassLens.rotation.y = -Math.PI / 2; sunglassLens.position.x = -0.17; peepGrp.add(sunglassLens);
+// 观察者大眼睛模型
+var eyeWhite = mesh(new THREE.SphereGeometry(0.22, 16, 12), toon('#f8fafc')); eyeWhite.position.set(-0.56, 0, 0); peepGrp.add(eyeWhite);
+var eyeIris = mesh(new THREE.SphereGeometry(0.11, 14, 10), toon('#0284c7')); eyeIris.position.set(-0.39, 0, 0); peepGrp.add(eyeIris);
+var eyePupil = mesh(new THREE.SphereGeometry(0.055, 10, 8), toon('#0f172a')); eyePupil.position.set(-0.34, 0, 0); peepGrp.add(eyePupil);
+var peepRing = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.42, 24), new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
+peepRing.rotation.y = -Math.PI / 2; peepRing.position.set(-0.36, 0, 0); peepGrp.add(peepRing);
+var peepHit = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.95, 0.95), HIT_MAT);
+peepHit.position.set(-0.30, 0, 0); peepHit.userData.boxAction = 'peep'; peepGrp.add(peepHit); boxHits.push(peepHit);
+
+// 剖面光路 3D 发光射线 + 流动光子珠（原型 H：手电筒 -> 小熊 -> 反射入眼！）
+var rayGrp = new THREE.Group(); rayGrp.visible = false; boxGrp.add(rayGrp);
+var pStart = new THREE.Vector3(-0.74, 1.15, -0.15);
+var pBear  = new THREE.Vector3( 0.85, 0.82, -0.05);
+var pEye   = new THREE.Vector3(-2.05, 0.72,  0.45);
+
+function makeRayCyl(a, b, col, rad) {
+  var dir = b.clone().sub(a);
+  var len = dir.length();
+  var c = new THREE.Mesh(
+    new THREE.CylinderGeometry(rad, rad, len, 10),
+    new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.88 })
+  );
+  c.position.copy(a).add(b).multiplyScalar(0.5);
+  c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+  return c;
+}
+rayGrp.add(makeRayCyl(pStart, pBear, '#fde047', 0.045)); // 入射光（手电筒→小熊）
+rayGrp.add(makeRayCyl(pBear, pEye,   '#38bdf8', 0.045)); // 反射光（小熊→人眼）
+// 柔光罩
+var coneBeam = new THREE.Mesh(
+  new THREE.ConeGeometry(0.58, 1.65, 20, 1, true),
+  new THREE.MeshBasicMaterial({ color: '#fef08a', transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })
+);
+coneBeam.position.set(0.06, 0.98, -0.10);
+coneBeam.rotation.z = Math.PI / 2 - 0.18;
+rayGrp.add(coneBeam);
+
+// 流动光子珠（清晰指示方向！）
+var photonBeads = [];
+for (var pi = 0; pi < 8; pi++) {
+  var isRef = pi >= 4;
+  var bm = new THREE.Mesh(
+    new THREE.SphereGeometry(0.072, 10, 8),
+    new THREE.MeshBasicMaterial({ color: isRef ? '#7dd3fc' : '#fef08a' })
+  );
+  rayGrp.add(bm);
+  photonBeads.push({ m: bm, ref: isRef, off: (pi % 4) * 0.25 });
+}
+
+// 阶段 2 前排 POE 预测牌（点击预测关/开灯能否看到小熊）
+var boxPredGrp = new THREE.Group(); boxStage.add(boxPredGrp);
+var bpYes = makeCard3D(-1.35, 1.85, '#dcfce7', '#16a34a', '🔦 开灯才能看见', '关灯暗盒里看不见', 'boxPred', 'needLight', boxHits, boxPredGrp);
+var bpNo  = makeCard3D( 0.78, 1.85, '#fef3c7', '#d97706', '👀 关灯也能看见', '等一会儿就看清了', 'boxPred', 'seeDark', boxHits, boxPredGrp);
+
+// 课本 P33《囊萤夜读》历史彩蛋道具（放在阶段 2 右前方！）
+var fireflyGrp = new THREE.Group(); fireflyGrp.position.set(1.92, 0.04, 1.25); boxStage.add(fireflyGrp);
+var ffPad = mesh(new THREE.CylinderGeometry(0.55, 0.62, 0.10, 20), toon('#1e3a5f')); ffPad.position.y = 0.05; fireflyGrp.add(ffPad);
+var bookL = mesh(new THREE.BoxGeometry(0.46, 0.06, 0.34), toon('#fef3c7')); bookL.position.set(-0.20, 0.16, 0.08); bookL.rotation.z = 0.16; fireflyGrp.add(bookL);
+var bookR = mesh(new THREE.BoxGeometry(0.46, 0.06, 0.34), toon('#fef3c7')); bookR.position.set( 0.20, 0.16, 0.08); bookR.rotation.z = -0.16; fireflyGrp.add(bookR);
+var pouch = new THREE.Mesh(
+  new THREE.SphereGeometry(0.20, 14, 10),
+  new THREE.MeshPhongMaterial({ color: '#fde68a', transparent: true, opacity: 0.52, emissive: '#f59e0b', emissiveIntensity: 0.45 })
+);
+pouch.position.set(0, 0.48, -0.06); fireflyGrp.add(pouch);
+var ffDots = [];
+for (var fi = 0; fi < 5; fi++) {
+  var fd = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), new THREE.MeshBasicMaterial({ color: '#bef264' }));
+  fd.position.set((fi - 2) * 0.06, 0.48 + (fi % 2) * 0.06, -0.06);
+  fireflyGrp.add(fd); ffDots.push(fd);
+}
+var ffHit = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.95, 1.15), HIT_MAT);
+ffHit.position.y = 0.38; ffHit.userData.boxAction = 'firefly'; fireflyGrp.add(ffHit); boxHits.push(ffHit);
+
+// 阶段 2 浮标
+var boxSwTag = document.createElement('div'); boxSwTag.className = 'tag3d gold'; boxSwTag.style.display = 'none'; $('#nameTags').appendChild(boxSwTag);
+var boxCutTag = document.createElement('div'); boxCutTag.className = 'tag3d active'; boxCutTag.style.display = 'none'; $('#nameTags').appendChild(boxCutTag);
+var boxPeepTag = document.createElement('div'); boxPeepTag.className = 'tag3d'; boxPeepTag.style.display = 'none'; $('#nameTags').appendChild(boxPeepTag);
+var ffTag = document.createElement('div'); ffTag.className = 'tag3d gold'; ffTag.style.display = 'none'; $('#nameTags').appendChild(ffTag);
+
+/* ============================================================
+   状态机 + 2D 记录表/观察孔/光路剖面画布
+   ============================================================ */
+var state = {
+  view: 'room',         // 'room' | 'box'
+  gogglesOn: false,
+  roomLightOn: true,
+  selectedItem: null,
+  results: {},          // id -> true
+  wrongClassify: 0,
+  boxPred: null,        // 'needLight' | 'seeDark'
+  boxLightOn: false,
+  boxSeenOff: false,
+  boxSeenOn: false,
+  cutawayOpen: false,
+  cutProgress: 0,
+  fireflyRead: false
+};
+var found = {}, stamps = { s1: false, s2: false, s3: false };
+var celebrated = false, demo = false, resetGen = 0;
+var curGuideSpeech = '';
+var urgentTarget = null, urgentText = '', urgentUntil = 0;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(worldPos, text, cls) {
+  var p = projectToScreen(worldPos);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(150, Math.min(window.innerWidth - 275, p.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 105, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2420);
+}
+function setUrgent(targetKey, txt) {
+  urgentTarget = targetKey; urgentText = txt; urgentUntil = performance.now() + 4500;
+  $('#guideBar').classList.add('warn');
+  safeDelay(function () { $('#guideBar').classList.remove('warn'); }, 3200);
+}
+
+function addDiscovery(key, stampKey, html, spoken) {
+  if (!found[key]) {
+    found[key] = true;
+    var el = document.createElement('div'); el.className = 'stk'; el.innerHTML = html;
+    $('#ntList').prepend(el); $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    var sEl = $('#' + stampKey.replace('s', 'st'));
+    if (sEl) sEl.classList.add('lit');
+  }
+  if (!demo && !celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, true);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.24);
+    $('#winToast').classList.add('show');
+    speak('太棒啦！你用暗室检测区分了光源和非光源，又透视暗盒看清了光从光源照到物体再反射入眼的全路径！快来答题领小红花吧！', true);
+    updateGuide(false);
+    return;
+  }
+  updateGuide(false);
+  if (spoken && !demo) speak(spoken);
+}
+
+/* ===== 2D 纯读数画布（阶段1：8物记录表；阶段2：观察孔视野 + 剖面光路图） ===== */
+var panelCv = $('#panelCv'), pCtx = panelCv.getContext('2d');
+function drawPanel2D(tSec) {
+  var g = pCtx, w = panelCv.width, h = panelCv.height;
+  g.fillStyle = '#07101f'; g.fillRect(0, 0, w, h);
+
+  if (state.view === 'room') {
+    var coreIds = ITEMS_DATA.filter(function (x) { return x.core; });
+    var doneCnt = coreIds.filter(function (x) { return !!state.results[x.id]; }).length;
+    $('#dpTitle').textContent = '📊 暗室观察记录表 (P31)';
+    $('#dpBadge').textContent = '已测 ' + doneCnt + '/8';
+    $('#dpBadge').className = 'dp-tag ' + (doneCnt === 8 ? 'ok' : (state.roomLightOn ? '' : 'dark'));
+
+    // 表头
+    g.fillStyle = '#132542'; g.fillRect(4, 4, w - 8, 22);
+    g.fillStyle = '#7dd3fc'; g.font = 'bold 11px "Microsoft YaHei",sans-serif'; g.textAlign = 'left';
+    g.fillText('物品', 12, 19);
+    g.textAlign = 'center';
+    g.fillText('是否光源', 132, 19);
+    g.fillText('暗室可见', 200, 19);
+
+    coreIds.forEach(function (it, idx) {
+      var y = 29 + idx * 19.6;
+      var ok = !!state.results[it.id];
+      var isSel = state.selectedItem === it.id;
+      if (isSel) { g.fillStyle = 'rgba(2,132,199,0.32)'; g.fillRect(4, y - 3, w - 8, 18.5); }
+      else if (idx % 2 === 1) { g.fillStyle = 'rgba(255,255,255,0.03)'; g.fillRect(4, y - 3, w - 8, 18.5); }
+      g.fillStyle = ok ? '#f8fafc' : (isSel ? '#fde047' : '#94a3b8');
+      g.font = 'bold 11px "Microsoft YaHei",sans-serif'; g.textAlign = 'left';
+      g.fillText(it.icon + ' ' + it.name, 10, y + 10);
+      g.textAlign = 'center';
+      if (ok) {
+        g.fillStyle = it.isSource ? '#fde047' : '#94a3b8';
+        g.fillText(it.isSource ? '是光源' : '否', 132, y + 10);
+        g.fillStyle = it.isSource ? '#4ade80' : '#f87171';
+        g.fillText(it.isSource ? '能看到' : '看不见', 200, y + 10);
+      } else {
+        g.fillStyle = '#475569';
+        g.fillText(isSel ? '待判定' : '—', 132, y + 10);
+        g.fillText('—', 200, y + 10);
+      }
+    });
+    // 底部月亮彩蛋栏
+    g.fillStyle = state.results.moon ? 'rgba(21,128,61,0.30)' : 'rgba(30,58,95,0.45)';
+    g.fillRect(4, h - 21, w - 8, 18);
+    g.fillStyle = state.results.moon ? '#86efac' : '#93c5fd';
+    g.font = 'bold 10.5px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText(state.results.moon ? '🌙 月亮彩蛋：非光源（反射太阳光）✅' : '🌙 彩蛋：点右侧月亮验证它是否光源', w / 2, h - 8);
+  } else {
+    $('#dpTitle').textContent = '👁️ 观察孔视野 & 光路剖面';
+    $('#dpBadge').textContent = state.boxLightOn ? '手电筒：开' : '手电筒：关';
+    $('#dpBadge').className = 'dp-tag ' + (state.boxLightOn ? 'ok' : 'dark');
+
+    // 上半：墨镜观察孔实景视野窗
+    g.fillStyle = state.boxLightOn ? '#1e293b' : '#020617';
+    g.fillRect(8, 6, w - 16, 86);
+    g.strokeStyle = state.boxLightOn ? '#fde047' : '#334155'; g.lineWidth = 2;
+    g.strokeRect(8, 6, w - 16, 86);
+
+    // 圆形望远观察孔蒙版效果
+    g.save();
+    g.beginPath(); g.arc(w / 2, 49, 36, 0, 6.28); g.clip();
+    if (state.boxLightOn) {
+      var rg = g.createRadialGradient(w / 2, 49, 6, w / 2, 49, 40);
+      rg.addColorStop(0, '#fef08a'); rg.addColorStop(0.55, '#854d0e'); rg.addColorStop(1, '#1e293b');
+      g.fillStyle = rg; g.fillRect(w / 2 - 40, 9, 80, 80);
+      // 简笔可爱小熊
+      g.fillStyle = '#92400e';
+      g.beginPath(); g.arc(w / 2, 57, 15, 0, 6.28); g.fill();
+      g.beginPath(); g.arc(w / 2, 37, 11, 0, 6.28); g.fill();
+      g.beginPath(); g.arc(w / 2 - 9, 28, 4.5, 0, 6.28); g.fill();
+      g.beginPath(); g.arc(w / 2 + 9, 28, 4.5, 0, 6.28); g.fill();
+      g.fillStyle = '#fef3c7'; g.beginPath(); g.arc(w / 2, 57, 7, 0, 6.28); g.fill();
+      g.fillStyle = '#0f172a';
+      g.beginPath(); g.arc(w / 2 - 4, 36, 1.8, 0, 6.28); g.fill();
+      g.beginPath(); g.arc(w / 2 + 4, 36, 1.8, 0, 6.28); g.fill();
+    } else {
+      g.fillStyle = '#030712'; g.fillRect(w / 2 - 40, 9, 80, 80);
+      g.fillStyle = '#64748b'; g.font = 'bold 11px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+      g.fillText('漆黑一片', w / 2, 47);
+      g.fillText('看不见小熊', w / 2, 62);
+    }
+    g.restore();
+
+    g.fillStyle = '#93c5fd'; g.font = 'bold 10px "Microsoft YaHei",sans-serif'; g.textAlign = 'left';
+    g.fillText('观察孔视野', 14, 20);
+    g.textAlign = 'right';
+    g.fillStyle = state.boxLightOn ? '#4ade80' : '#f87171';
+    g.fillText(state.boxLightOn ? '清晰看见小熊' : '无光不可见', w - 14, 20);
+
+    // 下半：光路解剖示意图 + P32 双行记录
+    g.fillStyle = '#0d1b30'; g.fillRect(8, 100, w - 16, 104);
+    g.strokeStyle = 'rgba(125,211,252,0.32)'; g.lineWidth = 1; g.strokeRect(8, 100, w - 16, 104);
+
+    // 2D 光路简图
+    g.fillStyle = '#fde047'; g.font = 'bold 11px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('🔦 光源', 40, 120);
+    g.fillText('🧸 物体', 194, 138);
+    g.fillStyle = '#7dd3fc'; g.fillText('👁️ 人眼', 40, 158);
+
+    if (state.boxLightOn) {
+      g.strokeStyle = '#fde047'; g.lineWidth = 2.5;
+      g.beginPath(); g.moveTo(64, 117); g.lineTo(170, 134); g.stroke();
+      g.strokeStyle = '#38bdf8'; g.lineWidth = 2.5;
+      g.beginPath(); g.moveTo(170, 138); g.lineTo(64, 154); g.stroke();
+      // 流动光点
+      var ph = (tSec * 0.7) % 1;
+      g.fillStyle = '#ffffff';
+      g.beginPath(); g.arc(64 + 106 * ph, 117 + 17 * ph, 3.2, 0, 6.28); g.fill();
+      g.beginPath(); g.arc(170 - 106 * ph, 138 + 16 * ph, 3.2, 0, 6.28); g.fill();
+    } else {
+      g.fillStyle = '#64748b'; g.font = 'bold 10.5px "Microsoft YaHei",sans-serif';
+      g.fillText('— 光源关闭 · 无光线射出 —', w / 2, 139);
+    }
+
+    // P32 表格结论摘要
+    g.fillStyle = '#132542'; g.fillRect(14, 168, w - 28, 30);
+    g.font = 'bold 10.5px "Microsoft YaHei",sans-serif'; g.textAlign = 'left';
+    g.fillStyle = state.boxSeenOff ? '#fca5a5' : '#64748b';
+    g.fillText('关灯：' + (state.boxSeenOff ? '看不见光源/物体 ✅' : '待点观察孔实测'), 20, 181);
+    g.fillStyle = state.boxSeenOn ? '#86efac' : '#64748b';
+    g.fillText('开灯：' + (state.boxSeenOn ? '看清小熊(光反射入眼) ✅' : '待开手电筒实测'), 20, 195);
+  }
+}
+
+/* ===== 核心操作逻辑 ===== */
+function updateGuide(speakIt) {
+  var bar = $('#guideBar'), pb = $('#phaseBadge'), sb = $('#safetyBadge');
+  $('#tabRoom').classList.toggle('on', state.view === 'room');
+  $('#tabBox').classList.toggle('on', state.view === 'box');
+  $('#tabBox').classList.remove('pulse');
+
+  if (state.gogglesOn) {
+    sb.textContent = '🕶️ 护目镜已佩戴 · 严禁直视强光源';
+    sb.classList.add('ok');
+  } else {
+    sb.textContent = '⚠️ 安全提示：不能直视光源 · 请先戴护目镜';
+    sb.classList.remove('ok');
+  }
+
+  var coreRem = ITEMS_DATA.filter(function (x) { return x.core && !state.results[x.id]; });
+
+  if (celebrated) {
+    pb.textContent = '🏆 全部通关 · 自由探索模式';
+    curGuideSpeech = '太棒啦！暗室光源检测和暗盒光路实验全都完成啦，你可以自由切换物品和开关继续探索！';
+    $('#guideIco').textContent = '🏆';
+  } else if (state.view === 'room') {
+    pb.textContent = '💡 阶段 1/2：暗室光源实测（已测 ' + (8 - coreRem.length) + '/8）';
+    if (!state.gogglesOn) {
+      curGuideSpeech = '安全第一步：先点击左侧桌上的护目镜戴好，实验时不能直视强光源哦！';
+      $('#guideIco').textContent = '🕶️';
+    } else if (state.selectedItem) {
+      var curIt = ROOM_ITEMS[state.selectedItem].it;
+      if (state.roomLightOn) {
+        curGuideSpeech = '已把' + curIt.name + '放到测试台！点右侧暗室大灯开关关灯观察，再点下方判定牌吧！';
+        $('#guideIco').textContent = '💡';
+      } else {
+        curGuideSpeech = '暗室已关灯！观察' + curIt.name + '黑暗中能不能看见，点击下方「是光源」或「不是光源」判定吧！';
+        $('#guideIco').textContent = '🔎';
+      }
+    } else if (coreRem.length > 0) {
+      curGuideSpeech = '点击展架上的「' + coreRem[0].name + '」放到中央暗室测试台，关灯看看它自己发不发光！';
+      $('#guideIco').textContent = coreRem[0].icon;
+    } else {
+      pb.textContent = '📦 准备进入阶段 2/2：暗盒光路解密';
+      curGuideSpeech = '8种物品全部检测完成！点击下方「2.暗盒与光路解密」探究不发光物体怎样被看到！';
+      $('#guideIco').textContent = '📦';
+      $('#tabBox').classList.add('pulse');
+    }
+  } else {
+    pb.textContent = '📦 阶段 2/2：课本 P32 暗盒实证与光路剖面';
+    if (!state.boxPred) {
+      curGuideSpeech = '先预测一下：关闭和打开暗盒里的手电筒，哪种情况能看到盒里的小熊？点前方预测牌！';
+      $('#guideIco').textContent = '🤔';
+    } else if (!state.boxSeenOff) {
+      curGuideSpeech = '现在手电筒是关闭的，先点左侧带墨镜片的「观察孔」看看暗盒里能不能看到小熊！';
+      $('#guideIco').textContent = '👁️';
+    } else if (!state.boxLightOn) {
+      curGuideSpeech = '关灯漆黑一片！点击暗盒顶面红色「手电筒开关」，打开盒内光源再观察！';
+      $('#guideIco').textContent = '🔦';
+    } else if (!state.boxSeenOn) {
+      curGuideSpeech = '盒内手电筒打开啦！再点左侧「观察孔」确认现在能不能看清盒内小熊！';
+      $('#guideIco').textContent = '👁️';
+    } else if (!stamps.s3) {
+      curGuideSpeech = '点击暗盒顶面蓝色的「剖面透视」旋钮，钻进暗盒亲眼看清光线从手电筒照到小熊再进入眼睛的路径！';
+      $('#guideIco').textContent = '🔍';
+    } else {
+      curGuideSpeech = '暗盒光路已解密！如果还有暗室物品没测完，切回「1.暗室辨光源」补全吧！';
+      $('#guideIco').textContent = '💡';
+    }
+  }
+  bar.classList.toggle('done', celebrated);
+  $('#guideTxt').textContent = curGuideSpeech;
+  if (speakIt) speak(curGuideSpeech, true);
+}
+
+function setView(v) {
+  state.view = v;
+  roomStage.visible = (v === 'room');
+  boxStage.visible = (v === 'box');
+  urgentTarget = null;
+  updateGuide(false);
+}
+
+function wearGoggles() {
+  state.gogglesOn = true;
+  goggleGrp.visible = false;
+  beep([523, 659, 784], 0.16);
+  floatWord(new THREE.Vector3(-2.35, 0.75, 0.85), '🕶️ 护目镜已佩戴！安全实验开始！', '');
+  addDiscovery('goggles', null, '<b>安全护目镜：</b>不直视强光源，保护眼睛安全实验', '护目镜戴好啦！现在点击架子上的镜子、台灯等物品放到测试台，关上暗室灯看看谁是真正的光源吧！');
+}
+
+function selectRoomItem(id) {
+  if (!ROOM_ITEMS[id]) return;
+  if (!state.gogglesOn) {
+    beep([260, 200], 0.18);
+    floatWord(new THREE.Vector3(-2.35, 0.75, 0.85), '⚠️ 先点左侧护目镜戴好再做光学实验！', 'warn');
+    setUrgent('goggles', '🕶️ 先点这里戴上护目镜！');
+    speak('实验操作时不能直视光源，先点击左侧桌上的护目镜戴好吧！');
+    return;
+  }
+  if (state.selectedItem && ROOM_ITEMS[state.selectedItem]) {
+    var prev = ROOM_ITEMS[state.selectedItem];
+    prev.goal.copy(prev.home);
+  }
+  state.selectedItem = id;
+  var cur = ROOM_ITEMS[id];
+  cur.goal.copy(TEST_POS);
+  urgentTarget = null;
+  beep([480, 640], 0.14);
+  floatWord(TEST_POS.clone().add(new THREE.Vector3(0, 0.95, 0)), cur.it.icon + ' 已放上测试台：' + cur.it.name, 'blue');
+  if (state.roomLightOn) {
+    speak('已放好物品！先点右侧暗室灯开关关掉房间灯，看看它在完全黑暗里还能不能被看见！');
+  } else {
+    speak('暗室现在是关灯状态！仔细观察它发不发光，点击下方判定牌做出判断吧！');
+  }
+  updateGuide(false);
+}
+
+function toggleRoomLight() {
+  if (!state.gogglesOn) {
+    beep([260, 200], 0.18);
+    setUrgent('goggles', '🕶️ 先戴护目镜再操作暗室灯光！');
+    speak('请先点击左侧桌上的护目镜戴好再操作暗室灯！');
+    return;
+  }
+  state.roomLightOn = !state.roomLightOn;
+  urgentTarget = null;
+  beep(state.roomLightOn ? [520, 680] : [420, 300], 0.14);
+  floatWord(new THREE.Vector3(1.52, 0.95, 0.72), state.roomLightOn ? '☀️ 暗室灯：已打开' : '🌑 暗室灯：已关闭（漆黑实测！）', state.roomLightOn ? 'gold' : 'blue');
+  if (!state.roomLightOn && state.selectedItem) {
+    var it = ROOM_ITEMS[state.selectedItem].it;
+    if (it.isSource) {
+      speak('暗室灯关掉啦！你看它自己发着亮光，黑暗中依然看得清清楚楚！快点击下方判定牌吧！');
+    } else {
+      speak('暗室灯关掉啦！你看它一下子变黑看不见了！快点击下方判定牌做出判断吧！');
+    }
+  }
+  updateGuide(false);
+}
+
+function judgeItem(val) {
+  if (!state.selectedItem) return;
+  var rec = ROOM_ITEMS[state.selectedItem];
+  var it = rec.it;
+  var userSaysSource = (val === 'yes');
+
+  // 安全试错 / 破除迷思：判断错误时立刻彻底熄灭暗室大灯展示真实物理现象！
+  if (userSaysSource !== it.isSource) {
+    state.wrongClassify++;
+    state.roomLightOn = false;
+    beep([240, 180], 0.24);
+    floatWord(TEST_POS.clone().add(new THREE.Vector3(0, 1.05, 0)),
+      it.isSource ? '⚠️ 错啦！关灯后它自己正在发亮，它是光源！' : '⚠️ 破除迷思！关灯后它一片漆黑，不是光源！', 'warn');
+    setUrgent(it.isSource ? 'judge_yes' : 'judge_no', it.isSource ? '👆 关灯仍在发亮，点「是光源」！' : '👆 关灯一片漆黑，点「不是光源」！');
+    speak(it.wrongSpoken, true);
+    updateGuide(false);
+    return;
+  }
+
+  // 判断正确！若当时还开着灯，也短暂展示正确反馈并收回展架
+  urgentTarget = null;
+  state.results[it.id] = true;
+  rec.tested = true;
+  rec.goal.copy(rec.home);
+  state.selectedItem = null;
+  beep([523, 659, 880], 0.18);
+  floatWord(TEST_POS.clone().add(new THREE.Vector3(0, 1.05, 0)), '✅ ' + it.name + '：' + (it.isSource ? '是光源！' : '不是光源！'), '');
+
+  var all8 = ITEMS_DATA.filter(function (x) { return x.core; }).every(function (x) { return !!state.results[x.id]; });
+  addDiscovery('item_' + it.id, all8 ? 's1' : null, it.okNote, all8 ? '太厉害啦！课本第31页的8种物品全部检测完毕！只有自己能发光的物体才是光源！现在点下方暗盒与光路解密吧！' : it.okSpoken);
+}
+
+/* ===== 阶段 2 动作：暗盒 POE 预测 -> 关灯观察 -> 开灯观察 -> 原型 H 剖面光路 -> 囊萤夜读 ===== */
+function pickBoxPred(pid) {
+  state.boxPred = pid;
+  beep([520, 680], 0.16);
+  var msg = pid === 'needLight'
+    ? '你预测只有打开手电筒才能看到暗盒里的小熊！我们先在关灯状态下点左侧观察孔实测验证！'
+    : '你预测关灯也能看见小熊！眼见为实，我们先在关灯状态下点左侧观察孔试试看能不能看到！';
+  floatWord(new THREE.Vector3(BOX_X, 1.85, BOX_Z), pid === 'needLight' ? '🤔 预测：开灯才能看见' : '🤔 预测：关灯也能看见', 'gold');
+  addDiscovery('box_pred', null, '<b>暗盒预测：</b>' + (pid === 'needLight' ? '猜开灯才能看到小熊' : '猜关灯也能看到小熊'), msg);
+}
+
+function peepDarkbox() {
+  if (!state.boxPred) {
+    beep([260, 200], 0.18);
+    setUrgent('box_pred', '🤔 先点前方预测牌再观察暗盒！');
+    speak('先猜一猜哪种情况下能看到暗盒里的小熊，点击前方的预测牌吧！');
+    return;
+  }
+  urgentTarget = null;
+  if (!state.boxLightOn) {
+    state.boxSeenOff = true;
+    beep([320, 260], 0.18);
+    floatWord(new THREE.Vector3(BOX_X - 1.5, 1.35, BOX_Z + 0.45), '🌑 关灯观察：漆黑一片，什么都看不到！', 'warn');
+    addDiscovery('box_off', null, '<b>暗盒关灯：</b>无光照射，看不到光源也看不到盒内小熊', '从观察孔看进去漆黑一片，既看不到光源，也完全看不到盒子里的小熊！现在点击暗盒顶面红色按钮打开手电筒试试！');
+  } else {
+    state.boxSeenOn = true;
+    beep([523, 659, 880], 0.18);
+    floatWord(new THREE.Vector3(BOX_X - 1.5, 1.35, BOX_Z + 0.45), '🧸 开灯观察：清清楚楚看到盒内小熊！', '');
+    var bothDone = state.boxSeenOff && state.boxSeenOn;
+    addDiscovery('box_on', bothDone ? 's2' : null, '<b>暗盒开灯：</b>打开手电筒，清晰看到不发光的小熊！',
+      bothDone
+        ? '哇！打开手电筒后，盒子里不发光的小熊一下子看得清清楚楚！快点暗盒顶面蓝色的剖面透视旋钮，看看光是怎么跑进眼睛里的！'
+        : '打开手电筒能看清小熊！也试着关掉手电筒再点观察孔，做一组完整对照吧！');
+  }
+}
+
+function toggleBoxFlash() {
+  if (!state.boxPred) {
+    beep([260, 200], 0.18);
+    setUrgent('box_pred', '🤔 先点预测牌再开手电筒！');
+    speak('实验前先做预测！点击暗盒前方的预测牌吧！');
+    return;
+  }
+  state.boxLightOn = !state.boxLightOn;
+  urgentTarget = null;
+  beep(state.boxLightOn ? [540, 720] : [380, 280], 0.16);
+  floatWord(new THREE.Vector3(BOX_X - 1.05, 2.35, BOX_Z), state.boxLightOn ? '🔦 盒内手电筒：已打开！' : '🌑 盒内手电筒：已关闭', state.boxLightOn ? 'gold' : 'blue');
+  if (state.boxLightOn && !state.boxSeenOn) {
+    speak('手电筒亮起来啦！快点左侧带墨镜片的观察孔看看盒子里的小熊吧！');
+  } else if (!state.boxLightOn && !state.boxSeenOff) {
+    speak('手电筒关掉啦！点左侧观察孔对比看看还能不能看见小熊！');
+  }
+  updateGuide(false);
+}
+
+function toggleCutaway() {
+  if (!state.boxPred) {
+    beep([260, 200], 0.18);
+    setUrgent('box_pred', '🤔 先点预测牌做完暗盒观察！');
+    speak('先做预测再观察暗盒，然后再开启剖面透视哦！');
+    return;
+  }
+  if (!state.boxLightOn) {
+    state.boxLightOn = true;
+  }
+  state.cutawayOpen = !state.cutawayOpen;
+  urgentTarget = null;
+  beep([523, 659, 880, 1046], 0.18);
+  if (state.cutawayOpen) {
+    floatWord(new THREE.Vector3(BOX_X, 2.25, BOX_Z), '🔍 剖面透视：光源 → 小熊表面 → 反射入眼！', '');
+    addDiscovery('cut_ray', 's3', '<b>光路解密：</b>光源发出的光照到物体表面，再反射进入人眼！',
+      '太清楚啦！看透视光路：手电筒发出的黄光照到不发光的小熊表面，再被小熊反射成蓝光穿过观察孔进入我们的眼睛，这就是我们能看到物体的真正原因！');
+  } else {
+    floatWord(new THREE.Vector3(BOX_X, 2.25, BOX_Z), '📦 暗盒前壁已合上', 'blue');
+    updateGuide(false);
+  }
+}
+
+function inspectFirefly() {
+  state.fireflyRead = true;
+  beep([587, 784, 987], 0.18);
+  floatWord(new THREE.Vector3(1.92, 1.05, 1.25), '📖 囊萤夜读：萤火虫是天然生物光源！', 'gold');
+  addDiscovery('firefly', null, '<b>囊萤夜读(P33)：</b>萤火虫腹部发光照到书页，反射入眼即可夜读',
+    '这就是古代囊萤夜读的科学原理！萤火虫是会自己发光的天然生物光源，它的光照到书页上再反射进古人眼睛，晚上也能看清书上的字！');
+}
+
+/* ===== U8 纯 Mesh 优先级点击交互 ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+  if (state.view === 'room') {
+    var hits = ray.intersectObjects(roomHits, false);
+    for (var i = 0; i < hits.length; i++) {
+      var o = hits[i].object;
+      if (!o.visible || (o.parent && !o.parent.visible) || (o.parent && o.parent.parent && !o.parent.parent.visible)) continue;
+      var ud = o.userData;
+      if (ud.judgeVal) { judgeItem(ud.judgeVal); return; }
+      if (ud.roomAction === 'goggles') { wearGoggles(); return; }
+      if (ud.roomAction === 'toggleLight') { toggleRoomLight(); return; }
+      if (ud.itemId) { selectRoomItem(ud.itemId); return; }
+    }
+  } else {
+    var bh = ray.intersectObjects(boxHits, false);
+    for (var j = 0; j < bh.length; j++) {
+      var bo = bh[j].object;
+      if (!bo.visible || (bo.parent && !bo.parent.visible) || (bo.parent && bo.parent.parent && !bo.parent.parent.visible)) continue;
+      var bud = bo.userData;
+      if (bud.boxPred) { pickBoxPred(bud.boxPred); return; }
+      if (bud.boxAction === 'toggleFlash') { toggleBoxFlash(); return; }
+      if (bud.boxAction === 'toggleCut') { toggleCutaway(); return; }
+      if (bud.boxAction === 'peep') { peepDarkbox(); return; }
+      if (bud.boxAction === 'firefly') { inspectFirefly(); return; }
+    }
+  }
+});
+
+/* ===== 重置、HUD 事件与演示 ===== */
+function resetAll() {
+  resetGen++; demo = false; stopVoice();
+  state = {
+    view: 'room', gogglesOn: false, roomLightOn: true, selectedItem: null, results: {}, wrongClassify: 0,
+    boxPred: null, boxLightOn: false, boxSeenOff: false, boxSeenOn: false, cutawayOpen: false, cutProgress: 0, fireflyRead: false
+  };
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false; urgentTarget = null;
+  goggleGrp.visible = true;
+  ITEMS_DATA.forEach(function (it) {
+    var r = ROOM_ITEMS[it.id];
+    r.tested = false; r.goal.copy(r.home); r.g.position.copy(r.home);
+  });
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  setView('room');
+}
+
+$('#tabRoom').addEventListener('click', function () { markInteracted(); setView('room'); });
+$('#tabBox').addEventListener('click', function () { markInteracted(); setView('box'); });
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt'); if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok'); $('#qFb').textContent = '🌸 答对啦！获得本课小红花！'; $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true); beep([523, 659, 784], 0.2); speak('答对啦！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad'); var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h; $('#qFb').classList.remove('ok'); beep([260, 210], 0.18); speak(h, true);
+  }
+});
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted(); if (demo) return;
+  resetAll(); demo = true;
+  speak('演示第7课：先戴护目镜，在暗室关灯分辨镜子和台灯是不是光源，再到暗盒里透视光线怎样反射进人眼！', true);
+  safeDelay(function () { wearGoggles(); }, 600);
+  safeDelay(function () { selectRoomItem('mirror'); }, 1500);
+  safeDelay(function () { toggleRoomLight(); }, 2300);
+  safeDelay(function () { judgeItem('no'); }, 3400);
+  safeDelay(function () { selectRoomItem('lamp'); }, 4300);
+  safeDelay(function () { judgeItem('yes'); }, 5300);
+  safeDelay(function () { setView('box'); }, 6500);
+  safeDelay(function () { pickBoxPred('needLight'); }, 7200);
+  safeDelay(function () { peepDarkbox(); }, 8000);
+  safeDelay(function () { toggleBoxFlash(); }, 9000);
+  safeDelay(function () { peepDarkbox(); }, 9800);
+  safeDelay(function () { toggleCutaway(); }, 10800);
+  safeDelay(function () { demo = false; resetAll(); speak('演示结束啦，轮到你亲手在暗室检验全部8种物品并透视暗盒吧！', true); }, 12600);
+});
+
+/* ===== 帧循环与标签/单焦点引导更新 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+function updateLabelsAndCue() {
+  var isRoom = (state.view === 'room');
+  ITEMS_DATA.forEach(function (it) {
+    var rec = ROOM_ITEMS[it.id];
+    rec.tagEl.style.display = isRoom ? 'block' : 'none';
+    if (isRoom) {
+      var sp = projectToScreen(new THREE.Vector3(rec.g.position.x, rec.g.position.y + 0.86, rec.g.position.z));
+      rec.tagEl.style.left = sp.x + 'px'; rec.tagEl.style.top = sp.y + 'px';
+      var isSel = (state.selectedItem === it.id);
+      rec.tagEl.className = 'tag3d' + (isSel ? ' active' : (rec.tested ? ' done' : ''));
+      rec.tagEl.textContent = it.icon + ' ' + it.name + (rec.tested ? (it.isSource ? ' · 光源✅' : ' · 非源✅') : '');
+    }
+  });
+  goggleTagEl.style.display = (isRoom && !state.gogglesOn) ? 'block' : 'none';
+  if (isRoom && !state.gogglesOn) {
+    var gp = projectToScreen(new THREE.Vector3(-2.20, 0.56, 1.08));
+    goggleTagEl.style.left = gp.x + 'px'; goggleTagEl.style.top = gp.y + 'px';
+    goggleTagEl.textContent = '🕶️ 护目镜（点我佩戴）';
+  }
+  swTagEl.style.display = isRoom ? 'block' : 'none';
+  if (isRoom) {
+    var swp = projectToScreen(new THREE.Vector3(1.52, 0.78, 0.96));
+    swTagEl.style.left = swp.x + 'px'; swTagEl.style.top = swp.y + 'px';
+    swTagEl.className = 'tag3d ' + (state.roomLightOn ? 'gold' : 'active');
+    swTagEl.textContent = state.roomLightOn ? '☀️ 暗室灯：开（点我关灯）' : '🌑 暗室灯：关（点我开灯）';
+  }
+
+  // 阶段 2 标签
+  boxSwTag.style.display = isRoom ? 'none' : 'block';
+  boxCutTag.style.display = isRoom ? 'none' : 'block';
+  boxPeepTag.style.display = isRoom ? 'none' : 'block';
+  ffTag.style.display = isRoom ? 'none' : 'block';
+  if (!isRoom) {
+    var p1 = projectToScreen(new THREE.Vector3(BOX_X - 1.05, 2.38, BOX_Z - 0.05));
+    boxSwTag.style.left = p1.x + 'px'; boxSwTag.style.top = p1.y + 'px';
+    boxSwTag.className = 'tag3d ' + (state.boxLightOn ? 'done' : 'gold');
+    boxSwTag.textContent = state.boxLightOn ? '🔦 手电筒：开' : '🔦 点我开手电筒';
+
+    var p2 = projectToScreen(new THREE.Vector3(BOX_X + 0.85, 2.38, BOX_Z - 0.05));
+    boxCutTag.style.left = p2.x + 'px'; boxCutTag.style.top = p2.y + 'px';
+    boxCutTag.className = 'tag3d ' + (state.cutawayOpen ? 'done' : 'active');
+    boxCutTag.textContent = state.cutawayOpen ? '🔍 剖面透视：开 ✅' : '🔍 剖面透视（看光路）';
+
+    var p3 = projectToScreen(new THREE.Vector3(BOX_X - 2.10, 1.28, BOX_Z + 0.45));
+    boxPeepTag.style.left = p3.x + 'px'; boxPeepTag.style.top = p3.y + 'px';
+    boxPeepTag.className = 'tag3d ' + (state.boxLightOn ? 'active' : 'gold');
+    boxPeepTag.textContent = '👁️ 墨镜观察孔（点我观察）';
+
+    var p4 = projectToScreen(new THREE.Vector3(1.92, 0.92, 1.25));
+    ffTag.style.left = p4.x + 'px'; ffTag.style.top = p4.y + 'px';
+    ffTag.className = 'tag3d ' + (state.fireflyRead ? 'done' : 'gold');
+    ffTag.textContent = state.fireflyRead ? '📖 囊萤夜读 ✅' : '📖 囊萤夜读（点我）';
+  }
+
+  if (celebrated || demo) { cueEl.classList.remove('show'); return; }
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentTarget && performance.now() < urgentUntil) {
+    isUrgent = true; focusTxt = urgentText;
+    if (urgentTarget === 'goggles') focusPos = new THREE.Vector3(-2.20, 0.62, 1.08);
+    else if (urgentTarget === 'judge_yes') focusPos = new THREE.Vector3(-1.32, 1.02, 1.88);
+    else if (urgentTarget === 'judge_no') focusPos = new THREE.Vector3(0.76, 1.02, 1.88);
+    else if (urgentTarget === 'box_pred') focusPos = new THREE.Vector3(-0.30, 1.05, 1.85);
+  } else if (isRoom) {
+    if (!state.gogglesOn) {
+      focusPos = new THREE.Vector3(-2.20, 0.62, 1.08);
+      focusTxt = '🕶️ 先点护目镜佩戴，再开始暗室检测！';
+    } else if (state.selectedItem) {
+      if (state.roomLightOn) {
+        focusPos = new THREE.Vector3(1.52, 0.96, 0.96);
+        focusTxt = '🌑 点这里关掉暗室灯，实测它自己发不发光！';
+      } else {
+        focusPos = new THREE.Vector3(-0.28, 1.05, 1.88);
+        focusTxt = '👇 点下方判定牌：它是光源还是非光源？';
+      }
+    } else {
+      var nextCore = ITEMS_DATA.find(function (x) { return x.core && !state.results[x.id]; });
+      if (nextCore) {
+        var r = ROOM_ITEMS[nextCore.id];
+        focusPos = new THREE.Vector3(r.home.x, r.home.y + 1.05, r.home.z);
+        focusTxt = '👆 点「' + nextCore.name + '」放到暗室台检测！';
+      } else {
+        cueEl.textContent = '👇 点下方「2.暗盒与光路解密」继续探究！';
+        cueEl.classList.remove('urgent');
+        cueEl.style.left = (window.innerWidth * 0.5 + 88) + 'px';
+        cueEl.style.top = (window.innerHeight - 76) + 'px';
+        cueEl.classList.add('show');
+        return;
+      }
+    }
+  } else {
+    if (!state.boxPred) {
+      focusPos = new THREE.Vector3(-0.30, 1.05, 1.85);
+      focusTxt = '🤔 先点预测牌：哪种情况能看到小熊？';
+    } else if (!state.boxSeenOff) {
+      focusPos = new THREE.Vector3(BOX_X - 2.05, 1.45, BOX_Z + 0.45);
+      focusTxt = '👁️ 先在关灯时点「观察孔」观察！';
+    } else if (!state.boxLightOn) {
+      focusPos = new THREE.Vector3(BOX_X - 1.05, 2.55, BOX_Z - 0.05);
+      focusTxt = '🔦 点红色按钮打开盒内手电筒！';
+    } else if (!state.boxSeenOn) {
+      focusPos = new THREE.Vector3(BOX_X - 2.05, 1.45, BOX_Z + 0.45);
+      focusTxt = '👁️ 再点「观察孔」看看开灯后的小熊！';
+    } else if (!stamps.s3) {
+      focusPos = new THREE.Vector3(BOX_X + 0.85, 2.55, BOX_Z - 0.05);
+      focusTxt = '🔍 点蓝色「剖面透视」看清反射光路！';
+    }
+  }
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(150, Math.min(window.innerWidth - 275, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 95, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (document.hidden) return;
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  // 动态调节暗室灯光（关灯高对比，但保留弱轮廓补光绝不黑成一团！）
+  var isDarkRoom = (state.view === 'room' && !state.roomLightOn);
+  var tgtHemi = isDarkRoom ? 0.14 : (state.view === 'box' ? 0.46 : 0.72);
+  var tgtKey  = isDarkRoom ? 0.06 : (state.view === 'box' ? 0.82 : 1.10);
+  var tgtRim  = isDarkRoom ? 0.16 : 0.34;
+  hemiL.intensity += (tgtHemi - hemiL.intensity) * Math.min(1, dt * 8);
+  keyL.intensity  += (tgtKey  - keyL.intensity)  * Math.min(1, dt * 8);
+  rimL.intensity  += (tgtRim  - rimL.intensity)  * Math.min(1, dt * 8);
+
+  // 如果当前测试台上是光源，点亮局部暖光！若是非光源且关灯，把测试台上的物体压暗突显“黑暗中看不见”！
+  var selIsSrc = state.selectedItem && ROOM_ITEMS[state.selectedItem].it.isSource;
+  var tgtPt = (state.view === 'room' && selIsSrc) ? (isDarkRoom ? 2.4 : 1.1) : 0;
+  itemPtLight.intensity += (tgtPt - itemPtLight.intensity) * Math.min(1, dt * 8);
+
+  // 物品平滑移动 & 旋转动画
+  ITEMS_DATA.forEach(function (it) {
+    var r = ROOM_ITEMS[it.id];
+    r.g.position.lerp(r.goal, Math.min(1, dt * 10));
+    var hl = (state.view === 'room' && state.gogglesOn && !state.selectedItem && it.core && !r.tested);
+    r.ring.material.opacity = hl ? (0.35 + Math.sin(tSec * 5 + it.x) * 0.20) : (state.selectedItem === it.id ? 0.65 : 0);
+  });
+  if (fanBladesMesh) fanBladesMesh.rotation.z -= dt * 7.5;
+  if (candleFlameMesh) {
+    candleFlameMesh.scale.y = 0.92 + Math.sin(tSec * 14) * 0.12;
+    candleFlameMesh.rotation.z = Math.sin(tSec * 11) * 0.08;
+  }
+
+  // 暗室开关与护目镜脉冲
+  swLever.rotation.x = state.roomLightOn ? -0.42 : 0.42;
+  swBulb.material.color.set(state.roomLightOn ? '#fde047' : '#334155');
+  swRing.material.opacity = (state.view === 'room' && state.selectedItem && state.roomLightOn) ? (0.42 + Math.sin(tSec * 6) * 0.25) : 0;
+  gRing.material.opacity = (state.view === 'room' && !state.gogglesOn) ? (0.48 + Math.sin(tSec * 6) * 0.25) : 0;
+
+  judgeGrp.visible = (state.view === 'room' && !!state.selectedItem);
+  if (judgeGrp.visible) {
+    judgeYesCard.position.y = 0.05 + Math.sin(tSec * 3.4) * 0.04;
+    judgeNoCard.position.y  = 0.05 + Math.sin(tSec * 3.4 + 1.2) * 0.04;
+  }
+
+  // 阶段 2 暗盒状态与原型 H 剖面平滑滑开动画
+  boxPredGrp.visible = (state.view === 'box' && !state.boxPred);
+  if (boxPredGrp.visible) {
+    bpYes.position.y = 0.05 + Math.sin(tSec * 3.4) * 0.04;
+    bpNo.position.y  = 0.05 + Math.sin(tSec * 3.4 + 1.2) * 0.04;
+  }
+  var tgtCut = state.cutawayOpen ? 1 : 0;
+  state.cutProgress += (tgtCut - state.cutProgress) * Math.min(1, dt * 7);
+  frontPanelMat.opacity = 0.96 - state.cutProgress * 0.86;
+  bFront.position.y = 0.96 - state.cutProgress * 0.55;
+  bFront.scale.y = Math.max(0.08, 1 - state.cutProgress * 0.85);
+  boxLbl.material.opacity = Math.max(0, 1 - state.cutProgress * 2.2);
+
+  flLensMat.color.set(state.boxLightOn ? '#fef08a' : '#334155');
+  bSwCapMat.color.set(state.boxLightOn ? '#22c55e' : '#ef4444');
+  boxPtLight.intensity = (state.view === 'box' && state.boxLightOn) ? 2.6 : 0;
+  rayGrp.visible = (state.view === 'box' && state.boxLightOn && state.cutProgress > 0.25);
+  if (rayGrp.visible) {
+    photonBeads.forEach(function (pb) {
+      var u = (tSec * 0.65 + pb.off) % 1;
+      if (!pb.ref) pb.m.position.lerpVectors(pStart, pBear, u);
+      else pb.m.position.lerpVectors(pBear, pEye, u);
+    });
+  }
+  cutKnob.rotation.y += dt * 1.4;
+  bSwRing.material.opacity = (state.view === 'box' && state.boxSeenOff && !state.boxLightOn) ? (0.45 + Math.sin(tSec * 6) * 0.25) : 0;
+  peepRing.material.opacity = (state.view === 'box' && state.boxPred && (!state.boxSeenOff || (state.boxLightOn && !state.boxSeenOn))) ? (0.45 + Math.sin(tSec * 6) * 0.25) : 0;
+  cutRing.material.opacity = (state.view === 'box' && state.boxSeenOn && !stamps.s3) ? (0.48 + Math.sin(tSec * 6) * 0.25) : 0;
+
+  // 萤火虫微光浮动
+  ffDots.forEach(function (fd, idx) {
+    fd.position.x = Math.sin(tSec * 2.6 + idx * 1.4) * 0.12;
+    fd.position.y = 0.48 + Math.cos(tSec * 3.1 + idx * 1.1) * 0.09;
+  });
+
+  drawPanel2D(tSec);
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      stage: state.view,
+      state: {
+        gogglesOn: state.gogglesOn,
+        roomLightOn: state.roomLightOn,
+        selectedItem: state.selectedItem,
+        testedCount: ITEMS_DATA.filter(function (x) { return x.core && state.results[x.id]; }).length,
+        wrongClassify: state.wrongClassify,
+        moonTested: !!state.results.moon,
+        boxPred: state.boxPred,
+        boxLightOn: state.boxLightOn,
+        boxSeenOff: state.boxSeenOff,
+        boxSeenOn: state.boxSeenOn,
+        cutawayOpen: state.cutawayOpen,
+        fireflyRead: state.fireflyRead
+      },
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    if (key === 'goggles') return projectToScreen(new THREE.Vector3(-2.20, 0.26, 1.08));
+    if (key === 'room_switch') return projectToScreen(new THREE.Vector3(1.52, 0.36, 0.96));
+    if (key === 'judge_yes') return projectToScreen(new THREE.Vector3(-1.32, 0.48, 1.88));
+    if (key === 'judge_no') return projectToScreen(new THREE.Vector3(0.76, 0.48, 1.88));
+    if (ROOM_ITEMS[key]) {
+      var g = ROOM_ITEMS[key].g.position;
+      return projectToScreen(new THREE.Vector3(g.x, g.y + 0.42, g.z));
+    }
+    if (key === 'box_pred_yes') return projectToScreen(new THREE.Vector3(-1.35, 0.48, 1.85));
+    if (key === 'box_pred_no') return projectToScreen(new THREE.Vector3(0.78, 0.48, 1.85));
+    if (key === 'box_peep') return projectToScreen(new THREE.Vector3(BOX_X - 2.02, 0.76, BOX_Z + 0.45));
+    if (key === 'box_switch') return projectToScreen(new THREE.Vector3(BOX_X - 1.05, 2.15, BOX_Z - 0.05));
+    if (key === 'box_cut') return projectToScreen(new THREE.Vector3(BOX_X + 0.85, 2.22, BOX_Z - 0.05));
+    if (key === 'firefly') return projectToScreen(new THREE.Vector3(1.92, 0.42, 1.25));
+    return null;
+  }
+};
+
+updateGuide(false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

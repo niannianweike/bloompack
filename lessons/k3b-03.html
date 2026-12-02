@@ -1,0 +1,1598 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第3课 水中的鱼 · 透明水槽观鱼、鱼鳍POE与真假鱼实验室</title>
+<style>
+:root{--accent:#0284c7;--accent-dark:#0369a1;--green:#15803d;--ink:#2a2218;--line:#d5e2eb;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#3a6f8f;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#72614b;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid #e3d3b6;
+  box-shadow:0 4px 16px rgba(18,32,44,.22)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid #e3d3b6;color:#5c4b34;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:#d97706;color:#d97706}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#6e5e48;font-weight:700}
+
+/* 顶中分步小助手 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(470px,calc(100vw - 630px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,250,238,.97);
+  border:2px solid #d97706;box-shadow:0 6px 18px rgba(120,62,12,.22);
+  font-size:13px;font-weight:800;color:#78350f;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid #e3d3b6;
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#4a3c28;cursor:pointer;
+  box-shadow:0 3px 0 #cdbca0;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:#d97706;color:#d97706}
+.tbtn.on{background:#d97706;border-color:#b45309;color:#fff;box-shadow:0 3px 0 #b45309}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid #d97706;color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(217,119,6,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上可收起窄版发现栏（D3防遮挡） */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:226px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid #e3d3b6;box-shadow:0 6px 18px rgba(18,32,44,.22)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:#d97706}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid #e3d3b6;background:#fff;font-size:11px;font-weight:800;color:#6c5c45;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:11px;font-weight:800;
+  border:1.5px dashed #d7c5a4;color:#9b8a70;background:#faf4e8;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #ece0c9;font-size:12px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#15803d}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上阶段徽章 */
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #e3b978;
+  font-size:12.5px;font-weight:900;color:#78350f;box-shadow:0 4px 12px rgba(18,32,44,.16);pointer-events:none}
+
+/* 左侧课本P12鱼鳍划动实时记录卡（只读不遮挡水槽中心） */
+#finTableCard{position:fixed;left:14px;top:114px;z-index:5;width:236px;padding:8px 10px;border-radius:14px;
+  background:rgba(255,253,247,.95);border:1.5px solid #bae6fd;box-shadow:0 6px 18px rgba(14,42,60,.22);
+  pointer-events:none}
+.ft-hd{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:900;color:#0369a1;margin-bottom:5px}
+.ft-tbl{width:100%;border-collapse:collapse;font-size:11px;font-weight:800;text-align:center}
+.ft-tbl th{background:#e0f2fe;color:#0c4a6e;padding:3px 2px;border:1px solid #bae6fd}
+.ft-tbl td{background:#fff;padding:3px 2px;border:1px solid #e2e8f0;color:#475569}
+.ft-tbl td.act{background:#dcfce7;color:#15803d;font-weight:900}
+.ft-tbl td.tied{background:#fef2f2;color:#b91c1c;font-weight:900}
+.ft-status{margin-top:6px;padding:4px 7px;border-radius:8px;background:#f0f9ff;border:1px solid #bae6fd;
+  font-size:11px;font-weight:800;color:#075985;line-height:1.38}
+.ft-status.warn{background:#fef2f2;border-color:#fca5a5;color:#991b1b}
+
+/* 3D 浮标与名称标签 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.tag3d{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:10px;
+  background:rgba(15,35,52,.90);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(186,230,253,.65);box-shadow:0 3px 10px rgba(0,0,0,.26);text-align:center;line-height:1.3}
+.tag3d.done{background:rgba(21,128,61,.94);border-color:#86efac}
+.tag3d.sel{background:rgba(217,119,6,.96);border-color:#fef08a;transform:translate(-50%,-100%) scale(1.08)}
+.tag3d.cmd{background:rgba(3,105,161,.94);border-color:#bae6fd;font-size:11.5px;padding:4px 9px}
+.tag3d.cmd.on{background:rgba(21,128,61,.96);border-color:#86efac}
+.tag3d.cmd.tie{background:rgba(180,83,9,.94);border-color:#fde68a}
+.tag3d.cmd.tie.on{background:rgba(185,28,28,.96);border-color:#fecaca}
+.tag3d.tray-ok{background:rgba(21,128,61,.92);border-color:#86efac}
+.tag3d.tray-no{background:rgba(185,28,28,.92);border-color:#fecaca}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.40)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.4s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}14%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-145%) scale(1)}100%{opacity:0;transform:translate(-50%,-185%) scale(.95)}}
+
+/* 底部紧凑双阶段切换胶囊（U7：严格仅 2 个按钮！） */
+#stageDock{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:10px;padding:7px 12px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #dfcaa4;box-shadow:0 8px 24px rgba(26,20,10,.26)}
+.sbtn{height:38px;padding:0 15px;border-radius:12px;border:1.5px solid #d7c5a4;background:#fff;
+  color:#4a3c28;font-family:inherit;font-size:13.5px;font-weight:900;cursor:pointer;
+  box-shadow:0 3px 0 #cdbca0;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:#d97706;color:#d97706}
+.sbtn.on{background:#d97706;border-color:#b45309;color:#fff;box-shadow:0 3px 0 #92400e}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #cdbca0,0 0 0 0 rgba(217,119,6,.55)}50%{box-shadow:0 3px 0 #cdbca0,0 0 0 8px rgba(217,119,6,0)}}
+
+/* 通关彩带 + 结论巩固弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(28,20,10,.42);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(468px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(24,20,10,.34);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🐟 点击水槽里的鲤鱼部位，认识鱼类共同特征</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè shuǐ zhōng de yú">第3课 水中的鱼</div>
+    <div class="hd-sub">活页 · 课本第 10–13 页「水槽观鱼 × 鱼鳍POE × 真假鱼辩」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🐟</span>
+  <span id="guideTxt">第1步：点击透明水槽中游动的鲤鱼，依次检查它的流线体形鳞片、鳃盖呼吸、尾鳍和其他4种鱼鳍！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🐟 阶段 1/3：认识鱼类结构 (0/4)</div>
+
+<div id="finTableCard">
+  <div class="ft-hd"><span>📊 鱼鳍划动观察表 (P12)</span><span id="ftMode">自由游动</span></div>
+  <table class="ft-tbl">
+    <thead><tr><th>动作</th><th>背鳍</th><th>胸鳍</th><th>腹鳍</th><th>臀鳍</th><th>尾鳍</th></tr></thead>
+    <tbody>
+      <tr><td>前进</td><td id="c_f_d">-</td><td id="c_f_p">-</td><td id="c_f_v">-</td><td id="c_f_a">-</td><td id="c_f_t">-</td></tr>
+      <tr><td>转弯</td><td id="c_t_d">-</td><td id="c_t_p">-</td><td id="c_t_v">-</td><td id="c_t_a">-</td><td id="c_t_t">-</td></tr>
+    </tbody>
+  </table>
+  <div class="ft-status" id="ftStatus">💡 先点水槽中的鲤鱼认识4大结构，再猜想并实测鱼鳍作用！</div>
+</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="rèn yú jié gòu">认鱼结构</span>
+    <span class="st" id="st2" data-py="yú qí">鱼鳍POE</span>
+    <span class="st" id="st3" data-py="zhēn jiǎ yú biàn">真假鱼辩</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="stageDock">
+  <button class="sbtn on" id="btnStage1" type="button">🐟 水槽观鱼与鱼鳍POE</button>
+  <button class="sbtn" id="btnStage2" type="button">🐊 真假鱼辩台</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la jiē kāi shuǐ zhōng de yú mì mì la">太棒啦！揭开水中的鱼秘密啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>鱼类的共同特征是<b>身体多呈流线型、体表覆盖鳞片、用鳃呼吸、用鳍游动</b>（尾鳍提供前进推力并控向，胸鳍腹鳍维持平衡并助转弯）。鳄鱼、甲鱼是爬行动物，鲍鱼、章鱼是软体动物，名带“鱼”字却不是鱼！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">如果用柔软纱布轻轻绑住小鲤鱼的尾鳍（实验后立刻解开），小鱼在水中会怎样？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">🐟 失去主要前进推力，游得非常吃力缓慢且难控方向</button>
+        <button class="qopt" type="button" data-hint="再回忆刚才的轻缚实验哦！尾鳍大幅左右摆动是鱼前进的主要动力，绑住尾鳍后游速明显骤降，绝不会更快！">🚀 游得比平时更快、更稳当</button>
+        <button class="qopt" type="button" data-hint="不对哦！鱼靠鳃盖下方的鳃在水中呼吸，和尾鳍是否能摆动没有直接关系！">💧 立刻没法用鳃呼吸</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k3b'); } catch (e) {}
+
+var LESSON_ID = 'k3b-03';
+var BOOK_PROGRESS_KEY = 'xk_k3b_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k3b'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线语音 ===== */
+var actx = null;
+function beep(freqs, dur) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.08);
+      g.gain.setValueAtTime(0.001, t + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + (dur || 0.2));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#f59e0b', '#22c55e', '#38bdf8', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 84; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 场景 + 三光配方（严禁 sRGBEncoding + Toon） ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#3a6f8f');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 80);
+camera.position.set(0.20, 4.45, 9.65);
+camera.lookAt(-0.08, 1.05, 0.10);
+
+scene.add(new THREE.HemisphereLight(0xdff5ff, 0x2f2419, 0.66));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.08);
+sunL.position.set(-5.0, 10.6, 5.8);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -9.0; sunL.shadow.camera.right = 9.0;
+sunL.shadow.camera.top = 7.5; sunL.shadow.camera.bottom = -7.5;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x88b8ee, 0.34);
+rimL.position.set(5.6, 5.4, -4.8);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([112,112,112,255, 182,182,182,255, 234,234,234,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+// 清凉海洋生态实验墙 + 深胡桃木实验台
+var wallTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#265470');
+  gr.addColorStop(0.65, '#4281a4');
+  gr.addColorStop(1, '#79b4cc');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+});
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(26, 12), new THREE.MeshBasicMaterial({ map: wallTex }));
+backWall.position.set(0, 4.3, -4.2);
+scene.add(backWall);
+
+var walnutTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#5a3a22'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 95; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(28,14,5,0.14)' : 'rgba(150,100,56,0.10)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+walnutTex.wrapS = walnutTex.wrapT = THREE.RepeatWrapping; walnutTex.repeat.set(3, 2);
+var desk = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: walnutTex }));
+desk.rotation.x = -Math.PI / 2; desk.position.y = -0.06; desk.receiveShadow = true;
+scene.add(desk);
+
+var live = new THREE.Group();
+scene.add(live);
+
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+var stage1Grp = new THREE.Group(); // 水槽观鱼 + 鱼鳍 POE
+var stage2Grp = new THREE.Group(); // 真假鱼辨别台
+stage2Grp.visible = false;
+live.add(stage1Grp);
+live.add(stage2Grp);
+
+/* =================================================================
+   STAGE 1 & 2: 3D 透明玻璃水槽 + 活灵活现游动大鲤鱼 + 4件桌面实验指令牌
+   ================================================================= */
+var tankCenter = new THREE.Vector3(0.08, 0, -0.35);
+(function buildAquarium() {
+  var tg = new THREE.Group();
+  tg.position.copy(tankCenter);
+  stage1Grp.add(tg);
+
+  // 木框底座 + 细沙砾石 + 摇曳水草
+  var plinth = mesh(new THREE.BoxGeometry(5.6, 0.24, 2.9), toon('#3b2718')); plinth.position.y = 0.08; tg.add(plinth);
+  var sand = mesh(new THREE.BoxGeometry(5.26, 0.22, 2.58), toon('#d6b888')); sand.position.y = 0.26; tg.add(sand);
+  // 圆润鹅卵石
+  [[-1.8, 0.39, -0.7, 0.22], [-1.3, 0.38, 0.6, 0.18], [1.4, 0.40, -0.5, 0.24], [1.9, 0.38, 0.4, 0.19], [0.2, 0.37, -0.8, 0.20]].forEach(function (p, i) {
+    var st = mesh(new THREE.SphereGeometry(p[3], 10, 8), toon(i % 2 === 0 ? '#78716c' : '#a8a29e'));
+    st.scale.set(1.2, 0.55, 0.9); st.position.set(p[0], p[1], p[2]); tg.add(st);
+  });
+  // 水草
+  [[-2.15, -0.75, 1.35], [-1.92, -0.60, 1.05], [2.05, -0.70, 1.45], [1.78, -0.55, 1.15]].forEach(function (w, i) {
+    var blade = mesh(new THREE.CylinderGeometry(0.03, 0.07, w[2], 8), toon(i % 2 === 0 ? '#16a34a' : '#22c55e'));
+    blade.position.set(w[0], 0.35 + w[2] / 2, w[1]); blade.rotation.z = (i % 2 === 0 ? 0.12 : -0.14);
+    tg.add(blade);
+  });
+
+  // 半透明清澈水体与水面（关闭 raycast，确保绝不拦阻点鱼！）
+  var waterMat = new THREE.MeshLambertMaterial({ color: '#38bdf8', transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide });
+  var waterBox = new THREE.Mesh(new THREE.BoxGeometry(5.22, 2.28, 2.52), waterMat);
+  waterBox.position.y = 1.50; waterBox.raycast = function () {}; tg.add(waterBox);
+
+  var surfMat = new THREE.MeshLambertMaterial({ color: '#bae6fd', transparent: true, opacity: 0.34, depthWrite: false, side: THREE.DoubleSide });
+  var surface = new THREE.Mesh(new THREE.PlaneGeometry(5.22, 2.52), surfMat);
+  surface.rotation.x = -Math.PI / 2; surface.position.y = 2.64; surface.raycast = function () {}; tg.add(surface);
+
+  // 玻璃边框铝条（四柱 + 上下框，清晰立体水槽感！）
+  var railMat = toon('#1e293b');
+  [[-2.68, -1.32], [2.68, -1.32], [-2.68, 1.32], [2.68, 1.32]].forEach(function (c) {
+    var post = mesh(new THREE.BoxGeometry(0.09, 2.74, 0.09), railMat);
+    post.position.set(c[0], 1.52, c[1]); post.raycast = function () {}; tg.add(post);
+  });
+  var topF = mesh(new THREE.BoxGeometry(5.46, 0.08, 0.08), railMat); topF.position.set(0, 2.88, 1.32); topF.raycast = function () {}; tg.add(topF);
+  var topB = mesh(new THREE.BoxGeometry(5.46, 0.08, 0.08), railMat); topB.position.set(0, 2.88, -1.32); topB.raycast = function () {}; tg.add(topB);
+  var topL = mesh(new THREE.BoxGeometry(0.08, 0.08, 2.72), railMat); topL.position.set(-2.68, 2.88, 0); topL.raycast = function () {}; tg.add(topL);
+  var topR = mesh(new THREE.BoxGeometry(0.08, 0.08, 2.72), railMat); topR.position.set(2.68, 2.88, 0); topR.raycast = function () {}; tg.add(topR);
+
+  // 淡淡玻璃高光后板
+  var backGlass = new THREE.Mesh(new THREE.PlaneGeometry(5.28, 2.65), new THREE.MeshBasicMaterial({ color: '#0c4a6e', transparent: true, opacity: 0.24 }));
+  backGlass.position.set(0, 1.52, -1.29); backGlass.raycast = function () {}; tg.add(backGlass);
+})();
+
+/* 精致可动大鲤鱼（流线型鳞片纹理 + 呼吸鳃盖 + 5种清晰可动鱼鳍 + 轻缚纱布环！） */
+var carpGrp = new THREE.Group();
+carpGrp.position.set(tankCenter.x, 1.56, tankCenter.z);
+stage1Grp.add(carpGrp);
+
+var carpParts = {};
+var carpHitMeshes = [];
+var tailPivot, gillL, gillR, pecL, pecR, pelL, pelR, dorsalMesh, analMesh;
+var tailGauze, pecGauzeL, pecGauzeR;
+
+(function buildCarp() {
+  // 清晰重叠鱼鳞纹理（Say = See）
+  var scaleTex = ctex(256, 128, function (g, w, h) {
+    var gr = g.createLinearGradient(0, 0, 0, h);
+    gr.addColorStop(0, '#c2410c'); gr.addColorStop(0.5, '#ea580c'); gr.addColorStop(1, '#fed7aa');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(255,247,237,0.58)'; g.lineWidth = 2;
+    for (var row = 0; row < 8; row++) {
+      for (var col = 0; col < 12; col++) {
+        var cx = col * 24 + (row % 2) * 12;
+        var cy = row * 16 + 8;
+        g.beginPath(); g.arc(cx, cy, 11, -Math.PI * 0.5, Math.PI * 0.5); g.stroke();
+      }
+    }
+  });
+  var bodyMat = new THREE.MeshLambertMaterial({ map: scaleTex });
+  var finMat = toon('#f59e0b');
+  var finEdgeMat = toon('#fbbf24');
+
+  // 流线型纺锤鱼身（头朝 +X，尾朝 -X，面向正面清晰展示全部 5 种鱼鳍与鳃盖！）
+  var body = mesh(new THREE.SphereGeometry(0.46, 22, 16), bodyMat);
+  body.scale.set(2.35, 1.02, 0.56);
+  carpGrp.add(body);
+
+  // 鲤鱼小口与短须 + 双眼
+  var mouth = mesh(new THREE.SphereGeometry(0.11, 10, 8), toon('#fdba74'));
+  mouth.scale.set(0.8, 0.7, 0.8); mouth.position.set(1.06, -0.04, 0); carpGrp.add(mouth);
+  [-1, 1].forEach(function (s) {
+    var eyeW = mesh(new THREE.SphereGeometry(0.088, 12, 10), toon('#ffffff')); eyeW.position.set(0.78, 0.14, s * 0.18); carpGrp.add(eyeW);
+    var eyeP = mesh(new THREE.SphereGeometry(0.048, 10, 8), toon('#0f172a')); eyeP.position.set(0.81, 0.14, s * 0.24); carpGrp.add(eyeP);
+    var barb = mesh(new THREE.CylinderGeometry(0.014, 0.008, 0.22, 6), toon('#fed7aa'));
+    barb.position.set(1.02, -0.14, s * 0.10); barb.rotation.z = 0.5; carpGrp.add(barb);
+  });
+
+  // 鳃盖（左右可开合呼吸动画！）
+  var gillGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.05, 14, 1, false, -0.8, 1.6);
+  gillL = new THREE.Group(); gillL.position.set(0.56, 0.0, 0.22);
+  var gmL = mesh(gillGeo, toon('#9a3412')); gmL.rotation.x = Math.PI / 2; gmL.scale.set(0.65, 1, 1.15); gillL.add(gmL);
+  carpGrp.add(gillL);
+
+  gillR = new THREE.Group(); gillR.position.set(0.56, 0.0, -0.22);
+  var gmR = mesh(gillGeo, toon('#9a3412')); gmR.rotation.x = Math.PI / 2; gmR.scale.set(0.65, 1, 1.15); gillR.add(gmR);
+  carpGrp.add(gillR);
+
+  // ① 背鳍 (Dorsal)
+  dorsalMesh = mesh(new THREE.BoxGeometry(0.82, 0.34, 0.05), finMat);
+  dorsalMesh.position.set(-0.08, 0.52, 0); dorsalMesh.rotation.z = 0.16; carpGrp.add(dorsalMesh);
+
+  // ② 胸鳍 (Pectoral, 左右可划动)
+  pecL = new THREE.Group(); pecL.position.set(0.38, -0.20, 0.24);
+  var pmL = mesh(new THREE.BoxGeometry(0.40, 0.22, 0.045), finEdgeMat); pmL.position.set(-0.14, -0.06, 0.12); pmL.rotation.y = -0.45; pecL.add(pmL);
+  carpGrp.add(pecL);
+  pecR = new THREE.Group(); pecR.position.set(0.38, -0.20, -0.24);
+  var pmR = mesh(new THREE.BoxGeometry(0.40, 0.22, 0.045), finEdgeMat); pmR.position.set(-0.14, -0.06, -0.12); pmR.rotation.y = 0.45; pecR.add(pmR);
+  carpGrp.add(pecR);
+
+  // 轻缚胸鳍软纱布环（安全试错可视化！）
+  var gauzeMat = new THREE.MeshLambertMaterial({ color: '#fef08a', transparent: true, opacity: 0.85 });
+  pecGauzeL = mesh(new THREE.TorusGeometry(0.20, 0.045, 8, 18), gauzeMat);
+  pecGauzeL.position.set(0.28, -0.22, 0.26); pecGauzeL.visible = false; carpGrp.add(pecGauzeL);
+  pecGauzeR = mesh(new THREE.TorusGeometry(0.20, 0.045, 8, 18), gauzeMat);
+  pecGauzeR.position.set(0.28, -0.22, -0.26); pecGauzeR.visible = false; carpGrp.add(pecGauzeR);
+
+  // ③ 腹鳍 (Pelvic)
+  pelL = mesh(new THREE.BoxGeometry(0.26, 0.18, 0.04), finEdgeMat); pelL.position.set(-0.06, -0.42, 0.12); pelL.rotation.z = 0.4; carpGrp.add(pelL);
+  pelR = mesh(new THREE.BoxGeometry(0.26, 0.18, 0.04), finEdgeMat); pelR.position.set(-0.06, -0.42, -0.12); pelR.rotation.z = 0.4; carpGrp.add(pelR);
+
+  // ④ 臀鳍 (Anal)
+  analMesh = mesh(new THREE.BoxGeometry(0.30, 0.22, 0.04), finMat); analMesh.position.set(-0.56, -0.36, 0); analMesh.rotation.z = 0.35; carpGrp.add(analMesh);
+
+  // ⑤ 尾鳍 (Caudal, 铰链摆动!)
+  tailPivot = new THREE.Group(); tailPivot.position.set(-0.96, 0, 0); carpGrp.add(tailPivot);
+  var tailUp = mesh(new THREE.ConeGeometry(0.24, 0.64, 6), finMat);
+  tailUp.scale.set(0.85, 1, 0.18); tailUp.rotation.z = 1.05; tailUp.position.set(-0.28, 0.18, 0); tailPivot.add(tailUp);
+  var tailDn = mesh(new THREE.ConeGeometry(0.24, 0.64, 6), finMat);
+  tailDn.scale.set(0.85, 1, 0.18); tailDn.rotation.z = 2.09; tailDn.position.set(-0.28, -0.18, 0); tailPivot.add(tailDn);
+
+  // 轻缚尾鳍软纱布环
+  tailGauze = mesh(new THREE.TorusGeometry(0.26, 0.055, 10, 20), gauzeMat);
+  tailGauze.rotation.y = Math.PI / 2; tailGauze.position.set(-0.18, 0, 0); tailGauze.visible = false; tailPivot.add(tailGauze);
+
+  // 4 个完全分离且宽松的可点部位碰撞盒 + 呼吸高亮点（杜绝俯视角互相遮挡！）
+  [
+    { id: 'body', name: '流线体形与鳞片', pos: new THREE.Vector3(-0.14, 0.14, 0.10), size: [0.76, 0.40, 0.56], tagOff: new THREE.Vector3(-0.12, 0.34, 0.34) },
+    { id: 'gill', name: '鳃盖呼吸',       pos: new THREE.Vector3(0.68, 0.06, 0.12),  size: [0.62, 0.50, 0.58], tagOff: new THREE.Vector3(0.72, 0.54, 0.28) },
+    { id: 'tail', name: '尾鳍',           pos: new THREE.Vector3(-1.26, 0.0, 0.0),   size: [0.78, 0.80, 0.60], tagOff: new THREE.Vector3(-1.35, 0.54, 0.15) },
+    { id: 'fins', name: '背·胸·腹·臀鳍',  pos: new THREE.Vector3(0.14, -0.44, 0.26), size: [0.92, 0.46, 0.64], tagOff: new THREE.Vector3(0.18, -0.72, 0.30) }
+  ].forEach(function (pt) {
+    var hit = new THREE.Mesh(new THREE.BoxGeometry(pt.size[0], pt.size[1], pt.size[2]), HIT_MAT);
+    hit.position.copy(pt.pos); hit.userData.carpPart = pt.id; carpGrp.add(hit);
+    carpHitMeshes.push(hit);
+
+    var dot = new THREE.Mesh(
+      new THREE.RingGeometry(0.08, 0.13, 20),
+      new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false })
+    );
+    dot.position.set(pt.pos.x, pt.pos.y, 0.34); carpGrp.add(dot);
+
+    var tag = document.createElement('div');
+    tag.className = 'tag3d';
+    tag.textContent = pt.name;
+    $('#nameTags').appendChild(tag);
+
+    carpParts[pt.id] = { id: pt.id, name: pt.name, hit: hit, dot: dot, tagEl: tag, tagOff: pt.tagOff, checked: false };
+  });
+})();
+
+/* 水槽上升氧气泡（3D 光泽球体，严禁高码点 Tofu Emoji！） */
+var bubbles = [];
+var bubGeo = new THREE.SphereGeometry(0.042, 8, 8);
+var bubMat = new THREE.MeshPhongMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.72, shininess: 140, specular: '#ffffff' });
+function spawnBubbles(worldPos, n) {
+  for (var i = 0; i < (n || 5); i++) {
+    var m = new THREE.Mesh(bubGeo, bubMat);
+    var s = 0.65 + Math.random() * 0.85;
+    m.scale.setScalar(s);
+    m.position.set(worldPos.x + (Math.random() - 0.5) * 0.18, worldPos.y + (Math.random() - 0.5) * 0.12, worldPos.z + (Math.random() - 0.5) * 0.16);
+    stage1Grp.add(m);
+    bubbles.push({ m: m, vy: 0.55 + Math.random() * 0.45, sway: Math.random() * 6.28, life: 2.2 });
+  }
+}
+
+/* 4 枚桌面 3D 鱼鳍 POE 指令牌（就在水槽前的实验台面上，零 HTML 遥控按钮！） */
+var CMD_PROPS = {};
+var cmdHitMeshes = [];
+[
+  { id: 'cmd_forward', label: '➡️ 直行前进',     x: -2.02, z: 1.62, col: '#0284c7', isTie: false },
+  { id: 'cmd_turn',    label: '↪️ 灵活转弯',     x: -0.66, z: 1.62, col: '#0369a1', isTie: false },
+  { id: 'tie_tail',    label: '🎗️ 轻缚尾鳍(试错)', x:  0.76, z: 1.62, col: '#b45309', isTie: true },
+  { id: 'tie_pectoral',label: '🎗️ 轻缚胸鳍(试错)', x:  2.22, z: 1.62, col: '#9a3412', isTie: true }
+].forEach(function (cd) {
+  var g = new THREE.Group();
+  g.position.set(cd.x, 0.04, cd.z);
+  stage1Grp.add(g);
+
+  var pTex = ctex(220, 96, function (ctx, w, h) {
+    ctx.fillStyle = cd.isTie ? '#fffbeb' : '#f0f9ff'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = cd.col; ctx.lineWidth = 10; ctx.strokeRect(5, 5, w - 10, h - 10);
+    ctx.fillStyle = cd.col; ctx.font = 'bold 26px "Microsoft YaHei",sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(cd.label.replace(/^[^\u4e00-\u9fff]+/, ''), w / 2, 58);
+  });
+  var block = mesh(new THREE.BoxGeometry(1.24, 0.22, 0.72), [
+    toon(cd.col), toon(cd.col), new THREE.MeshLambertMaterial({ map: pTex }),
+    toon(cd.col), toon(cd.col), toon(cd.col)
+  ]);
+  block.position.y = 0.11; block.rotation.x = 0.22; g.add(block);
+
+  var ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.56, 0.65, 24),
+    new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false })
+  );
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring);
+
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(1.30, 0.65, 0.88), HIT_MAT);
+  hit.position.y = 0.25; hit.userData.cmdId = cd.id; g.add(hit);
+  cmdHitMeshes.push(hit);
+
+  var tag = document.createElement('div');
+  tag.className = 'tag3d cmd' + (cd.isTie ? ' tie' : '');
+  tag.textContent = cd.label;
+  $('#nameTags').appendChild(tag);
+
+  CMD_PROPS[cd.id] = { id: cd.id, def: cd, g: g, ring: ring, tagEl: tag, pos: g.position.clone() };
+});
+
+/* =================================================================
+   STAGE 3 (stage === 2): 真假鱼辨别台（鳄鱼/鲍鱼/章鱼/甲鱼 + 金鱼对照）
+   ================================================================= */
+var matTex2 = ctex(720, 440, function (g, w, h) {
+  g.fillStyle = '#153a4d'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(186,230,253,0.09)'; g.lineWidth = 1.5;
+  for (var x = 36; x < w; x += 36) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 36; y < h; y += 36) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  g.strokeStyle = 'rgba(253,224,71,0.56)'; g.lineWidth = 5; g.strokeRect(10, 10, w - 20, h - 20);
+});
+var labMat2 = new THREE.Mesh(
+  new THREE.BoxGeometry(8.6, 0.08, 5.2),
+  [toon('#0d2532'), toon('#0d2532'), new THREE.MeshLambertMaterial({ map: matTex2 }), toon('#0d2532'), toon('#0d2532'), toon('#0d2532')]
+);
+labMat2.position.set(-0.2, -0.02, 0.25); labMat2.receiveShadow = true;
+stage2Grp.add(labMat2);
+
+var FISH_TRAYS = {};
+var fishTrayHits = [];
+[
+  { id: 'real_fish', title: '✅ 是真正的鱼类', sub: '流线型·有鳞·鳃呼吸·鳍游动', col: '#15803d', topCol: '#22c55e', x: -1.75, z: -1.25 },
+  { id: 'fake_fish', title: '❌ 名带“鱼”却不是鱼', sub: '爬行动物 / 软体动物', col: '#b91c1c', topCol: '#ef4444', x:  1.15, z: -1.25 }
+].forEach(function (td) {
+  var g = new THREE.Group();
+  g.position.set(td.x, 0.02, td.z);
+  stage2Grp.add(g);
+  var base = mesh(new THREE.BoxGeometry(2.60, 0.28, 1.38), toon(td.col)); base.position.y = 0.14; g.add(base);
+  var top = mesh(new THREE.BoxGeometry(2.48, 0.05, 1.28), toon(td.topCol)); top.position.y = 0.30; g.add(top);
+
+  var sTex = ctex(320, 112, function (ctx, w, h) {
+    ctx.fillStyle = '#fffbeb'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = td.col; ctx.lineWidth = 10; ctx.strokeRect(5, 5, w - 10, h - 10);
+    ctx.fillStyle = td.col; ctx.font = 'bold 30px "Microsoft YaHei",sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(td.title.replace(/^[^\u4e00-\u9fff]+/, ''), w / 2, 48);
+    ctx.fillStyle = '#4a3c28'; ctx.font = 'bold 19px "Microsoft YaHei",sans-serif';
+    ctx.fillText(td.sub, w / 2, 88);
+  });
+  var board = mesh(new THREE.BoxGeometry(2.42, 0.72, 0.08), [
+    toon(td.col), toon(td.col), toon(td.col), toon(td.col),
+    new THREE.MeshLambertMaterial({ map: sTex }), toon(td.col)
+  ]);
+  board.position.set(0, 0.80, -0.56); g.add(board);
+
+  var ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.95, 1.08, 32),
+    new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false })
+  );
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.34; g.add(ring);
+
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(2.72, 1.48, 1.56), HIT_MAT);
+  hit.position.y = 0.72; hit.userData.fishTrayId = td.id; g.add(hit);
+  fishTrayHits.push(hit);
+
+  var tag = document.createElement('div');
+  tag.className = 'tag3d ' + (td.id === 'real_fish' ? 'tray-ok' : 'tray-no');
+  tag.textContent = td.title;
+  tag.style.display = 'none';
+  $('#nameTags').appendChild(tag);
+
+  FISH_TRAYS[td.id] = { id: td.id, def: td, g: g, ring: ring, tagEl: tag, items: [] };
+});
+
+/* 5 种 3D 水生动物雕塑（鳄鱼、鲍鱼、章鱼、甲鱼 + 金鱼对照） */
+function buildCroc() {
+  var g = new THREE.Group();
+  var body = mesh(new THREE.BoxGeometry(0.38, 0.20, 0.76), toon('#3f6212')); body.position.set(0, 0.22, -0.02); g.add(body);
+  var snout = mesh(new THREE.BoxGeometry(0.24, 0.14, 0.44), toon('#4d7c0f')); snout.position.set(0, 0.21, 0.50); g.add(snout);
+  var tail = mesh(new THREE.ConeGeometry(0.16, 0.56, 6), toon('#365314')); tail.rotation.x = -Math.PI / 2; tail.position.set(0, 0.20, -0.62); g.add(tail);
+  [-1, 1].forEach(function (s) {
+    var eye = mesh(new THREE.SphereGeometry(0.04, 8, 8), toon('#facc15')); eye.position.set(s * 0.09, 0.32, 0.32); g.add(eye);
+    [0.24, -0.24].forEach(function (lz) {
+      var leg = mesh(new THREE.BoxGeometry(0.16, 0.12, 0.14), toon('#365314')); leg.position.set(s * 0.26, 0.08, lz); g.add(leg);
+    });
+  });
+  return g;
+}
+function buildAbalone() {
+  var g = new THREE.Group();
+  var foot = mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.10, 16), toon('#fde68a')); foot.scale.set(0.82, 1, 1.25); foot.position.y = 0.06; g.add(foot);
+  var shell = mesh(new THREE.SphereGeometry(0.34, 16, 12), toon('#78716c')); shell.scale.set(0.86, 0.45, 1.28); shell.position.y = 0.18; g.add(shell);
+  // 壳缘呼吸孔（典型鲍鱼特征）
+  for (var i = 0; i < 4; i++) {
+    var pore = mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.04, 8), toon('#1c1917'));
+    pore.position.set(-0.18 + i * 0.04, 0.24, -0.18 + i * 0.13); g.add(pore);
+  }
+  return g;
+}
+function buildOctopus() {
+  var g = new THREE.Group();
+  var head = mesh(new THREE.SphereGeometry(0.28, 16, 12), toon('#c026d3')); head.scale.set(0.95, 1.15, 0.95); head.position.y = 0.44; g.add(head);
+  [-1, 1].forEach(function (s) {
+    var eye = mesh(new THREE.SphereGeometry(0.055, 8, 8), toon('#fff')); eye.position.set(s * 0.14, 0.40, 0.22); g.add(eye);
+    var p = mesh(new THREE.SphereGeometry(0.028, 8, 8), toon('#111')); p.position.set(s * 0.15, 0.40, 0.26); g.add(p);
+  });
+  for (var i = 0; i < 8; i++) {
+    var ang = (i / 8) * Math.PI * 2;
+    var arm = mesh(new THREE.CylinderGeometry(0.05, 0.02, 0.44, 8), toon('#a21caf'));
+    arm.position.set(Math.cos(ang) * 0.26, 0.14, Math.sin(ang) * 0.26);
+    arm.rotation.z = -Math.cos(ang) * 0.95; arm.rotation.x = Math.sin(ang) * 0.95;
+    g.add(arm);
+  }
+  return g;
+}
+function buildSoftTurtle() {
+  var g = new THREE.Group();
+  var shell = mesh(new THREE.SphereGeometry(0.36, 16, 12), toon('#6b705c')); shell.scale.set(1.0, 0.36, 1.18); shell.position.y = 0.18; g.add(shell);
+  var neck = mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.28, 8), toon('#84a98c')); neck.rotation.x = 1.05; neck.position.set(0, 0.22, 0.44); g.add(neck);
+  var head = mesh(new THREE.SphereGeometry(0.08, 10, 8), toon('#84a98c')); head.position.set(0, 0.26, 0.58); g.add(head);
+  [-1, 1].forEach(function (s) {
+    [0.20, -0.22].forEach(function (lz) {
+      var leg = mesh(new THREE.BoxGeometry(0.18, 0.08, 0.16), toon('#52796f')); leg.position.set(s * 0.36, 0.07, lz); g.add(leg);
+    });
+  });
+  return g;
+}
+function buildGoldfishMini() {
+  var g = new THREE.Group();
+  var body = mesh(new THREE.SphereGeometry(0.24, 16, 12), toon('#f97316')); body.scale.set(0.68, 1.0, 1.65); body.position.y = 0.28; g.add(body);
+  var dorsal = mesh(new THREE.ConeGeometry(0.12, 0.24, 6), toon('#fde047')); dorsal.scale.set(0.2, 1, 1.4); dorsal.position.set(0, 0.50, 0); g.add(dorsal);
+  var tail = mesh(new THREE.ConeGeometry(0.22, 0.36, 6), toon('#fde047')); tail.scale.set(0.18, 1.15, 1.0); tail.rotation.x = Math.PI / 2; tail.position.set(0, 0.28, -0.46); g.add(tail);
+  [-1, 1].forEach(function (s) {
+    var pf = mesh(new THREE.ConeGeometry(0.08, 0.22, 6), toon('#fde047')); pf.position.set(s * 0.18, 0.18, 0.08); pf.rotation.z = s * 1.1; g.add(pf);
+    var eye = mesh(new THREE.SphereGeometry(0.042, 8, 8), toon('#fff')); eye.position.set(s * 0.11, 0.33, 0.24); g.add(eye);
+    var p = mesh(new THREE.SphereGeometry(0.022, 8, 8), toon('#111')); p.position.set(s * 0.13, 0.33, 0.26); g.add(p);
+  });
+  return g;
+}
+
+var QUIZ_ANIMALS = {};
+var QUIZ_DEFS = [
+  { id: 'croc',     name: '鳄鱼', isFish: false, x: -3.15, z: 1.32, builder: buildCroc,
+    diag: '鳄鱼虽有“鱼”字，但它没有鳃和鱼鳍，用肺呼吸、靠四肢爬行，是爬行动物，不是鱼！',
+    ok: '拆穿成功！鳄鱼用肺呼吸有四肢，是爬行动物，不是鱼！' },
+  { id: 'abalone',  name: '鲍鱼', isFish: false, x: -1.65, z: 1.32, builder: buildAbalone,
+    diag: '鲍鱼没有鱼鳍和脊柱，靠坚硬外壳和宽大腹足贴在礁石上，是软体动物，不是鱼！',
+    ok: '拆穿成功！鲍鱼是软体动物，不是鱼！' },
+  { id: 'goldfish', name: '金鱼', isFish: true,  x: -0.15, z: 1.32, builder: buildGoldfishMini,
+    diag: '仔细看金鱼！它流线体形、体表有鳞片、用鳃呼吸、靠鱼鳍游动，是货真价实的真鱼类哦！',
+    ok: '火眼金睛！金鱼具备鱼类全部共同特征，是真正的鱼！' },
+  { id: 'octopus',  name: '章鱼', isFish: false, x:  1.35, z: 1.32, builder: buildOctopus,
+    diag: '章鱼没有鱼鳞、鱼鳍和脊柱，长着8条带吸盘的腕足，是软体动物，不是鱼！',
+    ok: '拆穿成功！章鱼长着8条触腕，是软体动物，不是鱼！' },
+  { id: 'turtle',   name: '甲鱼', isFish: false, x:  2.75, z: 1.32, builder: buildSoftTurtle,
+    diag: '甲鱼（鳖）用肺呼吸，长着四肢和甲壳，需要伸出水面换气，是爬行动物，不是鱼！',
+    ok: '拆穿成功！甲鱼用肺呼吸长四肢，是爬行动物，不是鱼！' }
+];
+var qaVisMeshes = [], qaHitMeshes = [];
+
+QUIZ_DEFS.forEach(function (qd) {
+  var g = qd.builder();
+  var home = new THREE.Vector3(qd.x, 0.05, qd.z);
+  g.position.copy(home);
+  stage2Grp.add(g);
+
+  var pad = mesh(new THREE.CylinderGeometry(0.54, 0.58, 0.05, 18), toon('#e7d8be'));
+  pad.position.set(qd.x, 0.02, qd.z); stage2Grp.add(pad);
+
+  var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.66, 1.0, 14), HIT_MAT);
+  hit.position.y = 0.44; hit.userData.isHit = true; g.add(hit);
+
+  var tag = document.createElement('div');
+  tag.className = 'tag3d';
+  tag.textContent = qd.name;
+  tag.style.display = 'none';
+  $('#nameTags').appendChild(tag);
+
+  var rec = { id: qd.id, def: qd, g: g, home: home, goal: home.clone(), sorted: false, tagEl: tag, shakeT: 0 };
+  g.traverse(function (ch) {
+    if (ch.isMesh) {
+      ch.userData.qaRef = rec;
+      if (ch.userData.isHit) qaHitMeshes.push(ch); else qaVisMeshes.push(ch);
+    }
+  });
+  QUIZ_ANIMALS[qd.id] = rec;
+});
+
+/* ===== 核心状态机 ===== */
+var state = {
+  stage: 1, // 1=水槽观鱼+鱼鳍POE, 2=真假鱼辩
+  partsChecked: 0,
+  finPrediction: null, // 'tail' | 'fins'
+  swimMode: 'idle', // 'idle' | 'forward' | 'turn' | 'tie_tail' | 'tie_pectoral'
+  obsForward: false,
+  obsTurn: false,
+  testedTieTail: false,
+  testedTiePec: false,
+  selectedQA: null,
+  qaSorted: 0,
+  wrongQA: 0
+};
+var found = {}, stamps = { s1: false, s2: false, s3: false };
+var celebrated = false, demo = false, resetGen = 0;
+var curGuideSpeech = '';
+var urgentPos = null, urgentText = '', urgentUntil = 0;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(worldPos, text, cls) {
+  var p = projectToScreen(worldPos);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(155, Math.min(window.innerWidth - 260, p.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 105, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2400);
+}
+function setUrgent(worldPos, txt) {
+  urgentPos = worldPos ? worldPos.clone() : null;
+  urgentText = txt;
+  urgentUntil = performance.now() + 4400;
+  $('#guideBar').classList.add('warn');
+  safeDelay(function () { $('#guideBar').classList.remove('warn'); }, 3200);
+}
+
+function addDiscovery(key, stampKey, html, spoken) {
+  if (!found[key]) {
+    found[key] = true;
+    var el = document.createElement('div');
+    el.className = 'stk';
+    el.innerHTML = html;
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    var sEl = $('#' + stampKey.replace('s', 'st'));
+    if (sEl) sEl.classList.add('lit');
+  }
+  if (!demo && !celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, true);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.24);
+    $('#winToast').classList.add('show');
+    speak('太棒啦！你不仅掌握了鱼类特征和鱼鳍游动奥秘，还拆穿了所有“假鱼”陷阱！快来看看结论领小红花吧！', true);
+    updateGuide(false);
+    return;
+  }
+  updateGuide(false);
+  if (spoken && !demo) speak(spoken);
+}
+
+function switchStage(num) {
+  state.stage = num;
+  state.selectedQA = null;
+  urgentPos = null;
+  stage1Grp.visible = (num === 1);
+  stage2Grp.visible = (num === 2);
+  $('#btnStage1').classList.toggle('on', num === 1);
+  $('#btnStage2').classList.toggle('on', num === 2);
+  $('#finTableCard').style.display = (num === 1) ? 'block' : 'none';
+  if (num === 1) {
+    camera.position.set(0.20, 4.45, 9.65);
+    camera.lookAt(-0.08, 1.05, 0.10);
+  } else {
+    camera.position.set(-0.10, 6.0, 9.8);
+    camera.lookAt(-0.20, 0.55, 0.10);
+  }
+  updateGuide(false);
+}
+
+$('#btnStage1').addEventListener('click', function () { markInteracted(); switchStage(1); });
+$('#btnStage2').addEventListener('click', function () { markInteracted(); switchStage(2); });
+
+function updateFinTableUI() {
+  var setCell = function (id, txt, cls) {
+    var el = $('#' + id);
+    if (el) { el.textContent = txt; el.className = cls || ''; }
+  };
+  if (state.obsForward) {
+    setCell('c_f_d', '稳', ''); setCell('c_f_p', '微', ''); setCell('c_f_v', '稳', ''); setCell('c_f_a', '稳', ''); setCell('c_f_t', '√猛摆', 'act');
+  }
+  if (state.obsTurn) {
+    setCell('c_t_d', '稳', ''); setCell('c_t_p', '√划水', 'act'); setCell('c_t_v', '√助', 'act'); setCell('c_t_a', '微', ''); setCell('c_t_t', '√舵向', 'act');
+  }
+  if (state.swimMode === 'tie_tail') {
+    setCell('c_f_t', '被缚!', 'tied');
+  } else if (state.swimMode === 'tie_pectoral') {
+    setCell('c_t_p', '被缚!', 'tied');
+  }
+
+  var labels = { idle: '自由游动', forward: '➡️ 直行前进', turn: '↪️ 灵活转弯', tie_tail: '🎗️ 尾鳍轻缚', tie_pectoral: '🎗️ 胸鳍轻缚' };
+  $('#ftMode').textContent = labels[state.swimMode] || '自由游动';
+  var stEl = $('#ftStatus');
+  stEl.classList.toggle('warn', state.swimMode === 'tie_tail' || state.swimMode === 'tie_pectoral');
+  if (state.swimMode === 'tie_tail') stEl.textContent = '⚠️ 轻缚尾鳍：失去主要推力，几乎游不动！再点可轻柔解开。';
+  else if (state.swimMode === 'tie_pectoral') stEl.textContent = '⚠️ 轻缚胸鳍：身体倾斜摇晃，转弯困难！再点可轻柔解开。';
+  else if (state.swimMode === 'forward') stEl.textContent = '✅ 前进时尾鳍左右大力摆动，产生主要前进动力！';
+  else if (state.swimMode === 'turn') stEl.textContent = '✅ 转弯时胸鳍一侧划水、尾鳍偏转舵向，配合转弯！';
+  else if (!stamps.s1) stEl.textContent = '💡 先点水槽中的鲤鱼认识4大结构，再探究鱼鳍作用！';
+  else if (!state.finPrediction) stEl.textContent = '🤔 猜想：鱼主要靠哪组鳍前进？直接点鲤鱼身上的【尾鳍】或【胸鳍】！';
+  else stEl.textContent = '🧪 点水槽前方4块3D指令牌：对比前进、转弯及轻缚鱼鳍效果！';
+
+  Object.keys(CMD_PROPS).forEach(function (k) {
+    var active = (state.swimMode === 'forward' && k === 'cmd_forward') ||
+      (state.swimMode === 'turn' && k === 'cmd_turn') ||
+      (state.swimMode === 'tie_tail' && k === 'tie_tail') ||
+      (state.swimMode === 'tie_pectoral' && k === 'tie_pectoral');
+    CMD_PROPS[k].tagEl.classList.toggle('on', active);
+  });
+}
+
+function updateGuide(speakIt) {
+  var bar = $('#guideBar');
+  var pb = $('#phaseBadge');
+  $('#btnStage2').classList.remove('pulse');
+  if (celebrated) {
+    pb.textContent = '🏆 全部通关 · 自由探索模式';
+    curGuideSpeech = '太棒啦！3枚印章全集齐！你可以随时在水槽切换鱼鳍实验，或回看真假鱼辨别台！';
+    $('#guideIco').textContent = '🏆';
+  } else if (state.stage === 1) {
+    if (!stamps.s1) {
+      pb.textContent = '🐟 阶段 1/3：认识鱼类结构 (' + state.partsChecked + '/4)';
+      curGuideSpeech = '第1步：点击水槽里游动的鲤鱼，依次认识流线体形鳞片、鳃盖呼吸、尾鳍和其他4种鱼鳍！';
+      $('#guideIco').textContent = '🐟';
+    } else if (!state.finPrediction) {
+      pb.textContent = '🤔 阶段 2/3：鱼鳍 POE 先猜想';
+      curGuideSpeech = '第2步（先猜想）：鱼靠哪组鳍提供主要前进动力？直接点鲤鱼身上的【尾鳍】或【背·胸·腹·臀鳍】猜猜看！';
+      $('#guideIco').textContent = '🤔';
+    } else if (!stamps.s2) {
+      var doneN = (state.obsForward ? 1 : 0) + (state.obsTurn ? 1 : 0) + (state.testedTieTail ? 1 : 0) + (state.testedTiePec ? 1 : 0);
+      pb.textContent = '🧪 阶段 2/3：鱼鳍实测与轻缚试错 (' + doneN + '/4)';
+      curGuideSpeech = '第3步：依次点水槽前方的【直行前进】【灵活转弯】及【轻缚尾鳍】【轻缚胸鳍】验证猜想！';
+      $('#guideIco').textContent = '🧪';
+    } else {
+      pb.textContent = '🐊 进入阶段 3/3：真假鱼辨别';
+      curGuideSpeech = '鱼鳍POE完成啦！点击下方「🐊 真假鱼辩台」拆穿鳄鱼、鲍鱼、章鱼、甲鱼陷阱吧！';
+      $('#guideIco').textContent = '🐊';
+      $('#btnStage2').classList.add('pulse');
+    }
+  } else {
+    pb.textContent = '🐊 阶段 3/3：真假鱼辨别 (' + state.qaSorted + '/5)';
+    if (state.selectedQA) {
+      curGuideSpeech = '已选中【' + QUIZ_ANIMALS[state.selectedQA].def.name + '】！点击后排「是真正的鱼类」或「不是鱼」托盘！';
+      $('#guideIco').textContent = '👆';
+    } else {
+      curGuideSpeech = '最后挑战：把鳄鱼、鲍鱼、金鱼、章鱼、甲鱼拖或点进后排正确的真假鱼展台！';
+      $('#guideIco').textContent = '🐊';
+    }
+  }
+  bar.classList.toggle('done', celebrated);
+  $('#guideTxt').textContent = curGuideSpeech;
+  updateFinTableUI();
+  if (speakIt) speak(curGuideSpeech, true);
+}
+
+/* ===== 阶段 1 & 2 交互：点鱼结构 / POE猜想 / 4个桌面指令牌 ===== */
+function clickCarpPart(partId) {
+  var pt = carpParts[partId];
+  if (!pt) return;
+  urgentPos = null;
+  var wp = new THREE.Vector3();
+  pt.hit.getWorldPosition(wp);
+
+  // 如果已认完4结构且尚未做 POE 猜想，点尾鳍或其他鳍直接作为 POE 预测！
+  if (stamps.s1 && !state.finPrediction && (partId === 'tail' || partId === 'fins')) {
+    state.finPrediction = partId;
+    beep([520, 680], 0.16);
+    var pTxt = partId === 'tail' ? '尾鳍' : '胸鳍/背鳍';
+    floatWord(wp, '🤔 已记录猜想：鱼主要靠【' + pTxt + '】前进！', 'gold');
+    addDiscovery('poe_pred', null, '<b>鱼鳍猜想：</b>预测鱼主要靠' + pTxt + '产生前进推力', '好的！你猜想鱼主要靠' + pTxt + '提供前进推力！快点击水槽前方的【直行前进】【灵活转弯】和【轻缚鱼鳍】亲自验证吧！');
+    return;
+  }
+
+  var isNew = !pt.checked;
+  pt.checked = true;
+  if (isNew) state.partsChecked++;
+  pt.tagEl.classList.add('done');
+  pt.tagEl.textContent = '✅ ' + pt.name;
+  beep([520, 680], 0.14);
+
+  if (partId === 'body') {
+    floatWord(wp, '🐟 流线型体形减阻力，体表覆盖保护鳞片！', '');
+    speak('看鲤鱼身体两头尖、中间宽，呈流线型能减少水的阻力，体表还覆满光滑的鳞片保护身体！');
+  } else if (partId === 'gill') {
+    spawnBubbles(wp, 14);
+    floatWord(wp, '💧 鳃盖一张一合，用鳃呼吸水中氧气并冒泡！', '');
+    speak('仔细看鳃盖一张一合不停冒出氧气泡，鱼靠鳃盖下方的鳃呼吸溶解在水里的氧气！');
+  } else if (partId === 'tail') {
+    floatWord(wp, '🐟 尾鳍：宽大有力，左右摆动推动前进和控方向！', '');
+    speak('这是宽大有力的尾鳍，鱼靠它左右摆动获得强大的前进推力并控制方向！');
+  } else if (partId === 'fins') {
+    floatWord(wp, '🐟 背鳍、胸鳍、腹鳍、臀鳍：保持平衡与协助转弯！', '');
+    speak('鱼身上还有背鳍、成对的胸鳍和腹鳍以及臀鳍，帮助身体在水中保持平衡、稳稳转弯！');
+  }
+
+  if (state.partsChecked === 4 && !stamps.s1) {
+    addDiscovery('s1_carp', 's1', '<b>鱼类特征：</b>流线体形、体表鳞片、用鳃呼吸、有5种鱼鳍', '4大结构全部认识啦！接下来先猜一猜：鱼主要靠哪组鳍前进？直接点鱼身上的【尾鳍】或【背·胸·腹·臀鳍】做预测吧！');
+  } else {
+    updateGuide(false);
+  }
+}
+
+function checkFinPOEStamp() {
+  if (state.finPrediction && state.obsForward && state.obsTurn && state.testedTieTail && state.testedTiePec && !stamps.s2) {
+    addDiscovery('s2_poe', 's2', '<b>鱼鳍POE验证：</b>尾鳍主推前进控向，胸鳍腹鳍保平衡助转弯！', '太棒啦！前进、转弯和轻缚对照全都实证完毕！快点击下方进入「真假鱼辩台」，拆穿名带鱼字却不是鱼的陷阱吧！');
+  }
+}
+
+function triggerCmd(cmdId) {
+  var cp = CMD_PROPS[cmdId];
+  if (!cp) return;
+  if (!stamps.s1) {
+    beep([260, 200], 0.2);
+    floatWord(cp.pos, '🐟 先点击水槽里的鲤鱼认识4大结构再做鱼鳍实验！', 'warn');
+    setUrgent(carpGrp.position, '👆 先点鲤鱼身体各部位认识结构！');
+    speak('先点击水槽里的鲤鱼，认全它的流线体形、鳃盖和鱼鳍，再来做鱼鳍游动实验吧！');
+    return;
+  }
+  if (!state.finPrediction) {
+    beep([320, 400], 0.16);
+    var tw = new THREE.Vector3(); carpParts.tail.hit.getWorldPosition(tw);
+    floatWord(cp.pos, '🤔 实验前先点鱼身上的【尾鳍】或【胸鳍】做猜想！', 'gold');
+    setUrgent(tw, '👆 先点尾鳍或胸鳍猜猜谁推动前进！');
+    speak('做实验前先预测！你猜鱼主要靠尾鳍还是胸鳍前进？直接点击鲤鱼身上的鱼鳍做出猜想吧！');
+    return;
+  }
+
+  urgentPos = null;
+  if (cmdId === 'cmd_forward') {
+    state.swimMode = 'forward';
+    state.obsForward = true;
+    tailGauze.visible = false; pecGauzeL.visible = false; pecGauzeR.visible = false;
+    beep([480, 620, 760], 0.15);
+    floatWord(new THREE.Vector3(carpGrp.position.x, 2.35, carpGrp.position.z), '➡️ 直行前进：尾鳍有力左右摆动推动鱼身向前！', '');
+    speak('快看直行前进时的鱼鳍：尾鳍大幅度有力摆动产生推力，背鳍、腹鳍和胸鳍稳稳保持平衡！');
+  } else if (cmdId === 'cmd_turn') {
+    state.swimMode = 'turn';
+    state.obsTurn = true;
+    tailGauze.visible = false; pecGauzeL.visible = false; pecGauzeR.visible = false;
+    beep([520, 660, 800], 0.15);
+    floatWord(new THREE.Vector3(carpGrp.position.x, 2.35, carpGrp.position.z), '↪️ 灵活转弯：胸鳍划水配合尾鳍偏转舵向！', '');
+    speak('快看转弯时的鱼鳍：一侧胸鳍迅速划水，配合尾鳍像船舵一样偏转，让鲤鱼灵活拐弯！');
+  } else if (cmdId === 'tie_tail') {
+    if (state.swimMode === 'tie_tail') {
+      state.swimMode = 'forward';
+      tailGauze.visible = false;
+      beep([520, 660], 0.14);
+      floatWord(carpGrp.position, '💚 已轻柔解开尾鳍纱布，小鱼恢复畅游！', '');
+      speak('已经轻轻解开尾鳍纱布啦，鲤鱼重新欢快游起来了！');
+    } else {
+      state.swimMode = 'tie_tail';
+      state.testedTieTail = true;
+      tailGauze.visible = true; pecGauzeL.visible = false; pecGauzeR.visible = false;
+      beep([280, 210], 0.22);
+      floatWord(new THREE.Vector3(carpGrp.position.x, 2.4, carpGrp.position.z), '🎗️ 轻缚尾鳍：失去主要推进力，游不动且难控向！', 'warn');
+      addDiscovery('tie_tail', null, '<b>轻缚尾鳍实验：</b>尾鳍受限后失去主要推进力，证明尾鳍负责前进推力', '看！用软纱布轻轻缚住尾鳍后，鲤鱼失去了主要推进力，几乎在原地挣扎游不动！这证明尾鳍是前进的主动力！实验后记得再点一下解开保护小鱼哦！');
+    }
+  } else if (cmdId === 'tie_pectoral') {
+    if (state.swimMode === 'tie_pectoral') {
+      state.swimMode = 'forward';
+      pecGauzeL.visible = false; pecGauzeR.visible = false;
+      beep([520, 660], 0.14);
+      floatWord(carpGrp.position, '💚 已轻柔解开胸鳍纱布，小鱼恢复平衡！', '');
+      speak('已经轻轻解开胸鳍纱布啦，鲤鱼重新稳稳游动了！');
+    } else {
+      state.swimMode = 'tie_pectoral';
+      state.testedTiePec = true;
+      tailGauze.visible = false; pecGauzeL.visible = true; pecGauzeR.visible = true;
+      beep([280, 210], 0.22);
+      floatWord(new THREE.Vector3(carpGrp.position.x, 2.4, carpGrp.position.z), '🎗️ 轻缚胸鳍：鱼身侧翻摇晃，很难保持平衡和转弯！', 'warn');
+      addDiscovery('tie_pec', null, '<b>轻缚胸鳍实验：</b>胸鳍受限后身体倾斜摇晃、转弯困难', '看！轻轻缚住胸鳍后，鲤鱼身体左右摇晃侧翻，转弯也变得歪歪扭扭！证明胸鳍帮助保持平衡和协助转弯！');
+    }
+  }
+  updateGuide(false);
+  checkFinPOEStamp();
+}
+
+/* ===== 阶段 3 交互：真假鱼辨别 ===== */
+function trySortQA(qaId, trayId) {
+  var qa = QUIZ_ANIMALS[qaId], tr = FISH_TRAYS[trayId];
+  if (!qa || !tr || qa.sorted) return;
+  state.selectedQA = null;
+  var expectTray = qa.def.isFish ? 'real_fish' : 'fake_fish';
+  if (trayId === expectTray) {
+    qa.sorted = true;
+    state.qaSorted++;
+    urgentPos = null;
+    var idx = tr.items.length;
+    tr.items.push(qaId);
+    var offsetX = (trayId === 'real_fish') ? 0 : (-0.84 + idx * 0.56);
+    qa.goal.set(tr.def.x + offsetX, 0.36, tr.def.z + 0.12);
+    qa.tagEl.classList.add('done');
+    qa.tagEl.textContent = '✅ ' + qa.def.name;
+    beep([523, 659, 880], 0.16);
+    floatWord(qa.goal, '✅ ' + qa.def.name + (qa.def.isFish ? '是真鱼！' : '不是鱼！'), '');
+    if (state.qaSorted === 5) {
+      addDiscovery('s3_fake', 's3', '<b>真假鱼辩：</b>金鱼是真鱼；鳄鱼/甲鱼是爬行动物，鲍鱼/章鱼是软体动物！', '');
+    } else {
+      speak(qa.def.ok);
+      updateGuide(false);
+    }
+  } else {
+    state.wrongQA++;
+    qa.goal.copy(qa.home);
+    qa.shakeT = 0.72;
+    beep([260, 195], 0.22);
+    floatWord(new THREE.Vector3(tr.def.x, 1.32, tr.def.z), '⚠️ 别被名字骗啦！用鱼类特征检查' + qa.def.name + '！', 'warn');
+    var rightT = FISH_TRAYS[expectTray];
+    setUrgent(new THREE.Vector3(rightT.def.x, 1.38, rightT.def.z), '💡 试试放进【' + rightT.def.title + '】！');
+    speak(qa.def.diag);
+  }
+}
+
+/* ===== 3D 点击 + 拖拽双通道（U8 纯 Mesh 优先级） ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+var dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.62);
+var dragPt = new THREE.Vector3();
+var dragState = null;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+
+  if (state.stage === 1) {
+    // 1) 优先检测水槽前 4 块 3D 指令牌
+    var cHits = ray.intersectObjects(cmdHitMeshes, false);
+    if (cHits.length) { triggerCmd(cHits[0].object.userData.cmdId); return; }
+    // 2) 检测水槽中游动鲤鱼的 4 个解剖部位（优先命中尚未观察的部位，提升孩子点击容错！）
+    var fHits = ray.intersectObjects(carpHitMeshes, false);
+    if (fHits.length) {
+      var pick = fHits.find(function (h) {
+        var pid = h.object.userData.carpPart;
+        return (!stamps.s1 && !carpParts[pid].checked) || (stamps.s1 && !state.finPrediction && (pid === 'tail' || pid === 'fins'));
+      }) || fHits[0];
+      clickCarpPart(pick.object.userData.carpPart);
+      return;
+    }
+  } else {
+    // Stage 3: 真假鱼辨别台（未归类动物优先；选中动物后穿透已归位动物直达托盘！）
+    var qHits = ray.intersectObjects(qaVisMeshes, false);
+    if (!qHits.length) qHits = ray.intersectObjects(qaHitMeshes, false);
+    var unSortedQA = qHits.find(function (h) { return h.object.userData.qaRef && !h.object.userData.qaRef.sorted; });
+    if (unSortedQA) {
+      var rec = unSortedQA.object.userData.qaRef;
+      dragState = { rec: rec, sx: e.clientX, sy: e.clientY, moved: false };
+      cv.classList.add('grabbing');
+      cv.setPointerCapture(e.pointerId);
+      return;
+    }
+    var tHits = ray.intersectObjects(fishTrayHits, false);
+    if (tHits.length) {
+      var tid = tHits[0].object.userData.fishTrayId;
+      if (state.selectedQA) {
+        trySortQA(state.selectedQA, tid);
+      } else if (qHits.length && qHits[0].object.userData.qaRef && qHits[0].object.userData.qaRef.sorted) {
+        var sq = qHits[0].object.userData.qaRef;
+        floatWord(sq.g.position, '✅ ' + sq.def.ok, '');
+      } else {
+        var tr = FISH_TRAYS[tid];
+        floatWord(new THREE.Vector3(tr.def.x, 1.32, tr.def.z), tr.def.title + '：' + tr.def.sub, 'gold');
+        speak('先点或拖下方任意一种水生动物过来辨别真假鱼吧！');
+      }
+    }
+  }
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!dragState) return;
+  if (Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy) > 15) dragState.moved = true;
+  if (dragState.moved) {
+    setRay(e);
+    if (ray.ray.intersectPlane(dragPlane, dragPt)) {
+      dragState.rec.goal.set(
+        Math.max(-3.9, Math.min(3.3, dragPt.x)),
+        0.65,
+        Math.max(-1.8, Math.min(2.1, dragPt.z))
+      );
+      dragState.rec.g.position.copy(dragState.rec.goal);
+    }
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!dragState) return;
+  var rec = dragState.rec, moved = dragState.moved;
+  dragState = null;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+
+  if (!moved) {
+    state.selectedQA = (state.selectedQA === rec.id) ? null : rec.id;
+    beep([500, 620], 0.12);
+    if (state.selectedQA) {
+      floatWord(rec.g.position, '👆 选中【' + rec.def.name + '】，点后排展台判断是不是真鱼！', 'gold');
+    }
+    updateGuide(false);
+    return;
+  }
+  var bestT = null, bestD = 1.72;
+  Object.keys(FISH_TRAYS).forEach(function (tk) {
+    var tr = FISH_TRAYS[tk];
+    var dist = Math.hypot(rec.g.position.x - tr.def.x, rec.g.position.z - tr.def.z);
+    if (dist < bestD) { bestD = dist; bestT = tk; }
+  });
+  if (bestT) trySortQA(rec.id, bestT);
+  else rec.goal.copy(rec.home);
+});
+
+/* ===== 顶部控件与自动演示 ===== */
+function resetAll() {
+  resetGen++;
+  demo = false;
+  stopVoice();
+  state = { stage: 1, partsChecked: 0, finPrediction: null, swimMode: 'idle', obsForward: false, obsTurn: false, testedTieTail: false, testedTiePec: false, selectedQA: null, qaSorted: 0, wrongQA: 0 };
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false;
+  urgentPos = null;
+  tailGauze.visible = false; pecGauzeL.visible = false; pecGauzeR.visible = false;
+  Object.keys(carpParts).forEach(function (k) {
+    carpParts[k].checked = false;
+    carpParts[k].tagEl.classList.remove('done');
+    carpParts[k].tagEl.textContent = carpParts[k].name;
+  });
+  ['c_f_d','c_f_p','c_f_v','c_f_a','c_f_t','c_t_d','c_t_p','c_t_v','c_t_a','c_t_t'].forEach(function (id) {
+    var el = $('#' + id); if (el) { el.textContent = '-'; el.className = ''; }
+  });
+  Object.keys(FISH_TRAYS).forEach(function (k) { FISH_TRAYS[k].items = []; });
+  QUIZ_DEFS.forEach(function (d) {
+    var q = QUIZ_ANIMALS[d.id];
+    q.sorted = false; q.shakeT = 0; q.goal.copy(q.home); q.g.position.copy(q.home); q.g.rotation.set(0, 0, 0);
+    q.tagEl.classList.remove('done', 'sel'); q.tagEl.textContent = d.name;
+  });
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  switchStage(1);
+}
+
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted();
+  voiceOn = !voiceOn;
+  this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted();
+  if (demo) return;
+  resetAll();
+  demo = true;
+  speak('演示水中观鱼：先点鲤鱼认识流线体形、鳃盖和鱼鳍，再对比前进、转弯和轻缚尾鳍实验！', true);
+  safeDelay(function () { clickCarpPart('body'); }, 500);
+  safeDelay(function () { clickCarpPart('gill'); }, 1500);
+  safeDelay(function () { clickCarpPart('tail'); }, 2500);
+  safeDelay(function () { clickCarpPart('fins'); }, 3500);
+  safeDelay(function () { clickCarpPart('tail'); }, 4500);
+  safeDelay(function () { triggerCmd('cmd_forward'); }, 5400);
+  safeDelay(function () { triggerCmd('tie_tail'); }, 6600);
+  safeDelay(function () {
+    demo = false;
+    resetAll();
+    speak('演示结束啦，轮到你亲手观察鲤鱼和破解真假鱼啦！', true);
+  }, 8500);
+});
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt');
+  if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok');
+    $('#qFb').textContent = '🌸 答对啦！获得本课小红花！';
+    $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true);
+    beep([523, 659, 784], 0.2);
+    speak('答对啦！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad');
+    var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h;
+    $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18);
+    speak(h, true);
+  }
+});
+
+/* ===== 帧循环与标签定位 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+var bubTimer = 0;
+
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+function updateLabelsAndCue() {
+  // Stage 1 tags
+  Object.keys(carpParts).forEach(function (k) {
+    var pt = carpParts[k];
+    pt.tagEl.style.display = state.stage === 1 ? 'block' : 'none';
+    if (state.stage === 1) {
+      var wp = pt.tagOff.clone().applyMatrix4(carpGrp.matrixWorld);
+      var sp = projectToScreen(wp);
+      pt.tagEl.style.left = sp.x + 'px'; pt.tagEl.style.top = sp.y + 'px';
+    }
+  });
+  Object.keys(CMD_PROPS).forEach(function (k) {
+    var cp = CMD_PROPS[k];
+    cp.tagEl.style.display = state.stage === 1 ? 'block' : 'none';
+    if (state.stage === 1) {
+      var sp = projectToScreen(new THREE.Vector3(cp.pos.x, 0.56, cp.pos.z + 0.18));
+      cp.tagEl.style.left = sp.x + 'px'; cp.tagEl.style.top = sp.y + 'px';
+    }
+  });
+
+  // Stage 2 (真假鱼) tags
+  Object.keys(FISH_TRAYS).forEach(function (k) {
+    var tr = FISH_TRAYS[k];
+    tr.tagEl.style.display = state.stage === 2 ? 'block' : 'none';
+    if (state.stage === 2) {
+      var sp = projectToScreen(new THREE.Vector3(tr.def.x, 1.38, tr.def.z - 0.35));
+      tr.tagEl.style.left = sp.x + 'px'; tr.tagEl.style.top = sp.y + 'px';
+    }
+  });
+  QUIZ_DEFS.forEach(function (d) {
+    var q = QUIZ_ANIMALS[d.id];
+    q.tagEl.style.display = state.stage === 2 ? 'block' : 'none';
+    if (state.stage === 2) {
+      var sp = projectToScreen(new THREE.Vector3(q.g.position.x, q.g.position.y + (q.sorted ? 0.68 : 0.05), q.g.position.z + 0.38));
+      q.tagEl.style.left = sp.x + 'px'; q.tagEl.style.top = (q.sorted ? sp.y - 6 : sp.y + 28) + 'px';
+      q.tagEl.classList.toggle('sel', state.selectedQA === d.id);
+    }
+  });
+
+  if (celebrated || dragState || demo) { cueEl.classList.remove('show'); return; }
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentPos && performance.now() < urgentUntil) {
+    focusPos = urgentPos; focusTxt = urgentText; isUrgent = true;
+  } else if (state.stage === 1) {
+    if (!stamps.s1) {
+      var nxt = ['body', 'gill', 'tail', 'fins'].find(function (k) { return !carpParts[k].checked; });
+      if (nxt) {
+        focusPos = new THREE.Vector3(); carpParts[nxt].hit.getWorldPosition(focusPos); focusPos.y += 0.48;
+        focusTxt = '🔍 点鲤鱼的【' + carpParts[nxt].name + '】观察特征';
+      }
+    } else if (!state.finPrediction) {
+      focusPos = new THREE.Vector3(); carpParts.tail.hit.getWorldPosition(focusPos); focusPos.y += 0.52;
+      focusTxt = '🤔 点【尾鳍】或【胸鳍】猜猜谁主推前进';
+    } else if (!stamps.s2) {
+      var nextCmd = !state.obsForward ? 'cmd_forward' : (!state.obsTurn ? 'cmd_turn' : (!state.testedTieTail ? 'tie_tail' : 'tie_pectoral'));
+      focusPos = new THREE.Vector3(CMD_PROPS[nextCmd].pos.x, 0.82, CMD_PROPS[nextCmd].pos.z);
+      focusTxt = '👆 点击【' + CMD_PROPS[nextCmd].def.label + '】观察鱼鳍';
+    } else {
+      cueEl.textContent = '👇 点下方「真假鱼辩台」拆穿假鱼陷阱';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5 + 100) + 'px';
+      cueEl.style.top = (window.innerHeight - 66) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  } else {
+    if (state.selectedQA) {
+      focusPos = new THREE.Vector3(-0.3, 1.56, -1.25);
+      focusTxt = '👆 点后排「真鱼」或「不是鱼」展台';
+    } else {
+      var nextQ = QUIZ_DEFS.find(function (d) { return !QUIZ_ANIMALS[d.id].sorted; });
+      if (nextQ) {
+        focusPos = new THREE.Vector3(nextQ.x, 0.96, nextQ.z);
+        focusTxt = '🐊 拖或点【' + nextQ.name + '】判断是不是真鱼';
+      }
+    }
+  }
+
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(150, Math.min(window.innerWidth - 275, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 88, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  if (state.stage === 1) {
+    // 鳃盖呼吸开合 + 定时从鳃盖冒出清澈气泡！
+    var gillAng = 0.14 + Math.sin(tSec * 4.5) * 0.12;
+    gillL.rotation.y = gillAng;
+    gillR.rotation.y = -gillAng;
+
+    bubTimer += dt;
+    if (bubTimer > 0.65) {
+      bubTimer = 0;
+      var gp = new THREE.Vector3(0.65, 0.05, 0.24).applyMatrix4(carpGrp.matrixWorld);
+      spawnBubbles(gp, 2);
+    }
+
+    // 不同实验模式下真实物理游动与鱼鳍划动规律！
+    if (state.swimMode === 'forward') {
+      carpGrp.position.x = tankCenter.x + Math.sin(tSec * 1.9) * 0.92;
+      carpGrp.position.y = 1.56 + Math.sin(tSec * 3.0) * 0.08;
+      carpGrp.rotation.set(0, Math.cos(tSec * 1.9) >= 0 ? 0.08 : -0.08, 0);
+      tailPivot.rotation.y = Math.sin(tSec * 13.5) * 0.56;
+      pecL.rotation.y = Math.sin(tSec * 5) * 0.14;
+      pecR.rotation.y = -Math.sin(tSec * 5) * 0.14;
+    } else if (state.swimMode === 'turn') {
+      var ang = Math.sin(tSec * 1.8) * 0.55;
+      carpGrp.position.x = tankCenter.x + Math.sin(tSec * 1.8) * 0.68;
+      carpGrp.position.z = tankCenter.z + Math.cos(tSec * 1.8) * 0.36;
+      carpGrp.position.y = 1.56 + Math.sin(tSec * 2.4) * 0.06;
+      carpGrp.rotation.set(0, ang, -ang * 0.22);
+      tailPivot.rotation.y = ang * 0.72 + Math.sin(tSec * 8.5) * 0.22;
+      pecL.rotation.y = 0.45 + Math.sin(tSec * 12) * 0.42;
+      pecR.rotation.y = -0.15 + Math.sin(tSec * 5) * 0.10;
+    } else if (state.swimMode === 'tie_tail') {
+      // 安全试错：尾鳍被轻缚 -> 失去推力，原地吃力微颤！
+      carpGrp.position.x = tankCenter.x + Math.sin(tSec * 2.5) * 0.09;
+      carpGrp.position.y = 1.44 + Math.sin(tSec * 5.0) * 0.04;
+      carpGrp.rotation.set(0, Math.sin(tSec * 6) * 0.12, Math.sin(tSec * 7) * 0.08);
+      tailPivot.rotation.y = Math.sin(tSec * 15) * 0.06;
+      pecL.rotation.y = Math.sin(tSec * 14) * 0.45;
+      pecR.rotation.y = -Math.sin(tSec * 14) * 0.45;
+    } else if (state.swimMode === 'tie_pectoral') {
+      // 安全试错：胸鳍被轻缚 -> 失去平衡，鱼身明显左右倾斜翻滚！
+      carpGrp.position.x = tankCenter.x + Math.sin(tSec * 1.5) * 0.42;
+      carpGrp.position.y = 1.52 + Math.sin(tSec * 3.5) * 0.10;
+      carpGrp.rotation.set(0.52 + Math.sin(tSec * 4.2) * 0.28, Math.sin(tSec * 2.2) * 0.28, 0.18);
+      tailPivot.rotation.y = Math.sin(tSec * 11) * 0.45;
+      pecL.rotation.y = 0.03; pecR.rotation.y = -0.03;
+    } else {
+      // 温和自由游动，便于清晰点击各部位！
+      carpGrp.position.x = tankCenter.x + Math.sin(tSec * 0.75) * 0.16;
+      carpGrp.position.y = 1.56 + Math.sin(tSec * 1.6) * 0.05;
+      carpGrp.position.z = tankCenter.z;
+      carpGrp.rotation.set(0, Math.sin(tSec * 0.75) * 0.05, 0);
+      tailPivot.rotation.y = Math.sin(tSec * 6.5) * 0.30;
+      pecL.rotation.y = Math.sin(tSec * 4.2) * 0.22;
+      pecR.rotation.y = -Math.sin(tSec * 4.2) * 0.22;
+    }
+
+    // 部位热点环呼吸
+    Object.keys(carpParts).forEach(function (k) {
+      var pt = carpParts[k];
+      pt.dot.visible = (!pt.checked && !celebrated);
+      if (pt.dot.visible) pt.dot.scale.setScalar(0.9 + Math.sin(tSec * 5) * 0.18);
+    });
+    Object.keys(CMD_PROPS).forEach(function (k) {
+      var cp = CMD_PROPS[k];
+      var need = stamps.s1 && state.finPrediction && !stamps.s2 && (
+        (k === 'cmd_forward' && !state.obsForward) ||
+        (k === 'cmd_turn' && !state.obsTurn) ||
+        (k === 'tie_tail' && !state.testedTieTail) ||
+        (k === 'tie_pectoral' && !state.testedTiePec)
+      );
+      cp.ring.material.opacity = need ? (0.38 + Math.sin(tSec * 5) * 0.22) : 0;
+    });
+
+    // 上升气泡更新
+    for (var bi = bubbles.length - 1; bi >= 0; bi--) {
+      var b = bubbles[bi];
+      b.life -= dt;
+      b.m.position.y += b.vy * dt;
+      b.m.position.x += Math.sin(tSec * 5 + b.sway) * 0.12 * dt;
+      if (b.life <= 0 || b.m.position.y > 2.60) {
+        stage1Grp.remove(b.m); bubbles.splice(bi, 1);
+      }
+    }
+  } else {
+    QUIZ_DEFS.forEach(function (d, idx) {
+      var q = QUIZ_ANIMALS[d.id];
+      if (!dragState || dragState.rec !== q) {
+        q.g.position.lerp(q.goal, Math.min(1, dt * 8.5));
+      }
+      if (q.shakeT > 0) {
+        q.shakeT = Math.max(0, q.shakeT - dt);
+        q.g.rotation.z = Math.sin(q.shakeT * 36) * 0.24;
+      } else q.g.rotation.z *= 0.85;
+      q.g.rotation.y = Math.sin(tSec * 1.4 + idx) * 0.16;
+      if (state.selectedQA === d.id) {
+        q.g.position.y = Math.max(q.g.position.y, 0.22 + Math.sin(tSec * 7) * 0.06);
+      }
+    });
+    Object.keys(FISH_TRAYS).forEach(function (k) {
+      var tr = FISH_TRAYS[k];
+      var hl = (state.selectedQA !== null) || (dragState && dragState.moved);
+      tr.ring.material.opacity = hl ? (0.40 + Math.sin(tSec * 6) * 0.22) : 0;
+    });
+  }
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: Object.assign({}, state),
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    if (carpParts[key]) {
+      var wp = new THREE.Vector3();
+      carpParts[key].hit.getWorldPosition(wp);
+      return projectToScreen(wp);
+    }
+    if (CMD_PROPS[key]) return projectToScreen(new THREE.Vector3(CMD_PROPS[key].pos.x, 0.22, CMD_PROPS[key].pos.z));
+    if (QUIZ_ANIMALS[key]) return projectToScreen(new THREE.Vector3(QUIZ_ANIMALS[key].g.position.x, QUIZ_ANIMALS[key].g.position.y + 0.3, QUIZ_ANIMALS[key].g.position.z));
+    if (FISH_TRAYS[key]) return projectToScreen(new THREE.Vector3(FISH_TRAYS[key].def.x, 0.65, FISH_TRAYS[key].def.z));
+    return null;
+  }
+};
+
+updateGuide(false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

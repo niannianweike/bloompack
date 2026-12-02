@@ -1,0 +1,1662 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第1课 感受身边的空气 · 3D 空气探秘实验台</title>
+<style>
+:root{--accent:#d97706;--accent-dark:#b45309;--green:#15803d;--ink:#2a2218;--line:#e3d3b6;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#6592b5;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#72614b;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(34,26,14,.20)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#5c4b34;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#6e5e48;font-weight:700}
+
+/* 顶中分步小助手 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(460px,calc(100vw - 640px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,250,238,.97);
+  border:2px solid #d97706;box-shadow:0 6px 18px rgba(120,62,12,.20);
+  font-size:13px;font-weight:800;color:#78350f;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#4a3c28;cursor:pointer;
+  box-shadow:0 3px 0 #cdbca0;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid var(--accent);color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(217,119,6,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上窄版可收起发现栏 */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:232px;padding:9px 10px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(34,26,14,.20)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#6c5c45;cursor:pointer}
+.stamps{display:flex;gap:3px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 1px;border-radius:8px;font-size:10px;font-weight:800;white-space:nowrap;
+  border:1.5px dashed #d7c5a4;color:#9b8a70;background:#faf4e8;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:148px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #ece0c9;font-size:12px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#15803d}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上阶段徽章 */
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #e3b978;
+  font-size:12.5px;font-weight:900;color:#78350f;box-shadow:0 4px 12px rgba(34,26,14,.16);pointer-events:none}
+
+/* 左下只读实测数据观察板（0 按钮） */
+#dataCard{position:fixed;left:14px;bottom:14px;z-index:5;width:248px;padding:9px 11px;border-radius:15px;
+  background:rgba(15,30,44,.92);border:1.5px solid rgba(125,211,252,.55);
+  box-shadow:0 8px 22px rgba(10,18,30,.34);color:#e0f2fe;pointer-events:none}
+.dc-hd{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:900;color:#bae6fd;margin-bottom:6px}
+.dc-tag{font-size:10.5px;color:#fde68a;font-weight:800}
+.dc-body{font-size:11.5px;line-height:1.5;color:#f1f5f9}
+.dc-row{display:flex;justify-content:space-between;align-items:center;padding:3px 6px;border-radius:7px;background:rgba(255,255,255,.07);margin-bottom:4px}
+.dc-row.hi{background:rgba(22,163,74,.28);border:1px solid rgba(134,239,172,.55);color:#bbf7d0}
+.dc-row.warn{background:rgba(220,38,38,.28);border:1px solid rgba(252,165,165,.55);color:#fecaca}
+.dc-val{font-weight:900;color:#fde68a}
+
+/* 3D 浮标与提示气泡 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.item-tag{position:absolute;transform:translate(-50%,-100%);padding:4px 9px;border-radius:10px;
+  background:rgba(15,34,46,.92);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(125,211,252,.72);box-shadow:0 3px 10px rgba(0,0,0,.28);text-align:center;line-height:1.28}
+.item-tag .sub{font-size:10px;color:#fde68a}
+.item-tag.ok{background:rgba(21,128,61,.94);border-color:#86efac}
+.item-tag.warn{background:rgba(185,28,28,.95);border-color:#fecaca}
+.item-tag.amber{background:rgba(146,64,14,.94);border-color:#fde68a}
+.item-tag.blue{background:rgba(3,105,161,.94);border-color:#bae6fd}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.42)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13.5px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.4s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+.fword.blue{background:rgba(2,132,199,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}16%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-145%) scale(1)}100%{opacity:0;transform:translate(-50%,-185%) scale(.95)}}
+
+/* 底部 3 站切换胶囊（严格 U7：主舞台仅 3 个按钮 <= 4） */
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #dfcaa4;box-shadow:0 8px 24px rgba(26,20,10,.26)}
+.sbtn{height:38px;padding:0 13px;border-radius:12px;border:1.5px solid #dcc8a4;background:#fff;
+  font-family:inherit;font-size:13px;font-weight:900;color:#5c4830;cursor:pointer;
+  box-shadow:0 3px 0 #d4c09c;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.active{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.done-s{border-color:#15803d;color:#14532d;background:#ecfdf5}
+.sbtn.active.done-s{background:#15803d;border-color:#166534;color:#fff;box-shadow:0 3px 0 #14532d}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #92400e,0 0 0 0 rgba(217,119,6,.52)}50%{box-shadow:0 3px 0 #92400e,0 0 0 8px rgba(217,119,6,0)}}
+
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(28,20,10,.42);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(480px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(24,20,10,.34);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🤔 先点木牌猜猜水能全流下去吗</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè gǎn shòu shēn biān de kōng qì">第1课 感受身边的空气</div>
+    <div class="hd-sub">活页 · 课本第 2–5 页「空气探秘三站实验台」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🧪</span>
+  <span id="guideTxt">第1站（先猜想）：橡皮泥紧紧封住瓶口和漏斗缝隙，快速倒水进去，你猜水能全部流下去吗？点击桌前木牌猜一猜！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🧪 站 1/3：封口漏斗倒水 POE</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="zhàn kōng jiān">占空间POE</span>
+    <span class="st" id="st2" data-py="diàn zǐ chèng chēng zhòng">电子秤称重</span>
+    <span class="st" id="st3" data-py="xún cáng shēn kōng qì">寻藏身空气</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="dataCard">
+  <div class="dc-hd"><span id="dcTitle">📋 实验记录卡 · 占空间</span><span class="dc-tag" id="dcTag">图例：●水 ○空气</span></div>
+  <div class="dc-body" id="dcBody"></div>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn active" id="stageBtn1" type="button">🧪 站1：占空间</button>
+  <button class="sbtn" id="stageBtn2" type="button">⚖️ 站2：测质量</button>
+  <button class="sbtn" id="stageBtn3" type="button">🔍 站3：寻空气</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la zhǎo dào shēn biān de kōng qì la">太棒啦！找到身边的空气啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>空气虽然看不见、摸不着，但它像液体和固体一样，<b>占有一定的空间</b>（封口漏斗挡住水流、瓶内气球吹不大），并且<b>有质量</b>（放气后皮球从 128.4 g 减到 125.6 g，减少的 2.8 g 就是空气的质量），还<b>会充满各处</b>（干海绵和土壤缝隙里都藏着空气）！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">把气球套在完好的空塑料瓶里，怎么用力都吹不大；用什么办法能让它吹大？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">📌 在瓶底扎一个小孔，让瓶内原有空气排出去</button>
+        <button class="qopt" type="button" data-hint="再想想哦！把瓶子包得更严实，里面的空气更跑不出去，气球还是吹不大！">⚠️ 用胶带把瓶身裹得更厚更严实</button>
+        <button class="qopt" type="button" data-hint="不对哦！往瓶底加满水会占满空间，气球反而更没有地方膨胀啦！">💧 先往瓶子里灌满水再套上气球</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k4a'); } catch (e) {}
+
+var LESSON_ID = 'k4a-01';
+var BOOK_PROGRESS_KEY = 'xk_k4a_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+$('#backBtn').addEventListener('click', function () { try { sessionStorage.setItem('xk_last_vol', 'k4a'); } catch (e) {} });
+
+/* ===== 离线音效 + 豆包语音 ===== */
+var actx = null;
+function ensureAudio() {
+  if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function beep(freqs, dur, type) {
+  try {
+    var ctx = ensureAudio(), t = ctx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type || 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.08);
+      g.gain.setValueAtTime(0.001, t + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + (dur || 0.2));
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+function sfxHiss(dur) {
+  try {
+    var ctx = ensureAudio(), len = Math.floor(ctx.sampleRate * (dur || 0.65));
+    var buf = ctx.createBuffer(1, len, ctx.sampleRate), ch = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    var src = ctx.createBufferSource(); src.buffer = buf;
+    var flt = ctx.createBiquadFilter(); flt.type = 'bandpass'; flt.frequency.value = 2400; flt.Q.value = 1.4;
+    var g = ctx.createGain(); g.gain.value = 0.09;
+    src.connect(flt); flt.connect(g); g.connect(ctx.destination); src.start();
+  } catch (e) {}
+}
+function sfxBubble() {
+  try {
+    var ctx = ensureAudio(), t = ctx.currentTime;
+    for (var i = 0; i < 4; i++) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(340 + i * 95, t + i * 0.09);
+      o.frequency.exponentialRampToValueAtTime(680 + i * 110, t + i * 0.09 + 0.08);
+      g.gain.setValueAtTime(0.001, t + i * 0.09);
+      g.gain.exponentialRampToValueAtTime(0.08, t + i * 0.09 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.09 + 0.09);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t + i * 0.09); o.stop(t + i * 0.09 + 0.1);
+    }
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#f59e0b', '#22c55e', '#38bdf8', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 82; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 三光去塑料感舞台（Toon 材质原生线性色彩） ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#6592b5');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 80);
+camera.position.set(0.25, 4.95, 9.75);
+camera.lookAt(-0.48, 1.05, 0.05);
+
+scene.add(new THREE.HemisphereLight(0xddeeff, 0x332211, 0.62));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.12);
+sunL.position.set(-5.2, 10.6, 5.8);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -8.5; sunL.shadow.camera.right = 8.5;
+sunL.shadow.camera.top = 7.5; sunL.shadow.camera.bottom = -7.5;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(5.6, 5.2, -4.5);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([112,112,112,255, 182,182,182,255, 234,234,234,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+// 温暖窗墙 + 深胡桃木桌面 + 实验防滑垫
+var wallTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#4f82aa'); gr.addColorStop(0.58, '#8ec0df'); gr.addColorStop(1, '#d7e7e0');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(255,255,255,0.20)'; g.lineWidth = 3;
+  for (var x = 64; x < w; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 64; y < h; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+});
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(26, 12), new THREE.MeshBasicMaterial({ map: wallTex }));
+backWall.position.set(-0.2, 4.2, -3.6); scene.add(backWall);
+
+var woodTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#5c3b22'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 96; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(28,14,5,0.14)' : 'rgba(154,104,60,0.09)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.repeat.set(3, 2);
+var floor = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: woodTex }));
+floor.rotation.x = -Math.PI / 2; floor.position.y = -0.05; floor.receiveShadow = true;
+scene.add(floor);
+
+var deskMat = mesh(new THREE.BoxGeometry(7.2, 0.05, 3.6), toon('#335c67'));
+deskMat.position.set(-0.65, 0.0, 0.25); deskMat.castShadow = false;
+scene.add(deskMat);
+
+var live = new THREE.Group();
+scene.add(live);
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+var GLASS_MAT = new THREE.MeshPhongMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.26, shininess: 120, depthWrite: false, side: THREE.DoubleSide });
+
+function makePulseRing(r1, r2, col) {
+  var m = new THREE.Mesh(new THREE.RingGeometry(r1, r2, 32), new THREE.MeshBasicMaterial({ color: col || '#f59e0b', transparent: true, opacity: 0, side: THREE.DoubleSide }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.04;
+  return m;
+}
+function makeTag(html, cls) {
+  var el = document.createElement('div');
+  el.className = 'item-tag ' + (cls || '');
+  el.innerHTML = html;
+  $('#nameTags').appendChild(el);
+  return el;
+}
+
+/* ========================================================
+   阶段 1：橡皮泥封口漏斗倒水 POE
+   ======================================================== */
+var stage1Grp = new THREE.Group();
+live.add(stage1Grp);
+var s1GuessHits = [], s1ActionHits = [], s1DragHits = [];
+
+var BTL_X = -0.55, BTL_Z = -0.15;
+var bottleGrp = new THREE.Group();
+bottleGrp.position.set(BTL_X, 0.03, BTL_Z);
+stage1Grp.add(bottleGrp);
+
+// 瓶底圆盘 + 透明玻璃瓶身（不加入 hitList，防拦射线）
+var btlBase = mesh(new THREE.CylinderGeometry(0.86, 0.90, 0.10, 28), toon('#94a3b8'));
+btlBase.position.y = 0.05; bottleGrp.add(btlBase);
+var btlBody = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.86, 1.72, 28, 1, true), GLASS_MAT);
+btlBody.position.y = 0.96; bottleGrp.add(btlBody);
+var btlShoulder = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.86, 0.36, 28, 1, true), GLASS_MAT);
+btlShoulder.position.y = 2.00; bottleGrp.add(btlShoulder);
+var btlNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.34, 24, 1, true), GLASS_MAT);
+btlNeck.position.y = 2.34; bottleGrp.add(btlNeck);
+var btlRim = mesh(new THREE.TorusGeometry(0.32, 0.035, 10, 24), toon('#cbd5e1'));
+btlRim.rotation.x = Math.PI / 2; btlRim.position.y = 2.51; bottleGrp.add(btlRim);
+
+// 瓶内水位（动态高度，明亮通透水蓝）
+var bottleWaterMat = toon('#38bdf8', { transparent: true, opacity: 0.80 });
+var bottleWater = new THREE.Mesh(new THREE.CylinderGeometry(0.81, 0.81, 1.0, 24), bottleWaterMat);
+bottleWater.position.y = 0.12; bottleWater.scale.y = 0.001; bottleWater.visible = false;
+bottleGrp.add(bottleWater);
+
+// 漏斗（锥体 + 细管）
+var funnelGrp = new THREE.Group();
+funnelGrp.position.set(0, 2.52, 0);
+bottleGrp.add(funnelGrp);
+var funStem = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.95, 18, 1, true), GLASS_MAT);
+funStem.position.y = -0.35; funnelGrp.add(funStem);
+var funCone = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.11, 0.72, 24, 1, true), GLASS_MAT);
+funCone.position.y = 0.45; funnelGrp.add(funCone);
+var funRim = mesh(new THREE.TorusGeometry(0.68, 0.03, 10, 24), toon('#bae6fd'));
+funRim.rotation.x = Math.PI / 2; funRim.position.y = 0.81; funnelGrp.add(funRim);
+
+// 漏斗内积水（封口倒水后悬停在此！明亮亮蓝色）
+var funnelWater = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.11, 0.56, 22), new THREE.MeshBasicMaterial({ color: '#0ea5e9', transparent: true, opacity: 0.86 }));
+funnelWater.position.y = 0.36; funnelWater.scale.set(0.01, 0.01, 0.01); funnelWater.visible = false;
+funnelGrp.add(funnelWater);
+
+// 倾倒水流柱（动画时短暂显示）
+var pourStream = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.35, 12), new THREE.MeshPhongMaterial({ color: '#38bdf8', transparent: true, opacity: 0.85 }));
+pourStream.position.set(BTL_X - 0.18, 3.65, BTL_Z);
+pourStream.visible = false; stage1Grp.add(pourStream);
+var innerStream = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 1.65, 10), new THREE.MeshPhongMaterial({ color: '#38bdf8', transparent: true, opacity: 0.85 }));
+innerStream.position.set(0, 1.15, 0); innerStream.visible = false; bottleGrp.add(innerStream);
+
+// 橡皮泥封口环（可点击拔掉/重新封紧！）
+var clayGrp = new THREE.Group();
+clayGrp.position.set(0, 2.53, 0);
+bottleGrp.add(clayGrp);
+var clayMat = toon('#ea580c');
+var clayRing = mesh(new THREE.TorusGeometry(0.24, 0.13, 12, 22), clayMat);
+clayRing.rotation.x = Math.PI / 2; clayGrp.add(clayRing);
+var clayLump = mesh(new THREE.SphereGeometry(0.14, 12, 10), clayMat);
+clayLump.position.set(0.22, 0.05, 0.12); clayLump.scale.set(1.2, 0.8, 1.0); clayGrp.add(clayLump);
+var clayHit = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.52, 16), HIT_MAT);
+clayHit.userData.act = 'clay'; clayGrp.add(clayHit);
+s1ActionHits.push(clayHit);
+
+// 瓶内可视化空气粒子（○ 发光空气球）
+var btlAirParts = [];
+var airPartGeo = new THREE.SphereGeometry(0.068, 10, 8);
+for (var a = 0; a < 22; a++) {
+  var am = new THREE.Mesh(airPartGeo, new THREE.MeshBasicMaterial({ color: '#7dd3fc', transparent: true, opacity: 0.88 }));
+  var ang = Math.random() * Math.PI * 2, rad = 0.18 + Math.random() * 0.52;
+  am.position.set(Math.cos(ang) * rad, 0.30 + Math.random() * 1.48, Math.sin(ang) * rad);
+  bottleGrp.add(am);
+  btlAirParts.push({ m: am, bx: am.position.x, by: am.position.y, bz: am.position.z, ph: Math.random() * 6.28, vy: 0, escaping: false });
+}
+
+// 左侧 3D 水壶（支持拖拽 + 单点自动倒水）
+var PITCHER_HOME = new THREE.Vector3(-2.85, 0.03, 0.65);
+var pitcherGrp = new THREE.Group();
+pitcherGrp.position.copy(PITCHER_HOME);
+stage1Grp.add(pitcherGrp);
+var pitchBody = mesh(new THREE.CylinderGeometry(0.36, 0.48, 1.05, 22), toon('#0284c7'));
+pitchBody.position.y = 0.54; pitcherGrp.add(pitchBody);
+var pitchWaterTop = mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.04, 18), toon('#7dd3fc'));
+pitchWaterTop.position.y = 0.98; pitcherGrp.add(pitchWaterTop);
+var pitchSpout = mesh(new THREE.ConeGeometry(0.14, 0.36, 12), toon('#0284c7'));
+pitchSpout.position.set(0.36, 0.95, 0); pitchSpout.rotation.z = -1.1; pitcherGrp.add(pitchSpout);
+var pitchHandle = mesh(new THREE.TorusGeometry(0.28, 0.055, 8, 18, Math.PI), toon('#0369a1'));
+pitchHandle.position.set(-0.42, 0.58, 0); pitchHandle.rotation.z = Math.PI / 2; pitcherGrp.add(pitchHandle);
+var pitchPulse = makePulseRing(0.56, 0.72, '#38bdf8');
+pitcherGrp.add(pitchPulse);
+var pitchHit = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.35, 1.25), HIT_MAT);
+pitchHit.position.y = 0.62; pitchHit.userData.dragId = 'pitcher'; pitcherGrp.add(pitchHit);
+s1DragHits.push(pitchHit);
+var pitcherGoal = PITCHER_HOME.clone();
+var pitcherPouring = false;
+
+// 站1 桌前 POE 猜想木牌
+var s1GuessGrp = new THREE.Group();
+stage1Grp.add(s1GuessGrp);
+var S1_GUESSES = {};
+function buildGuessPlaque(parent, hitList, store, id, x, z, title, sub, col) {
+  var g = new THREE.Group();
+  g.position.set(x, 0.04, z);
+  parent.add(g);
+  var tex = ctex(320, 116, function (c, w, h) {
+    c.fillStyle = '#fffbeb'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = col; c.lineWidth = 10; c.strokeRect(5, 5, w - 10, h - 10);
+    c.fillStyle = '#78350f'; c.font = 'bold 31px "Noto Sans SC","Microsoft YaHei",sans-serif'; c.textAlign = 'center';
+    c.fillText(title, w / 2, 52);
+    c.fillStyle = col; c.font = 'bold 22px "Noto Sans SC","Microsoft YaHei",sans-serif';
+    c.fillText(sub, w / 2, 92);
+  });
+  var stand = mesh(new THREE.BoxGeometry(2.10, 0.78, 0.14), [toon('#b45309'), toon('#b45309'), toon('#b45309'), toon('#b45309'), new THREE.MeshBasicMaterial({ map: tex }), toon('#b45309')]);
+  stand.position.y = 0.42; stand.rotation.x = -0.32; g.add(stand);
+  var base = mesh(new THREE.BoxGeometry(2.16, 0.10, 0.42), toon('#92400e'));
+  base.position.y = 0.05; g.add(base);
+  var hbox = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.98, 0.65), HIT_MAT);
+  hbox.position.y = 0.45; hbox.userData.guessId = id; g.add(hbox);
+  hitList.push(hbox);
+  store[id] = { g: g, x: x, z: z };
+}
+buildGuessPlaque(s1GuessGrp, s1GuessHits, S1_GUESSES, 'guess_flow', -1.85, 1.68, '猜：全流下去', '水重，直接灌满瓶子', '#0284c7');
+buildGuessPlaque(s1GuessGrp, s1GuessHits, S1_GUESSES, 'guess_block', 0.65, 1.68, '猜：流不下去', '瓶里空气会挡住水', '#d97706');
+
+var clayTag = makeTag('🟠 橡皮泥封口：已封紧<div class="sub">倒水后可点击拔掉对比</div>', 'amber');
+var pitcherTag = makeTag('💧 装满水的水壶<div class="sub">拖或点向漏斗倒水</div>', 'blue');
+
+/* ========================================================
+   阶段 2：电子秤称充气皮球 vs 放气皮球
+   ======================================================== */
+var stage2Grp = new THREE.Group();
+stage2Grp.visible = false;
+live.add(stage2Grp);
+var s2DragHits = [], s2ActionHits = [];
+
+var SCALE_X = -0.55, SCALE_Z = -0.10;
+var scaleGrp = new THREE.Group();
+scaleGrp.position.set(SCALE_X, 0.03, SCALE_Z);
+stage2Grp.add(scaleGrp);
+
+var scaleBody = mesh(new THREE.BoxGeometry(2.35, 0.36, 1.95), toon('#e2e8f0'));
+scaleBody.position.y = 0.18; scaleGrp.add(scaleBody);
+var scaleSlope = mesh(new THREE.BoxGeometry(2.20, 0.24, 0.56), toon('#334155'));
+scaleSlope.position.set(0, 0.22, 0.92); scaleSlope.rotation.x = 0.45; scaleGrp.add(scaleSlope);
+var scalePan = mesh(new THREE.CylinderGeometry(0.86, 0.82, 0.10, 28), toon('#94a3b8'));
+scalePan.position.set(0, 0.42, -0.05); scaleGrp.add(scalePan);
+var scalePanRing = makePulseRing(0.90, 1.06, '#22c55e');
+scalePanRing.position.set(0, 0.38, -0.05); scaleGrp.add(scalePanRing);
+
+// 电子秤实时 Canvas LCD 屏
+var lcdCv = document.createElement('canvas'); lcdCv.width = 256; lcdCv.height = 96;
+var lcdCtx = lcdCv.getContext('2d');
+var lcdTex = new THREE.CanvasTexture(lcdCv);
+var lcdMat = new THREE.MeshBasicMaterial({ map: lcdTex });
+var lcdMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.48, 0.44), lcdMat);
+lcdMesh.position.set(0, 0.32, 1.15); lcdMesh.rotation.x = -1.12;
+scaleGrp.add(lcdMesh);
+var shownWeight = 0, targetWeight = 0;
+function drawLcd(val) {
+  lcdCtx.fillStyle = '#0f291e'; lcdCtx.fillRect(0, 0, 256, 96);
+  lcdCtx.strokeStyle = '#34d399'; lcdCtx.lineWidth = 4; lcdCtx.strokeRect(4, 4, 248, 88);
+  lcdCtx.fillStyle = '#4ade80'; lcdCtx.font = 'bold 48px Consolas,monospace'; lcdCtx.textAlign = 'right';
+  lcdCtx.fillText(val.toFixed(1) + ' g', 238, 65);
+  lcdCtx.fillStyle = '#a7f3d0'; lcdCtx.font = 'bold 16px "Noto Sans SC",sans-serif'; lcdCtx.textAlign = 'left';
+  lcdCtx.fillText('电子秤', 14, 26);
+  lcdTex.needsUpdate = true;
+}
+drawLcd(0);
+
+// 充气皮球（支持拖拽上秤 + 单点上秤/放气后复充）
+var BALL_HOME = new THREE.Vector3(-2.95, 0.72, 0.48);
+var BALL_ON_SCALE = new THREE.Vector3(SCALE_X, 1.14, SCALE_Z - 0.05);
+var ballGrp = new THREE.Group();
+ballGrp.position.copy(BALL_HOME);
+stage2Grp.add(ballGrp);
+var ballTex = ctex(256, 128, function (g, w, h) {
+  g.fillStyle = '#f97316'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#7c2d12'; g.lineWidth = 6;
+  g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
+  for (var x = 0; x <= w; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+});
+var ballMesh = mesh(new THREE.SphereGeometry(0.68, 24, 20), toon('#ffffff', { map: ballTex }));
+ballGrp.add(ballMesh);
+var ballValve = mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.14, 12), toon('#1e293b'));
+ballValve.position.set(0.45, 0.50, 0.18); ballValve.rotation.z = -0.7; ballGrp.add(ballValve);
+var ballPulse = makePulseRing(0.75, 0.92, '#f97316');
+ballPulse.position.y = -0.66; ballGrp.add(ballPulse);
+var ballHit = new THREE.Mesh(new THREE.SphereGeometry(0.86, 14, 12), HIT_MAT);
+ballHit.userData.dragId = 'ball'; ballGrp.add(ballHit);
+s2DragHits.push(ballHit);
+var ballGoal = BALL_HOME.clone();
+
+// 右侧放气气针（避开右上 #notes，放在前右下方桌面）
+var NEEDLE_HOME = new THREE.Vector3(1.65, 0.08, 0.85);
+var needleGrp = new THREE.Group();
+needleGrp.position.copy(NEEDLE_HOME);
+stage2Grp.add(needleGrp);
+var ndBase = mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.12, 18), toon('#475569'));
+ndBase.position.y = 0.06; needleGrp.add(ndBase);
+var ndGrip = mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.36, 14), toon('#ef4444'));
+ndGrip.position.y = 0.32; needleGrp.add(ndGrip);
+var ndTip = mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.62, 10), toon('#cbd5e1'));
+ndTip.position.y = 0.78; needleGrp.add(ndTip);
+var needlePulse = makePulseRing(0.42, 0.56, '#ef4444');
+needleGrp.add(needlePulse);
+var needleHit = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.35, 14), HIT_MAT);
+needleHit.position.y = 0.58; needleHit.userData.dragId = 'needle'; needleGrp.add(needleHit);
+s2DragHits.push(needleHit);
+var needleGoal = NEEDLE_HOME.clone();
+
+// 放气气流粒子
+var hissParts = [];
+function spawnHissBurst(pos) {
+  for (var i = 0; i < 18; i++) {
+    var m = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), new THREE.MeshBasicMaterial({ color: '#bae6fd', transparent: true, opacity: 0.9 }));
+    m.position.copy(pos);
+    scene.add(m);
+    hissParts.push({ m: m, vx: 1.4 + Math.random() * 1.8, vy: 0.9 + Math.random() * 1.4, vz: (Math.random() - 0.5) * 1.2, life: 0.9 + Math.random() * 0.4 });
+  }
+}
+
+var ballTag = makeTag('🔴 充满空气的皮球<div class="sub">拖或点放上电子秤</div>', 'amber');
+var scaleTag = makeTag('⚖️ 电子秤：0.0 g', 'ok');
+var needleTag = makeTag('📌 放气气针<div class="sub">拖或点扎气嘴放气</div>', 'warn');
+
+/* ========================================================
+   阶段 3：寻找藏身空气（干海绵鼓袋 + 土壤冒泡 + 瓶内气球彩蛋）
+   ======================================================== */
+var stage3Grp = new THREE.Group();
+stage3Grp.visible = false;
+live.add(stage3Grp);
+var s3DragHits = [], s3ActionHits = [];
+
+// A. 左站：保鲜袋 + 干海绵
+var SPONGE_X = -2.75, SPONGE_Z = 0.25;
+var spongeGrp = new THREE.Group();
+spongeGrp.position.set(SPONGE_X, 0.05, SPONGE_Z);
+stage3Grp.add(spongeGrp);
+var spPlate = mesh(new THREE.CylinderGeometry(0.86, 0.90, 0.08, 22), toon('#cbd5e1'));
+spPlate.position.y = 0.04; spongeGrp.add(spPlate);
+var spongeMesh = mesh(new THREE.BoxGeometry(0.88, 0.44, 0.62), toon('#facc15'));
+spongeMesh.position.y = 0.34; spongeGrp.add(spongeMesh);
+[[-0.22, 0.56, 0.1], [0.12, 0.56, -0.12], [0.24, 0.56, 0.14], [-0.05, 0.56, 0.18]].forEach(function (p) {
+  var pore = mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.04, 10), toon('#ca8a04'));
+  pore.position.set(p[0], p[1], p[2]); spongeGrp.add(pore);
+});
+// 透明保鲜袋（挤海绵后圆鼓鼓膨大！）
+var bagMesh = new THREE.Mesh(new THREE.SphereGeometry(0.76, 20, 16), new THREE.MeshPhongMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.32, shininess: 110, depthWrite: false }));
+bagMesh.position.y = 0.48; bagMesh.scale.set(0.95, 0.62, 0.85); spongeGrp.add(bagMesh);
+var bagKnot = mesh(new THREE.ConeGeometry(0.18, 0.28, 12), toon('#ef4444'));
+bagKnot.position.set(0, 0.96, 0); bagKnot.rotation.x = Math.PI; spongeGrp.add(bagKnot);
+var spongePulse = makePulseRing(0.88, 1.04, '#f59e0b');
+spongeGrp.add(spongePulse);
+var spongeHit = new THREE.Mesh(new THREE.BoxGeometry(1.65, 1.35, 1.45), HIT_MAT);
+spongeHit.position.y = 0.60; spongeHit.userData.act = 'sponge'; spongeGrp.add(spongeHit);
+s3ActionHits.push(spongeHit);
+
+// B. 中站：水杯 + 干土块
+var CUP_X = -0.60, CUP_Z = -0.25;
+var soilCupGrp = new THREE.Group();
+soilCupGrp.position.set(CUP_X, 0.04, CUP_Z);
+stage3Grp.add(soilCupGrp);
+var scBase = mesh(new THREE.CylinderGeometry(0.70, 0.72, 0.08, 24), toon('#94a3b8'));
+scBase.position.y = 0.04; soilCupGrp.add(scBase);
+var scGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.68, 1.48, 24, 1, true), GLASS_MAT);
+scGlass.position.y = 0.78; soilCupGrp.add(scGlass);
+var scWater = new THREE.Mesh(new THREE.CylinderGeometry(0.67, 0.65, 1.08, 22), new THREE.MeshPhongMaterial({ color: '#38bdf8', transparent: true, opacity: 0.42, depthWrite: false }));
+scWater.position.y = 0.62; soilCupGrp.add(scWater);
+var scRing = makePulseRing(0.78, 0.94, '#38bdf8');
+soilCupGrp.add(scRing);
+
+var SOIL_HOME = new THREE.Vector3(-0.60, 0.28, 1.18);
+var SOIL_IN_CUP = new THREE.Vector3(CUP_X, 0.34, CUP_Z);
+var soilGrp = new THREE.Group();
+soilGrp.position.copy(SOIL_HOME);
+stage3Grp.add(soilGrp);
+var soilMat = toon('#78350f');
+var soilMain = mesh(new THREE.DodecahedronGeometry(0.32, 0), soilMat);
+soilGrp.add(soilMain);
+var soilSub = mesh(new THREE.DodecahedronGeometry(0.20, 0), toon('#92400e'));
+soilSub.position.set(0.20, -0.06, 0.12); soilGrp.add(soilSub);
+var soilPulse = makePulseRing(0.42, 0.56, '#f59e0b');
+soilPulse.position.y = -0.22; soilGrp.add(soilPulse);
+var soilHit = new THREE.Mesh(new THREE.SphereGeometry(0.56, 12, 10), HIT_MAT);
+soilHit.userData.dragId = 'soil'; soilGrp.add(soilHit);
+s3DragHits.push(soilHit);
+var soilGoal = SOIL_HOME.clone();
+
+// C. 右站（偏前下方，避开 #notes）：瓶内套气球 + 钻孔图钉
+var P5_X = 1.48, P5_Z = 0.35;
+var p5Grp = new THREE.Group();
+p5Grp.position.set(P5_X, 0.04, P5_Z);
+stage3Grp.add(p5Grp);
+var p5Base = mesh(new THREE.CylinderGeometry(0.60, 0.62, 0.08, 22), toon('#94a3b8'));
+p5Base.position.y = 0.04; p5Grp.add(p5Base);
+var p5Body = new THREE.Mesh(new THREE.CylinderGeometry(0.60, 0.60, 1.32, 22, 1, true), GLASS_MAT);
+p5Body.position.y = 0.72; p5Grp.add(p5Body);
+var p5Neck = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.60, 0.28, 22, 1, true), GLASS_MAT);
+p5Neck.position.y = 1.52; p5Grp.add(p5Neck);
+// 瓶内红气球（未扎孔只能微鼓，扎孔后大幅吹圆！）
+var innerBalloon = mesh(new THREE.SphereGeometry(0.50, 20, 16), toon('#ef4444'));
+innerBalloon.position.set(0, 1.05, 0); innerBalloon.scale.set(0.30, 0.55, 0.30); p5Grp.add(innerBalloon);
+var balloonCollar = mesh(new THREE.TorusGeometry(0.25, 0.055, 10, 20), toon('#dc2626'));
+balloonCollar.rotation.x = Math.PI / 2; balloonCollar.position.y = 1.66; p5Grp.add(balloonCollar);
+// 瓶底小孔标识（扎孔后显形）
+var ventHole = mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.08, 14), toon('#0f172a'));
+ventHole.rotation.z = Math.PI / 2; ventHole.position.set(0.59, 0.34, 0.08); ventHole.visible = false; p5Grp.add(ventHole);
+var p5Pulse = makePulseRing(0.66, 0.82, '#ef4444');
+p5Grp.add(p5Pulse);
+var p5Hit = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 1.95, 16), HIT_MAT);
+p5Hit.position.y = 0.95; p5Hit.userData.act = 'blowBalloon'; p5Grp.add(p5Hit);
+s3ActionHits.push(p5Hit);
+
+// 扎孔图钉（放在瓶子右前下方）
+var PIN_HOME = new THREE.Vector3(2.38, 0.06, 1.25);
+var pinGrp = new THREE.Group();
+pinGrp.position.copy(PIN_HOME);
+stage3Grp.add(pinGrp);
+var pinHead = mesh(new THREE.CylinderGeometry(0.20, 0.16, 0.22, 16), toon('#eab308'));
+pinHead.position.y = 0.32; pinGrp.add(pinHead);
+var pinTip = mesh(new THREE.ConeGeometry(0.045, 0.32, 10), toon('#cbd5e1'));
+pinTip.rotation.x = Math.PI; pinTip.position.y = 0.10; pinGrp.add(pinTip);
+var pinPulse = makePulseRing(0.32, 0.44, '#eab308');
+pinGrp.add(pinPulse);
+var pinHit = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.88, 12), HIT_MAT);
+pinHit.position.y = 0.35; pinHit.userData.dragId = 'pin'; pinGrp.add(pinHit);
+s3DragHits.push(pinHit);
+var pinGoal = PIN_HOME.clone();
+
+var soilBubbles = [];
+function spawnSoilBubble(x, y, z) {
+  var m = new THREE.Mesh(new THREE.SphereGeometry(0.036 + Math.random() * 0.024, 8, 6), new THREE.MeshBasicMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.86 }));
+  m.position.set(x, y, z); scene.add(m);
+  soilBubbles.push({ m: m, vy: 0.85 + Math.random() * 0.45, life: 1.2 });
+}
+
+var spongeTag = makeTag('✨ 干海绵保鲜袋<div class="sub">点击挤压海绵</div>', 'amber');
+var soilTag = makeTag('💧 干土块<div class="sub">拖或点投入水杯</div>', 'blue');
+var p5Tag = makeTag('🎈 瓶内气球<div class="sub">点击吹一吹试试</div>', 'warn');
+var pinTag = makeTag('📌 图钉<div class="sub">拖或点扎瓶底小孔</div>', 'amber');
+
+/* ===== 状态与进度 ===== */
+var resetGen = 0, demo = false, celebrated = false;
+var state = {
+  stage: 1,
+  pred1: null,
+  claySealed: true,
+  pouredSealed: false,
+  pouredUnsealed: false,
+  funnelLvl: 0,
+  bottleLvl: 0,
+  ballOnScale: false,
+  weighedFull: false,
+  ballDeflated: false,
+  spongeSqueezed: false,
+  soilInWater: false,
+  triedBlowSealed: false,
+  bottleHoled: false,
+  balloonInflated: false
+};
+var stamps = { s1: false, s2: false, s3: false };
+var found = {};
+var urgentPos = null, urgentText = '', urgentUntil = 0;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v) {
+  var p = v.clone().project(camera);
+  return { x: (p.x * 0.5 + 0.5) * window.innerWidth, y: (-p.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(v3, text, cls) {
+  var p = projectToScreen(v3);
+  var el = document.createElement('div');
+  el.className = 'fword ' + (cls || '');
+  el.textContent = text;
+  el.style.left = Math.max(150, Math.min(window.innerWidth - 270, p.x)) + 'px';
+  el.style.top = Math.max(134, Math.min(window.innerHeight - 95, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2450);
+}
+function addDiscovery(key, stampId, html, speech) {
+  if (!found[key]) {
+    found[key] = true;
+    var el = document.createElement('div'); el.className = 'stk'; el.innerHTML = html;
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampId && !stamps[stampId]) {
+    stamps[stampId] = true;
+    $('#' + (stampId === 's1' ? 'st1' : (stampId === 's2' ? 'st2' : 'st3'))).classList.add('lit');
+    updateStageButtons();
+    beep([523, 659, 784], 0.18);
+  }
+  if (speech) speak(speech);
+  checkWin();
+}
+function checkWin() {
+  if (!celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, false);
+    updateStageButtons();
+    updateGuide(false);
+    safeDelay(function () {
+      burstConfetti();
+      beep([523, 659, 784, 1046], 0.26);
+      $('#winToast').classList.add('show');
+      speak('太棒啦！三站空气探秘全部通关！空气占有一定空间、有质量，还藏在海绵和土壤缝隙里！答对小测还能领小红花哦！', true);
+    }, 800);
+  }
+}
+
+function updateDataCard() {
+  var t = $('#dcTitle'), tag = $('#dcTag'), b = $('#dcBody');
+  if (state.stage === 1) {
+    t.textContent = '📋 实验记录 · 占空间 POE';
+    tag.textContent = '●水  ○空气';
+    b.innerHTML =
+      '<div class="dc-row"><span>橡皮泥封口状态</span><span class="dc-val">' + (state.claySealed ? '已封紧（无空隙）' : '已拔掉（留空隙）') + '</span></div>' +
+      '<div class="dc-row ' + (state.pouredSealed ? 'warn' : '') + '"><span>封口倒水现象</span><span class="dc-val">' + (state.pouredSealed ? '水悬停漏斗 ✓' : '待测试') + '</span></div>' +
+      '<div class="dc-row ' + (state.pouredUnsealed ? 'hi' : '') + '"><span>拔泥对照现象</span><span class="dc-val">' + (state.pouredUnsealed ? '冒泡·水流下 ✓' : '待对照') + '</span></div>';
+  } else if (state.stage === 2) {
+    t.textContent = '⚖️ 课本P3 · 质量实测表';
+    tag.textContent = '单位：克 (g)';
+    b.innerHTML =
+      '<div class="dc-row ' + (state.weighedFull ? 'hi' : '') + '"><span>充满空气的皮球</span><span class="dc-val">' + (state.weighedFull ? '128.4 g' : '--') + '</span></div>' +
+      '<div class="dc-row ' + (state.ballDeflated ? 'hi' : '') + '"><span>放出空气的皮球</span><span class="dc-val">' + (state.ballDeflated ? '125.6 g' : '--') + '</span></div>' +
+      '<div class="dc-row ' + (state.ballDeflated ? 'hi' : '') + '"><span>放出空气的质量</span><span class="dc-val">' + (state.ballDeflated ? '2.8 g（有质量!）' : '--') + '</span></div>';
+  } else {
+    t.textContent = '🔍 寻找藏身空气清单';
+    tag.textContent = '3 处证据';
+    b.innerHTML =
+      '<div class="dc-row ' + (state.spongeSqueezed ? 'hi' : '') + '"><span>干海绵挤出空气</span><span class="dc-val">' + (state.spongeSqueezed ? '保鲜袋鼓起 ✓' : '待挤压') + '</span></div>' +
+      '<div class="dc-row ' + (state.soilInWater ? 'hi' : '') + '"><span>土壤入水寻空气</span><span class="dc-val">' + (state.soilInWater ? '冒串串气泡 ✓' : '待投入') + '</span></div>' +
+      '<div class="dc-row ' + (state.balloonInflated ? 'hi' : (state.triedBlowSealed ? 'warn' : '')) + '"><span>瓶内套气球拓展</span><span class="dc-val">' + (state.balloonInflated ? '扎孔吹大 ✓' : (state.triedBlowSealed ? '封瓶吹不大!' : '点瓶试吹')) + '</span></div>';
+  }
+}
+
+function updateStageButtons() {
+  [1, 2, 3].forEach(function (idx) {
+    var btn = $('#stageBtn' + idx);
+    var done = stamps['s' + idx];
+    btn.classList.toggle('active', state.stage === idx);
+    btn.classList.toggle('done-s', done);
+    var pulse = false;
+    if (!celebrated) {
+      if (idx === 2 && stamps.s1 && !stamps.s2 && state.stage === 1) pulse = true;
+      if (idx === 3 && stamps.s2 && !stamps.s3 && state.stage === 2) pulse = true;
+    }
+    btn.classList.toggle('pulse', pulse);
+  });
+}
+
+function updateGuide(doSpeak) {
+  var ico = $('#guideIco'), txt = $('#guideTxt'), gb = $('#guideBar'), pb = $('#phaseBadge');
+  gb.classList.remove('done', 'warn');
+  var msg = '';
+  if (celebrated) {
+    ico.textContent = '🏆'; gb.classList.add('done');
+    pb.textContent = '🎉 自由探索模式 · 全部 3 站已完成';
+    msg = '三站空气探秘全部通关！你可以切换三站自由重做封口倒水、称重放气和吹瓶内气球！';
+  } else if (state.stage === 1) {
+    ico.textContent = '🧪'; pb.textContent = '🧪 站 1/3：橡皮泥封口漏斗倒水 POE';
+    if (!state.pred1) {
+      msg = '第1步（先猜想）：橡皮泥封紧瓶口后快速倒水，你猜水会全流下去，还是被空气挡住？点击桌前木牌！';
+    } else if (!state.pouredSealed) {
+      msg = '第2步（实测）：拖动或点击左侧蓝色水壶，往封紧橡皮泥的漏斗里倒水观察！';
+    } else if (!state.pouredUnsealed) {
+      gb.classList.add('warn');
+      msg = '第3步（对照试错）：水被瓶内空气顶住了！点击橙色「橡皮泥封口」拔掉留出缝隙，看看水流会怎样！';
+    } else {
+      gb.classList.add('done');
+      msg = '第1站完成！空气占据瓶内空间挡住水流，留缝跑气水就流下啦！点下方「站2：测质量」继续！';
+    }
+  } else if (state.stage === 2) {
+    ico.textContent = '⚖️'; pb.textContent = '⚖️ 站 2/3：电子秤测空气的质量';
+    if (!state.weighedFull) {
+      msg = '第1步：拖动或点击左侧充满空气的皮球，放到 3D 电子秤秤盘上记录初始质量！';
+    } else if (!state.ballDeflated) {
+      msg = '第2步：充气皮球重 128.4 克！现在拖动或点击右侧「放气气针」，扎气嘴放掉空气看示数变化！';
+    } else {
+      gb.classList.add('done');
+      msg = '第2站完成！放气后降到 125.6 克，少了 2.8 克，证明空气有质量！点下方「站3：寻空气」继续！';
+    }
+  } else {
+    ico.textContent = '🔍'; pb.textContent = '🔍 站 3/3：寻找藏身空气与瓶内气球';
+    if (!state.spongeSqueezed) {
+      msg = '发现1：点击左侧「干海绵保鲜袋」用力挤压干海绵，看看排空空气的保鲜袋会怎样变化！';
+    } else if (!state.soilInWater) {
+      msg = '发现2：拖动或点击中间的「干土块」放进透明水杯，仔细观察水中会不会冒出气泡！';
+    } else if (!state.triedBlowSealed) {
+      msg = '发现3（拓展试错）：点击右侧「瓶内气球」试着吹气，看看完好瓶子里的气球能不能吹大！';
+    } else if (!state.bottleHoled) {
+      gb.classList.add('warn');
+      msg = '吹不大吧！瓶内原有空气占着空间逃不出去！拖动或点击旁边「图钉」，在瓶底扎一个小孔！';
+    } else if (!state.balloonInflated) {
+      msg = '瓶底扎好透气小孔啦！现在再点一次「瓶内气球」吹气，见证奇迹！';
+    } else {
+      gb.classList.add('done');
+      msg = '全部寻空气实验完成！';
+    }
+  }
+  txt.textContent = msg;
+  updateDataCard();
+  if (doSpeak) speak(msg, true);
+}
+
+function setupStage(num, doSpeak) {
+  state.stage = num;
+  stage1Grp.visible = (num === 1);
+  stage2Grp.visible = (num === 2);
+  stage3Grp.visible = (num === 3);
+  clayTag.style.display = (num === 1) ? 'block' : 'none';
+  pitcherTag.style.display = (num === 1) ? 'block' : 'none';
+  ballTag.style.display = (num === 2) ? 'block' : 'none';
+  scaleTag.style.display = (num === 2) ? 'block' : 'none';
+  needleTag.style.display = (num === 2) ? 'block' : 'none';
+  spongeTag.style.display = (num === 3) ? 'block' : 'none';
+  soilTag.style.display = (num === 3) ? 'block' : 'none';
+  p5Tag.style.display = (num === 3) ? 'block' : 'none';
+  pinTag.style.display = (num === 3) ? 'block' : 'none';
+  urgentPos = null;
+  updateStageButtons();
+  updateGuide(doSpeak);
+}
+
+/* ===== 阶段 1 交互逻辑 ===== */
+function pickPred1(id) {
+  state.pred1 = id;
+  s1GuessGrp.visible = false;
+  beep([440, 587], 0.16);
+  var txt = id === 'guess_block'
+    ? '你猜水会被瓶里的空气挡住流不下去！好眼力，快拖或点水壶倒水实测验证吧！'
+    : '你猜水会全部流下去！科学要用实验说话，快拖或点左侧水壶倒水看看真实结果吧！';
+  floatWord(new THREE.Vector3(BTL_X, 2.9, BTL_Z), id === 'guess_block' ? '🤔 猜想：会被空气挡住' : '🤔 猜想：会全流下去', 'gold');
+  speak(txt);
+  updateGuide(false);
+}
+
+function doPourWater() {
+  if (!state.pred1) {
+    urgentPos = new THREE.Vector3(-0.6, 0.95, 1.65);
+    urgentText = '🤔 先点一块猜想木牌再倒水哦！';
+    urgentUntil = performance.now() + 2600;
+    beep([260, 210], 0.16);
+    speak('别着急，做实验前先点桌前的木牌猜一猜水能不能全部流下去！');
+    return;
+  }
+  if (pitcherPouring) return;
+  pitcherPouring = true;
+  pitcherGoal.set(BTL_X - 0.92, 3.05, BTL_Z);
+  safeDelay(function () {
+    pourStream.visible = true;
+    sfxBubble();
+    if (state.claySealed) {
+      state.funnelLvl = 1.0;
+      state.bottleLvl = 0.08;
+      state.pouredSealed = true;
+      innerStream.visible = false;
+      floatWord(new THREE.Vector3(BTL_X, 3.25, BTL_Z), '⚠️ 咦？水悬在漏斗里流不下去！', 'warn');
+      addDiscovery('s1_block', null, '<b>封口倒水：</b>瓶内空气无处逃，占满空间顶住水流！',
+        '快看！水灌满漏斗却流不进瓶子里，因为瓶子里的空气占据了空间，把水稳稳顶住啦！快点橙色橡皮泥拔掉留缝试试对照！');
+    } else {
+      state.funnelLvl = 0.0;
+      state.bottleLvl = 0.85;
+      state.pouredUnsealed = true;
+      innerStream.visible = true;
+      btlAirParts.forEach(function (ap) { ap.escaping = true; });
+      floatWord(new THREE.Vector3(BTL_X, 2.95, BTL_Z), '💧 留出缝隙，空气逃出，水哗哗流进瓶中！', '');
+      addDiscovery('s1_flow', 's1', '<b>拔泥对照：</b>空气从缝隙冒出，水流立刻顺畅灌入瓶底！',
+        '太神奇啦！橡皮泥留出缝隙后，瓶内空气跑了出来，水就顺畅流进瓶子啦！这直接证明空气占有一定的空间！');
+      safeDelay(function () { innerStream.visible = false; }, 1100);
+    }
+    updateGuide(false);
+  }, 360);
+  safeDelay(function () {
+    pourStream.visible = false;
+    pitcherGoal.copy(PITCHER_HOME);
+    pitcherPouring = false;
+  }, 1150);
+}
+
+function toggleClay() {
+  if (!state.pred1) {
+    urgentPos = new THREE.Vector3(-0.6, 0.95, 1.65);
+    urgentText = '🤔 先点木牌做猜想哦！'; urgentUntil = performance.now() + 2400;
+    speak('先点桌前木牌做猜想，再封口倒水观察哦！');
+    return;
+  }
+  if (state.claySealed) {
+    if (!state.pouredSealed) {
+      urgentPos = new THREE.Vector3(PITCHER_HOME.x, 1.35, PITCHER_HOME.z);
+      urgentText = '💧 先保持封口倒水看现象，再拔泥对照！';
+      urgentUntil = performance.now() + 2800;
+      beep([280, 220], 0.16);
+      speak('先别急着拔掉橡皮泥！请先拖或点蓝色水壶在封紧状态下倒水，才能做对照实验哦！');
+      return;
+    }
+    state.claySealed = false;
+    clayGrp.position.set(1.18, 0.16, 0.55);
+    sfxBubble();
+    innerStream.visible = true;
+    state.funnelLvl = 0.0;
+    state.bottleLvl = 0.86;
+    state.pouredUnsealed = true;
+    btlAirParts.forEach(function (ap) { ap.escaping = true; });
+    floatWord(new THREE.Vector3(BTL_X, 2.95, BTL_Z), '💨 拔掉橡皮泥！空气冒出，水哗哗流进瓶中！', '');
+    addDiscovery('s1_flow', 's1', '<b>拔泥对照：</b>空气从瓶口缝隙逃出，水顺畅流下，实证空气占空间！',
+      '看！拔掉橡皮泥留出缝隙，瓶里的空气顺着缝隙冒出去，漏斗里的水立刻哗哗流进瓶子里！这就证明空气占有一定的空间！');
+    safeDelay(function () { innerStream.visible = false; }, 1100);
+  } else {
+    // 可逆复位橡皮泥，方便重复体验（D5）
+    state.claySealed = true;
+    clayGrp.position.set(0, 2.53, 0);
+    state.funnelLvl = 0; state.bottleLvl = 0;
+    btlAirParts.forEach(function (ap) {
+      ap.escaping = false;
+      ap.m.position.set(ap.bx, ap.by, ap.bz);
+      ap.m.visible = true;
+    });
+    beep([420, 520], 0.14);
+    floatWord(new THREE.Vector3(BTL_X, 2.9, BTL_Z), '🟠 重新封紧橡皮泥，可以再倒水体验！', 'gold');
+    speak('橡皮泥重新封紧瓶口啦，你可以再倒一次水观察！');
+  }
+  updateGuide(false);
+}
+
+/* ===== 阶段 2 交互逻辑 ===== */
+function placeOrToggleBall() {
+  if (!state.ballOnScale) {
+    state.ballOnScale = true;
+    ballGoal.copy(BALL_ON_SCALE);
+    targetWeight = state.ballDeflated ? 125.6 : 128.4;
+    state.weighedFull = true;
+    beep([440, 554, 659], 0.16);
+    floatWord(new THREE.Vector3(SCALE_X, 2.15, SCALE_Z), '⚖️ 充气皮球质量：128.4 g！', '');
+    addDiscovery('s2_full', null, '<b>称充气皮球：</b>电子秤显示 128.4 克',
+      '充满空气的皮球放在电子秤上，示数是128.4克！现在拖或点右侧放气气针，放掉里面的空气看看质量变不变！');
+  } else if (state.ballDeflated) {
+    // 复充气（D5 可逆对称交互！）
+    state.ballDeflated = false;
+    targetWeight = 128.4;
+    beep([380, 520, 680], 0.16);
+    floatWord(new THREE.Vector3(SCALE_X, 2.15, SCALE_Z), '🎈 重新充满空气：回到 128.4 g！', 'blue');
+    speak('皮球重新充满空气，电子秤又回到128.4克啦！');
+  } else {
+    state.ballOnScale = false;
+    ballGoal.copy(BALL_HOME);
+    targetWeight = 0.0;
+    beep([360, 300], 0.12);
+    floatWord(new THREE.Vector3(SCALE_X, 1.85, SCALE_Z), '⚖️ 拿开皮球，电子秤归零 0.0 g', 'gold');
+  }
+  updateGuide(false);
+}
+
+function useNeedleOnBall() {
+  if (!state.ballOnScale) {
+    urgentPos = new THREE.Vector3(BALL_HOME.x, 1.55, BALL_HOME.z);
+    urgentText = '⚖️ 先把充气皮球放上电子秤称重！';
+    urgentUntil = performance.now() + 2800;
+    beep([260, 200], 0.16);
+    speak('请先把充满空气的皮球放上电子秤称出128.4克，再用气针放气对比哦！');
+    return;
+  }
+  if (state.ballDeflated) {
+    beep([480, 580], 0.14);
+    floatWord(new THREE.Vector3(SCALE_X, 2.1, SCALE_Z), '📌 气已经放完啦，点皮球可重新打气！', 'gold');
+    speak('皮球里的空气已经放出来啦，点击皮球可以重新充满空气再测一次！');
+    return;
+  }
+  needleGoal.set(SCALE_X + 0.72, 1.25, SCALE_Z + 0.15);
+  safeDelay(function () {
+    sfxHiss(0.75);
+    spawnHissBurst(new THREE.Vector3(SCALE_X + 0.45, 1.52, SCALE_Z + 0.18));
+    state.ballDeflated = true;
+    targetWeight = 125.6;
+    floatWord(new THREE.Vector3(SCALE_X, 2.25, SCALE_Z), '💨 嘶——放出空气！示数降为 125.6 g（少 2.8 g）', '');
+    addDiscovery('s2_deflate', 's2', '<b>放气对比：</b>128.4 g → 125.6 g，减少的 2.8 g 证明空气有质量！',
+      '听，嘶的一声，皮球瘪下去啦！电子秤从128.4克降到125.6克，少了2.8克！这用真实数据证明：空气是有质量的！');
+    updateGuide(false);
+  }, 320);
+  safeDelay(function () { needleGoal.copy(NEEDLE_HOME); }, 1050);
+}
+
+/* ===== 阶段 3 交互逻辑 ===== */
+function checkS3Stamp() {
+  if (state.spongeSqueezed && state.soilInWater && state.balloonInflated) {
+    addDiscovery('s3_all', 's3', '<b>空气充满各处：</b>海绵孔隙、土壤缝隙与空瓶里都藏着空气！', null);
+  }
+}
+
+function toggleSponge() {
+  state.spongeSqueezed = !state.spongeSqueezed;
+  if (state.spongeSqueezed) {
+    sfxHiss(0.35);
+    beep([480, 620], 0.14);
+    floatWord(new THREE.Vector3(SPONGE_X, 1.55, SPONGE_Z), '✨ 挤干海绵，透明保鲜袋鼓起来啦！', '');
+    addDiscovery('s3_sponge', null, '<b>挤干海绵：</b>排空袋后挤海绵，保鲜袋鼓起，证明海绵藏空气！',
+      '哇！用力挤压干海绵，原本瘪瘪的保鲜袋立刻鼓起来了！说明干海绵的小孔里藏着许多空气！');
+  } else {
+    beep([380, 320], 0.12);
+    floatWord(new THREE.Vector3(SPONGE_X, 1.45, SPONGE_Z), '松开海绵，可再点挤压观察', 'gold');
+  }
+  checkS3Stamp();
+  updateGuide(false);
+}
+
+function dropOrResetSoil() {
+  if (!state.soilInWater) {
+    state.soilInWater = true;
+    soilGoal.copy(SOIL_IN_CUP);
+    sfxBubble();
+    floatWord(new THREE.Vector3(CUP_X, 1.85, CUP_Z), '💧 土块入水，串串气泡直往上冒！', 'blue');
+    addDiscovery('s3_soil', null, '<b>土壤入水：</b>土块冒出串串气泡，证明土壤缝隙里藏有空气！',
+      '仔细看透明水杯！干土块放进水里后，不停地冒出一串串亮晶晶的小气泡，说明土壤缝隙里也藏着空气！');
+  } else {
+    state.soilInWater = false;
+    soilGoal.copy(SOIL_HOME);
+    beep([360, 300], 0.12);
+    floatWord(new THREE.Vector3(CUP_X, 1.65, CUP_Z), '拿出土块，可再投进水杯看气泡', 'gold');
+  }
+  checkS3Stamp();
+  updateGuide(false);
+}
+
+var blowFailAnim = 0;
+function blowBottleBalloon() {
+  if (!state.bottleHoled) {
+    // 安全试错：瓶无孔，吹不大！
+    state.triedBlowSealed = true;
+    blowFailAnim = 1.0;
+    beep([260, 195], 0.20);
+    floatWord(new THREE.Vector3(P5_X, 2.05, P5_Z), '⚠️ 吹不大！瓶内原有空气占满空间顶住了！', 'warn');
+    urgentPos = new THREE.Vector3(PIN_HOME.x, 0.95, PIN_HOME.z);
+    urgentText = '📌 拖或点图钉在瓶底扎个小孔排空气！';
+    urgentUntil = performance.now() + 4500;
+    addDiscovery('s3_blow_fail', null, '<b>瓶内吹气球试错：</b>完好瓶子吹不大，因瓶内原有空气无处逃！',
+      '哎呀，使劲吹也吹不大！因为瓶子里原本就充满了空气，它们跑不出去，紧紧顶住了气球！快用旁边的图钉在瓶底扎个小孔吧！');
+  } else {
+    state.balloonInflated = !state.balloonInflated;
+    if (state.balloonInflated) {
+      sfxHiss(0.45);
+      beep([523, 659, 880], 0.18);
+      spawnHissBurst(new THREE.Vector3(P5_X + 0.65, 0.36, P5_Z + 0.08));
+      floatWord(new THREE.Vector3(P5_X, 2.15, P5_Z), '🎈 瓶内空气从小孔排出，气球吹得圆滚滚！', '');
+      addDiscovery('s3_blow_ok', null, '<b>瓶底扎孔吹大：</b>排出瓶内空气腾出空间，气球轻松吹大！',
+        '成功啦！瓶底扎了小孔后，瓶里原来的空气被挤出小孔，腾出空间，气球一下就吹得圆滚滚啦！');
+    } else {
+      beep([360, 280], 0.12);
+    }
+  }
+  checkS3Stamp();
+  updateGuide(false);
+}
+
+function pokeHoleInBottle() {
+  if (state.bottleHoled) {
+    blowBottleBalloon();
+    return;
+  }
+  pinGoal.set(P5_X + 0.72, 0.36, P5_Z + 0.08);
+  safeDelay(function () {
+    state.bottleHoled = true;
+    ventHole.visible = true;
+    urgentPos = null;
+    beep([620, 840], 0.14);
+    floatWord(new THREE.Vector3(P5_X + 0.35, 1.35, P5_Z), '📌 瓶底扎好小孔！快再点瓶内气球吹一吹！', 'gold');
+    speak('瓶底扎好一个小孔啦！现在再点一下瓶内气球吹吹看吧！');
+    updateGuide(false);
+  }, 260);
+  safeDelay(function () { pinGoal.copy(PIN_HOME); }, 820);
+}
+
+/* ===== 3D 拖拽 + 单点双通道（U8，15px 阈值） ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+var dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.05);
+var dragPt = new THREE.Vector3();
+var dragState = null;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+
+  if (state.stage === 1) {
+    if (s1GuessGrp.visible) {
+      var gh = ray.intersectObjects(s1GuessHits, false);
+      if (gh.length) { pickPred1(gh[0].object.userData.guessId); return; }
+    }
+    var dh = ray.intersectObjects(s1DragHits, false);
+    if (dh.length) {
+      dragState = { id: 'pitcher', g: pitcherGrp, home: PITCHER_HOME, goal: pitcherGoal, sx: e.clientX, sy: e.clientY, moved: false };
+      cv.classList.add('grabbing'); cv.setPointerCapture(e.pointerId); return;
+    }
+    var ah = ray.intersectObjects(s1ActionHits, false);
+    if (ah.length && ah[0].object.userData.act === 'clay') { toggleClay(); return; }
+  } else if (state.stage === 2) {
+    var dh2 = ray.intersectObjects(s2DragHits, false);
+    if (dh2.length) {
+      var id2 = dh2[0].object.userData.dragId;
+      dragState = {
+        id: id2,
+        g: id2 === 'ball' ? ballGrp : needleGrp,
+        home: id2 === 'ball' ? (state.ballOnScale ? BALL_ON_SCALE : BALL_HOME) : NEEDLE_HOME,
+        goal: id2 === 'ball' ? ballGoal : needleGoal,
+        sx: e.clientX, sy: e.clientY, moved: false
+      };
+      cv.classList.add('grabbing'); cv.setPointerCapture(e.pointerId); return;
+    }
+  } else if (state.stage === 3) {
+    var dh3 = ray.intersectObjects(s3DragHits, false);
+    if (dh3.length) {
+      var id3 = dh3[0].object.userData.dragId;
+      dragState = {
+        id: id3,
+        g: id3 === 'soil' ? soilGrp : pinGrp,
+        home: id3 === 'soil' ? (state.soilInWater ? SOIL_IN_CUP : SOIL_HOME) : PIN_HOME,
+        goal: id3 === 'soil' ? soilGoal : pinGoal,
+        sx: e.clientX, sy: e.clientY, moved: false
+      };
+      cv.classList.add('grabbing'); cv.setPointerCapture(e.pointerId); return;
+    }
+    var ah3 = ray.intersectObjects(s3ActionHits, false);
+    if (ah3.length) {
+      var act = ah3[0].object.userData.act;
+      if (act === 'sponge') toggleSponge();
+      else if (act === 'blowBalloon') blowBottleBalloon();
+    }
+  }
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!dragState) return;
+  if (Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy) > 15) dragState.moved = true;
+  if (!dragState.moved) return;
+  setRay(e);
+  if (ray.ray.intersectPlane(dragPlane, dragPt)) {
+    var ty = dragState.id === 'pitcher' ? 2.45 : (dragState.id === 'ball' ? 1.25 : 1.05);
+    dragState.g.position.set(Math.max(-3.6, Math.min(2.8, dragPt.x)), ty, Math.max(-1.4, Math.min(2.0, dragPt.z)));
+    dragState.goal.copy(dragState.g.position);
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!dragState) return;
+  var ds = dragState; dragState = null;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+
+  if (!ds.moved) {
+    if (ds.id === 'pitcher') doPourWater();
+    else if (ds.id === 'ball') placeOrToggleBall();
+    else if (ds.id === 'needle') useNeedleOnBall();
+    else if (ds.id === 'soil') dropOrResetSoil();
+    else if (ds.id === 'pin') pokeHoleInBottle();
+    return;
+  }
+  var p = ds.g.position;
+  if (ds.id === 'pitcher') {
+    if (Math.hypot(p.x - BTL_X, p.z - BTL_Z) < 2.2) doPourWater();
+    else ds.goal.copy(PITCHER_HOME);
+  } else if (ds.id === 'ball') {
+    if (Math.hypot(p.x - SCALE_X, p.z - SCALE_Z) < 1.85) { if (!state.ballOnScale) placeOrToggleBall(); else ds.goal.copy(BALL_ON_SCALE); }
+    else { if (state.ballOnScale) placeOrToggleBall(); else ds.goal.copy(BALL_HOME); }
+  } else if (ds.id === 'needle') {
+    if (Math.hypot(p.x - SCALE_X, p.z - SCALE_Z) < 1.95) useNeedleOnBall();
+    else ds.goal.copy(NEEDLE_HOME);
+  } else if (ds.id === 'soil') {
+    if (Math.hypot(p.x - CUP_X, p.z - CUP_Z) < 1.65) { if (!state.soilInWater) dropOrResetSoil(); else ds.goal.copy(SOIL_IN_CUP); }
+    else { if (state.soilInWater) dropOrResetSoil(); else ds.goal.copy(SOIL_HOME); }
+  } else if (ds.id === 'pin') {
+    if (Math.hypot(p.x - P5_X, p.z - P5_Z) < 1.75) pokeHoleInBottle();
+    else ds.goal.copy(PIN_HOME);
+  }
+});
+
+/* ===== 顶部控件与自动演示 ===== */
+function resetAll() {
+  resetGen++; demo = false; stopVoice();
+  state = {
+    stage: 1, pred1: null, claySealed: true, pouredSealed: false, pouredUnsealed: false,
+    funnelLvl: 0, bottleLvl: 0, ballOnScale: false, weighedFull: false, ballDeflated: false,
+    spongeSqueezed: false, soilInWater: false, triedBlowSealed: false, bottleHoled: false, balloonInflated: false
+  };
+  stamps = { s1: false, s2: false, s3: false }; found = {}; celebrated = false; urgentPos = null;
+  pitcherPouring = false; blowFailAnim = 0;
+  s1GuessGrp.visible = true;
+  clayGrp.position.set(0, 2.53, 0);
+  pitcherGoal.copy(PITCHER_HOME); pitcherGrp.position.copy(PITCHER_HOME);
+  pourStream.visible = false; innerStream.visible = false;
+  btlAirParts.forEach(function (ap) { ap.escaping = false; ap.m.position.set(ap.bx, ap.by, ap.bz); ap.m.visible = true; });
+  ballGoal.copy(BALL_HOME); ballGrp.position.copy(BALL_HOME);
+  needleGoal.copy(NEEDLE_HOME); needleGrp.position.copy(NEEDLE_HOME);
+  shownWeight = 0; targetWeight = 0; drawLcd(0);
+  soilGoal.copy(SOIL_HOME); soilGrp.position.copy(SOIL_HOME);
+  pinGoal.copy(PIN_HOME); pinGrp.position.copy(PIN_HOME);
+  ventHole.visible = false;
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  setupStage(1, false);
+}
+
+$('#stageBtn1').addEventListener('click', function () { markInteracted(); setupStage(1, true); });
+$('#stageBtn2').addEventListener('click', function () { markInteracted(); setupStage(2, true); });
+$('#stageBtn3').addEventListener('click', function () { markInteracted(); setupStage(3, true); });
+$('#voiceBtn').addEventListener('click', function () { markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn); if (voiceOn) updateGuide(true); else stopVoice(); });
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () { var c = $('#notes').classList.toggle('collapsed'); this.textContent = c ? '展开' : '收起'; });
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt'); if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok'); $('#qFb').textContent = '🌸 答对啦！获得本课小红花！'; $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true); beep([523, 659, 784], 0.2); speak('答对啦！在瓶底扎个小孔让瓶内原有空气排出去，气球就能吹大啦！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad'); var h = b.dataset.hint || '再想想哦！'; $('#qFb').textContent = h; $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18); speak(h, true);
+  }
+});
+
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted(); if (demo) return;
+  resetAll(); demo = true;
+  speak('演示开始：先看橡皮泥封口倒水实验，再用电子秤称皮球放气测质量，最后挤海绵、泡土块、扎孔吹气球！', true);
+  safeDelay(function () { pickPred1('guess_block'); }, 500);
+  safeDelay(function () { doPourWater(); }, 1300);
+  safeDelay(function () { toggleClay(); }, 2800);
+  safeDelay(function () { setupStage(2, false); }, 4300);
+  safeDelay(function () { placeOrToggleBall(); }, 5000);
+  safeDelay(function () { useNeedleOnBall(); }, 6100);
+  safeDelay(function () { setupStage(3, false); }, 7700);
+  safeDelay(function () { toggleSponge(); }, 8300);
+  safeDelay(function () { dropOrResetSoil(); }, 9100);
+  safeDelay(function () { blowBottleBalloon(); }, 9900);
+  safeDelay(function () { pokeHoleInBottle(); }, 10900);
+  safeDelay(function () { blowBottleBalloon(); }, 11800);
+  safeDelay(function () { demo = false; resetAll(); speak('演示结束啦，快轮到你亲手探索身边的空气吧！', true); }, 13500);
+});
+
+/* ===== 浮标防互撞钳位 + 帧循环 ===== */
+var introT0 = performance.now(), lastT = performance.now(), soilBubT = 0;
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit); fit();
+
+function placeTagsSafely(list) {
+  var W = window.innerWidth, H = window.innerHeight;
+  var items = [];
+  list.forEach(function (it) {
+    if (!it.vis) { it.el.style.display = 'none'; return; }
+    it.el.style.display = 'block';
+    var sp = projectToScreen(it.pos);
+    var maxX = sp.y < 320 ? W - 275 : W - 95;
+    var x = Math.max(92, Math.min(maxX, sp.x));
+    var y = Math.max(136, Math.min(H - 86, sp.y));
+    items.push({ el: it.el, x: x, y: y, w: Math.max(120, it.el.offsetWidth || 130) });
+  });
+  for (var pass = 0; pass < 2; pass++) {
+    for (var i = 0; i < items.length; i++) {
+      for (var j = i + 1; j < items.length; j++) {
+        var a = items[i], b = items[j];
+        if (Math.abs(a.x - b.x) < (a.w + b.w) * 0.50 && Math.abs(a.y - b.y) < 38) {
+          var shift = (38 - Math.abs(a.y - b.y)) * 0.55;
+          if (a.y <= b.y) { a.y = Math.max(136, a.y - shift); b.y = Math.min(H - 86, b.y + shift); }
+          else { b.y = Math.max(136, b.y - shift); a.y = Math.min(H - 86, a.y + shift); }
+        }
+      }
+    }
+  }
+  items.forEach(function (it) { it.el.style.left = it.x + 'px'; it.el.style.top = it.y + 'px'; });
+}
+
+function updateLabelsAndCue() {
+  var list = [];
+  if (state.stage === 1) {
+    clayTag.className = 'item-tag ' + (state.claySealed ? 'amber' : 'ok');
+    clayTag.innerHTML = state.claySealed ? '🟠 橡皮泥封口：已封紧<div class="sub">点击拔掉留出缝隙</div>' : '✅ 橡皮泥已拔掉<div class="sub">空气跑出·点击可重封</div>';
+    list.push({ el: clayTag, vis: true, pos: new THREE.Vector3(BTL_X + (state.claySealed ? 1.15 : 1.25), state.claySealed ? 2.55 : 0.72, BTL_Z + (state.claySealed ? 0 : 0.55)) });
+    list.push({ el: pitcherTag, vis: true, pos: new THREE.Vector3(pitcherGrp.position.x, pitcherGrp.position.y + 1.38, pitcherGrp.position.z) });
+  } else if (state.stage === 2) {
+    scaleTag.innerHTML = '⚖️ 电子秤读数：' + shownWeight.toFixed(1) + ' g';
+    ballTag.className = 'item-tag ' + (state.ballDeflated ? 'blue' : 'amber');
+    ballTag.innerHTML = state.ballDeflated ? '🔴 放气瘪皮球<div class="sub">点击可重新充气</div>' : '🔴 充满空气的皮球<div class="sub">' + (state.ballOnScale ? '在秤上 · 128.4 g' : '拖或点放上电子秤') + '</div>';
+    list.push({ el: ballTag, vis: true, pos: new THREE.Vector3(ballGrp.position.x, ballGrp.position.y + 0.96, ballGrp.position.z) });
+    list.push({ el: scaleTag, vis: true, pos: new THREE.Vector3(SCALE_X, 0.02, SCALE_Z + 1.88) });
+    list.push({ el: needleTag, vis: true, pos: new THREE.Vector3(needleGrp.position.x, needleGrp.position.y + 1.22, needleGrp.position.z) });
+  } else {
+    spongeTag.className = 'item-tag ' + (state.spongeSqueezed ? 'ok' : 'amber');
+    spongeTag.innerHTML = state.spongeSqueezed ? '✅ 干海绵保鲜袋已鼓起<div class="sub">挤出孔隙里的空气</div>' : '✨ 干海绵保鲜袋<div class="sub">点击用力挤压海绵</div>';
+    soilTag.className = 'item-tag ' + (state.soilInWater ? 'ok' : 'blue');
+    soilTag.innerHTML = state.soilInWater ? '✅ 土壤水杯冒气泡<div class="sub">点土块可取出重试</div>' : '💧 干土块<div class="sub">拖或点投入透明水杯</div>';
+    p5Tag.className = 'item-tag ' + (state.balloonInflated ? 'ok' : (state.bottleHoled ? 'amber' : 'warn'));
+    p5Tag.innerHTML = state.balloonInflated ? '✅ 瓶内气球吹大啦！' : (state.bottleHoled ? '🎈 瓶底已扎小孔<div class="sub">再点气球吹吹看</div>' : '🎈 瓶内套气球<div class="sub">点击试着吹气</div>');
+    pinTag.className = 'item-tag ' + (state.bottleHoled ? 'ok' : 'amber');
+    pinTag.innerHTML = state.bottleHoled ? '✅ 已在瓶底扎孔' : '📌 图钉<div class="sub">拖或点扎瓶底小孔</div>';
+    list.push({ el: spongeTag, vis: true, pos: new THREE.Vector3(SPONGE_X, 1.38, SPONGE_Z) });
+    list.push({ el: soilTag, vis: true, pos: new THREE.Vector3(soilGrp.position.x, soilGrp.position.y + (state.soilInWater ? 1.42 : 0.65), soilGrp.position.z) });
+    list.push({ el: p5Tag, vis: true, pos: new THREE.Vector3(P5_X, 2.02, P5_Z) });
+    list.push({ el: pinTag, vis: true, pos: new THREE.Vector3(pinGrp.position.x, pinGrp.position.y + 0.72, pinGrp.position.z) });
+  }
+  placeTagsSafely(list);
+
+  if (celebrated || dragState || demo) { cueEl.classList.remove('show'); return; }
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentPos && performance.now() < urgentUntil) {
+    focusPos = urgentPos; focusTxt = urgentText; isUrgent = true;
+  } else if (state.stage === 1) {
+    if (!state.pred1) { focusPos = new THREE.Vector3(-0.60, 1.05, 1.68); focusTxt = '🤔 先点木牌猜水能否全流下'; }
+    else if (!state.pouredSealed) { focusPos = new THREE.Vector3(PITCHER_HOME.x, 2.15, PITCHER_HOME.z); focusTxt = '💧 拖或点水壶往漏斗倒水'; }
+    else if (!state.pouredUnsealed) { focusPos = new THREE.Vector3(BTL_X - 1.45, 2.75, BTL_Z); focusTxt = '🟠 点橡皮泥拔掉留出缝隙！'; isUrgent = true; }
+    else if (!stamps.s2) {
+      cueEl.textContent = '👇 点下方「站2：测质量」继续'; cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5) + 'px'; cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show'); return;
+    }
+  } else if (state.stage === 2) {
+    if (!state.weighedFull) { focusPos = new THREE.Vector3(BALL_HOME.x, 2.18, BALL_HOME.z); focusTxt = '🔴 拖或点皮球放上电子秤'; }
+    else if (!state.ballDeflated) { focusPos = new THREE.Vector3(NEEDLE_HOME.x, 1.98, NEEDLE_HOME.z); focusTxt = '📌 拖或点气针放气测变化'; }
+    else if (!stamps.s3) {
+      cueEl.textContent = '👇 点下方「站3：寻空气」继续'; cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5 + 135) + 'px'; cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show'); return;
+    }
+  } else {
+    if (!state.spongeSqueezed) { focusPos = new THREE.Vector3(SPONGE_X, 2.02, SPONGE_Z); focusTxt = '✨ 点干海绵挤压看袋子鼓起'; }
+    else if (!state.soilInWater) { focusPos = new THREE.Vector3(SOIL_HOME.x, 1.38, SOIL_HOME.z); focusTxt = '💧 拖或点干土块投入水杯'; }
+    else if (!state.triedBlowSealed) { focusPos = new THREE.Vector3(P5_X, 2.68, P5_Z); focusTxt = '🎈 点瓶内气球试着吹一吹'; }
+    else if (!state.bottleHoled) { focusPos = new THREE.Vector3(PIN_HOME.x, 1.48, PIN_HOME.z); focusTxt = '📌 拖或点图钉扎瓶底小孔'; isUrgent = true; }
+    else if (!state.balloonInflated) { focusPos = new THREE.Vector3(P5_X, 2.68, P5_Z); focusTxt = '🎈 再点气球就能吹大啦！'; }
+  }
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(150, Math.min(window.innerWidth - 280, sc.x)) + 'px';
+    cueEl.style.top = Math.max(134, Math.min(window.innerHeight - 96, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else cueEl.classList.remove('show');
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  live.scale.setScalar(0.01 + 0.99 * (1 - Math.pow(1 - pop, 3)));
+
+  // 站1 动画
+  if (stage1Grp.visible) {
+    if (!dragState || dragState.id !== 'pitcher') pitcherGrp.position.lerp(pitcherGoal, Math.min(1, dt * 7.5));
+    pitcherGrp.rotation.z += ((pitcherPouring ? -0.92 : 0) - pitcherGrp.rotation.z) * Math.min(1, dt * 8);
+    // 漏斗与瓶内水位平滑
+    var curFL = funnelWater.visible ? funnelWater.scale.y : 0;
+    var nextFL = curFL + (state.funnelLvl - curFL) * Math.min(1, dt * 4.5);
+    funnelWater.visible = nextFL > 0.02;
+    funnelWater.scale.set(0.35 + 0.65 * nextFL, Math.max(0.01, nextFL), 0.35 + 0.65 * nextFL);
+    funnelWater.position.y = 0.14 + 0.25 * nextFL;
+
+    var curBL = bottleWater.visible ? bottleWater.scale.y : 0;
+    var nextBL = curBL + (state.bottleLvl - curBL) * Math.min(1, dt * 3.6);
+    bottleWater.visible = nextBL > 0.02;
+    bottleWater.scale.y = Math.max(0.01, nextBL * 1.48);
+    bottleWater.position.y = 0.10 + bottleWater.scale.y * 0.5;
+
+    // 瓶内空气粒子（受压加速闪烁 vs 拔泥后向上逃逸）
+    var compressed = state.claySealed && state.pouredSealed;
+    btlAirParts.forEach(function (ap) {
+      if (ap.escaping) {
+        ap.m.position.y += dt * 2.1;
+        ap.m.position.x *= (1 - dt * 1.1);
+        ap.m.position.z *= (1 - dt * 1.1);
+        if (ap.m.position.y > 3.15) ap.m.visible = false;
+      } else {
+        var amp = compressed ? 0.12 : 0.05;
+        var spd = compressed ? 11.0 : 2.6;
+        ap.m.material.color.set(compressed ? '#fde047' : '#7dd3fc');
+        ap.m.position.x = ap.bx + Math.sin(tSec * spd + ap.ph) * amp;
+        ap.m.position.y = ap.by + Math.cos(tSec * spd * 1.2 + ap.ph) * amp;
+      }
+    });
+    pitchPulse.material.opacity = (!celebrated && state.pred1 && !state.pouredSealed) ? (0.4 + Math.sin(tSec * 5) * 0.28) : 0;
+  }
+
+  // 站2 动画
+  if (stage2Grp.visible) {
+    if (!dragState || dragState.id !== 'ball') ballGrp.position.lerp(ballGoal, Math.min(1, dt * 8));
+    if (!dragState || dragState.id !== 'needle') needleGrp.position.lerp(needleGoal, Math.min(1, dt * 8));
+    var bSy = state.ballDeflated ? 0.58 : 1.0, bSx = state.ballDeflated ? 1.08 : 1.0;
+    ballMesh.scale.x += (bSx - ballMesh.scale.x) * Math.min(1, dt * 5);
+    ballMesh.scale.y += (bSy - ballMesh.scale.y) * Math.min(1, dt * 5);
+    ballMesh.scale.z += (bSx - ballMesh.scale.z) * Math.min(1, dt * 5);
+    var panY = state.ballOnScale ? 0.38 : 0.42;
+    scalePan.position.y += (panY - scalePan.position.y) * Math.min(1, dt * 8);
+    if (Math.abs(shownWeight - targetWeight) > 0.04) {
+      shownWeight += (targetWeight - shownWeight) * Math.min(1, dt * 11.5);
+      if (Math.abs(shownWeight - targetWeight) < 0.08) shownWeight = targetWeight;
+      drawLcd(shownWeight);
+    }
+    ballPulse.material.opacity = (!celebrated && !state.weighedFull) ? (0.4 + Math.sin(tSec * 5) * 0.28) : 0;
+    needlePulse.material.opacity = (!celebrated && state.weighedFull && !state.ballDeflated) ? (0.4 + Math.sin(tSec * 5) * 0.28) : 0;
+    scalePanRing.material.opacity = (dragState && dragState.id === 'ball') ? 0.65 : 0;
+  }
+
+  // 站3 动画
+  if (stage3Grp.visible) {
+    if (!dragState || dragState.id !== 'soil') soilGrp.position.lerp(soilGoal, Math.min(1, dt * 8));
+    if (!dragState || dragState.id !== 'pin') pinGrp.position.lerp(pinGoal, Math.min(1, dt * 8));
+    // 海绵挤压 + 保鲜袋鼓起
+    var spY = state.spongeSqueezed ? 0.48 : 1.0;
+    spongeMesh.scale.y += (spY - spongeMesh.scale.y) * Math.min(1, dt * 6);
+    spongeMesh.position.y = 0.12 + 0.22 * spongeMesh.scale.y;
+    var bgS = state.spongeSqueezed ? 1.24 : 0.88;
+    bagMesh.scale.x += ((state.spongeSqueezed ? 1.22 : 0.95) - bagMesh.scale.x) * Math.min(1, dt * 5);
+    bagMesh.scale.y += ((state.spongeSqueezed ? 1.15 : 0.62) - bagMesh.scale.y) * Math.min(1, dt * 5);
+    bagMesh.scale.z += (bgS - bagMesh.scale.z) * Math.min(1, dt * 5);
+    bagMesh.position.y = state.spongeSqueezed ? 0.72 : 0.48;
+    // 土壤冒泡
+    if (state.soilInWater) {
+      soilBubT += dt;
+      if (soilBubT > 0.16) {
+        soilBubT = 0;
+        spawnSoilBubble(CUP_X + (Math.random() - 0.5) * 0.42, 0.36, CUP_Z + (Math.random() - 0.5) * 0.42);
+      }
+    }
+    // 瓶内气球膨胀（失败抖动 vs 扎孔大鼓）
+    if (blowFailAnim > 0) blowFailAnim = Math.max(0, blowFailAnim - dt * 1.6);
+    var failBump = Math.sin(blowFailAnim * Math.PI * 3) * 0.08 * blowFailAnim;
+    var tgtBal = state.balloonInflated ? 1.02 : (0.34 + failBump);
+    innerBalloon.scale.x += (tgtBal - innerBalloon.scale.x) * Math.min(1, dt * 6);
+    innerBalloon.scale.y += ((state.balloonInflated ? 1.12 : 0.56 + failBump) - innerBalloon.scale.y) * Math.min(1, dt * 6);
+    innerBalloon.scale.z += (tgtBal - innerBalloon.scale.z) * Math.min(1, dt * 6);
+
+    spongePulse.material.opacity = (!celebrated && !state.spongeSqueezed) ? (0.4 + Math.sin(tSec * 5) * 0.28) : 0;
+    soilPulse.material.opacity = (!celebrated && state.spongeSqueezed && !state.soilInWater) ? (0.4 + Math.sin(tSec * 5) * 0.28) : 0;
+    p5Pulse.material.opacity = (!celebrated && state.soilInWater && (!state.triedBlowSealed || (state.bottleHoled && !state.balloonInflated))) ? (0.4 + Math.sin(tSec * 5) * 0.28) : 0;
+    pinPulse.material.opacity = (!celebrated && state.triedBlowSealed && !state.bottleHoled) ? (0.4 + Math.sin(tSec * 5) * 0.28) : 0;
+  }
+
+  // 全局粒子清理
+  for (var i = hissParts.length - 1; i >= 0; i--) {
+    var hp = hissParts[i]; hp.life -= dt;
+    hp.m.position.x += hp.vx * dt; hp.m.position.y += hp.vy * dt; hp.m.position.z += hp.vz * dt;
+    hp.m.material.opacity = Math.max(0, hp.life);
+    if (hp.life <= 0) { scene.remove(hp.m); hissParts.splice(i, 1); }
+  }
+  for (var j = soilBubbles.length - 1; j >= 0; j--) {
+    var sb = soilBubbles[j]; sb.life -= dt;
+    sb.m.position.y += sb.vy * dt; sb.m.position.x += Math.sin(tSec * 8 + j) * 0.004;
+    if (sb.life <= 0 || sb.m.position.y > 1.24 || !stage3Grp.visible) { scene.remove(sb.m); soilBubbles.splice(j, 1); }
+  }
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: Object.assign({}, state),
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    if (S1_GUESSES[key]) return projectToScreen(new THREE.Vector3(S1_GUESSES[key].x, 0.42, S1_GUESSES[key].z));
+    if (key === 'pitcher') return projectToScreen(new THREE.Vector3(pitcherGrp.position.x, pitcherGrp.position.y + 0.60, pitcherGrp.position.z));
+    if (key === 'clay') return projectToScreen(new THREE.Vector3(BTL_X + clayGrp.position.x, clayGrp.position.y + 0.03, BTL_Z + clayGrp.position.z));
+    if (key === 'ball') return projectToScreen(new THREE.Vector3(ballGrp.position.x, ballGrp.position.y, ballGrp.position.z));
+    if (key === 'scale') return projectToScreen(new THREE.Vector3(SCALE_X, 0.55, SCALE_Z));
+    if (key === 'needle') return projectToScreen(new THREE.Vector3(needleGrp.position.x, needleGrp.position.y + 0.55, needleGrp.position.z));
+    if (key === 'sponge') return projectToScreen(new THREE.Vector3(SPONGE_X, 0.52, SPONGE_Z));
+    if (key === 'soil') return projectToScreen(new THREE.Vector3(soilGrp.position.x, soilGrp.position.y, soilGrp.position.z));
+    if (key === 'soilCup') return projectToScreen(new THREE.Vector3(CUP_X, 0.85, CUP_Z));
+    if (key === 'p5Balloon') return projectToScreen(new THREE.Vector3(P5_X, 1.02, P5_Z));
+    if (key === 'pin') return projectToScreen(new THREE.Vector3(pinGrp.position.x, pinGrp.position.y + 0.30, pinGrp.position.z));
+    return null;
+  }
+};
+
+setupStage(1, false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

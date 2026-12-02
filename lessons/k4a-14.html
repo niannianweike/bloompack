@@ -1,0 +1,1682 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第14课 解密电路暗箱 · 3D 四柱穷举推理台</title>
+<style>
+:root{--accent:#d97706;--accent-dark:#b45309;--green:#15803d;--ink:#2a2218;--line:#e3d3b6;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#5b7fa3;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#72614b;font-weight:600}
+body.no-py rt{display:none}
+
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(34,26,14,.20)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#5c4b34;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#6e5e48;font-weight:700}
+
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(460px,calc(100vw - 640px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,250,238,.97);
+  border:2px solid #d97706;box-shadow:0 6px 18px rgba(120,62,12,.20);
+  font-size:13px;font-weight:800;color:#78350f;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#4a3c28;cursor:pointer;
+  box-shadow:0 3px 0 #cdbca0;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid var(--accent);color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(217,119,6,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:232px;padding:9px 10px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(34,26,14,.20)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#6c5c45;cursor:pointer}
+.stamps{display:flex;gap:3px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 1px;border-radius:8px;font-size:10px;font-weight:800;white-space:nowrap;
+  border:1.5px dashed #d7c5a4;color:#9b8a70;background:#faf4e8;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:148px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #ece0c9;font-size:12px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#15803d}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #e3b978;
+  font-size:12.5px;font-weight:900;color:#78350f;box-shadow:0 4px 12px rgba(34,26,14,.16);pointer-events:none}
+
+#dataCard{position:fixed;left:14px;bottom:14px;z-index:5;width:248px;padding:9px 11px;border-radius:15px;
+  background:rgba(26,20,16,.92);border:1.5px solid rgba(251,146,60,.60);
+  box-shadow:0 8px 22px rgba(10,18,30,.34);color:#ffedd5;pointer-events:none}
+.dc-hd{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:900;color:#fed7aa;margin-bottom:6px}
+.dc-tag{font-size:10.5px;color:#fde047;font-weight:800}
+.dc-body{font-size:11.5px;line-height:1.5;color:#f8fafc}
+.dc-row{display:flex;justify-content:space-between;align-items:center;padding:3px 6px;border-radius:7px;background:rgba(255,255,255,.07);margin-bottom:4px}
+.dc-row.hi{background:rgba(22,163,74,.28);border:1px solid rgba(134,239,172,.55);color:#bbf7d0}
+.dc-row.warn{background:rgba(220,38,38,.30);border:1px solid rgba(252,165,165,.60);color:#fecaca}
+.dc-val{font-weight:900;color:#fde68a}
+
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.item-tag{position:absolute;transform:translate(-50%,-100%);padding:4px 9px;border-radius:10px;
+  background:rgba(15,34,46,.92);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(125,211,252,.72);box-shadow:0 3px 10px rgba(0,0,0,.28);text-align:center;line-height:1.28}
+.item-tag .sub{font-size:10px;color:#fde68a}
+.item-tag.ok{background:rgba(21,128,61,.94);border-color:#86efac}
+.item-tag.warn{background:rgba(185,28,28,.95);border-color:#fecaca}
+.item-tag.amber{background:rgba(146,64,14,.94);border-color:#fde68a}
+.item-tag.blue{background:rgba(3,105,161,.94);border-color:#bae6fd}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.42)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13.5px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.4s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+.fword.blue{background:rgba(2,132,199,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}16%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-145%) scale(1)}100%{opacity:0;transform:translate(-50%,-185%) scale(.95)}}
+
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #dfcaa4;box-shadow:0 8px 24px rgba(26,20,10,.26)}
+.sbtn{height:38px;padding:0 13px;border-radius:12px;border:1.5px solid #dcc8a4;background:#fff;
+  font-family:inherit;font-size:13px;font-weight:900;color:#5c4830;cursor:pointer;
+  box-shadow:0 3px 0 #d4c09c;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.active{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.done-s{border-color:#15803d;color:#14532d;background:#ecfdf5}
+.sbtn.active.done-s{background:#15803d;border-color:#166534;color:#fff;box-shadow:0 3px 0 #14532d}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #92400e,0 0 0 0 rgba(217,119,6,.52)}50%{box-shadow:0 3px 0 #92400e,0 0 0 8px rgba(217,119,6,0)}}
+
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(28,20,10,.42);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(480px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(24,20,10,.34);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">👆 先点红色表笔，再点暗箱上的接线柱</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè jiě mì diàn lù àn xiāng">第14课 解密电路暗箱</div>
+    <div class="hd-sub">活页 · 课本第 56–59 页「四点暗箱穷举推理」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">📦</span>
+  <span id="guideTxt">第1站：有一个神秘暗箱，里面藏着一段导线。不打开箱子，怎么判断箱里的导线是不是连通的？先用红、黑两支表笔点一点试试！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">📦 站 1/3：双点探暗箱</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="shuāng diǎn tàn àn xiāng">双点探暗箱</span>
+    <span class="st" id="st2" data-py="liù zǔ qióng jǔ cè">六组穷举测</span>
+    <span class="st" id="st3" data-py="tuī lǐ kāi xiāng yàn">推理开箱验</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="dataCard">
+  <div class="dc-hd"><span id="dcTitle">📋 检测记录 · 双柱暗箱</span><span class="dc-tag" id="dcTag">课本P56</span></div>
+  <div class="dc-body" id="dcBody"></div>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn active" id="stageBtn1" type="button">📦 站1：双点探箱</button>
+  <button class="sbtn" id="stageBtn2" type="button">🔢 站2：六组穷举</button>
+  <button class="sbtn" id="stageBtn3" type="button">🏆 站3：开箱验证</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la àn xiāng mì mǎ bèi nǐ tuī lǐ pò jiě la">太棒啦！暗箱密码被你推理破解啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>用电器要正常工作必须接在<b>闭合回路</b>中。不打开暗箱，用表笔把 <b>4 个接线柱两两组合</b>全部测一遍（共 <b>C(4,2)=6 组</b>），灯亮记 √、灯灭记 ×，再用<b>穷举法</b>推理出内部导线连接，最后开箱验证！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">玩「电碰迷宫」时，为什么手柄一碰到金属线圈，玩具就会发出声音？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">🔋 手柄、金属线圈和蜂鸣器形成了闭合回路，电流通过使蜂鸣器发声</button>
+        <button class="qopt" type="button" data-hint="再想想哦！如果电路没有形成闭合回路，电流就无法通过，蜂鸣器不会响哦！">⚡ 因为线圈本身自带电池，碰一下就会响</button>
+        <button class="qopt" type="button" data-hint="不对哦！蜂鸣器响是因为电流通过了它——是闭合回路让电流通了，不是磁场直接让玩具响！">🧲 因为磁铁把声音吸出来了</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k4a'); } catch (e) {}
+
+var LESSON_ID = 'k4a-14';
+var BOOK_PROGRESS_KEY = 'xk_k4a_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+$('#backBtn').addEventListener('click', function () { try { sessionStorage.setItem('xk_last_vol', 'k4a'); } catch (e) {} });
+
+/* ===== 音效 + 豆包语音 ===== */
+var actx = null;
+function ensureAudio() {
+  if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function beep(freqs, dur, type) {
+  try {
+    var ctx = ensureAudio(), t = ctx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type || 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.08);
+      g.gain.setValueAtTime(0.001, t + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + (dur || 0.2));
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+function sfxSpark() {
+  try {
+    var ctx = ensureAudio(), len = Math.floor(ctx.sampleRate * 0.3);
+    var buf = ctx.createBuffer(1, len, ctx.sampleRate), ch = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    var src = ctx.createBufferSource(); src.buffer = buf;
+    var flt = ctx.createBiquadFilter(); flt.type = 'highpass'; flt.frequency.value = 2200;
+    var g = ctx.createGain(); g.gain.value = 0.08;
+    src.connect(flt); flt.connect(g); g.connect(ctx.destination); src.start();
+    beep([700, 950], 0.09, 'square');
+  } catch (e) {}
+}
+function sfxBuzz() {
+  try {
+    var ctx = ensureAudio(), t = ctx.currentTime;
+    [0, 0.28, 0.56].forEach(function (off) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(880, t + off);
+      g.gain.setValueAtTime(0.001, t + off);
+      g.gain.exponentialRampToValueAtTime(0.085, t + off + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + off + 0.22);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t + off); o.stop(t + off + 0.24);
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#f59e0b', '#22c55e', '#38bdf8', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 82; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 三光去塑料感舞台 ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#5b7fa3');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 80);
+camera.position.set(0.28, 4.95, 9.85);
+camera.lookAt(-0.48, 1.25, 0.02);
+
+scene.add(new THREE.HemisphereLight(0xddeeff, 0x332211, 0.62));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.12);
+sunL.position.set(-5.2, 10.6, 5.8);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -8.5; sunL.shadow.camera.right = 8.5;
+sunL.shadow.camera.top = 7.5; sunL.shadow.camera.bottom = -7.5;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(5.6, 5.2, -4.5);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([112,112,112,255, 182,182,182,255, 234,234,234,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+function numTex(n, bg) {
+  return ctex(128, 128, function (c, w, h) {
+    c.fillStyle = bg || '#fffbeb'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#b45309'; c.lineWidth = 10; c.strokeRect(5, 5, w - 10, h - 10);
+    c.fillStyle = '#78350f'; c.font = 'bold 84px "Noto Sans SC","Microsoft YaHei",sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(String(n), w / 2, h / 2 + 4);
+  });
+}
+
+var wallTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#3e6288'); gr.addColorStop(0.55, '#729dc2'); gr.addColorStop(1, '#d7d0c2');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+});
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(26, 12), new THREE.MeshBasicMaterial({ map: wallTex }));
+backWall.position.set(-0.2, 4.2, -3.6); scene.add(backWall);
+
+var woodTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#5a3a22'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 96; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(28,14,5,0.14)' : 'rgba(154,104,60,0.09)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.repeat.set(3, 2);
+var floor = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: woodTex }));
+floor.rotation.x = -Math.PI / 2; floor.position.y = -0.05; floor.receiveShadow = true;
+scene.add(floor);
+
+var matBoard = mesh(new THREE.BoxGeometry(7.2, 0.05, 3.6), toon('#3b4e5a'));
+matBoard.position.set(-0.62, 0.0, 0.25); matBoard.castShadow = false;
+scene.add(matBoard);
+
+var live = new THREE.Group();
+scene.add(live);
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+
+function makePulseRing(r1, r2, col) {
+  var m = new THREE.Mesh(new THREE.RingGeometry(r1, r2, 32), new THREE.MeshBasicMaterial({ color: col || '#f59e0b', transparent: true, opacity: 0, side: THREE.DoubleSide }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.04;
+  return m;
+}
+function makeTag(html, cls) {
+  var el = document.createElement('div');
+  el.className = 'item-tag ' + (cls || '');
+  el.innerHTML = html;
+  $('#nameTags').appendChild(el);
+  return el;
+}
+function buildBulb() {
+  var g = new THREE.Group();
+  var base = mesh(new THREE.CylinderGeometry(0.17, 0.20, 0.10, 16), toon('#94a3b8'));
+  base.position.y = 0.05; g.add(base);
+  var post = mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.44, 12), toon('#64748b'));
+  post.position.y = 0.32; g.add(post);
+  var collar = mesh(new THREE.CylinderGeometry(0.09, 0.10, 0.10, 12), toon('#b45309'));
+  collar.position.y = 0.55; g.add(collar);
+  var glassMat = toon('#e8e3d0', { transparent: true, opacity: 0.92 });
+  var glass = mesh(new THREE.SphereGeometry(0.17, 18, 14), glassMat);
+  glass.position.y = 0.74; g.add(glass);
+  var filament = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), new THREE.MeshBasicMaterial({ color: '#5b6470' }));
+  filament.position.y = 0.74; g.add(filament);
+  var glow = new THREE.Mesh(new THREE.SphereGeometry(0.30, 14, 10), new THREE.MeshBasicMaterial({ color: '#ffe27a', transparent: true, opacity: 0 }));
+  glow.position.y = 0.74; g.add(glow);
+  var light = new THREE.PointLight(0xffd76b, 0, 3.2);
+  light.position.y = 0.78; g.add(light);
+  return { g: g, glass: glass, filament: filament, glow: glow, light: light };
+}
+function setBulbOn(b, on) {
+  b.filament.material.color.set(on ? '#ffdf6b' : '#5b6470');
+  b.glow.material.opacity = on ? 0.42 : 0;
+  b.light.intensity = on ? 1.15 : 0;
+}
+function buildBattery() {
+  var g = new THREE.Group();
+  var body = mesh(new THREE.BoxGeometry(0.52, 0.26, 0.30), toon('#1e3a5f'));
+  body.position.y = 0.13; g.add(body);
+  var band = mesh(new THREE.BoxGeometry(0.53, 0.07, 0.31), toon('#e2e8f0'));
+  band.position.y = 0.16; g.add(band);
+  var capA = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.09, 10), toon('#d97706'));
+  capA.position.set(-0.18, 0.29, 0); g.add(capA);
+  var capB = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.09, 10), toon('#cbd5e1'));
+  capB.position.set(0.18, 0.29, 0); g.add(capB);
+  return g;
+}
+function wireRun(points, col, r) {
+  var g = new THREE.Group();
+  for (var i = 0; i < points.length - 1; i++) {
+    var a = points[i], b = points[i + 1];
+    var len = a.distanceTo(b);
+    var seg = mesh(new THREE.CylinderGeometry(r || 0.022, r || 0.022, len, 8), toon(col || '#334155'));
+    seg.position.copy(a.clone().add(b).multiplyScalar(0.5));
+    seg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+    seg.castShadow = false;
+    g.add(seg);
+  }
+  return g;
+}
+function buildProbe(col) {
+  var g = new THREE.Group();
+  var grip = mesh(new THREE.CylinderGeometry(0.052, 0.058, 0.20, 12), toon(col));
+  grip.position.y = 0.20; g.add(grip);
+  var shaft = mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.24, 10), toon('#e2e8f0'));
+  shaft.position.y = -0.01; g.add(shaft);
+  var tip = mesh(new THREE.ConeGeometry(0.022, 0.09, 10), toon('#cbd5e1'));
+  tip.rotation.x = Math.PI; tip.position.y = -0.17; g.add(tip);
+  var cap = mesh(new THREE.SphereGeometry(0.05, 10, 8), toon(col));
+  cap.position.y = 0.32; g.add(cap);
+  g.rotation.z = 0.20;
+  return g;
+}
+var PAIRS = ['1-2', '1-3', '1-4', '2-3', '2-4', '3-4'];
+var TRUTH = { '1-3': true, '2-4': true, '1-2': false, '1-4': false, '2-3': false, '3-4': false };
+
+/* ========================================================
+   阶段 1：双接线柱暗箱（一根导线通/断检测）
+   ======================================================== */
+var stage1Grp = new THREE.Group();
+live.add(stage1Grp);
+var s1ActionHits = [];
+
+var B1 = { x: -2.30, z: 0.0 };
+var s1Board = mesh(new THREE.BoxGeometry(2.05, 0.10, 1.35), toon('#37505c'));
+s1Board.position.set(B1.x, 0.06, B1.z);
+stage1Grp.add(s1Board);
+var s1Batt = buildBattery();
+s1Batt.position.set(B1.x - 0.55, 0.11, B1.z - 0.38);
+stage1Grp.add(s1Batt);
+var s1Bulb = buildBulb();
+s1Bulb.g.position.set(B1.x + 0.55, 0.11, B1.z - 0.38);
+stage1Grp.add(s1Bulb.g);
+
+// 双柱暗箱 A
+var boxAGrp = new THREE.Group();
+boxAGrp.position.set(B1.x, 0.11, B1.z + 0.42);
+stage1Grp.add(boxAGrp);
+var boxABody = mesh(new THREE.BoxGeometry(0.92, 0.52, 0.68), toon('#7c4a21'));
+boxABody.position.y = 0.26; boxAGrp.add(boxABody);
+var qTexOn = ctex(160, 120, function (c, w, h) {
+  c.fillStyle = '#fde68a'; c.fillRect(0, 0, w, h);
+  c.fillStyle = '#78350f'; c.font = 'bold 78px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText('?', w / 2, h / 2 + 6);
+});
+var qTexOff = ctex(160, 120, function (c, w, h) {
+  c.fillStyle = '#fecaca'; c.fillRect(0, 0, w, h);
+  c.fillStyle = '#7f1d1d'; c.font = 'bold 60px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText('断?', w / 2, h / 2 + 6);
+});
+var qMats = [toon('#7c4a21'), toon('#7c4a21'), toon('#7c4a21'), toon('#7c4a21'), new THREE.MeshBasicMaterial({ map: qTexOn }), toon('#7c4a21')];
+var boxAFace = new THREE.Mesh(new THREE.BoxGeometry(0.93, 0.53, 0.69), qMats);
+boxAFace.position.y = 0.26; boxAGrp.add(boxAFace);
+var boxAPulse = makePulseRing(0.62, 0.78, '#f97316');
+boxAPulse.position.y = -0.06; boxAGrp.add(boxAPulse);
+
+// 两接线柱 ①②
+function buildTerminal(x, z, num) {
+  var g = new THREE.Group();
+  g.position.set(x, 0, z);
+  var post = mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.18, 12), toon('#d97706'));
+  post.position.y = 0.09; g.add(post);
+  var cap = mesh(new THREE.SphereGeometry(0.055, 12, 10), toon('#fbbf24'));
+  cap.position.y = 0.20; g.add(cap);
+  var numMesh = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.02), new THREE.MeshBasicMaterial({ map: numTex(num) }));
+  numMesh.position.set(0, 0.28, -0.09); numMesh.rotation.x = -0.35; g.add(numMesh);
+  return g;
+}
+var t1 = buildTerminal(B1.x - 0.22, 0, 1); t1.position.y = 0.55; boxAGrp.add(t1);
+var t2 = buildTerminal(B1.x + 0.22, 0, 2); t2.position.y = 0.55; boxAGrp.add(t2);
+var boxAHit = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.35, 1.0), HIT_MAT);
+boxAHit.position.y = 0.45; boxAHit.userData.act = 'boxA'; boxAGrp.add(boxAHit);
+s1ActionHits.push(boxAHit);
+
+// 检测表笔（红/黑）+ 检测线
+var P1_R_REST = new THREE.Vector3(B1.x - 0.85, 0.13, B1.z + 0.62);
+var P1_B_REST = new THREE.Vector3(B1.x + 0.85, 0.13, B1.z + 0.62);
+var probeR1 = buildProbe('#dc2626'); probeR1.position.copy(P1_R_REST); stage1Grp.add(probeR1);
+var probeB1 = buildProbe('#1e293b'); probeB1.position.copy(P1_B_REST); stage1Grp.add(probeB1);
+var pr1Pulse = makePulseRing(0.26, 0.38, '#ef4444'); pr1Pulse.position.set(P1_R_REST.x, 0.115, P1_R_REST.z); stage1Grp.add(pr1Pulse);
+var pb1Pulse = makePulseRing(0.26, 0.38, '#334155'); pb1Pulse.position.set(P1_B_REST.x, 0.115, P1_B_REST.z); stage1Grp.add(pb1Pulse);
+var pR1Hit = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.95, 10), HIT_MAT);
+pR1Hit.position.y = 0.24; pR1Hit.userData.act = 'probeR1'; probeR1.add(pR1Hit);
+s1ActionHits.push(pR1Hit);
+var pB1Hit = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.95, 10), HIT_MAT);
+pB1Hit.position.y = 0.24; pB1Hit.userData.act = 'probeB1'; probeB1.add(pB1Hit);
+s1ActionHits.push(pB1Hit);
+stage1Grp.add(wireRun([
+  new THREE.Vector3(B1.x + 0.55, 0.30, B1.z - 0.38),
+  new THREE.Vector3(B1.x + 0.55, 0.15, B1.z + 0.05),
+  new THREE.Vector3(B1.x + 0.85, 0.15, B1.z + 0.62),
+  new THREE.Vector3(B1.x + 0.85, 0.10, B1.z + 0.62)
+], '#dc2626'));
+stage1Grp.add(wireRun([
+  new THREE.Vector3(B1.x - 0.55, 0.30, B1.z - 0.38),
+  new THREE.Vector3(B1.x - 0.55, 0.15, B1.z + 0.05),
+  new THREE.Vector3(B1.x - 0.85, 0.15, B1.z + 0.62),
+  new THREE.Vector3(B1.x - 0.85, 0.10, B1.z + 0.62)
+], '#334155'));
+
+var boxATag = makeTag('📦 双柱暗箱<div class="sub">点它换一个暗箱（箱内通/断）</div>', 'amber');
+var pr1Tag = makeTag('🔴 红表笔<div class="sub">点它再点接线柱①</div>', 'warn');
+var pb1Tag = makeTag('⚫ 黑表笔<div class="sub">点它再点接线柱②</div>', 'blue');
+var prTag = makeTag('🔴 红表笔<div class="sub">点它或直接点两个接线柱</div>', 'warn');
+var pbTag = makeTag('⚫ 黑表笔<div class="sub">另一支表笔碰另一柱</div>', 'blue');
+var boxTag = makeTag('📦 四柱暗箱<div class="sub">已测 0 / 6 组组合</div>', 'blue');
+
+/* ========================================================
+   阶段 2/3 共用核心：四柱暗箱 + 检测电路 + 推测板
+   ======================================================== */
+var coreGrp = new THREE.Group();
+coreGrp.visible = false;
+live.add(coreGrp);
+var s2ActionHits = []; // 表笔
+var gHits = [];        // 4 接线柱
+var miniHits = [];     // 推测板 4 数字柱
+var lidHits = [];      // 暗箱盖
+
+var BX = -1.15, BZ = 0.10, BT = 0.51;
+var coreBox = mesh(new THREE.BoxGeometry(1.7, 0.80, 1.15), toon('#4a3a68'));
+coreBox.position.set(BX, 0.11 + 0.40, BZ);
+coreGrp.add(coreBox);
+var coreFloor = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.03, 1.03), toon('#2d2447'));
+coreFloor.position.set(BX, 0.11 + 0.06, BZ); coreGrp.add(coreFloor);
+
+// 盖子（铰链在后沿）
+var lidPivot = new THREE.Group();
+lidPivot.position.set(BX, BT, BZ - 0.575);
+coreGrp.add(lidPivot);
+var lidFace = mesh(new THREE.BoxGeometry(1.66, 0.05, 1.11), toon('#5d4a86'));
+lidFace.position.set(0, 0, 0.555); lidPivot.add(lidFace);
+var lidKnob = mesh(new THREE.SphereGeometry(0.07, 12, 10), toon('#fbbf24'));
+lidKnob.position.set(0, 0.06, 0.85); lidPivot.add(lidKnob);
+var lidHit = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.72, 1.5), HIT_MAT);
+lidHit.position.set(0, 0.12, 0.55); lidHit.userData.act = 'lid'; lidPivot.add(lidHit);
+lidHits.push(lidHit);
+
+// 4 个铜接线柱 1-4（位于盒角）
+var TERM_POS = {
+  '1': new THREE.Vector3(BX - 0.62, 0, BZ + 0.40),
+  '2': new THREE.Vector3(BX + 0.62, 0, BZ + 0.40),
+  '3': new THREE.Vector3(BX - 0.62, 0, BZ - 0.40),
+  '4': new THREE.Vector3(BX + 0.62, 0, BZ - 0.40)
+};
+var termHits = {};
+Object.keys(TERM_POS).forEach(function (n) {
+  var g = new THREE.Group();
+  g.position.copy(TERM_POS[n]); g.position.y = BT;
+  var post = mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.20, 12), toon('#d97706'));
+  post.position.y = 0.10; g.add(post);
+  var cap = mesh(new THREE.SphereGeometry(0.06, 12, 10), toon('#fbbf24'));
+  cap.position.y = 0.22; g.add(cap);
+  var numMesh = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.20, 0.02), new THREE.MeshBasicMaterial({ map: numTex(n, n === '3' || n === '4' ? '#e0e7ff' : '#fffbeb') }));
+  numMesh.position.set(0, 0.36, 0); numMesh.rotation.x = -0.30; g.add(numMesh);
+  var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 1.0, 10), HIT_MAT);
+  hit.position.y = 0.30; hit.userData.term = n; g.add(hit);
+  gHits.push(hit); termHits[n] = hit;
+  coreGrp.add(g);
+});
+var boxPulse = makePulseRing(1.15, 1.32, '#a78bfa');
+boxPulse.position.set(BX, 0.065, BZ); coreGrp.add(boxPulse);
+
+// 暗箱内部真相导线（掀盖后可见）
+var TRUTH_PAIRS = [['1', '3'], ['2', '4']];
+var innerWireGrps = [];
+TRUTH_PAIRS.forEach(function (pr, idx) {
+  var a = TERM_POS[pr[0]], b = TERM_POS[pr[1]];
+  var aa = a.clone().setY(0.16); var bb = b.clone().setY(0.16);
+  var mid = aa.clone().lerp(bb, 0.5); mid.y = 0.24;
+  var wg = wireRun([aa, mid, bb], idx === 0 ? '#ef4444' : '#2563eb', 0.035);
+  wg.visible = false;
+  coreGrp.add(wg);
+  innerWireGrps.push(wg);
+});
+
+// 检测电路（右侧）
+var CB = { x: 1.62, z: -0.30 };
+var cBoard = mesh(new THREE.BoxGeometry(1.55, 0.10, 1.05), toon('#31555a'));
+cBoard.position.set(CB.x, 0.06, CB.z);
+coreGrp.add(cBoard);
+var cBatt = buildBattery();
+cBatt.position.set(CB.x + 0.48, 0.11, CB.z - 0.32);
+coreGrp.add(cBatt);
+var cBulb = buildBulb();
+cBulb.g.position.set(CB.x - 0.48, 0.11, CB.z - 0.32);
+coreGrp.add(cBulb.g);
+var DOCK_R = new THREE.Vector3(CB.x - 0.28, 0.13, CB.z + 0.30);
+var DOCK_B = new THREE.Vector3(CB.x + 0.28, 0.13, CB.z + 0.30);
+coreGrp.add(wireRun([
+  new THREE.Vector3(CB.x - 0.48, 0.30, CB.z - 0.32),
+  new THREE.Vector3(CB.x - 0.48, 0.15, CB.z + 0.10),
+  new THREE.Vector3(DOCK_R.x, 0.12, DOCK_R.z)
+], '#dc2626'));
+coreGrp.add(wireRun([
+  new THREE.Vector3(CB.x + 0.48, 0.30, CB.z - 0.32),
+  new THREE.Vector3(CB.x + 0.48, 0.15, CB.z + 0.10),
+  new THREE.Vector3(DOCK_B.x, 0.12, DOCK_B.z)
+], '#334155'));
+
+var P_R_REST = DOCK_R.clone();
+var P_B_REST = DOCK_B.clone();
+var probeR = buildProbe('#dc2626'); probeR.position.copy(P_R_REST); coreGrp.add(probeR);
+var probeB = buildProbe('#1e293b'); probeB.position.copy(P_B_REST); coreGrp.add(probeB);
+var prPulse = makePulseRing(0.26, 0.38, '#ef4444'); prPulse.position.set(DOCK_R.x, 0.115, DOCK_R.z); coreGrp.add(prPulse);
+var pbPulse = makePulseRing(0.26, 0.38, '#334155'); pbPulse.position.set(DOCK_B.x, 0.115, DOCK_B.z); coreGrp.add(pbPulse);
+var pRHit = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 1.0, 10), HIT_MAT);
+pRHit.position.y = 0.24; pRHit.userData.act = 'probeR'; probeR.add(pRHit);
+s2ActionHits.push(pRHit);
+var pBHit = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 1.0, 10), HIT_MAT);
+pBHit.position.y = 0.24; pBHit.userData.act = 'probeB'; probeB.add(pBHit);
+s2ActionHits.push(pBHit);
+
+// 推测板（右前）
+var GB = { x: 1.62, z: 1.02 };
+var gBoard = mesh(new THREE.BoxGeometry(1.5, 0.09, 0.72), toon('#8a5a2b'));
+gBoard.position.set(GB.x, 0.055, GB.z);
+coreGrp.add(gBoard);
+var gbTex = ctex(400, 70, function (c, w, h) {
+  c.fillStyle = '#fff7e6'; c.fillRect(0, 0, w, h);
+  c.fillStyle = '#78350f'; c.font = 'bold 34px "Noto Sans SC","Microsoft YaHei",sans-serif'; c.textAlign = 'center';
+  c.fillText('我的推测：先点一个数字，再点另一个', w / 2, 46);
+});
+var gbSign = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.25, 0.02), new THREE.MeshBasicMaterial({ map: gbTex }));
+gbSign.position.set(GB.x, 0.24, GB.z - 0.20); gbSign.rotation.x = -0.85; coreGrp.add(gbSign);
+var MINI = {
+  '1': new THREE.Vector3(GB.x - 0.52, 0.11, GB.z + 0.18),
+  '2': new THREE.Vector3(GB.x + 0.52, 0.11, GB.z + 0.18),
+  '3': new THREE.Vector3(GB.x - 0.52, 0.11, GB.z - 0.18),
+  '4': new THREE.Vector3(GB.x + 0.52, 0.11, GB.z - 0.18)
+};
+var miniHitMap = {};
+Object.keys(MINI).forEach(function (n) {
+  var g = new THREE.Group();
+  g.position.copy(MINI[n]);
+  var post = mesh(new THREE.CylinderGeometry(0.035, 0.042, 0.14, 10), toon('#d97706'));
+  post.position.y = 0.07; g.add(post);
+  var cap = mesh(new THREE.SphereGeometry(0.045, 10, 8), toon('#fbbf24'));
+  cap.position.y = 0.16; g.add(cap);
+  var numMesh = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.02), new THREE.MeshBasicMaterial({ map: numTex(n) }));
+  numMesh.position.set(0, 0.27, 0); numMesh.rotation.x = -0.30; g.add(numMesh);
+  var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.85, 10), HIT_MAT);
+  hit.position.y = 0.24; hit.userData.mini = n; g.add(hit);
+  miniHits.push(hit); miniHitMap[n] = hit;
+  coreGrp.add(g);
+});
+var gbPulse = makePulseRing(0.88, 1.02, '#22c55e');
+gbPulse.position.set(GB.x, 0.06, GB.z); coreGrp.add(gbPulse);
+
+/* ========================================================
+   阶段 3：归纳黑板 + 电碰迷宫彩蛋
+   ======================================================== */
+var stage3Grp = new THREE.Group();
+stage3Grp.visible = false;
+live.add(stage3Grp);
+var s3ActionHits = [];
+
+var sumTex = ctex(512, 300, function (c, w, h) {
+  c.fillStyle = '#14532d'; c.fillRect(0, 0, w, h);
+  c.strokeStyle = '#fbbf24'; c.lineWidth = 8; c.strokeRect(10, 10, w - 20, h - 20);
+  c.fillStyle = '#fef08a'; c.font = 'bold 40px "Noto Sans SC","Microsoft YaHei",sans-serif'; c.textAlign = 'center';
+  c.fillText('归纳与提升', w / 2, 62);
+  c.fillStyle = '#ecfdf5'; c.font = 'bold 30px "Noto Sans SC","Microsoft YaHei",sans-serif';
+  c.fillText('用电器要正常工作，', w / 2, 128);
+  c.fillText('必须接在闭合回路中。', w / 2, 172);
+  c.fillStyle = '#fde68a'; c.font = 'bold 27px "Noto Sans SC","Microsoft YaHei",sans-serif';
+  c.fillText('穷举法＝把全部情况列举一一验证：', w / 2, 232);
+  c.fillText('4 个连接点两两组合，正好 6 组。', w / 2, 270);
+});
+var sumBoard = new THREE.Mesh(new THREE.BoxGeometry(2.05, 1.20, 0.12), [toon('#78350f'), toon('#78350f'), toon('#78350f'), toon('#78350f'), new THREE.MeshBasicMaterial({ map: sumTex }), toon('#78350f')]);
+sumBoard.position.set(-2.30, 1.28, 0.20);
+var sumLegL = mesh(new THREE.BoxGeometry(0.10, 1.30, 0.10), toon('#57534e'));
+sumLegL.position.set(-2.30 - 0.85, 0.65, 0.20);
+var sumLegR = mesh(new THREE.BoxGeometry(0.10, 1.30, 0.10), toon('#57534e'));
+sumLegR.position.set(-2.30 + 0.85, 0.65, 0.20);
+stage3Grp.add(sumBoard); stage3Grp.add(sumLegL); stage3Grp.add(sumLegR);
+
+// 电碰迷宫（解锁彩蛋）
+var MAZE = { x: 1.35, z: 0.42 };
+var mazeGrp = new THREE.Group();
+mazeGrp.position.set(MAZE.x, 0, MAZE.z);
+stage3Grp.add(mazeGrp);
+var mazeBase = mesh(new THREE.BoxGeometry(1.5, 0.10, 0.95), toon('#7f1d1d'));
+mazeBase.position.y = 0.05; mazeGrp.add(mazeBase);
+var coilMats = [];
+var coilXs = [-0.48, -0.16, 0.16, 0.48];
+coilXs.forEach(function (cx, i) {
+  var ring = mesh(new THREE.TorusGeometry(0.15, 0.032, 10, 20), toon(i % 2 === 0 ? '#d97706' : '#f59e0b'));
+  ring.rotation.x = Math.PI / 2;
+  ring.position.set(cx, 0.17, i % 2 === 0 ? -0.16 : 0.16);
+  mazeGrp.add(ring);
+  coilMats.push(ring.material);
+});
+var mBatt = buildBattery();
+mBatt.position.set(0.48, 0.10, -0.32); mazeGrp.add(mBatt);
+var buzzer = mesh(new THREE.BoxGeometry(0.22, 0.16, 0.18), toon('#1e293b'));
+buzzer.position.set(-0.48, 0.18, 0.32); mazeGrp.add(buzzer);
+var bell = mesh(new THREE.SphereGeometry(0.07, 12, 10, 0, Math.PI * 2, 0, Math.PI / 2), toon('#fbbf24'));
+bell.position.set(-0.48, 0.26, 0.32); mazeGrp.add(bell);
+var wand = new THREE.Group();
+var WAND_REST = new THREE.Vector3(MAZE.x - 0.95, 0.13, MAZE.z + 0.55);
+wand.position.copy(WAND_REST);
+var wShaft = mesh(new THREE.CylinderGeometry(0.028, 0.034, 0.40, 10), toon('#e2e8f0'));
+wShaft.position.y = 0.10; wand.add(wShaft);
+var wTip = mesh(new THREE.SphereGeometry(0.045, 10, 8), toon('#dc2626'));
+wTip.position.y = -0.12; wand.add(wTip);
+var wKnob = mesh(new THREE.SphereGeometry(0.055, 10, 8), toon('#7c3aed'));
+wKnob.position.y = 0.32; wand.add(wKnob);
+stage3Grp.add(wand);
+var mazePulse = makePulseRing(0.85, 1.0, '#a855f7');
+mazePulse.position.set(MAZE.x, 0.06, MAZE.z); stage3Grp.add(mazePulse);
+var wandHit = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.95, 10), HIT_MAT);
+wandHit.position.y = 0.24; wandHit.userData.act = 'wand'; wand.add(wandHit);
+s3ActionHits.push(wandHit);
+var mazeHit = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.9, 1.2), HIT_MAT);
+mazeHit.position.set(MAZE.x, 0.40, MAZE.z); mazeHit.userData.act = 'mazeInfo'; stage3Grp.add(mazeHit);
+s3ActionHits.push(mazeHit);
+
+var sumTag = makeTag('📝 归纳与提升<div class="sub">闭合回路 · 穷举法</div>', 'ok');
+var mazeTag = makeTag('🎯 电碰迷宫（彩蛋）<div class="sub">开箱验证后解锁</div>', 'amber');
+var wandTag = makeTag('🥢 手柄<div class="sub">点它碰金属线圈试试</div>', 'warn');
+
+/* ===== 状态与进度 ===== */
+var resetGen = 0, demo = false, celebrated = false;
+var state = {
+  stage: 1,
+  pr1: null, pb1: null,           // 站1 表笔放到的柱（null=待命）
+  boxAConnected: true,
+  testedOn: false, testedOff: false,
+  armedProbe: null,               // 'R' | 'B' | null
+  pR: null, pB: null,             // 站2 表笔放到的柱
+  testing: null,                  // 正在测的组合 'a-b'
+  measured: {},                   // {'1-2': true/false}
+  measuredCnt: 0,
+  armedMini: null,
+  guesses: [],                    // ['1-3', '2-4']
+  contradictions: 0,
+  lidOpen: false,
+  verified: false,
+  mazeBuzzed: false,
+  mazeUnlocked: false
+};
+var stamps = { s1: false, s2: false, s3: false };
+var found = {};
+var urgentPos = null, urgentText = '', urgentUntil = 0;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v) {
+  var p = v.clone().project(camera);
+  return { x: (p.x * 0.5 + 0.5) * window.innerWidth, y: (-p.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(v3, text, cls) {
+  var p = projectToScreen(v3);
+  var el = document.createElement('div');
+  el.className = 'fword ' + (cls || '');
+  el.textContent = text;
+  el.style.left = Math.max(120, Math.min(window.innerWidth - 260, p.x)) + 'px';
+  el.style.top = Math.max(90, Math.min(window.innerHeight - 95, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2450);
+}
+function addDiscovery(key, stampId, html, speech) {
+  if (!found[key]) {
+    found[key] = true;
+    var el = document.createElement('div'); el.className = 'stk'; el.innerHTML = html;
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampId && !stamps[stampId]) {
+    stamps[stampId] = true;
+    $('#' + (stampId === 's1' ? 'st1' : (stampId === 's2' ? 'st2' : 'st3'))).classList.add('lit');
+    updateStageButtons();
+    beep([523, 659, 784], 0.18);
+  }
+  if (speech) speak(speech);
+  checkWin();
+}
+function checkWin() {
+  if (!celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, false);
+    updateStageButtons();
+    updateGuide(false);
+    safeDelay(function () {
+      burstConfetti();
+      beep([523, 659, 784, 1046], 0.26);
+      $('#winToast').classList.add('show');
+      speak('太棒啦！你用穷举法推理破解了暗箱的秘密！快答对小测领小红花吧！', true);
+    }, 800);
+  }
+}
+
+function updateDataCard() {
+  var t = $('#dcTitle'), tag = $('#dcTag'), b = $('#dcBody');
+  if (state.stage === 1) {
+    t.textContent = '📋 双柱暗箱检测（课本P56）';
+    tag.textContent = '灯亮=连通';
+    b.innerHTML =
+      '<div class="dc-row ' + (state.testedOn ? 'hi' : '') + '"><span>箱内导线连通时</span><span class="dc-val">' + (state.testedOn ? '灯亮 ✓ 判断连通' : '待表笔实测') + '</span></div>' +
+      '<div class="dc-row ' + (state.testedOff ? 'warn' : '') + '"><span>箱内导线断开时</span><span class="dc-val">' + (state.testedOff ? '灯不亮 ✓ 判断断开' : '点暗箱换一个再测') + '</span></div>' +
+      '<div class="dc-row"><span>当前暗箱内导线</span><span class="dc-val">' + (state.boxAConnected ? '连通（未知?）' : '断开（未知?）') + '</span></div>';
+  } else if (state.stage === 2) {
+    t.textContent = '📋 六组穷举记录表（课本P58）';
+    tag.textContent = '√亮 ×灭 已测' + state.measuredCnt + '/6';
+    var rows = '';
+    PAIRS.forEach(function (p) {
+      var m = state.measured[p];
+      var cls = m === undefined ? '' : (m ? 'hi' : 'warn');
+      var val = m === undefined ? '待测' : (m ? '√ 灯亮' : '× 灯不亮');
+      rows += '<div class="dc-row ' + cls + '"><span>' + p + '</span><span class="dc-val">' + val + '</span></div>';
+    });
+    b.innerHTML = rows;
+  } else {
+    t.textContent = '📋 推理开箱验证（课本P58-59）';
+    tag.textContent = '推测→开箱对照';
+    var g1 = state.guesses[0] || '待连', g2 = state.guesses[1] || '待连';
+    b.innerHTML =
+      '<div class="dc-row ' + (state.guesses.length >= 1 ? 'hi' : '') + '"><span>推测内部导线 ①</span><span class="dc-val">' + g1 + '</span></div>' +
+      '<div class="dc-row ' + (state.guesses.length >= 2 ? 'hi' : '') + '"><span>推测内部导线 ②</span><span class="dc-val">' + g2 + '</span></div>' +
+      '<div class="dc-row ' + (state.verified ? 'hi' : 'warn') + '"><span>掀盖开箱验证</span><span class="dc-val">' + (state.verified ? '推测完全正确 ✓' : '推测完点箱盖验证') + '</span></div>' +
+      '<div class="dc-row ' + (state.mazeBuzzed ? 'hi' : '') + '"><span>彩蛋 · 电碰迷宫</span><span class="dc-val">' + (state.mazeBuzzed ? '闭合回路响铃 ✓' : (state.mazeUnlocked ? '已解锁 可玩' : '待解锁')) + '</span></div>';
+  }
+}
+
+function updateStageButtons() {
+  [1, 2, 3].forEach(function (idx) {
+    var btn = $('#stageBtn' + idx);
+    var done = stamps['s' + idx];
+    btn.classList.toggle('active', state.stage === idx);
+    btn.classList.toggle('done-s', done);
+    var pulse = false;
+    if (!celebrated) {
+      if (idx === 2 && stamps.s1 && !stamps.s2 && state.stage === 1) pulse = true;
+      if (idx === 3 && stamps.s2 && !stamps.s3 && state.stage === 2) pulse = true;
+    }
+    btn.classList.toggle('pulse', pulse);
+  });
+}
+
+function updateGuide(doSpeak) {
+  var ico = $('#guideIco'), txt = $('#guideTxt'), gb = $('#guideBar'), pb = $('#phaseBadge');
+  gb.classList.remove('done', 'warn');
+  var msg = '';
+  if (celebrated) {
+    ico.textContent = '🏆'; gb.classList.add('done');
+    pb.textContent = '🎉 自由探索模式 · 全部 3 站已完成';
+    msg = '暗箱解密全部通关！你可以继续测暗箱、玩推测板，去站3用电碰迷宫验证闭合回路！';
+  } else if (state.stage === 1) {
+    ico.textContent = '📦'; pb.textContent = '📦 站 1/3：双点探暗箱';
+    if (!state.testedOn) {
+      msg = '不打开箱子怎么知道里面导线通不通？点红表笔再点接线柱①，点黑表笔再点接线柱②，闭合回路看灯泡！';
+    } else if (!state.testedOff) {
+      msg = '灯亮说明箱内导线连通！点一下暗箱换一个箱子，再用两支表笔测一测，看看灯还会亮吗？';
+    } else {
+      gb.classList.add('done');
+      msg = '第1站完成！灯亮=箱内连通，灯不亮=箱内断开——不打开箱子也能判断！点下方「站2：六组穷举」挑战四柱暗箱！';
+    }
+  } else if (state.stage === 2) {
+    ico.textContent = '🔢'; pb.textContent = '🔢 站 2/3：四柱暗箱六组穷举';
+    if (state.measuredCnt < 6) {
+      msg = '用穷举法把 4 个接线柱两两组合全部测一遍（1-2、1-3、1-4、2-3、2-4、3-4 共 6 组）：点表笔或直接点两个接线柱，灯亮记 √、灯灭记 ×！';
+    } else if (state.guesses.length < 2) {
+      msg = '6 组全部测完！看右侧「我的推测板」：按记录连出你推测的 2 根内部导线（先点一个数字，再点另一个）！';
+    } else {
+      gb.classList.add('done');
+      msg = '推测完成！点一下暗箱盖，掀开验证你的推理对不对！';
+    }
+  } else {
+    ico.textContent = '🏆'; pb.textContent = '🏆 站 3/3：推理开箱验证';
+    if (!state.verified) {
+      if (state.measuredCnt < 6 || state.guesses.length < 2) {
+        msg = '回站2完成 6 组穷举检测和推测板连线，再点暗箱盖开箱验证！';
+      } else {
+        msg = '点击暗箱盖掀开，对照箱内的 2 根真实导线，验证你的推理！';
+      }
+    } else {
+      gb.classList.add('done');
+      msg = '开箱验证成功！用电器要接在闭合回路中才能工作——去玩右下角解锁的「电碰迷宫」彩蛋吧！';
+    }
+  }
+  txt.textContent = msg;
+  updateDataCard();
+  if (doSpeak) speak(msg, true);
+}
+
+function setupStage(num, doSpeak) {
+  state.stage = num;
+  stage1Grp.visible = (num === 1);
+  coreGrp.visible = (num >= 2);
+  stage3Grp.visible = (num === 3);
+  [boxATag, pr1Tag, pb1Tag].forEach(function (el) { el.style.display = (num === 1) ? 'block' : 'none'; });
+  [prTag, pbTag, boxTag].forEach(function (el) { el.style.display = (num >= 2) ? 'block' : 'none'; });
+  [sumTag, mazeTag, wandTag].forEach(function (el) { el.style.display = (num === 3) ? 'block' : 'none'; });
+  state.armedProbe = null; state.armedMini = null;
+  urgentPos = null;
+  updateStageButtons();
+  updateGuide(doSpeak);
+}
+
+/* ===== 阶段 1 逻辑 ===== */
+var T1_TOP = new THREE.Vector3(B1.x - 0.22, 0.75, B1.z + 0.42);
+var T2_TOP = new THREE.Vector3(B1.x + 0.22, 0.75, B1.z + 0.42);
+
+function placeProbe1(which, term) {
+  if (state.testing1) return;
+  if (which === 'R') state.pr1 = term; else state.pb1 = term;
+  beep([460, 560], 0.10);
+  if (state.pr1 && state.pb1) runTest1();
+  else updateGuide(false);
+}
+function runTest1() {
+  state.testing1 = true;
+  safeDelay(function () {
+    var on = state.boxAConnected;
+    setBulbOn(s1Bulb, on);
+    if (on) {
+      sfxSpark();
+      floatWord(new THREE.Vector3(B1.x + 0.55, 1.35, B1.z - 0.38), '💡 灯亮！箱内导线是连通的！', '');
+      speak('两支表笔一碰接线柱，灯泡亮了！说明不打开箱子也能判断：箱里的导线是连通的！');
+      state.testedOn = true;
+    } else {
+      floatWord(new THREE.Vector3(B1.x + 0.55, 1.35, B1.z - 0.38), '❌ 灯不亮！箱内导线断开了！', 'blue');
+      speak('这次灯泡不亮！说明换过的这个暗箱里的导线是断开的。用电器接在闭合回路里才工作，灯泡就是我们的判断依据！');
+      state.testedOff = true;
+    }
+    if (state.testedOn && state.testedOff && !stamps.s1) {
+      safeDelay(function () {
+        addDiscovery('s1_done', 's1', '<b>双点探暗箱：</b>灯亮→箱内导线连通；灯不亮→箱内导线断开。不用打开暗箱，看用电器的工作情况就能判断！',
+          '两种暗箱都测过啦！灯泡亮不亮，就是我们判断暗箱里导线通不通的依据——这就是外接检测电路的原理！');
+      }, 700);
+    }
+    updateGuide(false);
+  }, 600);
+  safeDelay(function () {
+    setBulbOn(s1Bulb, false);
+    state.pr1 = null; state.pb1 = null; state.testing1 = false;
+    updateDataCard();
+  }, 2100);
+}
+function toggleBoxA() {
+  state.boxAConnected = !state.boxAConnected;
+  state.pr1 = null; state.pb1 = null;
+  boxShakeT = 0.6;
+  qMats[4].map = state.boxAConnected ? qTexOn : qTexOff;
+  qMats[4].needsUpdate = true;
+  beep([380, 300], 0.14);
+  floatWord(new THREE.Vector3(B1.x, 1.15, B1.z + 0.42), '📦 换了一个暗箱！再用两支表笔测一测', 'gold');
+  speak('换了一个新暗箱！里面导线是通是断还不知道，快用红黑两支表笔再测一测！');
+  updateGuide(false);
+}
+
+/* ===== 阶段 2 逻辑 ===== */
+var TERM_TOP = {};
+Object.keys(TERM_POS).forEach(function (n) {
+  TERM_TOP[n] = TERM_POS[n].clone().setY(BT + 0.30);
+});
+var testing = false;
+
+function placeProbe2(which, term) {
+  if (testing) {
+    floatWord(TERM_TOP[term].clone().setY(TERM_TOP[term].y + 0.3), '⏳ 本组测完再换下一组！', 'blue');
+    return;
+  }
+  var other = which === 'R' ? state.pB : state.pR;
+  if (other === term) {
+    floatWord(TERM_TOP[term].clone().setY(TERM_TOP[term].y + 0.3), '⚠️ 两支表笔要碰不同的接线柱哦！', 'warn');
+    beep([260, 200], 0.14);
+    speak('两支表笔不能碰同一个接线柱，要分别碰两个不同的柱子才能测出它们之间通不通！');
+    return;
+  }
+  if (which === 'R') state.pR = term; else state.pB = term;
+  state.armedProbe = null;
+  beep([460, 560], 0.10);
+  if (state.pR && state.pB) runTest2();
+  else updateGuide(false);
+}
+function runTest2() {
+  testing = true;
+  var a = state.pR, b2 = state.pB;
+  var pair = [a, b2].sort().join('-');
+  state.testing = pair;
+  safeDelay(function () {
+    var on = TRUTH[pair];
+    setBulbOn(cBulb, on);
+    var first = state.measured[pair] === undefined;
+    if (first) { state.measured[pair] = on; state.measuredCnt++; }
+    if (on) {
+      sfxSpark();
+      floatWord(new THREE.Vector3(BX, 1.45, BZ), '💡 ' + pair + ' 灯亮 → 记 √ 连通！', '');
+      if (first) speak(pair + ' 这一组灯泡亮了！记录表里记 √，说明这两个接线柱之间有导线连通！');
+    } else {
+      floatWord(new THREE.Vector3(BX, 1.45, BZ), '❌ ' + pair + ' 灯不亮 → 记 × 不通', 'blue');
+      if (first) speak(pair + ' 这一组灯泡不亮！记录表里记 ×，说明这两个接线柱之间没有导线直接连通！');
+    }
+    if (state.measuredCnt === 6 && !stamps.s2) {
+      safeDelay(function () {
+        addDiscovery('s2_done', 's2', '<b>六组穷举测：</b>1-2、1-3、1-4、2-3、2-4、3-4 全部测完，不重不漏正好 C(4,2)=6 组！灯亮 √ 的是连通对！',
+          '六种组合全部测完，一种都不漏！这种把全部情况列举出来一一验证的方法，就叫穷举法！');
+      }, 700);
+    }
+    updateGuide(false);
+  }, 560);
+  safeDelay(function () {
+    setBulbOn(cBulb, false);
+    state.pR = null; state.pB = null; state.testing = null; testing = false;
+    updateDataCard();
+  }, 2050);
+}
+
+// 推测板
+var guessWireMeshes = [];
+function drawGuessWire(pair) {
+  var a = MINI[pair[0]], b2 = MINI[pair[3]];
+  var aa = a.clone().setY(0.30), bb = b2.clone().setY(0.30);
+  var seg = mesh(new THREE.CylinderGeometry(0.030, 0.030, aa.distanceTo(bb), 8),
+    new THREE.MeshBasicMaterial({ color: state.guesses.length === 0 ? '#ef4444' : '#2563eb' }));
+  seg.position.copy(aa.clone().add(bb).multiplyScalar(0.5));
+  seg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), bb.clone().sub(aa).normalize());
+  coreGrp.add(seg);
+  guessWireMeshes.push({ pair: pair, m: seg });
+}
+function removeGuessWire(pair) {
+  for (var i = 0; i < guessWireMeshes.length; i++) {
+    if (guessWireMeshes[i].pair === pair) {
+      coreGrp.remove(guessWireMeshes[i].m);
+      guessWireMeshes.splice(i, 1);
+      return true;
+    }
+  }
+  return false;
+}
+function clickMini(n) {
+  if (!state.armedMini) {
+    state.armedMini = n;
+    beep([460, 560], 0.10);
+    floatWord(MINI[n].clone().setY(0.62), '👆 再点另一个数字连成一根导线', 'gold');
+    speak('数字' + n + '选好了！再点另一个数字，连出你推测的一根内部导线！');
+    updateGuide(false);
+    return;
+  }
+  var a = state.armedMini, b2 = n;
+  state.armedMini = null;
+  if (a === b2) {
+    floatWord(MINI[a].clone().setY(0.62), '↩️ 已取消选择', 'blue');
+    updateGuide(false);
+    return;
+  }
+  var pair = [a, b2].sort().join('-');
+  var gi = state.guesses.indexOf(pair);
+  if (gi >= 0) {
+    state.guesses.splice(gi, 1);
+    removeGuessWire(pair);
+    beep([380, 300], 0.12);
+    floatWord(MINI[n].clone().setY(0.62), '↩️ 已撤回推测 ' + pair, 'blue');
+    speak('撤回了' + pair + '的推测，再重新连一次吧！');
+    updateGuide(false);
+    return;
+  }
+  if (state.guesses.length >= 2) {
+    floatWord(MINI[n].clone().setY(0.62), 'ℹ️ 已连 2 根！先点箱盖开箱验证', 'blue');
+    beep([300, 240], 0.12);
+    updateGuide(false);
+    return;
+  }
+  if (state.measured[pair] === undefined) {
+    floatWord(TERM_TOP[a].clone().setY(TERM_TOP[a].y + 0.35), '🔍 ' + pair + ' 还没测过，先去测一测！', 'warn');
+    urgentPos = TERM_TOP[a].clone();
+    urgentText = '🔢 先用表笔测 ' + pair + ' 这一组！';
+    urgentUntil = performance.now() + 3200;
+    beep([260, 200], 0.16);
+    speak(pair + '这一组还没检测过，先用表笔测一测再来推测！');
+    updateGuide(false);
+    return;
+  }
+  if (state.measured[pair] === false) {
+    state.contradictions++;
+    floatWord(TERM_TOP[a].clone().setY(TERM_TOP[a].y + 0.35), '⚠️ 矛盾！你推测 ' + pair + ' 连通，但实测是 ×！', 'warn');
+    urgentPos = TERM_TOP[a].clone();
+    urgentText = '🔢 ' + pair + ' 实测灯不亮 ×，换一组连通的！';
+    urgentUntil = performance.now() + 4200;
+    beep([260, 190], 0.2);
+    speak('推理有矛盾！你推测' + pair + '连通，可是记录表里实测灯不亮，是叉！看看记录表，换灯亮的那一组！');
+    updateGuide(false);
+    return;
+  }
+  state.guesses.push(pair);
+  drawGuessWire(pair);
+  beep([523, 659, 784], 0.16);
+  floatWord(new THREE.Vector3(GB.x, 0.72, GB.z), '✅ 推测连线 ' + pair + '（' + state.guesses.length + '/2）', '');
+  speak('推测连线' + pair + '画好了！再连出第二根内部导线！');
+  if (state.guesses.length >= 2) {
+    safeDelay(function () {
+      floatWord(new THREE.Vector3(BX, 1.75, BZ), '🎯 推测完成！点暗箱盖掀开验证！', 'gold');
+      speak('两根推测导线都连好了！点击暗箱盖，掀开验证你的推理吧！');
+      updateGuide(false);
+    }, 900);
+  }
+  updateGuide(false);
+}
+
+/* ===== 开箱验证 ===== */
+function openLid() {
+  if (state.lidOpen) {
+    state.lidOpen = false;
+    innerWireGrps.forEach(function (w) { w.visible = false; });
+    beep([380, 300], 0.12);
+    floatWord(new THREE.Vector3(BX, 1.6, BZ), '📦 盖子合上，可以再推理一次', 'blue');
+    updateGuide(false);
+    return;
+  }
+  if (state.measuredCnt < 6) {
+    urgentPos = new THREE.Vector3(BX, 1.45, BZ);
+    urgentText = '🔢 先用穷举法测完 6 组再开箱！';
+    urgentUntil = performance.now() + 3000;
+    beep([260, 200], 0.16);
+    speak('还不能开箱！先用穷举法把 6 种组合全部测完，才能科学推理！');
+    updateGuide(false);
+    return;
+  }
+  if (state.guesses.length < 2) {
+    urgentPos = new THREE.Vector3(GB.x, 0.72, GB.z);
+    urgentText = '✍️ 先在推测板连出 2 根导线！';
+    urgentUntil = performance.now() + 3000;
+    beep([260, 200], 0.16);
+    speak('先在右侧推测板上，按记录连出你推测的 2 根内部导线，再开箱验证！');
+    updateGuide(false);
+    return;
+  }
+  state.lidOpen = true;
+  state.mazeUnlocked = true;
+  sfxSpark();
+  safeDelay(function () {
+    innerWireGrps.forEach(function (w) { w.visible = true; });
+    var gsort = state.guesses.slice().sort().join(' ');
+    var truth = TRUTH_PAIRS.map(function (p) { return p.join('-'); }).sort().join(' ');
+    if (gsort === truth) {
+      state.verified = true;
+      beep([523, 659, 784, 1046], 0.22);
+      floatWord(new THREE.Vector3(BX, 1.85, BZ), '🎉 掀盖验证：推测完全正确！', '');
+      addDiscovery('s3_done', 's3', '<b>推理开箱验：</b>箱内真相是 1-3 和 2-4 各连一根导线，与你的穷举推测完全一致！',
+        '开箱验证！箱子里真的是 1-3 和 2-4 各连着一根导线，你的推理完全正确！这就是科学家解决问题的方法！');
+    } else {
+      floatWord(new THREE.Vector3(BX, 1.85, BZ), '🔍 对照箱内导线，再调整推测！', 'warn');
+      speak('看看箱子里的真实导线，和你推测的一样吗？点推测板上的连线可以撤回重连！');
+    }
+    updateGuide(false);
+  }, 850);
+}
+
+/* ===== 电碰迷宫彩蛋 ===== */
+var wandTarget = null;
+function playMaze() {
+  if (!stamps.s3) {
+    urgentPos = new THREE.Vector3(BX, 1.5, BZ);
+    urgentText = '📦 先完成开箱验证，解锁电碰迷宫！';
+    urgentUntil = performance.now() + 3000;
+    beep([260, 200], 0.14);
+    speak('电碰迷宫还是锁定状态哦！先完成暗箱解密开箱验证，才能解锁这个彩蛋！');
+    return;
+  }
+  if (wandTarget) {
+    wandTarget = null;
+    beep([380, 300], 0.12);
+    floatWord(WAND_REST.clone().setY(0.6), '↩️ 手柄收回，可再碰一次', 'blue');
+    return;
+  }
+  wandTarget = new THREE.Vector3(MAZE.x - 0.48, 0.30, MAZE.z - 0.16);
+  state.mazeBuzzed = true;
+  sfxBuzz();
+  sfxSpark();
+  floatWord(new THREE.Vector3(MAZE.x, 1.15, MAZE.z), '🔔 叮铃铃！手柄碰线圈形成闭合回路！', 'gold');
+  addDiscovery('s3_maze', null, '<b>彩蛋 · 电碰迷宫：</b>手柄碰到金属线圈，电池、线圈和蜂鸣器形成<b>闭合回路</b>，电流通过就会响！',
+    '听！手柄一碰到金属线圈就响啦！因为手柄、线圈和蜂鸣器连成了闭合回路，电流通过蜂鸣器就发声。这正是闭合回路的原理！');
+  updateGuide(false);
+}
+
+/* ===== 3D 点击交互 ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+var boxShakeT = 0;
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+
+  if (state.stage === 1) {
+    var h1 = ray.intersectObjects(s1ActionHits, false);
+    if (h1.length) {
+      // U8 防大盒抢占：暗箱宽命中盒会盖住左侧红表笔（俯视视线穿过暗箱盒才到表笔），
+      // 多盒相交时统一按「谁的投影中心离点击点近」裁决
+      var picked1 = h1[0].object;
+      if (h1.length > 1) {
+        var bestD1 = 1e9, seenArr1 = [];
+        for (var qi = 0; qi < h1.length; qi++) {
+          var obq = h1[qi].object;
+          if (seenArr1.indexOf(obq) >= 0) continue;
+          seenArr1.push(obq);
+          var cq = new THREE.Vector3();
+          cq.setFromMatrixPosition(obq.matrixWorld);
+          var sq = projectToScreen(cq);
+          var dq = Math.hypot(sq.x - e.clientX, sq.y - e.clientY);
+          if (dq < bestD1) { bestD1 = dq; picked1 = obq; }
+        }
+      }
+      var a1 = picked1.userData.act;
+      if (a1 === 'boxA') { toggleBoxA(); return; }
+      if (a1 === 'probeR1') { placeProbe1('R', '1'); return; }
+      if (a1 === 'probeB1') { placeProbe1('B', '2'); return; }
+    }
+  } else {
+    // 站2/3 共用核心区：优先级 表笔/推测板数字柱/接线柱（就近仲裁） > 箱盖
+    var hp = ray.intersectObjects(s2ActionHits, false);
+    var hm = ray.intersectObjects(miniHits, false);
+    var hg = ray.intersectObjects(gHits, false);
+    if (hp.length || hm.length || hg.length) {
+      // U8 防大盒抢占：表笔停靠位命中圆柱会沿视线挡住后排推测板数字柱，推测板前后两排
+      // 数字柱命中圆柱彼此重叠（前排先撞会抢走后排点击），停靠表笔+前排柱还会挡住通往
+      // 后排接线柱的视线。表笔、四个数字柱、四个接线柱统一按「谁的投影中心离点击点近」裁决
+      var bestAct = null, bestTerm = null, bestMini = null, bestD = 1e9, seenArrQ = [];
+      var candQ = hp.concat(hm).concat(hg);
+      for (var qi = 0; qi < candQ.length; qi++) {
+        var obq = candQ[qi].object;
+        if (seenArrQ.indexOf(obq) >= 0) continue;
+        seenArrQ.push(obq);
+        var cq = new THREE.Vector3();
+        cq.setFromMatrixPosition(obq.matrixWorld);
+        var sq = projectToScreen(cq);
+        var dq = Math.hypot(sq.x - e.clientX, sq.y - e.clientY);
+        if (dq < bestD) {
+          bestD = dq;
+          if (obq.userData.term) { bestTerm = obq.userData.term; bestMini = null; bestAct = null; }
+          else if (obq.userData.mini) { bestMini = obq.userData.mini; bestTerm = null; bestAct = null; }
+          else { bestAct = obq.userData.act; bestTerm = null; bestMini = null; }
+        }
+      }
+      if (bestMini) { clickMini(bestMini); return; }
+      if (bestTerm) {
+        if (state.armedProbe) placeProbe2(state.armedProbe, bestTerm);
+        else if (!state.pR) placeProbe2('R', bestTerm);
+        else if (!state.pB) placeProbe2('B', bestTerm);
+        else if (!testing) {
+          // 两支都在外面：先收回再测（直接开始新一组）
+          state.pR = null; state.pB = null;
+          placeProbe2('R', bestTerm);
+        }
+        return;
+      }
+      if (bestAct === 'probeR') {
+        if (state.pR) { floatWord(TERM_TOP[state.pR].clone().setY(TERM_TOP[state.pR].y + 0.3), '⏳ 红表笔正在检测中…', 'blue'); }
+        else { state.armedProbe = 'R'; beep([460, 560], 0.10); speak('红表笔拿起来了！点一个数字接线柱碰上去！'); }
+        return;
+      }
+      if (bestAct === 'probeB') {
+        if (state.pB) { floatWord(TERM_TOP[state.pB].clone().setY(TERM_TOP[state.pB].y + 0.3), '⏳ 黑表笔正在检测中…', 'blue'); }
+        else { state.armedProbe = 'B'; beep([460, 560], 0.10); speak('黑表笔拿起来了！点另一个数字接线柱碰上去！'); }
+        return;
+      }
+    }
+    var hl = ray.intersectObjects(lidHits, false);
+    if (hl.length) { openLid(); return; }
+    if (state.stage === 3) {
+      var h3 = ray.intersectObjects(s3ActionHits, false);
+      if (h3.length) {
+        var a3 = h3[0].object.userData.act;
+        if (a3 === 'wand') { playMaze(); return; }
+        if (a3 === 'mazeInfo') {
+          floatWord(new THREE.Vector3(MAZE.x, 1.1, MAZE.z), '🎯 课本P59 电碰迷宫：手柄碰线圈就会响！', 'gold');
+          speak('电碰迷宫的手柄碰到金属线圈，玩具就会响——因为手柄、线圈和蜂鸣器形成了闭合回路！');
+          return;
+        }
+      }
+    }
+  }
+});
+
+/* ===== 控件与自动演示 ===== */
+function resetAll() {
+  resetGen++; demo = false; stopVoice();
+  state = {
+    stage: 1,
+    pr1: null, pb1: null, boxAConnected: true, testedOn: false, testedOff: false,
+    armedProbe: null, pR: null, pB: null, testing: null,
+    measured: {}, measuredCnt: 0, armedMini: null, guesses: [],
+    contradictions: 0, lidOpen: false, verified: false,
+    mazeBuzzed: false, mazeUnlocked: false
+  };
+  stamps = { s1: false, s2: false, s3: false }; found = {}; celebrated = false; urgentPos = null;
+  testing = false; wandTarget = null; boxShakeT = 0;
+  probeR1.position.copy(P1_R_REST); probeB1.position.copy(P1_B_REST);
+  qMats[4].map = qTexOn; qMats[4].needsUpdate = true;
+  probeR.position.copy(P_R_REST); probeB.position.copy(P_B_REST);
+  lidPivot.rotation.x = 0;
+  innerWireGrps.forEach(function (w) { w.visible = false; });
+  guessWireMeshes.forEach(function (gw) { coreGrp.remove(gw.m); });
+  guessWireMeshes = [];
+  setBulbOn(s1Bulb, false); setBulbOn(cBulb, false);
+  wand.position.copy(WAND_REST);
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  setupStage(1, false);
+}
+
+$('#stageBtn1').addEventListener('click', function () { markInteracted(); setupStage(1, true); });
+$('#stageBtn2').addEventListener('click', function () { markInteracted(); setupStage(2, true); });
+$('#stageBtn3').addEventListener('click', function () { markInteracted(); setupStage(3, true); });
+$('#voiceBtn').addEventListener('click', function () { markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn); if (voiceOn) updateGuide(true); else stopVoice(); });
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () { var c = $('#notes').classList.toggle('collapsed'); this.textContent = c ? '展开' : '收起'; });
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt'); if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok'); $('#qFb').textContent = '🌸 答对啦！获得本课小红花！'; $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true); beep([523, 659, 784], 0.2); speak('答对啦！手柄碰到金属线圈，手柄、线圈和蜂鸣器就形成了闭合回路，电流通过蜂鸣器就会响！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad'); var h = b.dataset.hint || '再想想哦！'; $('#qFb').textContent = h; $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18); speak(h, true);
+  }
+});
+
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted(); if (demo) return;
+  resetAll(); demo = true;
+  speak('演示开始：先用两支表笔探测双柱暗箱，再穷举测量四柱暗箱六种组合，推测连线后开箱验证，最后玩电碰迷宫！', true);
+  safeDelay(function () { placeProbe1('R', '1'); }, 600);
+  safeDelay(function () { placeProbe1('B', '2'); }, 1400);
+  safeDelay(function () { toggleBoxA(); }, 2900);
+  safeDelay(function () { placeProbe1('R', '1'); }, 3500);
+  safeDelay(function () { placeProbe1('B', '2'); }, 4300);
+  safeDelay(function () { setupStage(2, false); }, 5700);
+  safeDelay(function () { placeProbe2('R', '1'); }, 6300);
+  safeDelay(function () { placeProbe2('B', '2'); }, 7100);
+  safeDelay(function () { placeProbe2('R', '1'); }, 8500);
+  safeDelay(function () { placeProbe2('B', '3'); }, 9300);
+  safeDelay(function () { placeProbe2('R', '2'); }, 10700);
+  safeDelay(function () { placeProbe2('B', '4'); }, 11500);
+  safeDelay(function () { PAIRS.forEach(function (p, i) { safeDelay(function () { if (state.measured[p] === undefined) { state.measured[p] = TRUTH[p]; state.measuredCnt++; updateDataCard(); } }, i * 260); }); }, 12700);
+  safeDelay(function () { clickMini('1'); }, 14000);
+  safeDelay(function () { clickMini('3'); }, 14700);
+  safeDelay(function () { clickMini('2'); }, 15400);
+  safeDelay(function () { clickMini('4'); }, 16100);
+  safeDelay(function () { openLid(); }, 17000);
+  safeDelay(function () { setupStage(3, false); playMaze(); }, 18100);
+  safeDelay(function () { demo = false; resetAll(); speak('演示结束啦，轮到你亲手推理破解暗箱啦！', true); }, 19300);
+});
+
+/* ===== 标签防碰撞 + 帧循环 ===== */
+var introT0 = performance.now(), lastT = performance.now(), partTimer = 0;
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit); fit();
+
+function placeTagsSafely(list) {
+  var W = window.innerWidth, H = window.innerHeight;
+  var items = [];
+  list.forEach(function (it) {
+    if (!it.vis) { it.el.style.display = 'none'; return; }
+    it.el.style.display = 'block';
+    var sp = projectToScreen(it.pos);
+    var maxX = sp.y < 320 ? W - 268 : W - 95;
+    var x = Math.max(92, Math.min(maxX, sp.x));
+    var y = Math.max(96, Math.min(H - 86, sp.y));
+    items.push({ el: it.el, x: x, y: y, w: Math.max(120, it.el.offsetWidth || 130) });
+  });
+  for (var pass = 0; pass < 2; pass++) {
+    for (var i = 0; i < items.length; i++) {
+      for (var j = i + 1; j < items.length; j++) {
+        var a = items[i], b = items[j];
+        if (Math.abs(a.x - b.x) < (a.w + b.w) * 0.50 && Math.abs(a.y - b.y) < 38) {
+          var shift = (38 - Math.abs(a.y - b.y)) * 0.55;
+          if (a.y <= b.y) { a.y = Math.max(96, a.y - shift); b.y = Math.min(H - 86, b.y + shift); }
+          else { b.y = Math.max(96, b.y - shift); a.y = Math.min(H - 86, a.y + shift); }
+        }
+      }
+    }
+  }
+  items.forEach(function (it) { it.el.style.left = it.x + 'px'; it.el.style.top = it.y + 'px'; });
+}
+
+function updateLabelsAndCue() {
+  var list = [];
+  if (state.stage === 1) {
+    boxATag.className = 'item-tag ' + (state.testedOff ? 'ok' : 'amber');
+    boxATag.innerHTML = state.testedOn && !state.testedOff ? '📦 换暗箱再测<div class="sub">点暗箱换一个箱子</div>' : '📦 双柱暗箱<div class="sub">点它换一个暗箱（箱内通/断）</div>';
+    list.push({ el: boxATag, vis: true, pos: new THREE.Vector3(B1.x, 1.05, B1.z + 0.42) });
+    pr1Tag.className = 'item-tag ' + (state.pr1 ? 'ok' : 'warn');
+    pr1Tag.innerHTML = state.pr1 ? '🔴 红表笔已碰①' : '🔴 红表笔<div class="sub">点它碰接线柱①</div>';
+    list.push({ el: pr1Tag, vis: !state.pr1, pos: probeR1.position.clone().setY(probeR1.position.y + 0.45) });
+    pb1Tag.className = 'item-tag ' + (state.pb1 ? 'ok' : 'blue');
+    pb1Tag.innerHTML = state.pb1 ? '⚫ 黑表笔已碰②' : '⚫ 黑表笔<div class="sub">点它碰接线柱②</div>';
+    list.push({ el: pb1Tag, vis: !state.pb1, pos: probeB1.position.clone().setY(probeB1.position.y + 0.45) });
+  } else if (state.stage === 2) {
+    prTag.className = 'item-tag ' + (state.pR ? 'ok' : (state.armedProbe === 'R' ? 'amber' : 'warn'));
+    prTag.innerHTML = state.pR ? '🔴 已碰接线柱 ' + state.pR : (state.armedProbe === 'R' ? '👆 红表笔：点一个接线柱！' : '🔴 红表笔<div class="sub">点它或直接点两个接线柱</div>');
+    list.push({ el: prTag, vis: !state.pR, pos: probeR.position.clone().setY(probeR.position.y + 0.45) });
+    pbTag.className = 'item-tag ' + (state.pB ? 'ok' : (state.armedProbe === 'B' ? 'amber' : 'blue'));
+    pbTag.innerHTML = state.pB ? '⚫ 已碰接线柱 ' + state.pB : (state.armedProbe === 'B' ? '👆 黑表笔：点另一个接线柱！' : '⚫ 黑表笔<div class="sub">另一支表笔碰另一柱</div>');
+    list.push({ el: pbTag, vis: !state.pB, pos: probeB.position.clone().setY(probeB.position.y + 0.45) });
+    var gtxt = state.measuredCnt < 6
+      ? '📦 四柱暗箱<div class="sub">已测 ' + state.measuredCnt + ' / 6 组组合</div>'
+      : '📦 六组已测完 ✓';
+    boxTag.className = 'item-tag ' + (state.measuredCnt === 6 ? 'ok' : 'blue');
+    boxTag.innerHTML = gtxt;
+    list.push({ el: boxTag, vis: true, pos: new THREE.Vector3(BX, 1.55, BZ) });
+  } else {
+    boxTag.className = 'item-tag ' + (state.verified ? 'ok' : 'amber');
+    boxTag.innerHTML = state.verified ? '📦 真相：1-3 和 2-4 ✓' : '📦 点击箱盖掀开验证<div class="sub">先测完6组并连好推测</div>';
+    list.push({ el: boxTag, vis: true, pos: new THREE.Vector3(BX, 1.55, BZ) });
+    sumTag.className = 'item-tag ok';
+    sumTag.innerHTML = '📝 归纳：闭合回路 · 穷举法';
+    list.push({ el: sumTag, vis: true, pos: new THREE.Vector3(-2.30, 2.0, 0.20) });
+    mazeTag.className = 'item-tag ' + (state.mazeBuzzed ? 'ok' : (state.mazeUnlocked ? 'amber' : 'blue'));
+    mazeTag.innerHTML = state.mazeBuzzed ? '🔔 迷宫响铃：闭合回路 ✓' : (state.mazeUnlocked ? '🎯 电碰迷宫已解锁！<div class="sub">点手柄碰线圈</div>' : '🎯 电碰迷宫（彩蛋）<div class="sub">开箱验证后解锁</div>');
+    list.push({ el: mazeTag, vis: true, pos: new THREE.Vector3(MAZE.x, 1.0, MAZE.z) });
+    wandTag.className = 'item-tag ' + (wandTarget ? 'ok' : 'warn');
+    wandTag.innerHTML = wandTarget ? '🔔 碰到线圈响铃啦！' : '🥢 手柄<div class="sub">点它碰金属线圈</div>';
+    list.push({ el: wandTag, vis: !wandTarget, pos: wand.position.clone().setY(wand.position.y + 0.45) });
+  }
+  placeTagsSafely(list);
+
+  if (celebrated || demo) { cueEl.classList.remove('show'); return; }
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentPos && performance.now() < urgentUntil) {
+    focusPos = urgentPos; focusTxt = urgentText; isUrgent = true;
+  } else if (state.stage === 1) {
+    if (!state.pr1) { focusPos = P1_R_REST.clone().setY(0.5); focusTxt = '🔴 点红表笔，再点接线柱①'; }
+    else if (!state.pb1) { focusPos = P1_B_REST.clone().setY(0.5); focusTxt = '⚫ 点黑表笔，再点接线柱②'; }
+    else if (!state.testedOff) { focusPos = new THREE.Vector3(B1.x, 1.0, B1.z + 0.42); focusTxt = '📦 点暗箱换一个箱子再测！'; }
+    else if (!stamps.s2) {
+      cueEl.textContent = '👇 点下方「站2：六组穷举」继续'; cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5) + 'px'; cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show'); return;
+    }
+  } else if (state.stage === 2) {
+    if (state.measuredCnt < 6) {
+      var nextPair = null;
+      for (var i = 0; i < PAIRS.length; i++) { if (state.measured[PAIRS[i]] === undefined) { nextPair = PAIRS[i]; break; } }
+      if (nextPair) {
+        if (!state.pR && !state.pB) {
+          focusPos = TERM_TOP[nextPair[0]].clone();
+          focusTxt = '🔢 点接线柱 ' + nextPair[0] + '，再点 ' + nextPair[2] + ' 测 ' + nextPair;
+        } else if (state.pR && !state.pB) {
+          focusPos = TERM_TOP[nextPair[2]].clone();
+          focusTxt = '🔢 再点接线柱 ' + nextPair[2] + '，测 ' + nextPair;
+        }
+      }
+    } else if (state.guesses.length < 2) {
+      var nm = null;
+      for (var k = 0; k < PAIRS.length; k++) {
+        var p = PAIRS[k];
+        if (state.measured[p] && state.guesses.indexOf(p) < 0) { nm = p; break; }
+      }
+      if (nm) { focusPos = MINI[nm[0]].clone().setY(0.55); focusTxt = '✍️ 推测板：点 ' + nm[0] + ' 再点 ' + nm[2] + ' 连出导线'; }
+    } else {
+      focusPos = new THREE.Vector3(BX, BT + 0.25, BZ);
+      focusTxt = '📦 点暗箱盖掀开验证推理！';
+    }
+  } else {
+    if (!state.verified) {
+      if (state.measuredCnt < 6 || state.guesses.length < 2) {
+        focusPos = new THREE.Vector3(BX, 1.2, BZ); focusTxt = '🔢 回站2完成穷举和推测！';
+      } else {
+        focusPos = new THREE.Vector3(BX, BT + 0.25, BZ); focusTxt = '📦 点箱盖开箱验证！';
+      }
+    } else if (!state.mazeBuzzed) {
+      focusPos = WAND_REST.clone().setY(0.5); focusTxt = '🥢 点手柄碰金属线圈玩彩蛋！';
+    }
+  }
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(150, Math.min(window.innerWidth - 280, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 96, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else cueEl.classList.remove('show');
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  live.scale.setScalar(0.01 + 0.99 * (1 - Math.pow(1 - pop, 3)));
+
+  // 站1 表笔移动
+  if (stage1Grp.visible) {
+    var r1T = state.pr1 ? T1_TOP.clone().setY(T1_TOP.y + 0.18) : P1_R_REST;
+    var b1T = state.pb1 ? T2_TOP.clone().setY(T2_TOP.y + 0.18) : P1_B_REST;
+    probeR1.position.lerp(r1T, Math.min(1, dt * 7));
+    probeB1.position.lerp(b1T, Math.min(1, dt * 7));
+    pr1Pulse.material.opacity = (!state.pr1 && !celebrated) ? (0.4 + Math.sin(tSec * 5) * 0.26) : 0;
+    pb1Pulse.material.opacity = (!state.pb1 && !celebrated) ? (0.4 + Math.sin(tSec * 5 + 1) * 0.26) : 0;
+    if (boxShakeT > 0) {
+      boxShakeT -= dt;
+      boxAGrp.position.x = B1.x + Math.sin(boxShakeT * 40) * 0.03;
+      if (boxShakeT <= 0) boxAGrp.position.x = B1.x;
+    }
+    boxAPulse.material.opacity = (!celebrated && !state.testedOn) ? (0.4 + Math.sin(tSec * 5) * 0.25) : 0.15;
+  }
+
+  // 站2/3 核心区动画
+  if (coreGrp.visible) {
+    var rT = state.pR ? TERM_TOP[state.pR].clone() : P_R_REST;
+    var bT = state.pB ? TERM_TOP[state.pB].clone() : P_B_REST;
+    probeR.position.lerp(rT, Math.min(1, dt * 7));
+    probeB.position.lerp(bT, Math.min(1, dt * 7));
+    prPulse.material.opacity = (!state.pR && !celebrated) ? (0.4 + Math.sin(tSec * 5) * 0.26) : 0;
+    pbPulse.material.opacity = (!state.pB && !celebrated) ? (0.4 + Math.sin(tSec * 5 + 1) * 0.26) : 0;
+    var targetLid = state.lidOpen ? -2.02 : 0;
+    lidPivot.rotation.x += (targetLid - lidPivot.rotation.x) * Math.min(1, dt * 5);
+    boxPulse.material.opacity = (!celebrated && state.measuredCnt < 6) ? (0.35 + Math.sin(tSec * 5) * 0.22) : 0.12;
+    gbPulse.material.opacity = (!celebrated && state.measuredCnt === 6 && state.guesses.length < 2) ? (0.45 + Math.sin(tSec * 6) * 0.28) : 0.12;
+  }
+
+  // 站3 迷宫手柄
+  if (stage3Grp.visible) {
+    var wT = wandTarget ? wandTarget : WAND_REST;
+    wand.position.lerp(wT, Math.min(1, dt * 7));
+    mazePulse.material.opacity = (!celebrated && stamps.s3 && !state.mazeBuzzed) ? (0.5 + Math.sin(tSec * 6) * 0.3) : 0.12;
+  }
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: Object.assign({}, state),
+      stamps: Object.assign({}, stamps),
+      measured: Object.assign({}, state.measured),
+      guesses: state.guesses.slice()
+    };
+  },
+  getScreenPos: function (key) {
+    if (key === 'probeR1') return projectToScreen(P1_R_REST.clone().setY(0.35));
+    if (key === 'probeB1') return projectToScreen(P1_B_REST.clone().setY(0.35));
+    if (key === 'boxA') return projectToScreen(new THREE.Vector3(B1.x, 0.55, B1.z + 0.42));
+    if (key === 'probeR') return projectToScreen(P_R_REST.clone().setY(0.35));
+    if (key === 'probeB') return projectToScreen(P_B_REST.clone().setY(0.35));
+    if (TERM_TOP[key]) return projectToScreen(TERM_TOP[key].clone());
+    // 推测板数字柱专用键 g1..g4（直接用 '1'..'4' 会先被上方 TERM_TOP 拦截，推测板不可达）
+    if (key === 'g1' || key === 'g2' || key === 'g3' || key === 'g4') {
+      var mk = key.slice(1);
+      return projectToScreen(MINI[mk].clone().setY(MINI[mk].y + 0.22));
+    }
+    if (key === 'lid') return projectToScreen(new THREE.Vector3(BX, BT + 0.18, BZ + 0.2));
+    if (MINI[key]) return projectToScreen(MINI[key].clone().setY(MINI[key].y + 0.22));
+    if (key === 'wand') return projectToScreen(WAND_REST.clone().setY(0.35));
+    if (key === 'board3') return projectToScreen(new THREE.Vector3(-2.30, 1.3, 0.20));
+    return null;
+  }
+};
+
+setupStage(1, false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

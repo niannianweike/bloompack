@@ -1,0 +1,1268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>探究技能 假设 · 圭表测影与星轨验证台</title>
+<style>
+:root{--accent:#b45309;--accent-dark:#92400e;--green:#15803d;--ink:#1e293b;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#1e1420;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#475569;font-weight:600}
+body.no-py rt{display:none}
+
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid #fcd34d;
+  box-shadow:0 4px 16px rgba(15,23,42,.28)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid #cbd5e1;color:#334155;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#475569;font-weight:700}
+
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(460px,calc(100vw - 650px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(fffbeb,.97);background:rgba(255,251,235,.97);
+  border:2px solid #b45309;box-shadow:0 6px 18px rgba(146,64,14,.26);
+  font-size:13px;font-weight:800;color:#78350f;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid #cbd5e1;
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#334155;cursor:pointer;
+  box-shadow:0 3px 0 #94a3b8;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#fef3c7;border:1.5px solid var(--accent);color:#92400e;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(180,83,9,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:234px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid #fcd34d;box-shadow:0 6px 18px rgba(15,23,42,.28)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-size:11px;font-weight:800;color:#475569;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:11px;font-weight:800;
+  border:1.5px dashed #fcd34d;color:#64748b;background:#fffbeb;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #fef3c7;border-left:3.5px solid #b45309;
+  font-size:11.8px;font-weight:700;line-height:1.38;cursor:pointer;transition:all .15s;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk:hover{background:#fffbeb;border-color:#fbbf24}
+.stk.playing{background:#fef3c7;border-left-color:#d97706}
+.stk b{color:#92400e}
+.stk .replay-hint{display:inline-block;margin-top:2px;font-size:10px;color:#b45309;font-weight:800}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+#phaseBadge{position:fixed;left:14px;top:78px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #fcd34d;
+  font-size:12.5px;font-weight:900;color:#78350f;box-shadow:0 4px 12px rgba(15,23,42,.22);pointer-events:none}
+
+#dataPanel{position:fixed;left:14px;bottom:14px;z-index:5;width:262px;padding:9px 10px;border-radius:16px;
+  background:rgba(30,20,8,.93);border:1.5px solid rgba(252,211,77,.55);color:#f8fafc;
+  box-shadow:0 8px 24px rgba(15,23,42,.42);pointer-events:none}
+.dp-hdr{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;font-weight:900;color:#fcd34d;margin-bottom:5px}
+.dp-tag{padding:1px 7px;border-radius:99px;font-size:10.5px;font-weight:900;background:#92400e;color:#fef3c7}
+.dp-tag.ok{background:#15803d;color:#dcfce7}
+.dp-cell{padding:4px 6px;border-radius:8px;background:rgba(255,255,255,.06);border:1px solid rgba(148,163,184,.25);
+  font-size:10.8px;font-weight:800;color:#94a3b8;display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.dp-cell.got{background:rgba(180,83,9,.22);border-color:#fbbf24;color:#fef3c7}
+#curveCv{display:block;width:100%;height:92px;border-radius:10px;background:#1a1108;border:1px solid rgba(148,163,184,.28)}
+
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.tag3d{position:absolute;transform:translate(-50%,-100%);padding:3.5px 9px;border-radius:11px;
+  background:rgba(15,23,42,.90);color:#f8fafc;font-size:11px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(252,211,77,.72);box-shadow:0 3px 10px rgba(0,0,0,.30);text-align:center;line-height:1.3}
+.tag3d.active{background:rgba(180,83,9,.96);border-color:#fde047;box-shadow:0 0 0 2px rgba(250,204,21,.55)}
+.tag3d.done{background:rgba(21,128,61,.95);border-color:#86efac}
+.tag3d.gold{background:rgba(180,83,9,.95);border-color:#fde68a}
+.tag3d.warn{background:rgba(185,28,28,.95);border-color:#fca5a5}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 13px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:12.5px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.36);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.44)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-5px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.30);animation:popFloat 2.3s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+.fword.blue{background:rgba(146,64,14,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-60%) scale(.80)}15%{opacity:1;transform:translate(-50%,-105%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-145%) scale(1)}100%{opacity:0;transform:translate(-50%,-185%) scale(.95)}}
+
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #fcd34d;box-shadow:0 8px 24px rgba(15,23,42,.28)}
+.sbtn{height:38px;padding:0 15px;border-radius:12px;border:1.5px solid #cbd5e1;
+  background:#fff;color:#334155;font-family:inherit;font-size:13px;font-weight:900;cursor:pointer;
+  box-shadow:0 3px 0 #cbd5e1;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #92400e,0 0 0 0 rgba(180,83,9,.5)}50%{box-shadow:0 3px 0 #92400e,0 0 0 8px rgba(180,83,9,0)}}
+
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(15,23,42,.48);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(476px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(15,23,42,.38);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">📜 点前排两张「假设卡」，先试错再证实！</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="tàn jiū jì néng jiǎ shè">探究技能 假设</div>
+    <div class="hd-sub">活页 · 课本第 59 页「假设辨析 × 圭表测影 × 星轨验证」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">📜</span>
+  <span id="guideTxt">第1步：点前排两张「假设卡」——先点红卡实测证伪，再点金卡实测支持！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">📜 阶段 1/3：假设辨析</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="fēn biàn jiǎ shè">分辨假设</span>
+    <span class="st" id="st2" data-py="guī biǎo cè yǐng">圭表测影</span>
+    <span class="st" id="st3" data-py="xīng guǐ yàn zhèng">星轨验证</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="dataPanel">
+  <div class="dp-hdr"><span>📊 四节气正午影长曲线</span><span class="dp-tag" id="obsBadge">待测量</span></div>
+  <canvas id="curveCv" width="242" height="92"></canvas>
+  <div class="dp-cell" id="cell_hypo"><span>📜 假设检验</span><span>?</span></div>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn" id="spinVerifyBtn" type="button" style="display:none">🔄 旋转验证</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la xué huì zuò jiǎ shè la">太棒啦！学会做假设啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b><b>假设是有依据的猜测</b>。正午影长"夏至最短、冬至最长"，依据是太阳高度随季节变化——这样的假设经圭表实测得到<b>支持</b>；"全年影长不变"没有依据，一测就被<b>证伪</b>。夜空中恒星绕北极星转圈，用"地球自转、地轴指向北极星"的假设一验证就通了。古人的圭表靠影长定出二十四节气，验证假设让我们离真相更近！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">怎样的猜测才算合格的"假设"？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-hint="再想想哦！全年影长不变的猜想没有依据，一实测就被证伪啦！">💭 随便怎么猜都行，猜了就是假设</button>
+        <button class="qopt" type="button" data-ok="1">📜 有依据的猜测，还要能经实验检验</button>
+        <button class="qopt" type="button" data-hint="正确的假设也不等于结论哦，还要靠实验证据支持！">✅ 只要猜对了答案就不用验证了</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k5b'); } catch (e) {}
+
+var LESSON_ID = 'k5b-24';
+var BOOK_PROGRESS_KEY = 'xk_k5b_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k5b'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线语音 ===== */
+var actx = null;
+function beep(freqs, dur) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.075);
+      g.gain.setValueAtTime(0.001, t + idx * 0.075);
+      g.gain.exponentialRampToValueAtTime(0.10, t + idx * 0.075 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.075 + (dur || 0.19));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.075); o.stop(t + idx * 0.075 + (dur || 0.21));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#38bdf8', '#22c55e', '#f59e0b', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 86; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    p.life = Math.max(0, p.life);
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 古观星台 ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#1e1420');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 90);
+var CAM_HOME = new THREE.Vector3(7.2, 5.2, 8.4);
+var CAM_LOOK = new THREE.Vector3(-0.5, 1.2, -0.3);
+camera.position.copy(CAM_HOME);
+camera.lookAt(CAM_LOOK);
+
+scene.add(new THREE.HemisphereLight(0xddeeff, 0x2a2438, 0.58));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.05);
+sunL.position.set(-5.5, 11.2, 5.8);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -9; sunL.shadow.camera.right = 9;
+sunL.shadow.camera.top = 8; sunL.shadow.camera.bottom = -8;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(6.5, 5.0, -4.2);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([102,102,102,255, 178,178,178,255, 232,232,232,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+// 星空墙 + 深胡桃木桌 + 古天文垫
+var wallTex = ctex(1024, 512, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#14091c'); gr.addColorStop(0.65, '#20102e'); gr.addColorStop(1, '#31194a');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 250; i++) {
+    g.fillStyle = 'rgba(240,232,255,' + (0.2 + Math.random() * 0.6).toFixed(2) + ')';
+    g.beginPath(); g.arc(Math.random() * w, Math.random() * h * 0.9, Math.random() * 1.4 + 0.4, 0, 6.29); g.fill();
+  }
+});
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(40, 16), new THREE.MeshBasicMaterial({ map: wallTex }));
+backWall.position.set(0, 5.2, -6.2); scene.add(backWall);
+
+var walnutTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#3d2415'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 90; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(18,8,2,0.18)' : 'rgba(120,78,46,0.10)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+walnutTex.wrapS = walnutTex.wrapT = THREE.RepeatWrapping; walnutTex.repeat.set(3, 2);
+var deskFloor = new THREE.Mesh(new THREE.PlaneGeometry(50, 40), new THREE.MeshLambertMaterial({ map: walnutTex }));
+deskFloor.rotation.x = -Math.PI / 2; deskFloor.position.y = -0.10; deskFloor.receiveShadow = true;
+scene.add(deskFloor);
+
+var matTex = ctex(1024, 640, function (g, w, h) {
+  g.fillStyle = '#241608'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(252,211,77,0.16)'; g.lineWidth = 1.5;
+  for (var x = 24; x < w; x += 32) { g.beginPath(); g.moveTo(x, 16); g.lineTo(x, h - 16); g.stroke(); }
+  for (var y = 24; y < h; y += 32) { g.beginPath(); g.moveTo(16, y); g.lineTo(w - 16, y); g.stroke(); }
+  g.strokeStyle = '#fbbf24'; g.lineWidth = 4; g.strokeRect(14, 14, w - 28, h - 28);
+  g.strokeStyle = 'rgba(252,211,77,0.55)'; g.lineWidth = 2; g.strokeRect(22, 22, w - 44, h - 44);
+  // 圭表演示小图
+  g.save(); g.translate(w * 0.80, h * 0.32);
+  g.fillStyle = '#fbbf24'; g.fillRect(-6, -30, 12, 34);
+  g.strokeStyle = '#fcd34d'; g.lineWidth = 4;
+  g.beginPath(); g.moveTo(-6, 2); g.lineTo(64, 2); g.stroke();
+  g.beginPath(); g.moveTo(-6, -30); g.lineTo(-46, 2); g.stroke();
+  g.restore();
+  g.fillStyle = '#fcd34d'; g.font = 'bold 24px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText('圭表 · 假设 · 星轨', w * 0.80, h * 0.32 + 74);
+  g.fillStyle = 'rgba(254,243,199,0.7)'; g.font = 'bold 20px "Microsoft YaHei",sans-serif'; g.textAlign = 'left';
+  g.fillText('HYPOTHESIS GNOGNON LAB 24', 36, 52);
+});
+var matMesh = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.08, 6.2), new THREE.MeshLambertMaterial({ map: matTex }));
+matMesh.position.set(-0.45, -0.05, -0.20); matMesh.receiveShadow = true;
+scene.add(matMesh);
+
+var live = new THREE.Group();
+scene.add(live);
+
+/* ===== 圭表主体 ===== */
+var GUI_X = -1.1;
+var guiBase = mesh(new THREE.BoxGeometry(0.8, 0.10, 3.0), toon('#5b3a1e'));
+guiBase.position.set(GUI_X, 0.10, -0.2);
+live.add(guiBase);
+var guiRulerTex = ctex(128, 512, function (g, w, h) {
+  g.fillStyle = '#f5e6c8'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#92400e'; g.lineWidth = 5; g.strokeRect(3, 3, w - 6, h - 6);
+  g.strokeStyle = '#78350f'; g.lineWidth = 2.5;
+  for (var y = 40; y < h - 20; y += 24) { g.beginPath(); g.moveTo(8, y); g.lineTo(w - 8, y); g.stroke(); }
+  g.fillStyle = '#92400e'; g.font = 'bold 26px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.save(); g.translate(w / 2, h / 2); g.rotate(Math.PI / 2);
+  g.fillText('圭', 0, 8);
+  g.restore();
+});
+var guiRuler = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.05, 2.6), new THREE.MeshToonMaterial({ map: guiRulerTex, gradientMap: ramp }));
+guiRuler.position.set(GUI_X, 0.20, -0.35);
+live.add(guiRuler);
+var guiTagEl = document.createElement('div');
+guiTagEl.className = 'tag3d gold';
+guiTagEl.textContent = '📏 圭（正南北的量影尺）';
+$('#nameTags').appendChild(guiTagEl);
+// 表（竖杆）
+var BIAO = new THREE.Vector3(GUI_X, 0, 0.75);
+var biaoRod = mesh(new THREE.CylinderGeometry(0.055, 0.07, 1.15, 12), toon('#b45309'));
+biaoRod.position.set(BIAO.x, 0.10 + 0.575, BIAO.z);
+live.add(biaoRod);
+var biaoTop = mesh(new THREE.SphereGeometry(0.085, 12, 10), toon('#fbbf24'));
+biaoTop.position.set(BIAO.x, 0.10 + 1.15 + 0.05, BIAO.z);
+live.add(biaoTop);
+var biaoTagEl = document.createElement('div');
+biaoTagEl.className = 'tag3d gold';
+biaoTagEl.textContent = '🏛️ 表（正午量影的直杆）';
+$('#nameTags').appendChild(biaoTagEl);
+// 影子（动态长度深色扁条，从表底伸向圭）
+var shadowMesh = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.015, 1.0), new THREE.MeshBasicMaterial({ color: 0x1a1208, transparent: true, opacity: 0.72 }));
+shadowMesh.position.set(BIAO.x, 0.225, BIAO.z - 0.5);
+live.add(shadowMesh);
+var shadowTip = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshBasicMaterial({ color: 0xf87171 }));
+shadowTip.position.set(BIAO.x, 0.26, BIAO.z - 1.0);
+live.add(shadowTip);
+var shadowTagEl = document.createElement('div');
+shadowTagEl.className = 'tag3d warn';
+shadowTagEl.textContent = '影长 0.00m';
+$('#nameTags').appendChild(shadowTagEl);
+
+/* ===== 太阳（可拨节气） ===== */
+var sunGrp = new THREE.Group();
+sunGrp.position.set(BIAO.x + 0.4, 2.6, BIAO.z + 2.6);
+var sunBall = new THREE.Mesh(new THREE.SphereGeometry(0.34, 22, 16), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+sunGrp.add(sunBall);
+var sunHalo = new THREE.Mesh(new THREE.SphereGeometry(0.46, 16, 12), new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0.25 }));
+sunGrp.add(sunHalo);
+live.add(sunGrp);
+var sunTagEl = document.createElement('div');
+sunTagEl.className = 'tag3d gold';
+sunTagEl.textContent = '☀️ 太阳（拨节气升落）';
+$('#nameTags').appendChild(sunTagEl);
+
+/* ===== 节气数据 ===== */
+var TERMS = [
+  { id: 'chunfen', name: '春分', elev: 55, label: '🌸 春分', short: '春分' },
+  { id: 'xiazhi', name: '夏至', elev: 75, label: '☀️ 夏至', short: '夏至' },
+  { id: 'qiufen', name: '秋分', elev: 55, label: '🍂 秋分', short: '秋分' },
+  { id: 'dongzhi', name: '冬至', elev: 32, label: '❄️ 冬至', short: '冬至' }
+];
+var ROD_H = 1.15;
+function shadowLen(elev) {
+  return ROD_H / Math.tan(elev * Math.PI / 180);
+}
+
+/* ===== 前排：两张假设卡（阶段1） ===== */
+var hypoGrp = new THREE.Group();
+live.add(hypoGrp);
+var hypoHits = [];
+var hypoCards = {};
+function makeHypoCard(id, x, title, sub, bg, border, ok) {
+  var tex = ctex(360, 160, function (g, w, h) {
+    g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    g.strokeStyle = border; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
+    g.fillStyle = '#0f172a'; g.font = 'bold 25px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('假设：' + title, w / 2, 56);
+    g.fillStyle = '#475569'; g.font = 'bold 19px "Microsoft YaHei",sans-serif';
+    g.fillText(sub, w / 2, 104);
+    g.font = 'bold 22px "Microsoft YaHei",sans-serif';
+    g.fillStyle = ok ? '#15803d' : '#b91c1c';
+    g.fillText(ok ? '点我实测支持！' : '点我实测证伪！', w / 2, 140);
+  });
+  var card = mesh(new THREE.BoxGeometry(1.62, 0.72, 0.08), new THREE.MeshBasicMaterial({ map: tex }));
+  card.position.set(x, 0.86, 1.95);
+  card.rotation.x = -0.34;
+  card.userData = { hypoId: id };
+  hypoGrp.add(card);
+  hypoHits.push(card);
+  var el = document.createElement('div');
+  el.className = 'tag3d';
+  el.textContent = title;
+  $('#nameTags').appendChild(el);
+  return { card: card, tagEl: el, id: id, tested: false };
+}
+var hypoBad = makeHypoCard('bad', -1.15, '全年影长不变', '无依据的猜想', '#fee2e2', '#dc2626', false);
+var hypoGood = makeHypoCard('good', 1.15, '夏短影 · 冬长影', '有依据的猜想', '#fef9c3', '#ca8a04', true);
+hypoCards.bad = hypoBad;
+hypoCards.good = hypoGood;
+
+/* ===== 节气拨盘卡（阶段2 登场） ===== */
+var termGrp = new THREE.Group();
+termGrp.visible = false;
+live.add(termGrp);
+var termHits = [];
+TERMS.forEach(function (t, i) {
+  var tex = ctex(300, 130, function (g, w, h) {
+    g.fillStyle = '#fffbeb'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#b45309'; g.lineWidth = 9; g.strokeRect(5, 5, w - 10, h - 10);
+    g.fillStyle = '#78350f'; g.font = 'bold 40px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText(t.name, w / 2, h / 2 + 14);
+  });
+  var card = mesh(new THREE.BoxGeometry(0.95, 0.42, 0.07), new THREE.MeshBasicMaterial({ map: tex }));
+  card.position.set(-1.95 + i * 1.3, 1.02, -2.4);
+  card.rotation.x = -0.26;
+  card.userData = { termId: t.id };
+  termGrp.add(card);
+  termHits.push(card);
+  var el = document.createElement('div');
+  el.className = 'tag3d';
+  el.textContent = t.label;
+  $('#nameTags').appendChild(el);
+  t.card = card; t.tagEl = el;
+  t.recorded = false;
+});
+
+/* ===== 阶段3 登场：星轨图 + 验证假设卡 + 微缩地球 ===== */
+var starGrp = new THREE.Group();
+starGrp.visible = false;
+live.add(starGrp);
+// 星轨同心圆（北极星四周）
+var starTrackGrp = new THREE.Group();
+starTrackGrp.position.set(0.5, 2.9, -1.5);
+starTrackGrp.rotation.x = -0.5;
+starGrp.add(starTrackGrp);
+(function buildTracks() {
+  for (var ring = 1; ring <= 5; ring++) {
+    var rr = 0.42 * ring;
+    var pts = [];
+    for (var a = 0; a < 64; a++) {
+      var aa = a / 64 * Math.PI * 2;
+      pts.push(rr * Math.cos(aa), rr * Math.sin(aa), 0);
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    var line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xdcd6fe, transparent: true, opacity: 0.5 }));
+    starTrackGrp.add(line);
+  }
+  var pol = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+  pol.position.set(0, 0, 0.06);
+  starTrackGrp.add(pol);
+})();
+var trackTagEl = document.createElement('div');
+trackTagEl.className = 'tag3d gold';
+trackTagEl.textContent = '⭐ 北极星同心圆星轨（长曝光照片）';
+$('#nameTags').appendChild(trackTagEl);
+// 验证假设卡
+var hypoStarBad = null, hypoStarGood = null;
+function makeStarHypo(id, x, y, title, ok) {
+  var tex = ctex(340, 120, function (g, w, h) {
+    g.fillStyle = ok ? '#ecfdf5' : '#fee2e2'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = ok ? '#15803d' : '#dc2626'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8);
+    g.fillStyle = '#1e293b'; g.font = 'bold 23px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('假设：' + title, w / 2, h / 2 + 8);
+  });
+  var card = mesh(new THREE.BoxGeometry(1.5, 0.53, 0.07), new THREE.MeshBasicMaterial({ map: tex }));
+  card.position.set(x, y, 1.5);
+  card.rotation.x = -0.3;
+  card.userData = { starHypoId: id };
+  starGrp.add(card);
+  return card;
+}
+hypoStarBad = makeStarHypo('bad', -1.5, 0.95, '星星们绕着地球转圈', false);
+hypoStarGood = makeStarHypo('good', 1.5, 0.95, '地球自转·地轴指北极星', true);
+// 微缩地轴-地球验证模型
+var miniEarth = new THREE.Group();
+miniEarth.visible = false;
+starGrp.add(miniEarth);
+var miniBall = mesh(new THREE.SphereGeometry(0.30, 22, 16), toon('#4a9dd8'));
+miniEarth.add(miniBall);
+var miniAxis = mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 8), toon('#ef4444'));
+miniAxis.position.y = 0;
+miniEarth.add(miniAxis);
+var miniPol = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+miniPol.position.set(0, 0.62, 0.18);
+miniEarth.add(miniPol);
+miniEarth.position.set(0, 1.15, 2.6);
+var miniTagEl = document.createElement('div');
+miniTagEl.className = 'tag3d active';
+miniTagEl.textContent = '🌍 地轴指向北极星（旋转验证中）';
+$('#nameTags').appendChild(miniTagEl);
+
+/* ===== 状态 ===== */
+var resetGen = 0, demo = false;
+function safeDelay(fn, ms) {
+  var gen = resetGen;
+  return setTimeout(function () { if (gen === resetGen) fn(); }, ms);
+}
+function markInteracted() { document.body.classList.add('interacted'); }
+
+function freshState() {
+  return {
+    hypoBadTested: false,
+    hypoGoodTested: false,
+    currentTerm: null,
+    recorded: {},
+    records: [],
+    stage: 1,
+    starStage: 0,       // 0 未开始 1 图出现 2 正确假设选中 3 旋转中
+    wrongStarHypo: 0,
+    measuring: false
+  };
+}
+var state = freshState();
+var found = {}, stamps = { s1: false, s2: false, s3: false }, celebrated = false;
+var urgentTarget = null, urgentText = '', urgentUntil = 0;
+function setUrgent(target, text, ms) {
+  urgentTarget = target; urgentText = text; urgentUntil = performance.now() + (ms || 5600);
+}
+
+/* ===== 2D 影长曲线 ===== */
+var curveCv = $('#curveCv'), curveCtx = curveCv.getContext('2d');
+function drawCurve() {
+  var w = curveCv.width, h = curveCv.height, g = curveCtx;
+  g.clearRect(0, 0, w, h);
+  g.fillStyle = '#1a1108'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(252,211,77,0.25)'; g.lineWidth = 1;
+  for (var y = 18; y < h - 10; y += 18) { g.beginPath(); g.moveTo(6, y); g.lineTo(w - 6, y); g.stroke(); }
+  var order = ['chunfen', 'xiazhi', 'qiufen', 'dongzhi'];
+  var xs = [36, 96, 156, 216];
+  var done = order.filter(function (id) { return state.recorded[id]; });
+  g.fillStyle = '#fcd34d'; g.font = 'bold 9px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  ['春分', '夏至', '秋分', '冬至'].forEach(function (n, i) { g.fillText(n, xs[i], h - 3); });
+  if (!done.length) {
+    g.fillStyle = '#94a3b8'; g.font = 'bold 10px "Microsoft YaHei",sans-serif';
+    g.fillText('拨节气卡测量四个正午影长', w / 2, 30);
+    return;
+  }
+  g.strokeStyle = '#fbbf24'; g.lineWidth = 2.4;
+  g.beginPath();
+  var started = false;
+  order.forEach(function (id, i) {
+    if (!state.recorded[id]) return;
+    var L = state.recorded[id];
+    var y = 14 + (1 - (L - 0.3) / (1.8 - 0.3)) * (h - 34);
+    started ? g.lineTo(xs[i], y) : (g.moveTo(xs[i], y), started = true);
+  });
+  g.stroke();
+  order.forEach(function (id, i) {
+    if (!state.recorded[id]) return;
+    var L = state.recorded[id];
+    var y = 14 + (1 - (L - 0.3) / (1.8 - 0.3)) * (h - 34);
+    g.fillStyle = '#fde047';
+    g.beginPath(); g.arc(xs[i], y, 3.4, 0, 6.29); g.fill();
+    g.fillStyle = '#fef3c7'; g.font = 'bold 9px "Microsoft YaHei",sans-serif';
+    g.fillText(L.toFixed(2) + 'm', xs[i], y - 8);
+  });
+  var badge = $('#obsBadge');
+  if (done.length === 4) { badge.textContent = '✅ 夏短冬长!'; badge.className = 'dp-tag ok'; }
+  else { badge.textContent = '已测 ' + done.length + '/4'; badge.className = 'dp-tag'; }
+}
+
+function checkWin() {
+  if (celebrated || demo) return;
+  if (stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, false);
+    beep([523, 659, 784, 1046], 0.24);
+    burstConfetti();
+    updateGuide(false);
+    safeDelay(function () {
+      $('#winToast').classList.add('show');
+      speak('假设技能毕业啦！有依据的假设经实测得到支持，没依据的一测就被证伪。圭表测出夏至影最短、冬至影最长，星轨用地球自转一验证就通！快答对下面的小问题领取小红花吧！', true);
+    }, 680);
+  }
+}
+
+/* ===== 引导 ===== */
+var curGuideSpeech = '';
+function updateGuide(alsoSpeak) {
+  var bar = $('#guideBar'), ico = $('#guideIco'), txt = $('#guideTxt'), ph = $('#phaseBadge');
+  bar.classList.remove('done', 'warn');
+
+  if (celebrated) {
+    bar.classList.add('done'); ico.textContent = '🏆';
+    txt.textContent = '假设技能毕业！可继续拨节气看影长、或再转一次星轨验证！';
+    ph.textContent = '🏆 假设毕业 · 自由观星台';
+    curGuideSpeech = '毕业啦！你可以继续拨节气看影长变化，或者再转一次星轨验证！';
+  } else if (!stamps.s1) {
+    if (!state.hypoBadTested) {
+      ico.textContent = '📜';
+      txt.textContent = '第1步：点红色假设卡「全年影长不变」，实测证伪它！';
+      ph.textContent = '📜 阶段 1/3：实测证伪';
+      curGuideSpeech = '第一步，先点红色假设卡！全年正午影长不变的猜想有没有依据？实测看看就知道！';
+    } else {
+      ico.textContent = '📜';
+      txt.textContent = '红色猜想被证伪！再点金色假设卡「夏短影冬长影」实测支持！';
+      ph.textContent = '📜 阶段 1/3：实测支持';
+      curGuideSpeech = '红卡被证伪啦！再点金色的假设卡，夏至影短冬至影长，这是有依据的猜想，实测支持它！';
+    }
+  } else if (!stamps.s2) {
+    var done = Object.keys(state.recorded).length;
+    ico.textContent = '☀️';
+    txt.textContent = '第2步：拨四个节气卡测正午影长（' + done + '/4），画出夏短冬长曲线！';
+    ph.textContent = '☀️ 阶段 2/3：圭表测影';
+    curGuideSpeech = '第二步，依次拨动四个节气卡，让太阳升到不同高度，测量正午影长，画出曲线！';
+  } else if (!stamps.s3) {
+    if (state.starStage === 0) {
+      ico.textContent = '⭐';
+      txt.textContent = '第3步：点桌面「北极星同心圆星轨图」卡，看恒星转圈的轨迹！';
+      ph.textContent = '⭐ 阶段 3/3：星轨之谜';
+      curGuideSpeech = '第三步，点星轨图卡！夜空里星星为什么绕北极星转圈？先做个假设再验证！';
+    } else if (state.starStage === 1) {
+      ico.textContent = '💭';
+      txt.textContent = '两张验证假设卡：先点红色「星星绕地球」试错，再点绿色正确假设！';
+      ph.textContent = '💭 阶段 3/3：验证假设';
+      curGuideSpeech = '先点红色的假设做个试错，再点绿色的正确假设：地球自转，地轴指向北极星！';
+    } else {
+      ico.textContent = '🔄';
+      txt.textContent = '点下方「旋转验证」按钮，让地球转起来验证星轨！';
+      ph.textContent = '🔄 阶段 3/3：旋转验证';
+      curGuideSpeech = '点下方的旋转验证按钮，让地球自转起来，看看星轨之谜是不是解开了！';
+    }
+  }
+  if (alsoSpeak) speak(curGuideSpeech);
+}
+
+/* ===== 发现记录（原型 I 回放） ===== */
+var snapRegistry = {};
+function addDiscovery(id, stampKey, html, spoken, snap) {
+  if (!found[id]) {
+    found[id] = true;
+    var item = document.createElement('div');
+    item.className = 'stk';
+    item.dataset.snap = id;
+    item.innerHTML = html + '<br><span class="replay-hint">↺ 点击回放此状态</span>';
+    if (snap) snapRegistry[id] = snap;
+    item.addEventListener('click', function () {
+      markInteracted();
+      replaySnap(id, item);
+    });
+    $('#ntList').appendChild(item);
+    $('#ntList').scrollTop = $('#ntList').scrollHeight;
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    $('#st' + stampKey.slice(1)).classList.add('lit');
+  }
+  if (spoken) speak(spoken);
+  updateGuide(false);
+  checkWin();
+}
+function replaySnap(id, el) {
+  var sn = snapRegistry[id];
+  if (!sn) return;
+  $$('.stk').forEach(function (n) { n.classList.remove('playing'); });
+  if (el) el.classList.add('playing');
+  if (sn.term !== undefined) setTerm(sn.term, true);
+  if (sn.replaySpeech) speak(sn.replaySpeech);
+  beep([520, 680], 0.14);
+}
+
+/* ===== 假设卡实测 ===== */
+function tapHypo(id) {
+  markInteracted();
+  if (id === 'bad') {
+    if (state.hypoBadTested) { speak('这张无依据的猜想已经实测证伪啦！'); return; }
+    state.hypoBadTested = true;
+    // 实测证伪动画：影子快速在两个节气间切换
+    state.measuring = true;
+    beep([240, 175, 130], 0.26);
+    setTerm('chunfen', true);
+    safeDelay(function () { setTerm('dongzhi', true); }, 1100);
+    safeDelay(function () {
+      state.measuring = false;
+      hypoCards.bad.tested = true;
+      hypoCards.bad.tagEl.textContent = '❌ 被实测证伪';
+      hypoCards.bad.tagEl.className = 'tag3d warn';
+      floatWord(new THREE.Vector3(-1.15, 1.7, 1.95), '❌ 证伪！影长明明在变！', 'warn');
+      addDiscovery(
+        'hypo_bad', null,
+        '<b>证伪：</b>「全年影长不变」无依据，春分0.81m vs 冬至1.84m，一测就倒！',
+        '实测证伪！春分影长零点八一米，冬至一点八四米，影长明明随季节变化！没有依据的猜想一测就倒，假设必须有依据！',
+        { term: 3, replaySpeech: '回放证伪实验：影长随季节变化，全年不变是错的！' }
+      );
+      drawCurve();
+      updateGuide(false);
+    }, 2100);
+    return;
+  }
+  if (id === 'good') {
+    if (!state.hypoBadTested) {
+      beep([260, 200], 0.16);
+      setUrgent('hypo_bad', '📜 先实测证伪红卡！', 5500);
+      speak('先点红色卡试试无依据的猜想，再来看有依据的猜想吧！');
+      return;
+    }
+    if (state.hypoGoodTested) { speak('这张有依据的猜想已经实测支持啦！'); return; }
+    state.hypoGoodTested = true;
+    setTerm('xiazhi', true);
+    safeDelay(function () { setTerm('dongzhi', true); }, 1100);
+    safeDelay(function () {
+      hypoCards.good.tested = true;
+      hypoCards.good.tagEl.textContent = '✅ 实测支持';
+      hypoCards.good.tagEl.className = 'tag3d done';
+      floatWord(new THREE.Vector3(1.15, 1.7, 1.95), '✅ 支持！夏短影冬长影', '');
+      addDiscovery(
+        'hypo_good', 's1',
+        '<b>支持：</b>「夏至影最短、冬至影最长」有依据，经圭表实测<b>得到支持</b>！',
+        '实测支持！夏至太阳最高，影子最短；冬至太阳最低，影子最长。有依据的猜想经实验验证，就成了可靠的知识！',
+        { term: 3, replaySpeech: '回放支持实验：夏短影冬长影，实测成立！' }
+      );
+      // 阶段2 登场
+      safeDelay(function () {
+        hypoGrp.visible = false; // 两张假设卡完成使命，收起让位星轨假设
+        termGrp.visible = true;
+        speak('圭表观测台展开啦！点四个节气卡，测量正午影长，画出四季变化曲线！');
+        updateGuide(false);
+      }, 900);
+      drawCurve();
+      updateGuide(false);
+    }, 2100);
+  }
+}
+
+/* ===== 节气测影 ===== */
+function setTerm(id, quiet) {
+  var t = TERMS.find(function (x) { return x.id === id; });
+  if (!t) return;
+  state.currentTerm = id;
+  var elev = t.elev;
+  var rad = elev * Math.PI / 180;
+  // 太阳挂到对应高度（正南方上空）
+  var dist = 3.6;
+  sunGrp.position.set(BIAO.x + 0.9, 0.3 + Math.sin(rad) * dist * 0.72, BIAO.z + Math.cos(rad) * dist * 0.62);
+  sunTagEl.textContent = t.label + ' · 太阳高度' + elev + '°';
+  var L = shadowLen(elev);
+  shadowMesh.scale.z = L;
+  shadowMesh.position.z = BIAO.z - L / 2;
+  shadowTip.position.set(BIAO.x, 0.26, BIAO.z - L);
+  shadowTagEl.textContent = t.short + ' 影长 ' + L.toFixed(2) + 'm';
+  if (!quiet) beep([520, 660], 0.13);
+  if (state.measuring) return;
+  if (!quiet) {
+    var first = !state.recorded[id];
+    if (first) {
+      state.recorded[id] = L;
+      state.records.push({ term: t.short, len: L });
+      t.recorded = true;
+      t.tagEl.className = 'tag3d done';
+      t.tagEl.textContent = t.label + ' ✅ ' + L.toFixed(2) + 'm';
+      addDiscovery(
+        'term_' + id, null,
+        '<b>' + t.short + '测影：</b>正午影长 ' + L.toFixed(2) + ' 米' + (id === 'xiazhi' ? '（全年最短）' : id === 'dongzhi' ? '（全年最长）' : ''),
+        t.short + '正午影长' + L.toFixed(2) + '米。' + (id === 'xiazhi' ? '夏至太阳最高，影子全年最短！' : id === 'dongzhi' ? '冬至太阳最低，影子全年最长！' : '继续测其它节气！'),
+        { term: TERMS.indexOf(t), replaySpeech: '回放' + t.short + '测影：影长' + L.toFixed(2) + '米！' }
+      );
+    } else {
+      floatWord(new THREE.Vector3(BIAO.x, 1.9, BIAO.z - L), t.short + ' 影长 ' + L.toFixed(2) + 'm', 'blue');
+    }
+    var done = Object.keys(state.recorded).length;
+    if (done === 4 && !stamps.s2) {
+      addDiscovery(
+        'gui_curve', 's2',
+        '<b>圭表测影：</b>夏至0.31m最短 → 冬至1.84m最长，曲线画出四季变化！',
+        '四个节气全部测完！夏至影子最短，冬至影子最长，圭尺上的影长曲线就是二十四节气的秘密，古人靠它指导农耕！',
+        { term: 3, replaySpeech: '回放圭表测影：夏至最短冬至最长！' }
+      );
+      floatWord(new THREE.Vector3(GUI_X, 1.6, -0.35), '📈 夏短冬长曲线完成！', 'gold');
+      safeDelay(function () {
+        starGrp.visible = true;
+        speak('星轨谜题登场！夜空里星星为什么绕北极星转圈？点星轨图旁的假设卡先试错再验证！');
+        updateGuide(false);
+      }, 1200);
+    }
+  }
+  drawCurve();
+  updateGuide(false);
+}
+
+/* ===== 星轨假设验证 ===== */
+function tapStarHypo(id) {
+  markInteracted();
+  if (id === 'bad') {
+    if (state.starStage >= 2) return;
+    state.wrongStarHypo++;
+    beep([260, 200], 0.18);
+    floatWord(new THREE.Vector3(-1.5, 1.5, 1.5), '⚠️ 猜想需检验！星星离我们太远，绕地球转不合理', 'warn');
+    speak('这个猜想古人也提过，但行星运动会互相矛盾，观测对不上。换绿色假设：地球自转，地轴指向北极星！');
+    setUrgent('star_good', '✅ 点绿色正确假设！', 8000);
+    addDiscovery(
+      'star_bad', null,
+      '<b>试错·星空绕地球：</b>与行星观测矛盾 → 换用<b>地球自转</b>假设！',
+      '星空绕地球转的猜想与行星运行观测矛盾，被放弃了。换成地球自转的假设再验证！',
+      { replaySpeech: '回放星轨试错：星空绕地球转与观测矛盾，换地球自转假设！' }
+    );
+    return;
+  }
+  if (state.starStage >= 2) { speak('已经选对假设啦，点下方旋转验证按钮！'); return; }
+  state.starStage = 2;
+  miniEarth.visible = true;
+  beep([523, 659, 784], 0.2);
+  speak('假设选定：地球自转，地轴指向北极星！点下方旋转验证按钮，让地球转起来！');
+  $('#spinVerifyBtn').style.display = '';
+  $('#spinVerifyBtn').classList.add('pulse');
+  addDiscovery(
+    'star_good', null,
+    '<b>假设选定：</b>地球自转 + 地轴指向北极星 → 待旋转验证！',
+    '假设选定！地球自转，地轴指向北极星。点旋转验证按钮，让地球转起来看看星轨是不是这个道理！',
+    { replaySpeech: '回放假设选定：地球自转地轴指北极星！' }
+  );
+  setUrgent('spinBtn', '🔄 点「旋转验证」！', 9000);
+  updateGuide(false);
+}
+function spinVerify() {
+  markInteracted();
+  if (state.starStage !== 2 || stamps.s3) return;
+  state.starStage = 3;
+  $('#spinVerifyBtn').classList.remove('pulse');
+  beep([523, 659, 784, 1046], 0.24);
+  speak('地球自转验证！随着地球转动，夜空中的星星在长曝光照片里就画出绕北极星的同心圆弧！');
+  addDiscovery(
+    'star_verified', 's3',
+    '<b>星轨验证：</b>地球自转 + 地轴指北极星，恒星长曝光画出<b>同心圆弧</b>！',
+    '验证成功！地球绕着地轴自转，地轴又指向北极星，所以长曝光照片里的星星都画出了绕北极星的同心圆弧！假设-验证的探究闭环走通啦！',
+    { replaySpeech: '回放星轨验证：地球自转画出同心圆弧星轨！' }
+  );
+  floatWord(miniEarth.position.clone().add(new THREE.Vector3(0, 1.0, 0)), '✅ 星轨之谜验证成功！', 'gold');
+  drawCurve();
+  updateGuide(false);
+  checkWin();
+}
+
+/* ===== 3D 命中 ===== */
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+var hypoStarHits = [hypoStarBad, hypoStarGood];
+var hitList = [];
+hypoHits.forEach(function (h) { hitList.push(h); });
+termHits.forEach(function (h) { hitList.push(h); });
+hypoStarHits.forEach(function (h) { hitList.push(h); });
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+  // 按当前可见组动态构建命中池，防隐藏卡抢射线
+  var pool = [];
+  if (hypoGrp.visible) hypoHits.forEach(function (h) { pool.push(h); });
+  if (termGrp.visible) termHits.forEach(function (h) { pool.push(h); });
+  if (starGrp.visible) hypoStarHits.forEach(function (h) { pool.push(h); });
+  var hits = ray.intersectObjects(pool, false);
+  if (!hits.length) return;
+  var ud = hits[0].object.userData || {};
+  if (ud.hypoId) { tapHypo(ud.hypoId); return; }
+  if (ud.termId) { setTerm(ud.termId); return; }
+  if (ud.starHypoId) { tapStarHypo(ud.starHypoId); return; }
+});
+
+$('#spinVerifyBtn').addEventListener('click', spinVerify);
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt'); if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok'); $('#qFb').textContent = '🌸 答对啦！获得本课小红花！'; $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true); beep([523, 659, 784], 0.2); speak('答对啦！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad'); var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h; $('#qFb').classList.remove('ok'); beep([260, 210], 0.18); speak(h, true);
+  }
+});
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted(); if (demo) return;
+  resetAll(); demo = true;
+  speak('演示探究技能假设：先证伪红卡，再支持金卡，拨四节气测影长，最后星轨假设旋转验证！', true);
+  safeDelay(function () { tapHypo('bad'); }, 700);
+  safeDelay(function () { tapHypo('good'); }, 3400);
+  safeDelay(function () { setTerm('chunfen'); }, 6600);
+  safeDelay(function () { setTerm('xiazhi'); }, 7600);
+  safeDelay(function () { setTerm('qiufen'); }, 8600);
+  safeDelay(function () { setTerm('dongzhi'); }, 9600);
+  safeDelay(function () { state.starStage = 1; }, 11000);
+  safeDelay(function () { tapStarHypo('bad'); }, 11600);
+  safeDelay(function () { tapStarHypo('good'); }, 12600);
+  safeDelay(function () { spinVerify(); }, 13600);
+  safeDelay(function () { demo = false; resetAll(); speak('演示结束啦，轮到你亲自验证假设吧！', true); }, 15000);
+});
+
+/* ===== resetAll ===== */
+function resetAll() {
+  resetGen++; demo = false; stopVoice();
+  state = freshState();
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false; urgentTarget = null;
+  snapRegistry = {};
+  camera.position.copy(CAM_HOME); camera.lookAt(CAM_LOOK);
+  hypoCards.bad.tested = false;
+  hypoCards.bad.tagEl.textContent = '全年影长不变';
+  hypoCards.bad.tagEl.className = 'tag3d';
+  hypoCards.good.tested = false;
+  hypoCards.good.tagEl.textContent = '夏短影 · 冬长影';
+  hypoCards.good.tagEl.className = 'tag3d';
+  termGrp.visible = false;
+  TERMS.forEach(function (t) { t.recorded = false; t.tagEl.className = 'tag3d'; t.tagEl.textContent = t.label; });
+  starGrp.visible = false;
+  miniEarth.visible = false;
+  state.selectedModel = null;
+  $('#spinVerifyBtn').style.display = 'none';
+  $('#spinVerifyBtn').classList.remove('pulse');
+  setTerm('chunfen', true);
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  drawCurve(); updateGuide(false);
+}
+
+/* ===== 投影与浮字 ===== */
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(v3, text, cls) {
+  var sp = projectToScreen(v3);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(170, Math.min(window.innerWidth - 270, sp.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 105, sp.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { el.remove(); }, 2350);
+}
+
+/* ===== 帧循环 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+function clampCuePos(sx, sy) {
+  var W = window.innerWidth, H = window.innerHeight;
+  var x = Math.max(150, Math.min(W - 285, sx));
+  var y = Math.max(102, Math.min(H - 92, sy));
+  if (x < 306 && y > H - 250) y = H - 255;
+  return { x: x, y: y };
+}
+
+function updateLabelsAndCue() {
+  var gp = projectToScreen(new THREE.Vector3(GUI_X, 0.4, -1.6));
+  guiTagEl.style.left = gp.x + 'px'; guiTagEl.style.top = gp.y + 'px';
+  var bp = projectToScreen(new THREE.Vector3(BIAO.x, 1.5, BIAO.z));
+  biaoTagEl.style.left = bp.x + 'px'; biaoTagEl.style.top = bp.y + 'px';
+  var L = shadowLen(TERMS.find(function (t) { return t.id === state.currentTerm; }) ? TERMS.find(function (t) { return t.id === state.currentTerm; }).elev : 55);
+  var stp = projectToScreen(new THREE.Vector3(BIAO.x, 0.35, BIAO.z - L));
+  shadowTagEl.style.left = Math.max(80, Math.min(window.innerWidth - 160, stp.x)) + 'px';
+  shadowTagEl.style.top = Math.max(96, stp.y) + 'px';
+  var sup = projectToScreen(sunGrp.position.clone().add(new THREE.Vector3(0, 0.6, 0)));
+  sunTagEl.style.left = sup.x + 'px'; sunTagEl.style.top = sup.y + 'px';
+  hypoCards.bad.tagEl.style.left = '0px'; hypoCards.bad.tagEl.style.top = '-999px';
+  hypoCards.good.tagEl.style.left = '0px'; hypoCards.good.tagEl.style.top = '-999px';
+  if (termGrp.visible) {
+    TERMS.forEach(function (t) {
+      var sp = projectToScreen(t.card.position.clone().add(new THREE.Vector3(0, 0.36, 0)));
+      t.tagEl.style.left = Math.max(80, Math.min(window.innerWidth - 160, sp.x)) + 'px';
+      t.tagEl.style.top = Math.max(96, sp.y) + 'px';
+    });
+  }
+  if (starGrp.visible) {
+    var tp = projectToScreen(new THREE.Vector3(0.5, 4.15, -1.5));
+    trackTagEl.style.left = Math.max(80, Math.min(window.innerWidth - 270, tp.x)) + 'px';
+    trackTagEl.style.top = Math.max(96, tp.y) + 'px';
+    if (miniEarth.visible) {
+      var mp = projectToScreen(miniEarth.position.clone().add(new THREE.Vector3(0, 0.65, 0)));
+      miniTagEl.style.left = mp.x + 'px'; miniTagEl.style.top = mp.y + 'px';
+    }
+  }
+
+  if (celebrated || demo || state.measuring) { cueEl.classList.remove('show'); return; }
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentTarget && performance.now() < urgentUntil) {
+    isUrgent = true; focusTxt = urgentText;
+    if (urgentTarget === 'hypo_bad') focusPos = hypoCards.bad.card.position.clone().add(new THREE.Vector3(0, 0.5, 0));
+    else if (urgentTarget === 'star_good') focusPos = hypoStarGood.position.clone().add(new THREE.Vector3(0, 0.4, 0));
+    else if (urgentTarget === 'spinBtn') {
+      var sb = $('#spinVerifyBtn').getBoundingClientRect();
+      var cl0 = clampCuePos(sb.left + sb.width / 2, sb.top - 14);
+      cueEl.textContent = focusTxt; cueEl.classList.toggle('urgent', true);
+      cueEl.style.left = cl0.x + 'px'; cueEl.style.top = cl0.y + 'px'; cueEl.classList.add('show');
+      return;
+    }
+  }
+  if (!focusPos && !stamps.s1) {
+    if (!state.hypoBadTested) {
+      focusPos = hypoCards.bad.card.position.clone().add(new THREE.Vector3(0, 0.5, 0));
+      focusTxt = '📜 点红卡实测证伪！';
+    } else {
+      focusPos = hypoCards.good.card.position.clone().add(new THREE.Vector3(0, 0.5, 0));
+      focusTxt = '📜 点金卡实测支持！';
+    }
+  } else if (!focusPos && !stamps.s2 && termGrp.visible) {
+    var nextT = TERMS.find(function (t) { return !state.recorded[t.id]; });
+    if (nextT) {
+      focusPos = nextT.card.position.clone().add(new THREE.Vector3(0, 0.36, 0));
+      focusTxt = '☀️ 拨「' + nextT.name + '」测影长！';
+    }
+  } else if (!focusPos && !stamps.s3 && starGrp.visible) {
+    if (state.starStage === 0) {
+      focusPos = new THREE.Vector3(0.5, 2.9, -1.5);
+      focusTxt = '⭐ 看星轨图，点假设卡验证！';
+    } else if (state.starStage === 1) {
+      focusPos = hypoStarBad.position.clone().add(new THREE.Vector3(0, 0.4, 0));
+      focusTxt = '💭 先点红色假设试错！';
+    } else if (state.starStage === 2) {
+      focusPos = miniEarth.position.clone().add(new THREE.Vector3(0, 0.5, 0));
+      focusTxt = '🔄 点下方「旋转验证」！';
+    }
+  }
+
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    var cl = clampCuePos(sc.x, sc.y);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = cl.x + 'px';
+    cueEl.style.top = cl.y + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  sunHalo.scale.setScalar(1 + Math.sin(tSec * 2.2) * 0.08);
+  shadowMesh.material.opacity = 0.6 + Math.sin(tSec * 3) * 0.08;
+  biaoTop.scale.setScalar(1 + Math.sin(tSec * 3.4) * 0.1);
+
+  // 星轨缓转 + 微缩地球自转
+  if (starGrp.visible) starTrackGrp.rotation.z += dt * 0.25;
+  if (miniEarth.visible && state.starStage >= 2) {
+    miniBall.rotation.y += dt * 1.8;
+    miniEarth.rotation.y = Math.sin(tSec * 0.7) * 0.25;
+  }
+
+  camera.lookAt(CAM_LOOK);
+  drawCurve();
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: {
+        hypoBadTested: state.hypoBadTested,
+        hypoGoodTested: state.hypoGoodTested,
+        recorded: Object.assign({}, state.recorded),
+        termGrpVisible: termGrp.visible,
+        starVisible: starGrp.visible,
+        starStage: state.starStage,
+        wrongStarHypo: state.wrongStarHypo,
+        currentTerm: state.currentTerm
+      },
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    if (key === 'hypo_bad') return projectToScreen(hypoCards.bad.card.position.clone());
+    if (key === 'hypo_good') return projectToScreen(hypoCards.good.card.position.clone());
+    var t = TERMS.find(function (x) { return x.id === key; });
+    if (t) return projectToScreen(t.card.position.clone());
+    if (key === 'star_bad') return projectToScreen(hypoStarBad.position.clone());
+    if (key === 'star_good') return projectToScreen(hypoStarGood.position.clone());
+    if (key === 'spinBtn') {
+      var sb = $('#spinVerifyBtn')[0] ? $('#spinVerifyBtn') : null;
+      if (sb && sb.length) {
+        var r = sb[0].getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }
+      return null;
+    }
+    return null;
+  }
+};
+
+// 预编译
+termGrp.visible = true;
+starGrp.visible = true;
+miniEarth.visible = true;
+renderer.compile(scene, camera);
+termGrp.visible = false;
+starGrp.visible = false;
+miniEarth.visible = false;
+
+setTerm('chunfen', true);
+drawCurve();
+updateGuide(false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

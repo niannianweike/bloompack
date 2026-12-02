@@ -1,0 +1,1461 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第9课 动物的繁殖 · 3D 卵胎生分拣与鸭嘴兽探秘</title>
+<style>
+:root{--accent:#d97706;--accent-dark:#b45309;--green:#15803d;--ink:#2a2218;--line:#e3d3b6;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#6894b2;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#72614b;font-weight:600}
+body.no-py rt{display:none}
+
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(34,26,14,.20)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#5c4b34;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#6e5e48;font-weight:700}
+
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(460px,calc(100vw - 640px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,250,238,.97);
+  border:2px solid #d97706;box-shadow:0 6px 18px rgba(120,62,12,.20);
+  font-size:13.5px;font-weight:800;color:#78350f;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#4a3c28;cursor:pointer;
+  box-shadow:0 3px 0 #cdbca0;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid var(--accent);color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(217,119,6,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:228px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(34,26,14,.20)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#6c5c45;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:10.8px;font-weight:800;
+  border:1.5px dashed #d7c5a4;color:#9b8a70;background:#faf4e8;transition:all .2s;line-height:1.35}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:148px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #ece0c9;font-size:11.8px;font-weight:700;line-height:1.36;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#15803d}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #e3b978;
+  font-size:12.5px;font-weight:900;color:#78350f;box-shadow:0 4px 12px rgba(34,26,14,.16);pointer-events:none}
+
+/* 左下 2D 科学对照证据窗（纯只读视觉卡，0 按钮） */
+#cardBox{position:fixed;left:14px;bottom:14px;z-index:5;width:236px;padding:8px 10px;border-radius:16px;
+  background:rgba(20,34,46,.94);border:2px solid rgba(125,211,252,.65);
+  box-shadow:0 8px 24px rgba(10,18,30,.36);color:#e0f2fe;pointer-events:none}
+.cb-hd{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:900;margin-bottom:5px;color:#fde68a}
+.cb-tag{font-size:10.5px;padding:1px 7px;border-radius:99px;background:rgba(56,189,248,.22);color:#bae6fd}
+#cardCv{width:212px;height:102px;display:block;border-radius:10px;background:#0f1d28;border:1.5px solid rgba(148,163,184,.30)}
+.cb-txt{font-size:11.5px;font-weight:800;line-height:1.38;margin-top:5px;color:#e2e8f0;min-height:32px}
+
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.item-tag{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:10px;
+  background:rgba(18,34,46,.92);color:#f8fafc;font-size:11.2px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(186,230,253,.65);box-shadow:0 3px 10px rgba(0,0,0,.28);text-align:center;line-height:1.28}
+.item-tag .sub{font-size:9.8px;color:#fde68a}
+.item-tag.ok{background:rgba(21,128,61,.95);border-color:#86efac}
+.item-tag.warn{background:rgba(185,28,28,.95);border-color:#fecaca}
+.item-tag.sel{background:rgba(217,119,6,.96);border-color:#fef08a;box-shadow:0 0 0 2px rgba(254,240,138,.65)}
+.item-tag.plat-egg{background:rgba(146,64,14,.94);border-color:#fde68a}
+.item-tag.plat-vivi{background:rgba(3,105,161,.94);border-color:#bae6fd}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.42)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13.5px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.4s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}16%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-146%) scale(1)}100%{opacity:0;transform:translate(-50%,-186%) scale(.95)}}
+
+/* 底部极简 3 阶段切换胶囊（U7 铁律：主舞台仅 3 个按钮 <= 4） */
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #dfcaa4;box-shadow:0 8px 24px rgba(26,20,10,.26)}
+.sbtn{height:38px;padding:0 13px;border-radius:12px;border:1.5px solid #dcc8a4;background:#fff;
+  font-family:inherit;font-size:13px;font-weight:900;color:#5c4830;cursor:pointer;
+  box-shadow:0 3px 0 #d4c09c;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.active{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.done-s{border-color:#15803d;color:#14532d;background:#ecfdf5}
+.sbtn.active.done-s{background:#15803d;border-color:#166534;color:#fff;box-shadow:0 3px 0 #14532d}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #92400e,0 0 0 0 rgba(217,119,6,.52)}50%{box-shadow:0 3px 0 #92400e,0 0 0 8px rgba(217,119,6,0)}}
+
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(28,20,10,.42);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(486px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(24,20,10,.34);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🥚 拖或点6种动物分入卵生或胎生展台</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè dòng wù de fán zhí">第9课 动物的繁殖</div>
+    <div class="hd-sub">活页 · 课本第 34–37 页「卵胎生分拣 + 四大哺育 + 鸭嘴兽破迷思」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🥚</span>
+  <span id="guideTxt">阶段1：先点后方母鸡(卵生)与猫妈妈(胎生)对照观察，再把 6 种动物拖或点入对应展台！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🥚 阶段 1/3：卵生 vs 胎生对照与 6 动物分拣</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="luǎn tāi shēng fēn jiǎn">卵胎生分拣</span>
+    <span class="st" id="st2" data-py="bǔ yù sì xíng wéi">哺育四行为</span>
+    <span class="st" id="st3" data-py="yā zuǐ shòu pò mí">鸭嘴兽破迷</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="cardBox">
+  <div class="cb-hd"><span id="cbTitle">🔬 繁殖方式对照图</span><span class="cb-tag" id="cbTag">卵生 vs 胎生</span></div>
+  <canvas id="cardCv" width="212" height="102"></canvas>
+  <div class="cb-txt" id="cbTxt">像鸡那样产卵孵化叫「卵生」；像猫那样直接生幼崽并哺乳叫「胎生」。</div>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn active" id="stageBtn1" type="button">🥚 阶段1：卵生与胎生</button>
+  <button class="sbtn" id="stageBtn2" type="button">❤️ 阶段2：四大哺育行为</button>
+  <button class="sbtn" id="stageBtn3" type="button">🦆 阶段3：鸭嘴兽破迷思</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la zhǎng wò dòng wù fán zhí ào mì">太棒啦！掌握动物繁殖奥秘！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>动物主要繁殖方式有<b>卵生</b>（蛙、鱼、鸟、蝴蝶、鸡）与<b>胎生</b>（狗、羊、猫）；动物父母会通过<b>保暖、喂食、帮助移动、传授技能</b>哺育幼崽；神奇的<b>鸭嘴兽</b>既产卵孵化又用乳汁哺乳，打破了“哺乳动物全胎生”的迷思！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">关于神奇动物「鸭嘴兽」的繁殖与哺育方式，下面哪句话是科学的？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">🦆 鸭嘴兽是稀有的卵生哺乳动物：它会产卵孵化，并分泌乳汁哺育幼崽</button>
+        <button class="qopt" type="button" data-hint="不对哦！虽然鸭嘴兽像鸟一样产卵，但它靠分泌乳汁哺育幼崽，属于哺乳动物！">🥚 鸭嘴兽会产卵，所以它是鸟类，不是哺乳动物</button>
+        <button class="qopt" type="button" data-hint="再想想刚刚看到的实证！绝大多数哺乳动物是胎生，但鸭嘴兽就是产卵孵化的特殊哺乳动物！">🐱 所有哺乳动物全都是胎生的，绝对没有产卵的</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k4a'); } catch (e) {}
+
+var LESSON_ID = 'k4a-09';
+var BOOK_PROGRESS_KEY = 'xk_k4a_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+$('#backBtn').addEventListener('click', function () { try { sessionStorage.setItem('xk_last_vol', 'k4a'); } catch (e) {} });
+
+/* ===== 轻音效与离线语音 ===== */
+var actx = null;
+function beep(freqs, dur, type) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'triangle';
+      o.frequency.setValueAtTime(f, t + idx * 0.08);
+      g.gain.setValueAtTime(0.001, t + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + (dur || 0.2));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#f59e0b', '#22c55e', '#38bdf8', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 82; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 场景 + 去塑料感三光配方 ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#628fa8');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 80);
+camera.position.set(-0.30, 5.45, 9.85);
+camera.lookAt(-0.78, 0.72, 0.12);
+
+scene.add(new THREE.HemisphereLight(0xddeeff, 0x332211, 0.64));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.10);
+sunL.position.set(-5.2, 10.6, 5.8);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -8.5; sunL.shadow.camera.right = 8.5;
+sunL.shadow.camera.top = 7.5; sunL.shadow.camera.bottom = -7.5;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(5.5, 5.2, -4.5);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([112,112,112,255, 182,182,182,255, 234,234,234,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+var wallTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#4b7ca1'); gr.addColorStop(0.58, '#87b7cf'); gr.addColorStop(1, '#dce8d3');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+});
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(28, 12), new THREE.MeshBasicMaterial({ map: wallTex }));
+backWall.position.set(-0.5, 4.1, -3.8); scene.add(backWall);
+
+var woodTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#5a3a22'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 95; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(28,14,5,0.14)' : 'rgba(156,104,60,0.09)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.repeat.set(3, 2);
+var floor = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: woodTex }));
+floor.rotation.x = -Math.PI / 2; floor.position.y = -0.02; floor.receiveShadow = true;
+scene.add(floor);
+
+var live = new THREE.Group();
+scene.add(live);
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+
+var resetGen = 0;
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v3) {
+  var p = v3.clone().project(camera);
+  return { x: (p.x * 0.5 + 0.5) * window.innerWidth, y: (-p.y * 0.5 + 0.5) * window.innerHeight };
+}
+function spawnFloatWord(v3, text, cls) {
+  var sc = projectToScreen(v3);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(120, Math.min(window.innerWidth - 260, sc.x)) + 'px';
+  el.style.top = Math.max(92, Math.min(window.innerHeight - 95, sc.y)) + 'px';
+  $('#labels').appendChild(el);
+  setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2450);
+}
+
+var found = {};
+function addNote(key, title, desc) {
+  if (found[key]) return;
+  found[key] = true;
+  var div = document.createElement('div');
+  div.className = 'stk';
+  div.innerHTML = '<b>' + esc(title) + '：</b>' + esc(desc);
+  $('#ntList').appendChild(div);
+  $('#ntCnt').textContent = String(Object.keys(found).length);
+  $('#ntList').scrollTop = $('#ntList').scrollHeight;
+}
+
+var stamps = { s1: false, s2: false, s3: false };
+var celebrated = false, demo = false;
+function lightStamp(k, elId) {
+  if (stamps[k]) return;
+  stamps[k] = true;
+  $('#' + elId).classList.add('lit');
+  beep([523, 659, 784], 0.22);
+  checkWin();
+}
+function checkWin() {
+  if (celebrated || demo) return;
+  if (stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, false);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.28);
+    $('#guideBar').classList.add('done');
+    $('#guideBar').classList.remove('warn');
+    $('#guideIco').textContent = '🏆';
+    $('#guideTxt').textContent = '恭喜通关！你分辨了卵生与胎生、探索了四大哺育行为，并用鸭嘴兽打破了常见迷思！';
+    safeDelay(function () {
+      $('#winToast').classList.add('show');
+      speak('太棒啦！你分辨了六种动物的卵生与胎生、探索了动物父母的四大哺育行为，还用鸭嘴兽的铁证打破了哺乳动物全胎生的迷思！快来答一题领小红花吧！', true);
+    }, 650);
+  }
+}
+function markInteracted() { document.body.classList.add('interacted'); }
+
+/* ===== 左下 2D 科学对照证据窗绘图 ===== */
+var cardCv = $('#cardCv'), cardCtx = cardCv.getContext('2d');
+function drawCard(mode, title, tag, txt) {
+  $('#cbTitle').textContent = title;
+  $('#cbTag').textContent = tag;
+  $('#cbTxt').textContent = txt;
+  var g = cardCtx, w = cardCv.width, h = cardCv.height;
+  g.clearRect(0, 0, w, h);
+  g.fillStyle = '#0f2230'; g.fillRect(0, 0, w, h);
+
+  if (mode === 'compare') {
+    // 卵生 vs 胎生对照
+    g.fillStyle = 'rgba(245,158,11,0.18)'; g.fillRect(8, 10, 94, 82);
+    g.fillStyle = 'rgba(56,189,248,0.18)'; g.fillRect(110, 10, 94, 82);
+    g.fillStyle = '#fef3c7'; g.beginPath(); g.ellipse(55, 48, 16, 22, 0, 0, 6.28); g.fill();
+    g.fillStyle = '#facc15'; g.beginPath(); g.arc(55, 42, 7, 0, 6.28); g.fill();
+    g.fillStyle = '#fde68a'; g.font = 'bold 11px sans-serif'; g.fillText('🥚 卵生(产卵)', 18, 84);
+    g.fillStyle = '#fb923c'; g.beginPath(); g.arc(156, 46, 18, 0, 6.28); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(166, 56, 8, 0, 6.28); g.fill();
+    g.fillStyle = '#bae6fd'; g.fillText('🐱 胎生(哺乳)', 120, 84);
+  } else if (mode === 'care') {
+    g.fillStyle = '#fef3c7'; g.font = 'bold 12px sans-serif';
+    g.fillText('❤️ 动物父母四大哺育行为', 26, 28);
+    g.fillStyle = '#7dd3fc'; g.fillText('1. 保暖(企鹅)    2. 喂食(母鸟)', 16, 56);
+    g.fillStyle = '#86efac'; g.fillText('3. 帮移动(袋鼠)  4. 教技能(母狮)', 16, 80);
+  } else if (mode === 'platypus') {
+    g.fillStyle = state.platEggSeen ? 'rgba(22,163,74,0.28)' : 'rgba(148,163,184,0.16)';
+    g.fillRect(8, 12, 94, 78);
+    g.fillStyle = state.platMilkSeen ? 'rgba(22,163,74,0.28)' : 'rgba(148,163,184,0.16)';
+    g.fillRect(110, 12, 94, 78);
+    g.fillStyle = '#fef3c7'; g.beginPath(); g.ellipse(55, 46, 15, 20, 0, 0, 6.28); g.fill();
+    g.fillStyle = '#e0f2fe'; g.beginPath(); g.arc(157, 46, 15, 0, 6.28); g.fill();
+    g.fillStyle = state.platEggSeen ? '#86efac' : '#cbd5e1';
+    g.font = 'bold 11px sans-serif'; g.fillText(state.platEggSeen ? '✅ 产卵孵化' : '❓ 证据1:洞穴', 22, 82);
+    g.fillStyle = state.platMilkSeen ? '#86efac' : '#cbd5e1';
+    g.fillText(state.platMilkSeen ? '✅ 乳汁哺乳' : '❓ 证据2:妈妈', 124, 82);
+  }
+}
+
+/* ===== 全局状态 ===== */
+var state = {
+  stage: 1,
+  henSeen: false,
+  catSeen: false,
+  selectedAnimal: null,
+  sortedCount: 0,
+  wrongSortCount: 0,
+  activeCare: null,
+  careDone: { warm: false, feed: false, move: false, skill: false },
+  careWrongCount: 0,
+  platPred: null,
+  platEggSeen: false,
+  platMilkSeen: false
+};
+
+/* ===== 阶段 1：母鸡(卵生) vs 猫妈妈(胎生) + 6 种动物分拣 ===== */
+var stage1Grp = new THREE.Group();
+live.add(stage1Grp);
+
+var PLAT_DEFS = [
+  { id: 'oviparous', name: '卵生展台', ico: '🥚', x: -2.42, z: -1.22, cls: 'plat-egg' },
+  { id: 'viviparous', name: '胎生展台', ico: '🐱', x: 0.52, z: -1.22, cls: 'plat-vivi' }
+];
+var PLATS = {}, platHits = [];
+var henActor = null, chickActor = null, catActor = null, kittenActor = null;
+var demoFX = { henT: 0, catT: 0 };
+
+PLAT_DEFS.forEach(function (pd) {
+  var g = new THREE.Group(); g.position.set(pd.x, 0, pd.z); stage1Grp.add(g);
+  var base = mesh(new THREE.BoxGeometry(2.55, 0.18, 1.52), toon('#3b2818'));
+  base.position.y = 0.09; g.add(base);
+  var pad = mesh(new THREE.BoxGeometry(2.38, 0.08, 1.38), toon(pd.id === 'oviparous' ? '#b8864b' : '#5889ab'));
+  pad.position.y = 0.20; g.add(pad);
+  var ring = new THREE.Mesh(
+    new THREE.RingGeometry(1.12, 1.24, 30),
+    new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0, side: THREE.DoubleSide })
+  );
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.25; g.add(ring);
+
+  if (pd.id === 'oviparous') {
+    // 稻草窝 + 母鸡 + 鸡蛋与破壳小鸡
+    var nest = mesh(new THREE.TorusGeometry(0.32, 0.10, 8, 18), toon('#d97706'));
+    nest.rotation.x = Math.PI / 2; nest.position.set(-0.62, 0.30, -0.18); g.add(nest);
+    var egg1 = mesh(new THREE.SphereGeometry(0.11, 10, 8), toon('#fffbeb'));
+    egg1.scale.set(0.85, 1.15, 0.85); egg1.position.set(-0.70, 0.34, -0.14); g.add(egg1);
+    var ch = mesh(new THREE.SphereGeometry(0.11, 10, 8), toon('#facc15'));
+    ch.position.set(-0.52, 0.36, -0.16); g.add(ch); chickActor = ch;
+
+    var hg = new THREE.Group(); hg.position.set(-0.62, 0.56, -0.34); g.add(hg);
+    var hBody = mesh(new THREE.SphereGeometry(0.24, 12, 10), toon('#b45309')); hBody.scale.set(1.2, 0.92, 0.95); hg.add(hBody);
+    var hHead = mesh(new THREE.SphereGeometry(0.14, 10, 8), toon('#d97706')); hHead.position.set(0.22, 0.16, 0); hg.add(hHead);
+    var hComb = mesh(new THREE.BoxGeometry(0.10, 0.10, 0.04), toon('#dc2626')); hComb.position.set(0.24, 0.28, 0); hg.add(hComb);
+    var hBeak = mesh(new THREE.ConeGeometry(0.05, 0.12, 6), toon('#facc15')); hBeak.rotation.z = -Math.PI / 2; hBeak.position.set(0.36, 0.15, 0); hg.add(hBeak);
+    henActor = hg;
+  } else {
+    // 软毯 + 猫妈妈 + 小猫哺乳
+    var mat = mesh(new THREE.CylinderGeometry(0.45, 0.48, 0.05, 16), toon('#f472b6'));
+    mat.position.set(-0.62, 0.26, -0.20); g.add(mat);
+    var cg = new THREE.Group(); cg.position.set(-0.68, 0.46, -0.28); g.add(cg);
+    var cBody = mesh(new THREE.BoxGeometry(0.46, 0.24, 0.24), toon('#f59e0b')); cg.add(cBody);
+    var cHead = mesh(new THREE.SphereGeometry(0.16, 10, 8), toon('#fbbf24')); cHead.position.set(0.25, 0.14, 0); cg.add(cHead);
+    var ear1 = mesh(new THREE.ConeGeometry(0.06, 0.12, 5), toon('#d97706')); ear1.position.set(0.22, 0.28, -0.07); cg.add(ear1);
+    var ear2 = mesh(new THREE.ConeGeometry(0.06, 0.12, 5), toon('#d97706')); ear2.position.set(0.22, 0.28, 0.07); cg.add(ear2);
+    catActor = cg;
+
+    var kit = mesh(new THREE.SphereGeometry(0.11, 10, 8), toon('#fef3c7'));
+    kit.scale.set(1.25, 0.85, 0.85); kit.position.set(-0.56, 0.36, 0.02); g.add(kit); kittenActor = kit;
+  }
+
+  var hb = new THREE.Mesh(new THREE.BoxGeometry(2.65, 1.25, 1.58), HIT_MAT);
+  hb.position.y = 0.58; hb.userData = { kind: 'plat', platId: pd.id }; g.add(hb); platHits.push(hb);
+
+  var tag = document.createElement('div');
+  tag.className = 'item-tag ' + pd.cls;
+  tag.innerHTML = pd.ico + ' ' + pd.name + '<div class="sub">' + (pd.id === 'oviparous' ? '像鸡一样产卵孵化' : '像猫一样直生哺乳') + '</div>';
+  $('#nameTags').appendChild(tag);
+
+  PLATS[pd.id] = { def: pd, g: g, ring: ring, tagEl: tag, count: 0 };
+});
+
+// 课本 P35 六种 3D 动物（狗、蛙、鱼、羊、鸟、蝴蝶 — 前后行留足纵深防射线误拦）
+var ANIMAL_DEFS = [
+  { id: 'dog', name: '小狗', mode: 'viviparous', pos: [-2.95, 0.24, 0.44], okSay: '分对啦！小狗在狗妈妈肚子里发育成熟后直接生下来并吃奶长大，属于胎生！', wrongHint: '不对哦！小狗不是从蛋里孵出来的，是狗妈妈直接生下来并喂奶的，属于胎生！' },
+  { id: 'frog', name: '青蛙', mode: 'oviparous', pos: [-1.15, 0.24, 0.44], okSay: '分对啦！青蛙在水里产下透明胶状蛙卵，再孵化成小蝌蚪，属于卵生！', wrongHint: '不对哦！青蛙会产下一团团蛙卵，由蛙卵孵化出小蝌蚪，属于卵生！' },
+  { id: 'fish', name: '小鱼', mode: 'oviparous', pos: [0.65, 0.24, 0.44], okSay: '分对啦！大多数鱼类在水中产下鱼卵，在体外孵化出小鱼，属于卵生！', wrongHint: '再想想哦！鱼妈妈通常是在水草间产下许多小小鱼卵孵化后代的，属于卵生！' },
+  { id: 'sheep', name: '小羊', mode: 'viviparous', pos: [-2.95, 0.24, 1.92], okSay: '分对啦！小羊由羊妈妈直接生下并用乳汁哺育长大，属于胎生！', wrongHint: '不对哦！羊妈妈不生蛋，小羊是羊妈妈直接生下来喝奶长大的，属于胎生！' },
+  { id: 'bird', name: '小鸟', mode: 'oviparous', pos: [-1.15, 0.24, 1.92], okSay: '分对啦！鸟妈妈在巢里产卵并孵化出雏鸟，属于卵生！', wrongHint: '想想鸟巢里有什么？鸟妈妈产下鸟蛋孵化出小鸟，属于卵生！' },
+  { id: 'butterfly', name: '蝴蝶', mode: 'oviparous', pos: [0.65, 0.24, 1.92], okSay: '分对啦！蝴蝶和蚕一样先在叶片上产卵，孵化出幼虫再化蛹成蝶，属于卵生！', wrongHint: '回忆一下蚕和昆虫！蝴蝶先产卵再孵化成毛毛虫，属于卵生！' }
+];
+var ANIMALS = {}, animalHits = [];
+
+function buildAnimalMesh(id) {
+  var g = new THREE.Group();
+  var disc = mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.06, 18), toon('#334155'));
+  disc.position.y = -0.18; g.add(disc);
+  var body = new THREE.Group(); g.add(body);
+
+  if (id === 'dog') {
+    var db = mesh(new THREE.BoxGeometry(0.40, 0.22, 0.22), toon('#d97706')); db.position.y = 0.04; body.add(db);
+    var dh = mesh(new THREE.BoxGeometry(0.20, 0.20, 0.20), toon('#f59e0b')); dh.position.set(0.24, 0.16, 0); body.add(dh);
+    var de = mesh(new THREE.BoxGeometry(0.08, 0.14, 0.26), toon('#92400e')); de.position.set(0.20, 0.16, 0); body.add(de);
+    var dt = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.18, 6), toon('#d97706')); dt.position.set(-0.24, 0.14, 0); dt.rotation.z = 0.5; body.add(dt);
+  } else if (id === 'frog') {
+    var fb = mesh(new THREE.SphereGeometry(0.22, 12, 10), toon('#16a34a')); fb.scale.set(1.15, 0.78, 1.0); body.add(fb);
+    var eye1 = mesh(new THREE.SphereGeometry(0.075, 8, 6), toon('#fef08a')); eye1.position.set(0.14, 0.16, -0.09); body.add(eye1);
+    var eye2 = mesh(new THREE.SphereGeometry(0.075, 8, 6), toon('#fef08a')); eye2.position.set(0.14, 0.16, 0.09); body.add(eye2);
+  } else if (id === 'fish') {
+    var fs = mesh(new THREE.SphereGeometry(0.20, 12, 10), toon('#f97316')); fs.scale.set(1.4, 0.85, 0.55); fs.position.y = 0.05; body.add(fs);
+    var ft = mesh(new THREE.ConeGeometry(0.15, 0.24, 4), toon('#fb923c')); ft.rotation.z = -Math.PI / 2; ft.position.set(-0.30, 0.05, 0); body.add(ft);
+  } else if (id === 'sheep') {
+    var sb = mesh(new THREE.SphereGeometry(0.24, 12, 10), toon('#ffffff')); sb.scale.set(1.2, 0.95, 0.95); sb.position.y = 0.08; body.add(sb);
+    var sh = mesh(new THREE.SphereGeometry(0.13, 10, 8), toon('#334155')); sh.position.set(0.28, 0.16, 0); body.add(sh);
+  } else if (id === 'bird') {
+    var bb = mesh(new THREE.SphereGeometry(0.18, 12, 10), toon('#0ea5e9')); bb.scale.set(1.2, 0.92, 0.9); bb.position.y = 0.06; body.add(bb);
+    var bk = mesh(new THREE.ConeGeometry(0.05, 0.14, 6), toon('#f59e0b')); bk.rotation.z = -Math.PI / 2; bk.position.set(0.25, 0.10, 0); body.add(bk);
+    var bw1 = mesh(new THREE.BoxGeometry(0.22, 0.03, 0.24), toon('#38bdf8')); bw1.position.set(0, 0.10, -0.18); body.add(bw1);
+    var bw2 = mesh(new THREE.BoxGeometry(0.22, 0.03, 0.24), toon('#38bdf8')); bw2.position.set(0, 0.10, 0.18); body.add(bw2);
+  } else {
+    var btb = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.34, 8), toon('#1e293b')); btb.rotation.z = Math.PI / 2; btb.position.y = 0.08; body.add(btb);
+    var bwl = mesh(new THREE.BoxGeometry(0.26, 0.025, 0.34), toon('#f59e0b')); bwl.position.set(0, 0.11, -0.20); bwl.rotation.x = -0.35; body.add(bwl);
+    var bwr = mesh(new THREE.BoxGeometry(0.26, 0.025, 0.34), toon('#f59e0b')); bwr.position.set(0, 0.11, 0.20); bwr.rotation.x = 0.35; body.add(bwr);
+  }
+  return { g: g, body: body };
+}
+
+ANIMAL_DEFS.forEach(function (d) {
+  var built = buildAnimalMesh(d.id);
+  built.g.position.set(d.pos[0], d.pos[1], d.pos[2]);
+  stage1Grp.add(built.g);
+  var pulse = new THREE.Mesh(
+    new THREE.RingGeometry(0.44, 0.54, 24),
+    new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0, side: THREE.DoubleSide })
+  );
+  pulse.rotation.x = -Math.PI / 2; pulse.position.y = -0.14; built.g.add(pulse);
+  var hb = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.44, 0.84), HIT_MAT);
+  hb.position.y = 0.06; hb.userData = { kind: 'animal', animalId: d.id }; built.g.add(hb); animalHits.push(hb);
+
+  var tag = document.createElement('div');
+  tag.className = 'item-tag';
+  tag.innerHTML = d.name + '<div class="sub">拖或点选归类</div>';
+  $('#nameTags').appendChild(tag);
+
+  ANIMALS[d.id] = {
+    def: d, g: built.g, body: built.body, pulse: pulse, tagEl: tag,
+    home: new THREE.Vector3(d.pos[0], d.pos[1], d.pos[2]),
+    goal: new THREE.Vector3(d.pos[0], d.pos[1], d.pos[2]),
+    sorted: false, shakeT: 0
+  };
+});
+
+/* ===== 阶段 2：课本 P36 动物父母四大哺育行为 3D 生态窗 ===== */
+var stage2Grp = new THREE.Group();
+stage2Grp.visible = false;
+live.add(stage2Grp);
+
+var CARE_DEFS = [
+  {
+    id: 'warm', title: '企鹅爸爸护蛋', label: '保暖', x: -2.42, z: -1.42, baseCol: '#69a6cc',
+    watchSay: '看冰原生态窗！寒风呼啸，企鹅爸爸正把蛋稳稳护在脚背和温暖的育儿袋下！这是哪种哺育行为？点前方对应木牌！',
+    okSay: '答对啦！企鹅用体温保护蛋和幼雏不受冻，属于「保暖」行为！',
+    wrongHint: '再仔细看冰天雪地里的企鹅爸爸！它正用身体替蛋挡住严寒保持温暖哦！'
+  },
+  {
+    id: 'feed', title: '母鸟衔虫育雏', label: '喂食', x: 0.48, z: -1.42, baseCol: '#64a874',
+    watchSay: '看树梢鸟巢！母鸟衔来营养小虫，小心翼翼送进张大嘴巴的小雏鸟嘴里！这是哪种哺育行为？点前方对应木牌！',
+    okSay: '答对啦！母鸟捕虫喂养无法自己觅食的雏鸟，属于「喂食」行为！',
+    wrongHint: '看鸟巢里小雏鸟正张大嘴巴等母鸟送虫吃呢，这属于哪种哺育行为？'
+  },
+  {
+    id: 'move', title: '袋鼠育儿袋携幼', label: '帮助移动', x: -2.42, z: 0.48, baseCol: '#c49d4b',
+    watchSay: '看草原生态窗！袋鼠妈妈把幼崽装进温暖安全的育儿袋，一跳一跳带着宝宝赶路！这是哪种哺育行为？',
+    okSay: '答对啦！袋鼠用育儿袋、母猫用嘴轻叼幼崽转移，都是「帮助移动」行为！',
+    wrongHint: '小袋鼠自己还跳不远，妈妈用育儿袋带着它一起安全转移，属于「帮助移动」哦！'
+  },
+  {
+    id: 'skill', title: '母狮教幼狮捕猎', label: '传授技能', x: 0.48, z: 0.48, baseCol: '#c68a58',
+    watchSay: '看大草原！母狮正压低身子示范扑击动作，小狮子一步一步跟着练习捕猎本领！这是哪种哺育行为？',
+    okSay: '答对啦！母狮教导幼狮潜伏和扑猎，让它学会独立生存，属于「传授技能」行为！',
+    wrongHint: '母狮不是在喂奶也不是在保暖，而是在教小狮子捕猎本领，属于「传授技能」哦！'
+  }
+];
+var CARES = {}, careBoxHits = [], carePlaqueHits = [];
+
+CARE_DEFS.forEach(function (cd) {
+  var g = new THREE.Group(); g.position.set(cd.x, 0, cd.z); stage2Grp.add(g);
+  var base = mesh(new THREE.BoxGeometry(2.35, 0.16, 1.28), toon('#3b2818'));
+  base.position.y = 0.08; g.add(base);
+  var pad = mesh(new THREE.BoxGeometry(2.18, 0.07, 1.14), toon(cd.baseCol));
+  pad.position.y = 0.18; g.add(pad);
+  var ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.95, 1.06, 28),
+    new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0, side: THREE.DoubleSide })
+  );
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.23; g.add(ring);
+
+  var actor = new THREE.Group(); actor.position.y = 0.24; g.add(actor);
+  if (cd.id === 'warm') {
+    var pBody = mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.62, 12), toon('#1e293b')); pBody.position.y = 0.34; actor.add(pBody);
+    var pBelly = mesh(new THREE.SphereGeometry(0.18, 10, 8), toon('#f8fafc')); pBelly.scale.set(0.85, 1.4, 0.6); pBelly.position.set(0.08, 0.32, 0.12); actor.add(pBelly);
+    var pEgg = mesh(new THREE.SphereGeometry(0.11, 10, 8), toon('#fef3c7')); pEgg.position.set(0.08, 0.12, 0.18); actor.add(pEgg);
+    var glow = mesh(new THREE.SphereGeometry(0.24, 10, 8), new THREE.MeshBasicMaterial({ color: '#fb923c', transparent: true, opacity: 0.28 }));
+    glow.position.set(0.06, 0.18, 0.14); actor.add(glow);
+  } else if (cd.id === 'feed') {
+    var nest2 = mesh(new THREE.TorusGeometry(0.32, 0.10, 8, 16), toon('#92400e')); nest2.rotation.x = Math.PI / 2; nest2.position.set(-0.22, 0.12, 0); actor.add(nest2);
+    var ch1 = mesh(new THREE.SphereGeometry(0.12, 10, 8), toon('#fde047')); ch1.position.set(-0.28, 0.22, 0.05); actor.add(ch1);
+    var ch2 = mesh(new THREE.SphereGeometry(0.11, 10, 8), toon('#facc15')); ch2.position.set(-0.12, 0.22, -0.05); actor.add(ch2);
+    var mb = mesh(new THREE.SphereGeometry(0.20, 12, 10), toon('#0284c7')); mb.position.set(0.36, 0.44, 0); actor.add(mb);
+    var worm = mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.18, 6), toon('#f43f5e')); worm.rotation.z = Math.PI / 3; worm.position.set(0.14, 0.36, 0); actor.add(worm);
+  } else if (cd.id === 'move') {
+    var kb = mesh(new THREE.CylinderGeometry(0.16, 0.24, 0.56, 12), toon('#b45309')); kb.position.set(-0.12, 0.32, 0); actor.add(kb);
+    var kh = mesh(new THREE.SphereGeometry(0.14, 10, 8), toon('#d97706')); kh.position.set(0.02, 0.66, 0); actor.add(kh);
+    var pouch = mesh(new THREE.SphereGeometry(0.15, 10, 8), toon('#92400e')); pouch.position.set(0.06, 0.28, 0.12); actor.add(pouch);
+    var joey = mesh(new THREE.SphereGeometry(0.095, 10, 8), toon('#fde68a')); joey.position.set(0.08, 0.40, 0.18); actor.add(joey);
+  } else {
+    var lb = mesh(new THREE.BoxGeometry(0.56, 0.26, 0.26), toon('#d97706')); lb.position.set(-0.28, 0.22, 0); actor.add(lb);
+    var lh = mesh(new THREE.SphereGeometry(0.17, 10, 8), toon('#f59e0b')); lh.position.set(0.05, 0.30, 0); actor.add(lh);
+    var cub = mesh(new THREE.BoxGeometry(0.28, 0.16, 0.16), toon('#fbbf24')); cub.position.set(0.45, 0.15, 0.12); actor.add(cub);
+  }
+
+  var hb = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.54, 1.12), HIT_MAT);
+  hb.position.y = 0.28; hb.userData = { kind: 'careBox', careId: cd.id }; g.add(hb); careBoxHits.push(hb);
+
+  var tag = document.createElement('div');
+  tag.className = 'item-tag';
+  tag.innerHTML = '❓ ' + cd.title + '<div class="sub">点我观察哺育行为</div>';
+  $('#nameTags').appendChild(tag);
+
+  CARES[cd.id] = { def: cd, g: g, actor: actor, ring: ring, tagEl: tag, animT: 0 };
+});
+
+// 阶段2 前排 4 块 3D 哺育行为木牌
+var PLAQUE_DEFS = [
+  { id: 'warm', x: -3.15, txt: '保暖', col: '#0284c7' },
+  { id: 'feed', x: -1.65, txt: '喂食', col: '#15803d' },
+  { id: 'move', x: -0.15, txt: '帮助移动', col: '#b45309' },
+  { id: 'skill', x: 1.35, txt: '传授技能', col: '#7c3aed' }
+];
+var CARE_PLAQUES = {};
+PLAQUE_DEFS.forEach(function (pd) {
+  var pg = new THREE.Group(); pg.position.set(pd.x, 0.06, 1.92); stage2Grp.add(pg);
+  var tex = ctex(220, 86, function (g, w, h) {
+    g.fillStyle = pd.col; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#fef08a'; g.lineWidth = 6; g.strokeRect(5, 5, w - 10, h - 10);
+    g.fillStyle = '#fff'; g.font = 'bold 28px sans-serif'; g.textAlign = 'center';
+    g.fillText(pd.txt, w / 2, 54);
+  });
+  var pSideM = toon('#4a331d');
+  var pTopM = new THREE.MeshLambertMaterial({ map: tex });
+  var board = mesh(new THREE.BoxGeometry(1.32, 0.12, 0.58), [pSideM, pSideM, pTopM, pSideM, pSideM, pSideM]);
+  board.rotation.x = 0.48; board.position.y = 0.24; pg.add(board);
+  var hb = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.52, 0.72), HIT_MAT);
+  hb.position.y = 0.24; hb.userData = { kind: 'carePlaque', careId: pd.id }; pg.add(hb); carePlaqueHits.push(hb);
+  CARE_PLAQUES[pd.id] = { def: pd, g: pg };
+});
+
+/* ===== 阶段 3：课本 P37 鸭嘴兽彩蛋 POE ===== */
+var stage3Grp = new THREE.Group();
+stage3Grp.visible = false;
+live.add(stage3Grp);
+
+var platPredHits = [], platEvHits = [];
+var PLAT_X = -0.95, PLAT_Z = -0.35;
+
+var riverBank = mesh(new THREE.BoxGeometry(4.45, 0.22, 2.25), toon('#78552b'));
+riverBank.position.set(PLAT_X, 0.11, PLAT_Z); stage3Grp.add(riverBank);
+var riverWater = mesh(new THREE.BoxGeometry(1.75, 0.08, 2.05), new THREE.MeshPhongMaterial({ color: '#38bdf8', transparent: true, opacity: 0.72, shininess: 100 }));
+riverWater.position.set(PLAT_X - 1.25, 0.24, PLAT_Z); stage3Grp.add(riverWater);
+var burrowGrass = mesh(new THREE.BoxGeometry(2.45, 0.10, 2.05), toon('#65a30d'));
+burrowGrass.position.set(PLAT_X + 0.90, 0.24, PLAT_Z); stage3Grp.add(burrowGrass);
+
+// 3D 鸭嘴兽妈妈（宽扁鸭嘴 + 棕毛躯干 + 扁平河狸尾）
+var platMomGrp = new THREE.Group();
+platMomGrp.position.set(PLAT_X - 0.55, 0.44, PLAT_Z + 0.12);
+stage3Grp.add(platMomGrp);
+var pmBody = mesh(new THREE.SphereGeometry(0.42, 14, 12), toon('#5c3d2e'));
+pmBody.scale.set(1.55, 0.72, 0.92); platMomGrp.add(pmBody);
+var pmBill = mesh(new THREE.BoxGeometry(0.42, 0.08, 0.30), toon('#334155'));
+pmBill.position.set(0.75, -0.02, 0); platMomGrp.add(pmBill);
+var pmTail = mesh(new THREE.BoxGeometry(0.55, 0.08, 0.32), toon('#4a3022'));
+pmTail.position.set(-0.76, -0.04, 0); platMomGrp.add(pmTail);
+var milkGlow = mesh(new THREE.SphereGeometry(0.58, 12, 10), new THREE.MeshBasicMaterial({ color: '#fef08a', transparent: true, opacity: 0 }));
+milkGlow.scale.set(1.3, 0.7, 0.9); platMomGrp.add(milkGlow);
+var pmHit = new THREE.Mesh(new THREE.BoxGeometry(1.95, 1.15, 1.25), HIT_MAT);
+pmHit.position.y = 0.25; pmHit.userData = { kind: 'platEv', ev: 'milk' }; platMomGrp.add(pmHit); platEvHits.push(pmHit);
+
+// 河岸洞穴里的鸭嘴兽蛋 + 小鸭嘴兽宝宝
+var platEggGrp = new THREE.Group();
+platEggGrp.position.set(PLAT_X + 1.15, 0.36, PLAT_Z);
+stage3Grp.add(platEggGrp);
+var burrowNest = mesh(new THREE.TorusGeometry(0.46, 0.14, 8, 18), toon('#92400e'));
+burrowNest.rotation.x = Math.PI / 2; platEggGrp.add(burrowNest);
+var pe1 = mesh(new THREE.SphereGeometry(0.15, 10, 8), toon('#fefce8'));
+pe1.scale.set(0.9, 1.2, 0.9); pe1.position.set(-0.15, 0.14, 0.06); platEggGrp.add(pe1);
+var pe2 = mesh(new THREE.SphereGeometry(0.15, 10, 8), toon('#fefce8'));
+pe2.scale.set(0.9, 1.2, 0.9); pe2.position.set(0.16, 0.14, -0.06); platEggGrp.add(pe2);
+var platBaby = mesh(new THREE.SphereGeometry(0.14, 10, 8), toon('#7c523b'));
+platBaby.scale.set(1.4, 0.75, 0.9); platBaby.position.set(0.02, 0.18, 0.24); platBaby.visible = false; platEggGrp.add(platBaby);
+var peHit = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.15, 1.35), HIT_MAT);
+peHit.position.y = 0.36; peHit.userData = { kind: 'platEv', ev: 'egg' }; platEggGrp.add(peHit); platEvHits.push(peHit);
+
+// 猜想前遮住证据的神秘半透明罩（不进 hitList！）
+var mysteryDome = new THREE.Mesh(
+  new THREE.SphereGeometry(0.76, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+  new THREE.MeshPhongMaterial({ color: '#a855f7', transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+);
+mysteryDome.position.set(PLAT_X + 1.15, 0.30, PLAT_Z);
+stage3Grp.add(mysteryDome);
+
+// 阶段3 前方 POE 猜想木牌
+var platPredGrp = new THREE.Group();
+stage3Grp.add(platPredGrp);
+var PLAT_PREDS = {};
+[
+  { id: 'pred_all', x: -2.18, z: 1.56, col: '#b45309', txt: '猜想A：所有哺乳动物都是胎生的' },
+  { id: 'pred_not_all', x: 0.38, z: 1.56, col: '#15803d', txt: '猜想B：有会产卵的特殊哺乳动物' }
+].forEach(function (pd) {
+  var pg = new THREE.Group(); pg.position.set(pd.x, 0.06, pd.z); platPredGrp.add(pg);
+  var tex = ctex(320, 96, function (g, w, h) {
+    g.fillStyle = pd.col; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#fef08a'; g.lineWidth = 6; g.strokeRect(5, 5, w - 10, h - 10);
+    g.fillStyle = '#fff'; g.font = 'bold 21px sans-serif'; g.textAlign = 'center';
+    g.fillText(pd.txt, w / 2, 56);
+  });
+  var prSideM = toon('#4a331d');
+  var prTopM = new THREE.MeshLambertMaterial({ map: tex });
+  var board = mesh(new THREE.BoxGeometry(2.25, 0.14, 0.72), [prSideM, prSideM, prTopM, prSideM, prSideM, prSideM]);
+  board.rotation.x = 0.48; board.position.y = 0.26; pg.add(board);
+  var hb = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.72, 0.92), HIT_MAT);
+  hb.position.y = 0.28; hb.userData = { kind: 'platPred', predId: pd.id }; pg.add(hb); platPredHits.push(hb);
+  PLAT_PREDS[pd.id] = { def: pd, g: pg };
+});
+
+var platMomTag = document.createElement('div');
+platMomTag.className = 'item-tag'; platMomTag.innerHTML = '🦆 鸭嘴兽妈妈<div class="sub">猜想后点我查哺乳证据</div>';
+$('#nameTags').appendChild(platMomTag);
+var platEggTag = document.createElement('div');
+platEggTag.className = 'item-tag'; platEggTag.innerHTML = '🥚 神秘河岸洞穴<div class="sub">猜想后揭晓产卵真相</div>';
+$('#nameTags').appendChild(platEggTag);
+
+/* ===== 交互与状态更新 ===== */
+var urgentPos = null, urgentText = '', urgentUntil = 0;
+function setUrgent(v3, text, ms) {
+  urgentPos = v3 ? v3.clone() : null; urgentText = text; urgentUntil = performance.now() + (ms || 3600);
+}
+
+function updateGuide(doSpeak) {
+  var txt = '', ico = '🥚', warn = false;
+  if (celebrated) {
+    ico = '🏆'; txt = '恭喜通关！你现在可以自由切换三个阶段，重温卵胎生演示、哺育生态窗与鸭嘴兽铁证！';
+  } else if (state.stage === 1) {
+    $('#phaseBadge').textContent = '🥚 阶段 1/3：卵胎生分拣（已完成 ' + state.sortedCount + '/6）';
+    if (state.selectedAnimal) {
+      var an = ANIMALS[state.selectedAnimal].def;
+      ico = '👆'; txt = '已选「' + an.name + '」：点击上方「🥚 卵生展台」或「🐱 胎生展台」把它归类！';
+    } else if (state.sortedCount < 6) {
+      ico = '🥚'; txt = '阶段1：可先点后排母鸡与猫妈妈看对比演示，再把 6 种动物拖或点入「卵生/胎生展台」（' + state.sortedCount + '/6）！';
+    } else {
+      ico = '❤️'; txt = '6 种动物全部归类正确！点下方进入「阶段2：四大哺育行为」探索动物父母的爱！';
+    }
+  } else if (state.stage === 2) {
+    var doneC = Object.values(state.careDone).filter(Boolean).length;
+    $('#phaseBadge').textContent = '❤️ 阶段 2/3：四大哺育行为（已识别 ' + doneC + '/4）';
+    if (state.activeCare) {
+      ico = '👆'; txt = '正在观察「' + CARES[state.activeCare].def.title + '」：点前方对应的哺育行为木牌！';
+    } else if (doneC < 4) {
+      ico = '❤️'; txt = '阶段2：依次点击 4 个 3D 生态窗观察动物父母行为，再点前方木牌识别属于哪种哺育行为！';
+    } else {
+      ico = '🦆'; txt = '四大哺育行为全部识别成功！点下方进入「阶段3：鸭嘴兽破迷思」挑战彩蛋！';
+    }
+  } else {
+    $('#phaseBadge').textContent = '🦆 阶段 3/3：鸭嘴兽彩蛋 POE（破除迷思）';
+    if (!state.platPred) {
+      ico = '🤔'; txt = '阶段3（先猜想）：所有的哺乳动物都是胎生的吗？先点击桌前两块猜想木牌之一！';
+    } else if (!state.platEggSeen) {
+      ico = '🥚'; txt = '迷雾揭开啦！快点击右侧「河岸洞穴」看看鸭嘴兽是怎么生宝宝的！';
+    } else if (!state.platMilkSeen) {
+      ico = '🥛'; txt = '它竟然会产卵！再点击左侧「鸭嘴兽妈妈」，看看它怎么喂养宝宝！';
+    } else {
+      ico = '✅'; txt = '鸭嘴兽双铁证收集完毕！' + (!stamps.s1 || !stamps.s2 ? '请点下方完成其他阶段印章！' : '');
+    }
+  }
+  $('#guideIco').textContent = ico;
+  $('#guideTxt').textContent = txt;
+  $('#guideBar').classList.toggle('done', celebrated);
+  $('#guideBar').classList.toggle('warn', warn);
+  $('#stageBtn1').classList.toggle('done-s', stamps.s1);
+  $('#stageBtn2').classList.toggle('done-s', stamps.s2);
+  $('#stageBtn3').classList.toggle('done-s', stamps.s3);
+  $('#stageBtn2').classList.toggle('pulse', !celebrated && state.stage === 1 && stamps.s1 && !stamps.s2);
+  $('#stageBtn3').classList.toggle('pulse', !celebrated && state.stage === 2 && stamps.s2 && !stamps.s3);
+  if (doSpeak) speak(txt, true);
+}
+
+function selectAnimal(aid) {
+  var rec = ANIMALS[aid];
+  if (!rec || rec.sorted) return;
+  markInteracted();
+  state.selectedAnimal = aid;
+  ANIMAL_DEFS.forEach(function (d) {
+    var r = ANIMALS[d.id];
+    if (!r.sorted) {
+      r.tagEl.className = 'item-tag ' + (d.id === aid ? 'sel' : '');
+      r.tagEl.innerHTML = d.name + '<div class="sub">' + (d.id === aid ? '✨ 点上方展台归类' : '拖或点选归类') + '</div>';
+    }
+  });
+  beep([523], 0.12);
+  speak('已选「' + rec.def.name + '」，它像鸡一样卵生，还是像猫一样胎生呢？点上方展台吧！', false);
+  updateGuide(false);
+}
+
+function trySortAnimal(aid, platId) {
+  var rec = ANIMALS[aid], pl = PLATS[platId];
+  if (!rec || !pl || rec.sorted) return;
+  markInteracted();
+  if (rec.def.mode === platId) {
+    rec.sorted = true;
+    state.sortedCount++;
+    if (state.selectedAnimal === aid) state.selectedAnimal = null;
+    var idx = pl.count++;
+    var col = idx % 2, row = Math.floor(idx / 2);
+    rec.goal.set(pl.def.x + 0.18 + col * 0.62, 0.42, pl.def.z - 0.25 + row * 0.56);
+    rec.tagEl.style.display = 'none';
+    if (platId === 'oviparous') demoFX.henT = 1.6; else demoFX.catT = 1.6;
+    beep([523, 659, 784], 0.18);
+    spawnFloatWord(new THREE.Vector3(pl.def.x, 1.05, pl.def.z), '✅ ' + rec.def.name + ' → ' + (platId === 'oviparous' ? '卵生' : '胎生'), '');
+    addNote('a_' + aid, rec.def.name, (platId === 'oviparous' ? '卵生（产卵孵化）' : '胎生（直生哺乳）'));
+    speak(rec.def.okSay, false);
+    if (state.sortedCount === 6) {
+      lightStamp('s1', 'st1');
+    }
+    updateGuide(false);
+  } else {
+    state.wrongSortCount++;
+    rec.goal.copy(rec.home);
+    rec.shakeT = 0.65;
+    beep([240, 190], 0.22);
+    spawnFloatWord(new THREE.Vector3(pl.def.x, 1.15, pl.def.z), '❌ 放错展台啦！', 'warn');
+    var rightPl = PLATS[rec.def.mode];
+    setUrgent(new THREE.Vector3(rightPl.def.x, 1.18, rightPl.def.z), '💡 「' + rec.def.name + '」该放这里！', 3600);
+    $('#guideBar').classList.add('warn');
+    $('#guideTxt').textContent = '小提醒：' + rec.def.wrongHint;
+    speak(rec.def.wrongHint, true);
+  }
+}
+
+function playPlatDemo(platId) {
+  markInteracted();
+  if (platId === 'oviparous') {
+    state.henSeen = true; demoFX.henT = 2.0;
+    beep([523, 659], 0.16);
+    spawnFloatWord(new THREE.Vector3(PLATS.oviparous.def.x, 1.12, PLATS.oviparous.def.z), '🥚 母鸡产卵孵出小鸡 = 卵生！', 'gold');
+    speak('母鸡产下蛋，蛋在母体外孵化出小鸡，像鸡这样的繁殖方式叫卵生！', true);
+  } else {
+    state.catSeen = true; demoFX.catT = 2.0;
+    beep([587, 740], 0.16);
+    spawnFloatWord(new THREE.Vector3(PLATS.viviparous.def.x, 1.12, PLATS.viviparous.def.z), '🐱 猫妈妈直接生小猫哺乳 = 胎生！', 'gold');
+    speak('猫妈妈在体内孕育小猫，直接生下幼崽并用乳汁喂养，像猫这样的繁殖方式叫胎生！', true);
+  }
+}
+
+function clickCareBox(cid) {
+  markInteracted();
+  var rec = CARES[cid];
+  rec.animT = 2.4;
+  beep([523, 659], 0.16);
+  if (state.careDone[cid]) {
+    spawnFloatWord(new THREE.Vector3(rec.def.x, 1.05, rec.def.z), '✅ ' + rec.def.title + '（' + rec.def.label + '）', '');
+    speak(rec.def.okSay, true);
+    return;
+  }
+  state.activeCare = cid;
+  CARE_DEFS.forEach(function (d) {
+    if (!state.careDone[d.id]) {
+      CARES[d.id].tagEl.className = 'item-tag ' + (d.id === cid ? 'sel' : '');
+      CARES[d.id].tagEl.innerHTML = (d.id === cid ? '👀 ' : '❓ ') + d.title + '<div class="sub">' + (d.id === cid ? '点前方木牌识别行为' : '点我观察哺育行为') + '</div>';
+    }
+  });
+  drawCard('care', '❤️ 正在观察：' + rec.def.title, '识别行为', rec.def.watchSay);
+  updateGuide(false);
+  speak(rec.def.watchSay, true);
+}
+
+function clickCarePlaque(plaqueId) {
+  markInteracted();
+  if (!state.activeCare) {
+    var nextC = CARE_DEFS.find(function (d) { return !state.careDone[d.id]; });
+    if (nextC) {
+      setUrgent(new THREE.Vector3(nextC.x, 1.05, nextC.z), '👀 先点一个 3D 生态窗观察！', 3000);
+      beep([260, 210], 0.16);
+      speak('请先点击上方的一个 3D 生态窗，观察动物父母正在做什么，再来选择对应的哺育行为木牌！', true);
+    }
+    return;
+  }
+  var cur = CARES[state.activeCare];
+  if (state.activeCare === plaqueId) {
+    state.careDone[plaqueId] = true;
+    state.activeCare = null;
+    urgentPos = null;
+    cur.animT = 2.2;
+    cur.tagEl.className = 'item-tag ok';
+    cur.tagEl.innerHTML = '✅ ' + cur.def.label + '<div class="sub">' + cur.def.title + '</div>';
+    beep([523, 659, 784], 0.2);
+    spawnFloatWord(new THREE.Vector3(cur.def.x, 1.08, cur.def.z), '✅ 识别成功：' + cur.def.label + '！', '');
+    addNote('care_' + plaqueId, '哺育·' + cur.def.label, cur.def.title);
+    speak(cur.def.okSay, true);
+    if (Object.values(state.careDone).every(Boolean)) {
+      lightStamp('s2', 'st2');
+    }
+    updateGuide(false);
+  } else {
+    state.careWrongCount++;
+    beep([240, 190], 0.22);
+    spawnFloatWord(new THREE.Vector3(CARE_PLAQUES[plaqueId].def.x, 0.92, 1.82), '❌ 不对哦，再仔细看看生态窗！', 'warn');
+    var rightP = CARE_PLAQUES[cur.def.id];
+    setUrgent(new THREE.Vector3(rightP.def.x, 0.92, 1.82), '💡 试试「' + cur.def.label + '」？', 3600);
+    $('#guideBar').classList.add('warn');
+    $('#guideTxt').textContent = '小提醒：' + cur.def.wrongHint;
+    speak(cur.def.wrongHint, true);
+  }
+}
+
+function pickPlatPred(pid) {
+  markInteracted();
+  state.platPred = pid;
+  platPredGrp.visible = false;
+  mysteryDome.visible = false;
+  beep([523, 659], 0.18);
+  platEggTag.innerHTML = '🥚 点我查看河岸洞穴<div class="sub">证据1：怎么生宝宝</div>';
+  platMomTag.innerHTML = '🦆 点我查看鸭嘴兽妈妈<div class="sub">证据2：怎么喂宝宝</div>';
+  var msg = pid === 'pred_all'
+    ? '记下你的猜想：所有哺乳动物都是胎生！现在谜底揭开啦，快分别点右侧洞穴和左侧鸭嘴兽妈妈查证真相！'
+    : '记下你的猜想：有会产卵的特殊哺乳动物！快点右侧洞穴和左侧鸭嘴兽妈妈找出两条科学铁证吧！';
+  spawnFloatWord(new THREE.Vector3(PLAT_X, 1.25, PLAT_Z), '✨ 神秘罩揭开！查证两条铁证！', 'gold');
+  drawCard('platypus', '🦆 鸭嘴兽科学铁证', '查证中', '点击右侧洞穴与左侧鸭嘴兽妈妈，收集产卵与哺乳双铁证！');
+  updateGuide(false);
+  speak(msg, true);
+}
+
+function inspectPlatEv(ev) {
+  markInteracted();
+  if (!state.platPred) {
+    beep([260, 210], 0.16);
+    setUrgent(new THREE.Vector3(-0.9, 0.95, 1.56), '🤔 先点下方木牌做出猜想！', 3000);
+    speak('先点击桌前两块猜想木牌，猜猜所有哺乳动物是不是都是胎生的！', true);
+    return;
+  }
+  if (ev === 'egg') {
+    state.platEggSeen = true;
+    platBaby.visible = true;
+    platEggTag.className = 'item-tag ok';
+    platEggTag.innerHTML = '✅ 铁证1：产卵孵化<div class="sub">在河岸洞穴产蛋孵出宝宝</div>';
+    beep([587, 740], 0.18);
+    spawnFloatWord(new THREE.Vector3(PLAT_X + 1.15, 1.22, PLAT_Z), '🥚 铁证1：产卵孵化出宝宝！', '');
+    addNote('plat_egg', '鸭嘴兽铁证1', '鸭嘴兽在洞穴里产卵并孵化幼崽，属于卵生！');
+    speak('惊人的证据1！鸭嘴兽不是胎生，它竟然像鸟和爬行动物一样产卵孵化出宝宝！', true);
+  } else {
+    state.platMilkSeen = true;
+    milkGlow.material.opacity = 0.34;
+    platMomTag.className = 'item-tag ok';
+    platMomTag.innerHTML = '✅ 铁证2：乳汁哺育<div class="sub">分泌乳汁喂养幼崽(哺乳动物)</div>';
+    beep([659, 880], 0.18);
+    spawnFloatWord(new THREE.Vector3(PLAT_X - 0.55, 1.25, PLAT_Z), '🥛 铁证2：分泌乳汁哺育幼崽！', '');
+    addNote('plat_milk', '鸭嘴兽铁证2', '幼崽孵出后吃妈妈分泌的乳汁长大，是真正的哺乳动物！');
+    speak('证据2！宝宝孵出后，鸭嘴兽妈妈会分泌乳汁哺育幼崽，所以它是真正的哺乳动物！', true);
+  }
+  drawCard('platypus', '🦆 鸭嘴兽科学铁证', (state.platEggSeen && state.platMilkSeen) ? '迷思破除!' : '查证中',
+    (state.platEggSeen && state.platMilkSeen) ? '鸭嘴兽是稀有的「卵生哺乳动物」，打破“哺乳动物全胎生”的迷思！' : '已找到1条证据，快查看另一处收集完整双铁证！');
+
+  if (state.platEggSeen && state.platMilkSeen) {
+    addNote('plat_myth', '破除迷思', '并非所有哺乳动物都是胎生！鸭嘴兽就是产卵又哺乳的特殊例子！');
+    lightStamp('s3', 'st3');
+    safeDelay(function () {
+      if (!celebrated) speak('双铁证集齐，迷思破除！并非所有哺乳动物都是胎生的，鸭嘴兽就是既产卵又哺乳的稀有卵生哺乳动物！', true);
+    }, 1400);
+  }
+  updateGuide(false);
+}
+
+function setupStage(n, doSpeak) {
+  state.stage = n;
+  stage1Grp.visible = (n === 1);
+  stage2Grp.visible = (n === 2);
+  stage3Grp.visible = (n === 3);
+  $('#stageBtn1').classList.toggle('active', n === 1);
+  $('#stageBtn2').classList.toggle('active', n === 2);
+  $('#stageBtn3').classList.toggle('active', n === 3);
+  urgentPos = null;
+  if (n === 1) {
+    drawCard('compare', '🔬 繁殖方式对照图', '卵生 vs 胎生', '像鸡那样产卵孵化叫「卵生」；像猫那样直接生幼崽并哺乳叫「胎生」。');
+  } else if (n === 2) {
+    drawCard('care', '❤️ 动物父母四大哺育', '生态观察', '点击 4 个 3D 生态窗观察动物父母行为，再点前方木牌完成识别！');
+  } else {
+    platPredGrp.visible = !state.platPred;
+    mysteryDome.visible = !state.platPred;
+    drawCard('platypus', '🦆 鸭嘴兽彩蛋 POE', state.platPred ? '证据查证' : '先猜后验',
+      state.platPred ? '点击河岸洞穴与鸭嘴兽妈妈，收集产卵+哺乳双铁证！' : '所有的哺乳动物都是胎生的吗？先点击下方木牌做出猜想！');
+  }
+  updateGuide(!!doSpeak);
+}
+
+/* ===== 指针交互（U8 纯 Mesh 优先级 + 15px 拖拽阈值 + 拖/点双通道） ===== */
+var ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+var dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.45);
+var dragPt = new THREE.Vector3();
+var dragState = null;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ndc.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+  ndc.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+  ray.setFromCamera(ndc, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+
+  if (state.stage === 1) {
+    if (state.selectedAnimal) {
+      var pH1 = ray.intersectObjects(platHits, false);
+      if (pH1.length) { trySortAnimal(state.selectedAnimal, pH1[0].object.userData.platId); return; }
+    }
+    var activeAnimalHits = animalHits.filter(function (h) { return !ANIMALS[h.userData.animalId].sorted; });
+    var aH = ray.intersectObjects(activeAnimalHits, false);
+    if (aH.length) {
+      var aid = aH[0].object.userData.animalId;
+      dragState = { kind: 'animal', aid: aid, sx: e.clientX, sy: e.clientY, moved: false };
+      cv.classList.add('grabbing'); cv.setPointerCapture(e.pointerId); return;
+    }
+    var pH = ray.intersectObjects(platHits, false);
+    if (pH.length) {
+      playPlatDemo(pH[0].object.userData.platId);
+      return;
+    }
+  } else if (state.stage === 2) {
+    var cpH = ray.intersectObjects(carePlaqueHits, false);
+    if (cpH.length) { clickCarePlaque(cpH[0].object.userData.careId); return; }
+    var cbH = ray.intersectObjects(careBoxHits, false);
+    if (cbH.length) { clickCareBox(cbH[0].object.userData.careId); return; }
+  } else {
+    if (!state.platPred) {
+      var prH = ray.intersectObjects(platPredHits, false);
+      if (prH.length) { pickPlatPred(prH[0].object.userData.predId); return; }
+    }
+    var evH = ray.intersectObjects(platEvHits, false);
+    if (evH.length) { inspectPlatEv(evH[0].object.userData.ev); return; }
+  }
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!dragState) return;
+  if (Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy) > 15) dragState.moved = true;
+  if (!dragState.moved) return;
+  setRay(e);
+  if (ray.ray.intersectPlane(dragPlane, dragPt)) {
+    var rec = ANIMALS[dragState.aid];
+    rec.goal.set(Math.max(-4.2, Math.min(2.2, dragPt.x)), 0.65, Math.max(-1.9, Math.min(2.3, dragPt.z)));
+    rec.g.position.copy(rec.goal);
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!dragState) return;
+  var ds = dragState; dragState = null;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+
+  var rec = ANIMALS[ds.aid];
+  if (!ds.moved) {
+    selectAnimal(ds.aid);
+  } else {
+    var nearP = null, bestD = 1.65;
+    PLAT_DEFS.forEach(function (pd) {
+      var d2 = Math.hypot(rec.g.position.x - pd.x, rec.g.position.z - pd.z);
+      if (d2 < bestD) { bestD = d2; nearP = pd.id; }
+    });
+    if (nearP) trySortAnimal(ds.aid, nearP);
+    else rec.goal.copy(rec.home);
+  }
+});
+
+/* ===== 重置、演示与按钮事件 ===== */
+function resetAll() {
+  resetGen++; demo = false; stopVoice();
+  state = {
+    stage: 1, henSeen: false, catSeen: false, selectedAnimal: null, sortedCount: 0, wrongSortCount: 0,
+    activeCare: null, careDone: { warm: false, feed: false, move: false, skill: false }, careWrongCount: 0,
+    platPred: null, platEggSeen: false, platMilkSeen: false
+  };
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false; urgentPos = null;
+  PLAT_DEFS.forEach(function (pd) { PLATS[pd.id].count = 0; });
+  ANIMAL_DEFS.forEach(function (d) {
+    var r = ANIMALS[d.id]; r.sorted = false; r.shakeT = 0;
+    r.goal.copy(r.home); r.g.position.copy(r.home);
+    r.tagEl.className = 'item-tag'; r.tagEl.innerHTML = d.name + '<div class="sub">拖或点选归类</div>';
+  });
+  CARE_DEFS.forEach(function (cd) {
+    var c = CARES[cd.id]; c.animT = 0;
+    c.tagEl.className = 'item-tag'; c.tagEl.innerHTML = '❓ ' + cd.title + '<div class="sub">点我观察哺育行为</div>';
+  });
+  platBaby.visible = false; milkGlow.material.opacity = 0;
+  platMomTag.className = 'item-tag'; platMomTag.innerHTML = '🦆 鸭嘴兽妈妈<div class="sub">猜想后点我查哺乳证据</div>';
+  platEggTag.className = 'item-tag'; platEggTag.innerHTML = '🥚 神秘河岸洞穴<div class="sub">猜想后揭晓产卵真相</div>';
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  setupStage(1, false);
+}
+
+$('#stageBtn1').addEventListener('click', function () { markInteracted(); setupStage(1, true); });
+$('#stageBtn2').addEventListener('click', function () { markInteracted(); setupStage(2, true); });
+$('#stageBtn3').addEventListener('click', function () { markInteracted(); setupStage(3, true); });
+$('#voiceBtn').addEventListener('click', function () { markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn); if (voiceOn) updateGuide(true); else stopVoice(); });
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () { var c = $('#notes').classList.toggle('collapsed'); this.textContent = c ? '展开' : '收起'; });
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); updateGuide(false); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt'); if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok'); $('#qFb').textContent = '🌸 答对啦！获得本课小红花！'; $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true); beep([523, 659, 784], 0.2);
+    speak('答对啦！鸭嘴兽既产卵孵化又分泌乳汁哺育幼崽，是稀有的卵生哺乳动物！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad'); var h = b.dataset.hint || '再想想哦！'; $('#qFb').textContent = h; $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18); speak(h, true);
+  }
+});
+
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted(); if (demo) return;
+  resetAll(); demo = true;
+  speak('演示开始：先对照母鸡卵生与猫妈妈胎生分拣动物，再识别企鹅保暖等哺育行为，最后揭秘产卵又哺乳的鸭嘴兽！', true);
+  safeDelay(function () { playPlatDemo('oviparous'); }, 450);
+  safeDelay(function () { trySortAnimal('frog', 'oviparous'); }, 1800);
+  safeDelay(function () { trySortAnimal('dog', 'viviparous'); }, 2900);
+  safeDelay(function () { setupStage(2, false); clickCareBox('warm'); }, 4200);
+  safeDelay(function () { clickCarePlaque('warm'); }, 5500);
+  safeDelay(function () { setupStage(3, false); pickPlatPred('pred_all'); }, 6800);
+  safeDelay(function () { inspectPlatEv('egg'); }, 7900);
+  safeDelay(function () { inspectPlatEv('milk'); }, 9100);
+  safeDelay(function () { demo = false; resetAll(); speak('演示结束啦，轮到你亲手探索动物的繁殖奥秘吧！', true); }, 11400);
+});
+
+/* ===== 帧循环与标签避障 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit); fit();
+
+function placeTagClamped(el, x, y) {
+  var cx = Math.max(78, Math.min(window.innerWidth - 256, x));
+  var cy = Math.max(88, Math.min(window.innerHeight - 68, y));
+  el.style.left = cx + 'px'; el.style.top = cy + 'px';
+  return { el: el, x: cx, y: cy };
+}
+function resolveTagOverlaps(items) {
+  items.sort(function (a, b) { return a.y - b.y; });
+  for (var i = 0; i < items.length; i++) {
+    for (var j = i + 1; j < items.length; j++) {
+      if (Math.abs(items[i].x - items[j].x) < 92 && Math.abs(items[i].y - items[j].y) < 34) {
+        items[j].y = Math.min(window.innerHeight - 66, items[i].y + 35);
+        items[j].el.style.top = items[j].y + 'px';
+      }
+    }
+  }
+}
+
+function updateLabelsAndCue() {
+  var s1 = state.stage === 1, s2 = state.stage === 2, s3 = state.stage === 3;
+  var activeTags = [];
+
+  PLAT_DEFS.forEach(function (pd) {
+    var el = PLATS[pd.id].tagEl;
+    el.style.display = s1 ? 'block' : 'none';
+    if (s1) {
+      var sp = projectToScreen(new THREE.Vector3(pd.x, 1.05, pd.z - 0.18));
+      activeTags.push(placeTagClamped(el, sp.x, sp.y));
+    }
+  });
+  ANIMAL_DEFS.forEach(function (d) {
+    var r = ANIMALS[d.id];
+    var vis = s1 && !r.sorted;
+    r.tagEl.style.display = vis ? 'block' : 'none';
+    if (vis) {
+      var sp = projectToScreen(new THREE.Vector3(r.g.position.x, 0.04, r.g.position.z + 0.44));
+      activeTags.push(placeTagClamped(r.tagEl, sp.x, sp.y + 24));
+    }
+  });
+
+  CARE_DEFS.forEach(function (cd) {
+    var el = CARES[cd.id].tagEl;
+    el.style.display = s2 ? 'block' : 'none';
+    if (s2) {
+      var isBack = cd.z < 0;
+      var sp = projectToScreen(new THREE.Vector3(cd.x, isBack ? 1.18 : 0.92, cd.z + (isBack ? -0.25 : 0.25)));
+      activeTags.push(placeTagClamped(el, sp.x, sp.y));
+    }
+  });
+
+  platMomTag.style.display = s3 ? 'block' : 'none';
+  platEggTag.style.display = s3 ? 'block' : 'none';
+  if (s3) {
+    var mp = projectToScreen(new THREE.Vector3(PLAT_X - 1.05, 0.08, PLAT_Z + 1.28));
+    activeTags.push(placeTagClamped(platMomTag, mp.x, mp.y + 24));
+    var ep = projectToScreen(new THREE.Vector3(PLAT_X + 1.15, 0.08, PLAT_Z + 1.28));
+    activeTags.push(placeTagClamped(platEggTag, ep.x, ep.y + 24));
+  }
+  resolveTagOverlaps(activeTags);
+
+  if (celebrated || dragState || demo) { cueEl.classList.remove('show'); return; }
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentPos && performance.now() < urgentUntil) {
+    focusPos = urgentPos; focusTxt = urgentText; isUrgent = true;
+  } else if (s1) {
+    if (state.selectedAnimal) {
+      focusPos = new THREE.Vector3(-0.95, 1.32, -1.22);
+      focusTxt = '👆 点上方「卵生」或「胎生」展台放入';
+    } else {
+      var nextA = ANIMAL_DEFS.find(function (d) { return !ANIMALS[d.id].sorted; });
+      if (nextA) {
+        var ar = ANIMALS[nextA.id];
+        focusPos = new THREE.Vector3(ar.g.position.x, 0.78, ar.g.position.z);
+        focusTxt = '🐾 拖或点「' + nextA.name + '」分入卵生/胎生';
+      } else if (!stamps.s2) {
+        cueEl.textContent = '👇 点下方进入「阶段2：四大哺育行为」';
+        cueEl.classList.remove('urgent');
+        cueEl.style.left = (window.innerWidth * 0.5) + 'px';
+        cueEl.style.top = (window.innerHeight - 74) + 'px';
+        cueEl.classList.add('show');
+        return;
+      }
+    }
+  } else if (s2) {
+    if (state.activeCare) {
+      focusPos = new THREE.Vector3(-0.90, 0.92, 1.82);
+      focusTxt = '👆 点前方对应的哺育行为木牌';
+    } else {
+      var nextC = CARE_DEFS.find(function (d) { return !state.careDone[d.id]; });
+      if (nextC) {
+        focusPos = new THREE.Vector3(nextC.x, 1.15, nextC.z);
+        focusTxt = '👀 点「' + nextC.title + '」观察哺育行为';
+      } else if (!stamps.s3) {
+        cueEl.textContent = '👇 点下方进入「阶段3：鸭嘴兽破迷思」';
+        cueEl.classList.remove('urgent');
+        cueEl.style.left = (window.innerWidth * 0.5 + 150) + 'px';
+        cueEl.style.top = (window.innerHeight - 74) + 'px';
+        cueEl.classList.add('show');
+        return;
+      }
+    }
+  } else {
+    if (!state.platPred) {
+      focusPos = new THREE.Vector3(-0.90, 0.96, 1.56);
+      focusTxt = '🤔 先点木牌猜：所有哺乳动物全胎生吗？';
+    } else if (!state.platEggSeen) {
+      focusPos = new THREE.Vector3(PLAT_X + 1.15, 1.38, PLAT_Z);
+      focusTxt = '🥚 点洞穴看证据1：产卵孵化';
+    } else if (!state.platMilkSeen) {
+      focusPos = new THREE.Vector3(PLAT_X - 0.55, 1.38, PLAT_Z);
+      focusTxt = '🥛 点鸭嘴兽妈妈看证据2：乳汁哺育';
+    }
+  }
+
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(150, Math.min(window.innerWidth - 285, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 94, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  live.scale.setScalar(0.01 + 0.99 * (1 - Math.pow(1 - pop, 3)));
+
+  if (state.stage === 1) {
+    ANIMAL_DEFS.forEach(function (d) {
+      var r = ANIMALS[d.id];
+      if (!dragState || dragState.aid !== d.id) r.g.position.lerp(r.goal, Math.min(1, dt * 8));
+      if (r.shakeT > 0) { r.shakeT -= dt; r.body.rotation.z = Math.sin(tSec * 40) * 0.34; }
+      else { r.body.rotation.z *= 0.85; r.body.position.y = Math.sin(tSec * 2.5 + d.pos[0]) * 0.02; }
+      r.pulse.material.opacity = (state.selectedAnimal === d.id) ? (0.48 + Math.sin(tSec * 6) * 0.28) : 0;
+    });
+    PLAT_DEFS.forEach(function (pd) {
+      var hl = !!state.selectedAnimal || (dragState && dragState.moved);
+      PLATS[pd.id].ring.material.opacity = hl ? (0.38 + Math.sin(tSec * 5) * 0.22) : 0;
+    });
+    if (demoFX.henT > 0) { demoFX.henT -= dt; if (chickActor) chickActor.position.y = 0.36 + Math.abs(Math.sin(tSec * 12)) * 0.14; }
+    else if (chickActor) chickActor.position.y = 0.36;
+    if (demoFX.catT > 0) { demoFX.catT -= dt; if (kittenActor) kittenActor.position.x = -0.56 + Math.sin(tSec * 9) * 0.08; }
+    else if (kittenActor) kittenActor.position.x = -0.56;
+  } else if (state.stage === 2) {
+    CARE_DEFS.forEach(function (cd) {
+      var c = CARES[cd.id];
+      var hl = (state.activeCare === cd.id);
+      c.ring.material.opacity = hl ? (0.55 + Math.sin(tSec * 6) * 0.25) : 0;
+      if (c.animT > 0) {
+        c.animT -= dt;
+        if (cd.id === 'move') c.actor.position.y = 0.24 + Math.abs(Math.sin(tSec * 9)) * 0.22;
+        else if (cd.id === 'skill') c.actor.position.x = Math.sin(tSec * 8) * 0.18;
+        else c.actor.rotation.z = Math.sin(tSec * 8) * 0.12;
+      } else {
+        c.actor.position.y += (0.24 - c.actor.position.y) * dt * 5;
+        c.actor.position.x += (0 - c.actor.position.x) * dt * 5;
+        c.actor.rotation.z *= 0.85;
+      }
+    });
+  } else {
+    platMomGrp.position.y = 0.44 + Math.sin(tSec * 2.4) * 0.025;
+    if (state.platMilkSeen) milkGlow.material.opacity = 0.26 + Math.sin(tSec * 5) * 0.12;
+    if (platBaby.visible) platBaby.position.y = 0.18 + Math.abs(Math.sin(tSec * 4.5)) * 0.05;
+  }
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: Object.assign({}, state),
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    if (ANIMALS[key]) return projectToScreen(new THREE.Vector3(ANIMALS[key].g.position.x, ANIMALS[key].g.position.y + 0.06, ANIMALS[key].g.position.z));
+    if (PLATS[key]) return projectToScreen(new THREE.Vector3(PLATS[key].def.x, 0.45, PLATS[key].def.z));
+    if (CARES[key]) return projectToScreen(new THREE.Vector3(CARES[key].def.x, 0.28, CARES[key].def.z));
+    if (key.indexOf('plaque_') === 0) {
+      var pid = key.slice(7);
+      if (CARE_PLAQUES[pid]) return projectToScreen(new THREE.Vector3(CARE_PLAQUES[pid].def.x, 0.24, 1.92));
+    }
+    if (PLAT_PREDS[key]) return projectToScreen(new THREE.Vector3(PLAT_PREDS[key].def.x, 0.28, PLAT_PREDS[key].def.z));
+    if (key === 'platEgg') return projectToScreen(new THREE.Vector3(PLAT_X + 1.15, 0.52, PLAT_Z));
+    if (key === 'platMom') return projectToScreen(new THREE.Vector3(PLAT_X - 0.55, 0.52, PLAT_Z + 0.12));
+    return null;
+  }
+};
+
+setupStage(1, false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

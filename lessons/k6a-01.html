@@ -1,0 +1,1922 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第1课 植物的生长需求 · 控制变量对照与绿叶工厂</title>
+<style>
+:root{--accent:#15803d;--accent-dark:#166534;--gold:#d97706;--ink:#1e293b;--line:#cbd5e1;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#2f5d50;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#475569;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid #bbf7d0;
+  box-shadow:0 4px 16px rgba(15,23,42,.24)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid #cbd5e1;color:#334155;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#475569;font-weight:700}
+
+/* 顶中分步小助手 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(460px,calc(100vw - 650px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(240,253,244,.97);
+  border:2px solid #16a34a;box-shadow:0 6px 18px rgba(21,128,61,.22);
+  font-size:13.5px;font-weight:800;color:#14532d;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#059669;background:#ecfdf5;color:#065f46}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid #cbd5e1;
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#334155;cursor:pointer;
+  box-shadow:0 3px 0 #94a3b8;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#dcfce7;border:1.5px solid var(--accent);color:#14532d;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(21,128,61,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上可收起窄版发现栏（D3防遮挡） */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:226px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid #bbf7d0;box-shadow:0 6px 18px rgba(15,23,42,.24)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-size:11px;font-weight:800;color:#475569;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:11px;font-weight:800;
+  border:1.5px dashed #86efac;color:#64748b;background:#f0fdf4;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#dcfce7;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #dcfce7;font-size:12px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#15803d}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上状态徽章 */
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #86efac;
+  font-size:12.5px;font-weight:900;color:#14532d;box-shadow:0 4px 12px rgba(15,23,42,.20);pointer-events:none}
+
+/* 左下 2D 生长量化对比曲线 + 绿叶空气读数窗（纯读数画布，非按钮） */
+#dataPanel{position:fixed;left:14px;bottom:14px;z-index:5;width:254px;padding:9px 10px;border-radius:16px;
+  background:rgba(15,23,42,.92);border:1.5px solid rgba(134,239,172,.52);color:#f8fafc;
+  box-shadow:0 8px 24px rgba(15,23,42,.38);pointer-events:none}
+.dp-hdr{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;font-weight:900;color:#86efac;margin-bottom:5px}
+.dp-tag{padding:1px 7px;border-radius:99px;font-size:10.5px;font-weight:900;background:#166534;color:#dcfce7}
+.dp-tag.warn{background:#dc2626;color:#fff}
+#chartCv,#airCv{display:block;width:100%;border-radius:10px;background:#0c1c18;border:1px solid rgba(134,239,172,.24)}
+#chartCv{height:122px;margin-bottom:7px}
+#airCv{height:92px}
+
+/* 3D 浮标与名称标签 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.tag3d{position:absolute;transform:translate(-50%,-100%);padding:4px 10px;border-radius:12px;
+  background:rgba(15,23,42,.90);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(134,239,172,.72);box-shadow:0 3px 10px rgba(0,0,0,.28);text-align:center;line-height:1.32}
+.tag3d.active{background:rgba(21,128,61,.96);border-color:#fde047;box-shadow:0 0 0 2px rgba(250,204,21,.55)}
+.tag3d.done{background:rgba(21,128,61,.95);border-color:#86efac}
+.tag3d.gold{background:rgba(180,83,9,.95);border-color:#fde68a}
+.tag3d.warn{background:rgba(185,28,28,.95);border-color:#fca5a5}
+.tag3d.blue{background:rgba(3,105,161,.95);border-color:#7dd3fc}
+.tag3d .sub{font-size:10px;color:#fde68a}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.42)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13.5px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.4s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+.fword.blue{background:rgba(3,105,161,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}14%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-145%) scale(1)}100%{opacity:0;transform:translate(-50%,-185%) scale(.95)}}
+
+/* 底部三阶段切换胶囊（U7：严格仅 3 按钮） */
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:7px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #86efac;box-shadow:0 8px 24px rgba(15,23,42,.26)}
+.sbtn{height:38px;padding:0 13px;border-radius:12px;border:1.5px solid #cbd5e1;
+  background:#fff;color:#334155;font-family:inherit;font-size:13px;font-weight:900;cursor:pointer;
+  box-shadow:0 3px 0 #cbd5e1;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #166534,0 0 0 0 rgba(21,128,61,.5)}50%{box-shadow:0 3px 0 #166534,0 0 0 8px rgba(21,128,61,0)}}
+
+/* 通关彩带 + 结论巩固弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(15,23,42,.44);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(476px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--accent);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(15,23,42,.36);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf5;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--accent);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🤔 先点猜想牌预测豆苗生长情况！</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè zhí wù de shēng zhǎng xū qiú">第1课 植物的生长需求</div>
+    <div class="hd-sub">活页 · 课本第 3 页「控制变量对照 × 绿叶微型工厂」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🌱</span>
+  <span id="guideTxt">第1步：先点桌前猜想牌，预测阳光阳台和阴暗处的豆苗谁会长得更壮！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">☀️ 阶段 1/3：阳光对照 · 控制变量法</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="yáng guāng duì zhào">阳光对照</span>
+    <span class="st" id="st2" data-py="shuǐ qì sān zǔ">水气三组</span>
+    <span class="st" id="st3" data-py="yè chǎng jiě mì">叶厂解密</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="dataPanel">
+  <div class="dp-hdr"><span id="chartTitle">📈 豆苗 7 天生长高度对比</span><span class="dp-tag" id="dayBadge">第 0 天</span></div>
+  <canvas id="chartCv" width="234" height="122"></canvas>
+  <div class="dp-hdr"><span id="airTitle">🔬 空气成分与光合读数</span><span class="dp-tag" id="airBadge">待启动</span></div>
+  <canvas id="airCv" width="234" height="92"></canvas>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn on" id="tabSun" type="button">☀️ 1.阳光对照</button>
+  <button class="sbtn" id="tabTri" type="button">💧 2.甲乙丙三组</button>
+  <button class="sbtn" id="tabLeaf" type="button">🍃 3.绿叶工厂</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la jiē kāi zhí wù guāng hé zuò yòng ào mì la">太棒啦！揭开植物光合作用奥秘啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>用<b>控制变量法</b>（只改变一个条件）实证发现，植物生长需要<b>阳光、水分和空气</b>。绿色叶片就像微型工厂，利用<b>阳光</b>作能源，把<b>水分</b>和空气中的<b>二氧化碳</b>转化为生存所需的<b>营养物质</b>并释放<b>氧气</b>，这就是<b>光合作用</b>！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13px;font-weight:800;margin-bottom:8px">想在一次实验中用甲、乙、丙三组相同豆苗同时探究“水”和“空气”对生长的影响，哪项设计最公平科学？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">🌱 都在阳光下：甲适量浇水、乙不浇水、丙适量浇水并排尽空气密封</button>
+        <button class="qopt" type="button" data-hint="不对哦！把乙组放进暗箱又不浇水，同时改变了阳光和水分两个条件，分不清是谁起作用！">🌑 甲放阳台浇水，乙放阴暗处不浇水，丙放阳台套袋密封</button>
+        <button class="qopt" type="button" data-hint="不对哦！三组都不浇水就没法对比水分的作用，而且缺少水分豆苗会集体枯萎！">☀️ 三组都放在阳台上，都不浇水，只看哪盆晒太阳更久</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k6a'); } catch (e) {}
+
+var LESSON_ID = 'k6a-01';
+var BOOK_PROGRESS_KEY = 'xk_k6a_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k6a'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线豆包语音 ===== */
+var actx = null;
+function beep(freqs, dur) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.075);
+      g.gain.setValueAtTime(0.001, t + idx * 0.075);
+      g.gain.exponentialRampToValueAtTime(0.10, t + idx * 0.075 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.075 + (dur || 0.19));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.075); o.stop(t + idx * 0.075 + (dur || 0.21));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#22c55e', '#facc15', '#38bdf8', '#f97316', '#a855f7', '#fb7185'];
+  cfParts = [];
+  for (var i = 0; i < 86; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 温室阳台实验台 + 三光去塑料感（严禁 sRGBEncoding + Toon） ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#2f5d50');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 80);
+camera.position.set(0.18, 5.4, 9.65);
+camera.lookAt(0.05, 0.85, 0.15);
+
+scene.add(new THREE.HemisphereLight(0xddeeff, 0x332211, 0.64));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.12);
+sunL.position.set(-5.8, 11.2, 5.4);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -9; sunL.shadow.camera.right = 9;
+sunL.shadow.camera.top = 7.5; sunL.shadow.camera.bottom = -7.5;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(6.2, 5.2, -4.5);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([108,108,108,255, 180,180,180,255, 232,232,232,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+// 温室背景墙 + 胡桃木窗台 + 森林绿实验垫（防反光高对比）
+var wallTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#1e4a47'); gr.addColorStop(0.55, '#2b6156'); gr.addColorStop(1, '#3d7a69');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(255,255,255,0.08)'; g.lineWidth = 3;
+  for (var x = 64; x < w; x += 96) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  g.beginPath(); g.moveTo(0, 128); g.lineTo(w, 128); g.stroke();
+});
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(30, 13), new THREE.MeshBasicMaterial({ map: wallTex }));
+backWall.position.set(0, 4.4, -4.4); scene.add(backWall);
+
+var walnutTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#5c3c24'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 80; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(24,12,4,0.16)' : 'rgba(155,108,64,0.10)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+walnutTex.wrapS = walnutTex.wrapT = THREE.RepeatWrapping; walnutTex.repeat.set(3, 2);
+var deskFloor = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: walnutTex }));
+deskFloor.rotation.x = -Math.PI / 2; deskFloor.position.y = -0.10; deskFloor.receiveShadow = true;
+scene.add(deskFloor);
+
+var live = new THREE.Group();
+scene.add(live);
+
+var matTex = ctex(720, 440, function (g, w, h) {
+  g.fillStyle = '#183b31'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(134,239,172,0.12)'; g.lineWidth = 1.5;
+  for (var x = 36; x < w; x += 36) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 36; y < h; y += 36) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  g.strokeStyle = 'rgba(74,222,128,0.55)'; g.lineWidth = 5; g.strokeRect(10, 10, w - 20, h - 20);
+  g.fillStyle = 'rgba(187,247,208,0.72)'; g.font = 'bold 16px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText('六年级生物观察台 · 控制变量每次只改变一个条件', w * 0.58, h - 16);
+});
+var labMat = new THREE.Mesh(
+  new THREE.BoxGeometry(8.8, 0.08, 5.1),
+  [toon('#0f2922'), toon('#0f2922'), new THREE.MeshLambertMaterial({ map: matTex }), toon('#0f2922'), toon('#0f2922'), toon('#0f2922')]
+);
+labMat.position.set(-0.25, -0.04, 0.35); labMat.receiveShadow = true;
+live.add(labMat);
+
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+
+/* ===== 通用豆苗花盆工厂（可动态生长、黄化、枯萎、浇水润土） ===== */
+function makeBeanPot(labelText, accentHex) {
+  var g = new THREE.Group();
+  var potMat = toon('#c25938');
+  var body = mesh(new THREE.CylinderGeometry(0.56, 0.40, 0.78, 20), potMat);
+  body.position.y = 0.39; g.add(body);
+  var rim = mesh(new THREE.CylinderGeometry(0.62, 0.60, 0.15, 20), toon('#d46a45'));
+  rim.position.y = 0.78; g.add(rim);
+
+  var soilMat = toon('#9c7b56'); // 干燥浅棕 -> 湿润深褐
+  var soil = mesh(new THREE.CylinderGeometry(0.53, 0.53, 0.08, 18), soilMat);
+  soil.position.y = 0.79; g.add(soil);
+
+  // 正面标牌
+  var lblTex = ctex(180, 72, function (ctx, w, h) {
+    ctx.fillStyle = '#fffdf7'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = accentHex; ctx.lineWidth = 7; ctx.strokeRect(4, 4, w - 8, h - 8);
+    ctx.fillStyle = '#0f172a'; ctx.font = 'bold 30px "Microsoft YaHei",sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(labelText, w / 2, 48);
+  });
+  var lbl = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.26), new THREE.MeshBasicMaterial({ map: lblTex }));
+  lbl.position.set(0, 0.42, 0.50); g.add(lbl);
+
+  // 3 株豆苗（茎 + 对生叶片）
+  var plantGrp = new THREE.Group();
+  plantGrp.position.y = 0.82;
+  g.add(plantGrp);
+  var stemMat = toon('#22c55e');
+  var leafMat = toon('#16a34a');
+  var sprouts = [];
+  var offs = [[-0.16, 0.04], [0.02, -0.10], [0.16, 0.06]];
+  offs.forEach(function (o, idx) {
+    var sp = new THREE.Group();
+    sp.position.set(o[0], 0, o[1]);
+    var stem = mesh(new THREE.CylinderGeometry(0.032, 0.044, 0.72, 10), stemMat);
+    stem.position.y = 0.36; sp.add(stem);
+    var topGrp = new THREE.Group();
+    topGrp.position.y = 0.70; sp.add(topGrp);
+    for (var k = 0; k < 2; k++) {
+      var lf = mesh(new THREE.SphereGeometry(0.18, 12, 10), leafMat);
+      lf.scale.set(1.25, 0.24, 0.78);
+      lf.position.set(k === 0 ? -0.17 : 0.17, 0.04, 0);
+      lf.rotation.z = k === 0 ? 0.28 : -0.28;
+      topGrp.add(lf);
+    }
+    // 顶部第二层嫩叶（长高时显大）
+    var topLeaf = mesh(new THREE.SphereGeometry(0.15, 10, 8), leafMat);
+    topLeaf.scale.set(1.0, 0.28, 0.8);
+    topLeaf.position.set(0, 0.18, 0);
+    topGrp.add(topLeaf);
+    plantGrp.add(sp);
+    sprouts.push({ sp: sp, stem: stem, topGrp: topGrp, baseRot: (idx - 1) * 0.14 });
+  });
+
+  // 湿润水滴光圈 + 底部高亮环
+  var ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.64, 0.76, 28),
+    new THREE.MeshBasicMaterial({ color: '#fde047', side: THREE.DoubleSide, transparent: true, opacity: 0 })
+  );
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring);
+
+  var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.72, 1.95, 14), HIT_MAT);
+  hit.position.y = 0.96; g.add(hit);
+
+  function applyVisual(watered, mode, progress) {
+    // mode: 'idle' | 'healthy' | 'etiolated' | 'wilted' | 'stunted'
+    soilMat.color.set(watered ? '#4a2e19' : '#a88964');
+    var p = Math.max(0, Math.min(1, progress || 0));
+    if (mode === 'healthy') {
+      stemMat.color.set('#22c55e'); leafMat.color.set('#15803d');
+      sprouts.forEach(function (s) {
+        s.sp.scale.set(1 + 0.35 * p, 0.55 + 1.15 * p, 1 + 0.35 * p);
+        s.sp.rotation.z = s.baseRot * 0.5;
+        s.sp.rotation.x = 0;
+      });
+    } else if (mode === 'etiolated') {
+      // 阴暗处：茎细长发白发黄、叶片小且弯垂
+      stemMat.color.set('#e2e89c'); leafMat.color.set('#d4c94e');
+      sprouts.forEach(function (s, idx) {
+        s.sp.scale.set(0.68, 0.55 + 0.82 * p, 0.68);
+        s.sp.rotation.z = (idx - 1) * 0.22 + 0.34 * p;
+        s.sp.rotation.x = 0.25 * p;
+      });
+    } else if (mode === 'wilted') {
+      // 缺水：萎蔫低垂发枯黄
+      stemMat.color.set('#b48a3e'); leafMat.color.set('#a16207');
+      sprouts.forEach(function (s, idx) {
+        s.sp.scale.set(0.78, 0.55 - 0.16 * p, 0.78);
+        s.sp.rotation.z = (idx === 0 ? -0.78 : 0.78) * p;
+        s.sp.rotation.x = 0.45 * p;
+      });
+    } else if (mode === 'stunted') {
+      // 缺空气密封：发黄瘦弱停滞
+      stemMat.color.set('#b8c76b'); leafMat.color.set('#9ea845');
+      sprouts.forEach(function (s, idx) {
+        s.sp.scale.set(0.76, 0.55 + 0.18 * p, 0.76);
+        s.sp.rotation.z = (idx - 1) * 0.28 + 0.26 * p;
+        s.sp.rotation.x = 0.22 * p;
+      });
+    } else {
+      // 初始长势相当的豆苗
+      stemMat.color.set('#4ade80'); leafMat.color.set('#22c55e');
+      sprouts.forEach(function (s) {
+        s.sp.scale.set(0.92, 0.58, 0.92);
+        s.sp.rotation.z = s.baseRot * 0.5;
+        s.sp.rotation.x = 0;
+      });
+    }
+  }
+  applyVisual(false, 'idle', 0);
+  return { g: g, hit: hit, ring: ring, applyVisual: applyVisual };
+}
+
+function makeActionPlinth(title, sub, bgHex, borderHex, w) {
+  var g = new THREE.Group();
+  var ww = w || 2.15;
+  var base = mesh(new THREE.BoxGeometry(ww, 0.22, 0.88), toon(borderHex));
+  base.position.y = 0.11; g.add(base);
+  var tex = ctex(280, 96, function (ctx, cw, ch) {
+    ctx.fillStyle = bgHex; ctx.fillRect(0, 0, cw, ch);
+    ctx.strokeStyle = borderHex; ctx.lineWidth = 8; ctx.strokeRect(4, 4, cw - 8, ch - 8);
+    ctx.fillStyle = '#0f172a'; ctx.font = 'bold 31px "Microsoft YaHei",sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(title, cw / 2, 46);
+    ctx.fillStyle = '#475569'; ctx.font = 'bold 20px "Microsoft YaHei",sans-serif';
+    ctx.fillText(sub, cw / 2, 78);
+  });
+  var top = new THREE.Mesh(new THREE.PlaneGeometry(ww - 0.10, 0.78), new THREE.MeshBasicMaterial({ map: tex }));
+  top.rotation.x = -Math.PI / 2; top.position.y = 0.225; g.add(top);
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(ww + 0.18, 0.72, 1.05), HIT_MAT);
+  hit.position.y = 0.36; g.add(hit);
+  return { g: g, hit: hit };
+}
+
+function makeWateringCan() {
+  var g = new THREE.Group();
+  var body = mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.58, 16), toon('#0284c7'));
+  body.position.y = 0.30; g.add(body);
+  var handle = mesh(new THREE.TorusGeometry(0.24, 0.045, 8, 16, Math.PI), toon('#0369a1'));
+  handle.position.set(-0.32, 0.34, 0); handle.rotation.z = Math.PI / 2; g.add(handle);
+  var spout = mesh(new THREE.CylinderGeometry(0.055, 0.095, 0.62, 10), toon('#38bdf8'));
+  spout.position.set(0.42, 0.42, 0); spout.rotation.z = -0.78; g.add(spout);
+  var rose = mesh(new THREE.CylinderGeometry(0.11, 0.06, 0.12, 12), toon('#fde047'));
+  rose.position.set(0.68, 0.66, 0); rose.rotation.z = -0.78; g.add(rose);
+  var pulse = new THREE.Mesh(
+    new THREE.RingGeometry(0.44, 0.54, 24),
+    new THREE.MeshBasicMaterial({ color: '#38bdf8', side: THREE.DoubleSide, transparent: true, opacity: 0 })
+  );
+  pulse.rotation.x = -Math.PI / 2; pulse.position.y = 0.03; g.add(pulse);
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.05, 0.95), HIT_MAT);
+  hit.position.set(0.15, 0.46, 0); g.add(hit);
+  return { g: g, hit: hit, pulse: pulse };
+}
+
+/* ============================================================
+   阶段 1 舞台：阳光对照台（阳光阳台 A vs 阴暗罩 B + POE猜想牌）
+   ============================================================ */
+var sunStage = new THREE.Group();
+live.add(sunStage);
+
+// 阳光光球与柔光柱（左上照射 A 盆，清出左上 HUD 徽章）
+var sunOrb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 16), new THREE.MeshBasicMaterial({ color: '#fde047' }));
+sunOrb.position.set(-1.95, 2.48, -0.85); sunStage.add(sunOrb);
+var sunGlow = new THREE.Mesh(
+  new THREE.ConeGeometry(1.25, 2.8, 20, 1, true),
+  new THREE.MeshBasicMaterial({ color: '#fef08a', transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false })
+);
+sunGlow.position.set(-1.52, 1.28, -0.45); sunGlow.rotation.z = 0.24; sunStage.add(sunGlow);
+
+// A 盆（光照充足）与 B 盆（阴暗对照）
+var potSunA = makeBeanPot('阳光组', '#eab308');
+potSunA.g.position.set(-1.35, 0, -0.15); sunStage.add(potSunA.g);
+
+var potSunB = makeBeanPot('阴暗组', '#64748b');
+potSunB.g.position.set(1.05, 0, -0.15); sunStage.add(potSunB.g);
+
+// 3D 暗箱罩（可拖可点盖到/揭开 B 盆，可逆 D5）
+var shadeHood = new THREE.Group();
+var hoodHome = new THREE.Vector3(2.45, 0, -1.25);
+var hoodOnB = new THREE.Vector3(1.05, 0, -0.15);
+shadeHood.position.copy(hoodHome);
+var hoodMat = new THREE.MeshPhongMaterial({ color: '#334155', transparent: true, opacity: 0.88, shininess: 20 });
+var hoodBody = mesh(new THREE.BoxGeometry(1.52, 1.98, 1.52), hoodMat);
+hoodBody.position.y = 1.00; shadeHood.add(hoodBody);
+var hoodRoof = mesh(new THREE.BoxGeometry(1.62, 0.14, 1.62), toon('#1e293b'));
+hoodRoof.position.y = 2.04; shadeHood.add(hoodRoof);
+var hoodLblTex = ctex(180, 96, function (ctx, w, h) {
+  ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 6; ctx.strokeRect(4, 4, w - 8, h - 8);
+  ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 34px "Microsoft YaHei",sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('暗箱罩', w / 2, 48);
+  ctx.fillStyle = '#cbd5e1'; ctx.font = 'bold 20px "Microsoft YaHei",sans-serif';
+  ctx.fillText('遮挡阳光', w / 2, 80);
+});
+var hoodLbl = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.48), new THREE.MeshBasicMaterial({ map: hoodLblTex }));
+hoodLbl.position.set(0, 1.05, 0.77); shadeHood.add(hoodLbl);
+var hoodPulse = new THREE.Mesh(
+  new THREE.RingGeometry(0.98, 1.12, 24),
+  new THREE.MeshBasicMaterial({ color: '#facc15', side: THREE.DoubleSide, transparent: true, opacity: 0 })
+);
+hoodPulse.rotation.x = -Math.PI / 2; hoodPulse.position.y = 0.03; shadeHood.add(hoodPulse);
+var hoodHit = new THREE.Mesh(new THREE.BoxGeometry(1.75, 2.25, 1.75), HIT_MAT);
+hoodHit.position.y = 1.12; shadeHood.add(hoodHit);
+sunStage.add(shadeHood);
+
+// 阶段 1 洒水壶（置于右前空旷台面，完全避开左下数据窗）
+var canSun = makeWateringCan();
+var canSunHome = new THREE.Vector3(2.42, 0, 1.25);
+canSun.g.position.copy(canSunHome);
+sunStage.add(canSun.g);
+
+// 阶段 1 推进 7 天按钮底座
+var runSunBtn = makeActionPlinth('📅 推进7天生长', '开始对照实验', '#fef3c7', '#d97706', 2.25);
+runSunBtn.g.position.set(-0.15, 0, 1.65);
+sunStage.add(runSunBtn.g);
+
+// 阶段 1 POE 猜想牌
+var guessGrp = new THREE.Group();
+sunStage.add(guessGrp);
+function makeGuessCard(title, sub, col, x) {
+  var g = new THREE.Group(); g.position.set(x, 0.06, 1.72);
+  var tex = ctex(270, 128, function (ctx, w, h) {
+    ctx.fillStyle = '#fffdf7'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = col; ctx.lineWidth = 8; ctx.strokeRect(5, 5, w - 10, h - 10);
+    ctx.fillStyle = '#0f172a'; ctx.font = 'bold 28px "Microsoft YaHei",sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(title, w / 2, 54);
+    ctx.fillStyle = '#475569'; ctx.font = 'bold 20px "Microsoft YaHei",sans-serif';
+    ctx.fillText(sub, w / 2, 94);
+  });
+  var card = mesh(new THREE.BoxGeometry(2.15, 0.96, 0.14), toon(col));
+  card.position.y = 0.56; card.rotation.x = -0.35; g.add(card);
+  var face = new THREE.Mesh(new THREE.PlaneGeometry(2.02, 0.84), new THREE.MeshBasicMaterial({ map: tex }));
+  face.position.set(0, 0.59, 0.08); face.rotation.x = -0.35; g.add(face);
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(2.35, 1.25, 0.65), HIT_MAT);
+  hit.position.y = 0.56; g.add(hit);
+  return { g: g, hit: hit };
+}
+var guessSunCard = makeGuessCard('☀️ 阳光组更壮', '需要阳光制造养分', '#15803d', -1.25);
+var guessSameCard = makeGuessCard('🌑 两盆差不多', '浇了水就能一样壮', '#d97706', 1.15);
+guessGrp.add(guessSunCard.g, guessSameCard.g);
+
+/* ============================================================
+   阶段 2 舞台：甲乙丙三组水气对照（课本 P3–4 思维训练）
+   ============================================================ */
+var triStage = new THREE.Group();
+triStage.visible = false;
+live.add(triStage);
+
+var triSunOrb = new THREE.Mesh(new THREE.SphereGeometry(0.40, 20, 16), new THREE.MeshBasicMaterial({ color: '#fde047' }));
+triSunOrb.position.set(-1.92, 2.52, -1.25); triStage.add(triSunOrb);
+
+var potJia = makeBeanPot('甲·对照组', '#16a34a');
+potJia.g.position.set(-2.05, 0, -0.30); triStage.add(potJia.g);
+
+var potYi = makeBeanPot('乙·探水分', '#d97706');
+potYi.g.position.set(-0.22, 0, -0.30); triStage.add(potYi.g);
+
+var potBing = makeBeanPot('丙·探空气', '#0284c7');
+potBing.g.position.set(1.58, 0, -0.30); triStage.add(potBing.g);
+
+// 透明抽气密封塑料袋（覆盖丙组地上部分）
+var bagGrp = new THREE.Group();
+var bagHome = new THREE.Vector3(2.35, 0, 1.38);
+var bagOnBing = new THREE.Vector3(1.58, 0.80, -0.30);
+bagGrp.position.copy(bagHome);
+var bagBody = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.50, 0.56, 1.24, 18, 1, false),
+  new THREE.MeshPhongMaterial({ color: '#bae6fd', transparent: true, opacity: 0.42, shininess: 120, side: THREE.DoubleSide })
+);
+bagBody.position.y = 0.64; bagGrp.add(bagBody);
+var bagKnot = mesh(new THREE.TorusGeometry(0.46, 0.045, 8, 20), toon('#0284c7'));
+bagKnot.rotation.x = Math.PI / 2; bagKnot.position.y = 0.06; bagGrp.add(bagKnot);
+var bagSeal = mesh(new THREE.CylinderGeometry(0.14, 0.22, 0.14, 12), toon('#38bdf8'));
+bagSeal.position.y = 1.30; bagGrp.add(bagSeal);
+var bagPulse = new THREE.Mesh(
+  new THREE.RingGeometry(0.58, 0.68, 24),
+  new THREE.MeshBasicMaterial({ color: '#38bdf8', side: THREE.DoubleSide, transparent: true, opacity: 0 })
+);
+bagPulse.rotation.x = -Math.PI / 2; bagPulse.position.y = 0.03; bagGrp.add(bagPulse);
+var bagHit = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.74, 1.55, 14), HIT_MAT);
+bagHit.position.y = 0.74; bagGrp.add(bagHit);
+triStage.add(bagGrp);
+
+var canTri = makeWateringCan();
+var canTriHome = new THREE.Vector3(-1.82, 0, 1.52);
+canTri.g.position.copy(canTriHome);
+triStage.add(canTri.g);
+
+var runTriBtn = makeActionPlinth('📅 推进7天观测', '对比甲乙丙长势', '#dcfce7', '#15803d', 2.15);
+runTriBtn.g.position.set(0.18, 0, 1.65);
+triStage.add(runTriBtn.g);
+
+/* ============================================================
+   阶段 3 舞台：原型 H · 绿叶微型工厂微观剖面（课本 P4–5）
+   ============================================================ */
+var leafStage = new THREE.Group();
+leafStage.visible = false;
+live.add(leafStage);
+
+var leafCenter = new THREE.Vector3(-0.10, 1.25, -0.15);
+var leafGrp = new THREE.Group();
+leafGrp.position.copy(leafCenter);
+leafStage.add(leafGrp);
+
+// 叶片三维横切面（上表皮 + 透明叶肉车间 + 下表皮 + 气孔 + 叶脉水管）
+var upperEpi = mesh(new THREE.BoxGeometry(3.80, 0.20, 1.65), toon('#15803d'));
+upperEpi.position.y = 0.88; leafGrp.add(upperEpi);
+var lowerEpiL = mesh(new THREE.BoxGeometry(1.15, 0.20, 1.65), toon('#166534'));
+lowerEpiL.position.set(-1.32, -0.88, 0); leafGrp.add(lowerEpiL);
+var lowerEpiM = mesh(new THREE.BoxGeometry(0.86, 0.20, 1.65), toon('#166534'));
+lowerEpiM.position.set(0.0, -0.88, 0); leafGrp.add(lowerEpiM);
+var lowerEpiR = mesh(new THREE.BoxGeometry(1.15, 0.20, 1.65), toon('#166534'));
+lowerEpiR.position.set(1.32, -0.88, 0); leafGrp.add(lowerEpiR);
+
+// 两个气孔（保卫细胞半月环）
+var stomataRings = [];
+[-0.58, 0.58].forEach(function (sx) {
+  var st = mesh(new THREE.TorusGeometry(0.18, 0.065, 10, 18), toon('#4ade80'));
+  st.rotation.x = Math.PI / 2;
+  st.position.set(sx, -0.88, 0.35);
+  leafGrp.add(st);
+  stomataRings.push(st);
+});
+
+// 半透明叶肉玻璃仓（原型 H 透明剖面）
+var chamber = new THREE.Mesh(
+  new THREE.BoxGeometry(3.68, 1.56, 1.52),
+  new THREE.MeshPhongMaterial({ color: '#bbf7d0', transparent: true, opacity: 0.26, shininess: 90, side: THREE.DoubleSide })
+);
+leafGrp.add(chamber);
+
+// 叶脉水分导管（左进）与养分输出筛管（右出）
+var veinIn = mesh(new THREE.CylinderGeometry(0.14, 0.16, 1.35, 14), toon('#0284c7'));
+veinIn.rotation.z = Math.PI / 2; veinIn.position.set(-2.32, 0.08, 0); leafGrp.add(veinIn);
+var veinOut = mesh(new THREE.CylinderGeometry(0.14, 0.16, 1.35, 14), toon('#f59e0b'));
+veinOut.rotation.z = Math.PI / 2; veinOut.position.set(2.32, -0.18, 0); leafGrp.add(veinOut);
+
+// 6 个叶绿体微型车间（启动时发光旋转！）
+var chloroplasts = [];
+for (var ci = 0; ci < 6; ci++) {
+  var cx = -1.25 + (ci % 3) * 1.25;
+  var cy = ci < 3 ? 0.34 : -0.24;
+  var chlMat = toon('#22c55e', { emissive: new THREE.Color('#064e3b'), emissiveIntensity: 0.25 });
+  var chl = mesh(new THREE.SphereGeometry(0.32, 16, 12), chlMat);
+  chl.scale.set(1.25, 0.65, 0.85);
+  chl.position.set(cx, cy, (ci % 2 === 0 ? 0.20 : -0.18));
+  leafGrp.add(chl);
+  chloroplasts.push({ m: chl, mat: chlMat, x0: cx, y0: cy, phase: ci * 1.1 });
+}
+
+// 3 个可点可拖的输入源（阳光能源、水分原料、二氧化碳原料）+ 1 个叶绿体生产启动阀
+function makeLeafInput(title, sub, colHex, pos, iconShape) {
+  var g = new THREE.Group(); g.position.copy(pos);
+  var orb;
+  if (iconShape === 'sun') {
+    orb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 14), new THREE.MeshBasicMaterial({ color: colHex }));
+    orb.position.y = 0.48; g.add(orb);
+  } else if (iconShape === 'water') {
+    orb = mesh(new THREE.ConeGeometry(0.34, 0.68, 16), toon(colHex));
+    orb.position.y = 0.56; g.add(orb);
+    var wball = mesh(new THREE.SphereGeometry(0.33, 16, 12), toon(colHex));
+    wball.position.y = 0.32; g.add(wball);
+  } else {
+    orb = new THREE.Group(); orb.position.y = 0.45;
+    var c0 = mesh(new THREE.SphereGeometry(0.24, 14, 12), toon('#0f172a'));
+    var o1 = mesh(new THREE.SphereGeometry(0.20, 14, 12), toon(colHex)); o1.position.x = -0.34;
+    var o2 = mesh(new THREE.SphereGeometry(0.20, 14, 12), toon(colHex)); o2.position.x = 0.34;
+    orb.add(c0, o1, o2); g.add(orb);
+  }
+  var ped = mesh(new THREE.CylinderGeometry(0.48, 0.54, 0.14, 18), toon('#1e293b'));
+  ped.position.y = 0.07; g.add(ped);
+  var ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.55, 0.67, 24),
+    new THREE.MeshBasicMaterial({ color: colHex, side: THREE.DoubleSide, transparent: true, opacity: 0.5 })
+  );
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring);
+  var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.25, 14), HIT_MAT);
+  hit.position.y = 0.56; g.add(hit);
+  leafStage.add(g);
+  return { g: g, hit: hit, ring: ring, home: pos.clone(), title: title, sub: sub };
+}
+
+var inpSun = makeLeafInput('☀️ 阳光能源', '接通能量', '#facc15', new THREE.Vector3(-2.55, 1.48, 0.25), 'sun');
+var inpWater = makeLeafInput('💧 水分原料', '经叶脉输入', '#38bdf8', new THREE.Vector3(-2.95, 0.08, 0.85), 'water');
+var inpCO2 = makeLeafInput('💨 二氧化碳', '由气孔吸入', '#2dd4bf', new THREE.Vector3(-0.72, 0.02, 1.68), 'co2');
+
+var leafStartBtn = makeActionPlinth('⚡ 启动绿叶工厂', '检验原料是否齐全', '#dcfce7', '#15803d', 2.25);
+leafStartBtn.g.position.set(1.52, 0, 1.65);
+leafStage.add(leafStartBtn.g);
+
+var leafTargetHit = new THREE.Mesh(new THREE.BoxGeometry(4.1, 2.2, 2.0), HIT_MAT);
+leafTargetHit.position.copy(leafCenter);
+leafStage.add(leafTargetHit);
+
+// 流动粒子组（阳光粒子、水滴、CO2 分子、发光营养物质、释放氧气球）
+function makeFlowParticles(count, colHex, radius) {
+  var arr = [];
+  var mat = new THREE.MeshBasicMaterial({ color: colHex });
+  var geo = new THREE.SphereGeometry(radius, 10, 8);
+  for (var i = 0; i < count; i++) {
+    var m = new THREE.Mesh(geo, mat);
+    m.visible = false;
+    leafStage.add(m);
+    arr.push({ m: m, phase: i / count });
+  }
+  return arr;
+}
+var pSun = makeFlowParticles(10, '#fde047', 0.085);
+var pWater = makeFlowParticles(10, '#38bdf8', 0.085);
+var pCO2 = makeFlowParticles(10, '#2dd4bf', 0.085);
+var pNutr = makeFlowParticles(10, '#fb923c', 0.105);
+var pOxy = makeFlowParticles(12, '#e0f2fe', 0.095);
+
+// 浇水动画临时水珠
+var pourDrops = [];
+for (var di = 0; di < 12; di++) {
+  var dm = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), new THREE.MeshBasicMaterial({ color: '#38bdf8' }));
+  dm.visible = false; live.add(dm);
+  pourDrops.push({ m: dm, p: di / 12 });
+}
+
+/* ===== 实验核心状态 ===== */
+var state = {
+  view: 'sun', // 'sun' | 'tri' | 'leaf'
+  prediction: null, // 'sun_strong' | 'same'
+  sunWaterA: false,
+  sunWaterB: false,
+  sunShadedB: false,
+  sunDay: 0,
+  sunRunning: false,
+  sunDone: false,
+  sunWarnDouble: false,
+
+  triWaterJia: false,
+  triWaterYi: false,
+  triWaterBing: false,
+  triSealBing: false,
+  triDay: 0,
+  triRunning: false,
+  triDone: false,
+  triWarnUnfair: false,
+
+  leafSun: false,
+  leafWater: false,
+  leafCO2: false,
+  leafRunning: false,
+  leafWarnMiss: false,
+
+  selectedTool: null, // 'canSun' | 'hood' | 'canTri' | 'bag' | 'inpSun' | 'inpWater' | 'inpCO2'
+  pouring: null // { can, targetPos, t }
+};
+
+var stamps = { s1: false, s2: false, s3: false };
+var notesMap = {};
+var celebrated = false;
+var demo = false;
+var resetGen = 0;
+
+function safeDelay(ms, fn) {
+  var g = resetGen;
+  setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+
+function addNote(key, html) {
+  if (notesMap[key]) return;
+  notesMap[key] = true;
+  var div = document.createElement('div');
+  div.className = 'stk'; div.innerHTML = html;
+  $('#ntList').appendChild(div);
+  $('#ntCnt').textContent = String(Object.keys(notesMap).length);
+  $('#ntList').scrollTop = $('#ntList').scrollHeight;
+}
+
+function lightStamp(id) {
+  if (stamps[id]) return;
+  stamps[id] = true;
+  var el = $('#' + (id === 's1' ? 'st1' : id === 's2' ? 'st2' : 'st3'));
+  if (el) el.classList.add('lit');
+  beep([523, 659, 784], 0.22);
+  checkWin();
+}
+
+function checkWin() {
+  if (celebrated) return;
+  if (stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, false);
+    safeDelay(1100, function () {
+      burstConfetti();
+      beep([523, 659, 784, 1046], 0.30);
+      $('#winToast').classList.add('show');
+      speak('太棒啦！你用控制变量法证明了植物生长需要阳光、水分和空气，还亲手启动了绿叶微型工厂！快来答一道小问题领小红花吧！', true);
+    });
+  }
+}
+
+function floatWord(worldPos, text, cls) {
+  var sc = projectToScreen(worldPos);
+  var d = document.createElement('div');
+  d.className = 'fword ' + (cls || '');
+  d.textContent = text;
+  d.style.left = Math.max(150, Math.min(window.innerWidth - 260, sc.x)) + 'px';
+  d.style.top = Math.max(96, Math.min(window.innerHeight - 90, sc.y)) + 'px';
+  $('#labels').appendChild(d);
+  setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 2450);
+}
+
+/* ===== 2D 生长高度对比折线图 + 空气/光合实时画布 ===== */
+function drawCharts() {
+  var c = $('#chartCv'), g = c.getContext('2d'), w = c.width, h = c.height;
+  g.clearRect(0, 0, w, h);
+  g.fillStyle = '#0c1c18'; g.fillRect(0, 0, w, h);
+
+  // 坐标轴
+  var px = 30, py = 14, pw = w - 42, ph = h - 34;
+  g.strokeStyle = 'rgba(134,239,172,0.22)'; g.lineWidth = 1;
+  for (var row = 0; row <= 3; row++) {
+    var yy = py + (ph * row) / 3;
+    g.beginPath(); g.moveTo(px, yy); g.lineTo(px + pw, yy); g.stroke();
+  }
+  g.strokeStyle = 'rgba(148,163,184,0.6)';
+  g.beginPath(); g.moveTo(px, py); g.lineTo(px, py + ph); g.lineTo(px + pw, py + ph); g.stroke();
+  g.fillStyle = '#94a3b8'; g.font = 'bold 9.5px sans-serif'; g.textAlign = 'right';
+  g.fillText('20cm', px - 3, py + 6);
+  g.fillText('10cm', px - 3, py + ph / 2 + 3);
+  g.fillText('0', px - 4, py + ph + 3);
+  g.textAlign = 'center';
+  g.fillText('0天', px + 4, h - 5);
+  g.fillText('3天', px + pw * 0.45, h - 5);
+  g.fillText('7天', px + pw - 4, h - 5);
+
+  function plotCurve(vals, frac, col, label) {
+    var steps = Math.max(1, Math.round(frac * (vals.length - 1)));
+    g.strokeStyle = col; g.lineWidth = 2.6; g.beginPath();
+    for (var i = 0; i <= steps; i++) {
+      var x = px + (i / (vals.length - 1)) * pw;
+      var y = py + ph - (vals[i] / 20) * ph;
+      if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+    }
+    g.stroke();
+    var lx = px + (steps / (vals.length - 1)) * pw;
+    var ly = py + ph - (vals[steps] / 20) * ph;
+    g.fillStyle = col; g.beginPath(); g.arc(lx, ly, 3.2, 0, Math.PI * 2); g.fill();
+    g.font = 'bold 9.5px "Microsoft YaHei",sans-serif'; g.textAlign = 'left';
+    if (frac > 0.15) g.fillText(label + ' ' + vals[steps] + 'cm', Math.min(w - 58, lx + 4), Math.max(py + 9, ly - 3));
+  }
+
+  if (state.view === 'sun') {
+    $('#chartTitle').textContent = '📈 阳光对照 · 豆苗生长高度';
+    $('#dayBadge').textContent = '第 ' + Math.round(state.sunDay) + ' 天';
+    $('#dayBadge').className = 'dp-tag' + (state.sunWarnDouble ? ' warn' : '');
+    var f1 = state.sunDay / 7;
+    plotCurve([5, 7, 9, 12, 14, 16, 18, 19], f1, '#4ade80', '阳光');
+    plotCurve([5, 6, 7, 8, 9, 10, 11, 11], f1, '#facc15', '阴暗');
+  } else if (state.view === 'tri') {
+    $('#chartTitle').textContent = '📈 甲乙丙三组 · 生长对比图';
+    $('#dayBadge').textContent = '第 ' + Math.round(state.triDay) + ' 天';
+    $('#dayBadge').className = 'dp-tag' + (state.triWarnUnfair ? ' warn' : '');
+    var f2 = state.triDay / 7;
+    plotCurve([5, 7, 9, 12, 14, 16, 18, 19], f2, '#4ade80', '甲');
+    plotCurve([5, 5, 5, 5, 4, 4, 3, 3], f2, '#f97316', '乙缺水');
+    plotCurve([5, 6, 6, 7, 7, 7, 7, 7], f2, '#38bdf8', '丙缺气');
+  } else {
+    $('#chartTitle').textContent = '🍃 绿叶工厂 · 生产效率表';
+    var readyCnt = (state.leafSun ? 1 : 0) + (state.leafWater ? 1 : 0) + (state.leafCO2 ? 1 : 0);
+    $('#dayBadge').textContent = state.leafRunning ? '生产中!' : ('原料 ' + readyCnt + '/3');
+    $('#dayBadge').className = 'dp-tag' + (state.leafWarnMiss ? ' warn' : '');
+    g.clearRect(0, 0, w, h); g.fillStyle = '#0c1c18'; g.fillRect(0, 0, w, h);
+    var rows = [
+      { n: '☀️ 阳光(能源)', on: state.leafSun, c: '#facc15' },
+      { n: '💧 水分(原料)', on: state.leafWater, c: '#38bdf8' },
+      { n: '💨 二氧化碳', on: state.leafCO2, c: '#2dd4bf' },
+      { n: '🍬 营养+⚪ 氧气', on: state.leafRunning, c: '#4ade80' }
+    ];
+    rows.forEach(function (r, idx) {
+      var y = 14 + idx * 27;
+      g.fillStyle = '#e2e8f0'; g.font = 'bold 11px "Microsoft YaHei",sans-serif'; g.textAlign = 'left';
+      g.fillText(r.n, 8, y + 13);
+      g.fillStyle = 'rgba(255,255,255,0.10)'; g.fillRect(114, y + 2, 108, 14);
+      g.fillStyle = r.on ? r.c : '#475569';
+      g.fillRect(114, y + 2, r.on ? 108 : 16, 14);
+      g.fillStyle = r.on ? '#0f172a' : '#cbd5e1'; g.font = 'bold 10px sans-serif'; g.textAlign = 'center';
+      g.fillText(r.on ? '已接通 ✓' : '未接通', 168, y + 13);
+    });
+  }
+
+  // 下半窗：空气组成（课本 P5-6）与光合公式
+  var ac = $('#airCv'), ag = ac.getContext('2d'), aw = ac.width, ah = ac.height;
+  ag.clearRect(0, 0, aw, ah); ag.fillStyle = '#0c1c18'; ag.fillRect(0, 0, aw, ah);
+  ag.fillStyle = '#bbf7d0'; ag.font = 'bold 10.5px "Microsoft YaHei",sans-serif'; ag.textAlign = 'left';
+  ag.fillText('空气是混合物：氮78% · 氧21% · CO2等1%', 8, 17);
+  // 比例条
+  ag.fillStyle = '#64748b'; ag.fillRect(8, 25, 162, 14);
+  ag.fillStyle = '#38bdf8'; ag.fillRect(172, 25, 44, 14);
+  ag.fillStyle = '#2dd4bf'; ag.fillRect(218, 25, 8, 14);
+  ag.fillStyle = '#f8fafc'; ag.font = 'bold 9.5px sans-serif'; ag.textAlign = 'center';
+  ag.fillText('氮气 78%', 88, 36); ag.fillText('氧气', 194, 36);
+
+  // 光合作用简式
+  ag.fillStyle = state.leafRunning ? '#4ade80' : '#94a3b8';
+  ag.font = 'bold 11px "Microsoft YaHei",sans-serif'; ag.textAlign = 'left';
+  ag.fillText('光合作用：水 + 二氧化碳', 8, 60);
+  ag.fillStyle = '#fde047';
+  ag.fillText('   ──(阳光 · 叶绿体)──▶ 营养物质 + 氧气', 8, 79);
+  $('#airBadge').textContent = state.leafRunning ? '释放氧气!' : '光合公式';
+}
+
+/* ===== 动态引导与步骤播报 ===== */
+var lastGuideTxt = '';
+function updateGuide(doSpeak) {
+  var ico = '🌱', txt = '', cls = '';
+  if (state.view === 'sun') {
+    $('#phaseBadge').textContent = '☀️ 阶段 1/3：阳光对照 · 控制变量法';
+    if (!state.prediction) {
+      ico = '🤔'; txt = '第1步：先点桌前猜想牌，预测阳光阳台和阴暗处豆苗谁会长得更壮！';
+    } else if (state.sunWarnDouble) {
+      ico = '⚠️'; cls = 'warn';
+      txt = '双变量不公平！同时改变了阳光和水分，快给两盆都浇适量水再推进7天！';
+    } else if (!state.sunShadedB) {
+      ico = '🌑'; txt = '第2步：把暗箱罩盖到右边阴暗组花盆上，制造“缺乏阳光”的对比条件！';
+    } else if (!state.sunWaterA || !state.sunWaterB) {
+      ico = '💧'; txt = '第3步：用洒水壶给左右两盆都适量浇水（保持水分相同，只改变阳光）！';
+    } else if (!state.sunDone) {
+      ico = '📅'; txt = '条件公平啦！点击桌前“推进7天生长”对比两盆豆苗长势！';
+    } else {
+      ico = '✅'; cls = 'done';
+      txt = '阳光对照完成！点下方“2.甲乙丙三组”同时探究水分和空气的作用吧！';
+    }
+  } else if (state.view === 'tri') {
+    $('#phaseBadge').textContent = '💧 阶段 2/3：甲乙丙三组水气对照';
+    if (state.triWarnUnfair) {
+      ico = '⚠️'; cls = 'warn';
+      txt = '条件设置不公平！甲(水气全)、乙(不浇水)、丙(浇水+套袋排空气)再推进！';
+    } else if (!state.triWaterJia) {
+      ico = '💧'; txt = '先给甲组（对照组）适量浇水，保持阳光、水、空气都充足！';
+    } else if (state.triWaterYi) {
+      ico = '⚠️'; cls = 'warn';
+      txt = '乙组用来探究水分，应该保持不浇水！点乙组倒掉多余的水吧！';
+    } else if (!state.triWaterBing) {
+      ico = '💧'; txt = '再给丙组也适量浇水（探究空气时，水分要和甲组保持一致）！';
+    } else if (!state.triSealBing) {
+      ico = '💨'; txt = '把透明密封袋套到丙组豆苗上排尽空气密封，再点“推进7天观测”！';
+    } else if (!state.triDone) {
+      ico = '📅'; txt = '甲乙丙三组全部设置公平！点击“推进7天观测”看对比结果！';
+    } else {
+      ico = '✅'; cls = 'done';
+      txt = '三组实验完成！点下方“3.绿叶工厂”钻进叶片看光合作用微观剖面！';
+    }
+  } else {
+    $('#phaseBadge').textContent = '🍃 阶段 3/3：绿叶微型工厂剖面';
+    if (state.leafWarnMiss) {
+      ico = '⚠️'; cls = 'warn';
+      txt = '原料或能源还不齐！请把阳光、水分和二氧化碳全部接通到叶片！';
+    } else if (!state.leafSun) {
+      ico = '☀️'; txt = '点击或拖动左上角“阳光能源”照到绿叶上表皮，为叶绿体供电！';
+    } else if (!state.leafWater) {
+      ico = '💧'; txt = '点击或拖动左侧“水分原料”，让水分沿着叶脉导管进入叶片！';
+    } else if (!state.leafCO2) {
+      ico = '💨'; txt = '点击或拖动下方“二氧化碳”，让它从下表皮气孔钻进叶肉车间！';
+    } else if (!state.leafRunning) {
+      ico = '⚡'; txt = '阳光、水分、二氧化碳齐啦！点击“启动绿叶工厂”看养分与氧气生成！';
+    } else {
+      ico = '🎉'; cls = 'done';
+      txt = '绿叶微型工厂全速运转！可自由切换三阶段继续探索植物生长奥秘！';
+    }
+  }
+  $('#guideIco').textContent = ico;
+  $('#guideTxt').textContent = txt;
+  $('#guideBar').className = cls;
+  $('#tabSun').classList.toggle('on', state.view === 'sun');
+  $('#tabTri').classList.toggle('on', state.view === 'tri');
+  $('#tabLeaf').classList.toggle('on', state.view === 'leaf');
+  $('#tabTri').classList.toggle('pulse', stamps.s1 && !stamps.s2 && state.view === 'sun');
+  $('#tabLeaf').classList.toggle('pulse', stamps.s2 && !stamps.s3 && state.view === 'tri');
+  lastGuideTxt = txt;
+  drawCharts();
+  if (doSpeak) speak(txt);
+}
+
+function switchView(v, silent) {
+  state.view = v;
+  state.selectedTool = null;
+  sunStage.visible = (v === 'sun');
+  triStage.visible = (v === 'tri');
+  leafStage.visible = (v === 'leaf');
+  updateGuide(!silent);
+}
+
+/* ===== 交互业务逻辑（全部可逆 D5 + 真实安全试错 + 1对1结论 D7） ===== */
+function pickPrediction(kind) {
+  state.prediction = kind;
+  beep([440, 554], 0.16);
+  if (kind === 'sun_strong') {
+    floatWord(new THREE.Vector3(-1.25, 1.4, 1.2), '猜想：阳光组长得更壮', 'blue');
+    speak('你猜想阳光下的豆苗会长得更粗壮！现在让我们用控制变量法来做对照实验验证吧！先把暗箱罩盖到右边花盆上，再给两盆都浇适量水。');
+  } else {
+    floatWord(new THREE.Vector3(1.15, 1.4, 1.2), '猜想：两盆长得一样', 'gold');
+    speak('你猜想浇了水两盆会长得一样壮！科学最讲究实证，快盖上暗箱罩并给两盆浇水，推进7天看看真实结果吧！');
+  }
+  updateGuide(false);
+}
+
+function toggleShadeB() {
+  if (!state.prediction) state.prediction = 'sun_strong';
+  state.sunShadedB = !state.sunShadedB;
+  state.sunWarnDouble = false;
+  if (state.sunDone) { state.sunDone = false; state.sunDay = 0; potSunA.applyVisual(state.sunWaterA, 'idle', 0); potSunB.applyVisual(state.sunWaterB, 'idle', 0); }
+  beep(state.sunShadedB ? [392, 494] : [494, 392], 0.15);
+  floatWord(new THREE.Vector3(1.05, 2.2, -0.15), state.sunShadedB ? '🌑 已罩暗箱（缺阳光）' : '☀️ 已移开暗箱', 'blue');
+  speak(state.sunShadedB ? '暗箱罩盖好啦，右边豆苗现在处于阴暗环境！别忘了给两盆都适量浇水保持水分一致哦！' : '暗箱罩已移开，可以重新设置阳光对照条件！');
+  updateGuide(false);
+}
+
+function waterPot(stageKind, potId) {
+  if (stageKind === 'sun') {
+    if (!state.prediction) state.prediction = 'sun_strong';
+    if (potId === 'A') state.sunWaterA = !state.sunWaterA;
+    else state.sunWaterB = !state.sunWaterB;
+    state.sunWarnDouble = false;
+    if (state.sunDone) { state.sunDone = false; state.sunDay = 0; }
+    potSunA.applyVisual(state.sunWaterA, 'idle', 0);
+    potSunB.applyVisual(state.sunWaterB, 'idle', 0);
+    var target = potId === 'A' ? potSunA.g.position : potSunB.g.position;
+    var isW = potId === 'A' ? state.sunWaterA : state.sunWaterB;
+    if (isW) state.pouring = { can: canSun, target: target.clone(), t: 0 };
+    beep(isW ? [523, 659] : [440, 349], 0.15);
+    floatWord(new THREE.Vector3(target.x, 1.85, target.z), isW ? '💧 已适量浇水' : '🌵 已恢复干燥', isW ? 'blue' : 'gold');
+    if (state.sunWaterA && state.sunWaterB && state.sunShadedB) {
+      speak('两盆豆苗都浇好水啦，水分相同、只有阳光不同！快点推进7天生长看结果吧！');
+    } else if (isW) {
+      speak('浇水成功！记住两盆的水分要保持一样，才能公平比较阳光的影响哦！');
+    }
+  } else {
+    var map = { jia: 'triWaterJia', yi: 'triWaterYi', bing: 'triWaterBing' };
+    var potObj = { jia: potJia, yi: potYi, bing: potBing }[potId];
+    state[map[potId]] = !state[map[potId]];
+    state.triWarnUnfair = false;
+    if (state.triDone) { state.triDone = false; state.triDay = 0; }
+    potObj.applyVisual(state[map[potId]], 'idle', 0);
+    var isW2 = state[map[potId]];
+    if (isW2) state.pouring = { can: canTri, target: potObj.g.position.clone(), t: 0 };
+    beep(isW2 ? [523, 659] : [440, 349], 0.15);
+    floatWord(new THREE.Vector3(potObj.g.position.x, 1.85, potObj.g.position.z), isW2 ? '💧 已适量浇水' : '🌵 已保持干燥', isW2 ? 'blue' : 'gold');
+    if (potId === 'yi' && isW2) {
+      speak('提醒一下！乙组是用来探究水分作用的，应该保持不浇水哦，再点一次乙组就能把水倒掉！');
+    } else if (isW2) {
+      speak('浇水完成！甲组和丙组都需要适量浇水，乙组保持缺水。');
+    }
+  }
+  updateGuide(false);
+}
+
+function toggleSealBing() {
+  state.triSealBing = !state.triSealBing;
+  state.triWarnUnfair = false;
+  if (state.triDone) { state.triDone = false; state.triDay = 0; potBing.applyVisual(state.triWaterBing, 'idle', 0); }
+  beep(state.triSealBing ? [440, 587] : [587, 440], 0.15);
+  floatWord(new THREE.Vector3(1.58, 2.25, -0.30), state.triSealBing ? '💨 已排尽空气密封' : '🌿 已解开密封袋', 'blue');
+  speak(state.triSealBing ? '透明塑料袋已排出空气并密封在丙组上！现在可以点推进7天观测甲乙丙三组变化啦！' : '已取下密封袋，可以重新设置丙组空气条件！');
+  updateGuide(false);
+}
+
+function runSunExperiment() {
+  if (!state.prediction) state.prediction = 'sun_strong';
+  if (state.sunRunning) return;
+  // 安全试错 1：双变量不公平（一盆遮光且只给一盆浇水）
+  if (state.sunShadedB && state.sunWaterA !== state.sunWaterB) {
+    state.sunWarnDouble = true;
+    beep([260, 200], 0.25);
+    floatWord(new THREE.Vector3(0.0, 2.15, 0.2), '⚠️ 双变量不公平！阳光和水同时变了！', 'warn');
+    speak('等等！两盆豆苗同时改变了阳光和水分两个条件，分不清是谁导致生长变差！控制变量法每次只能改变一个条件，快给两盆都适量浇水吧！');
+    updateGuide(false);
+    return;
+  }
+  // 安全试错 2：两盆都没浇水
+  if (!state.sunWaterA && !state.sunWaterB) {
+    state.sunWarnDouble = true;
+    beep([260, 200], 0.22);
+    floatWord(new THREE.Vector3(-0.15, 2.15, 0.2), '⚠️ 两盆都没浇水，豆苗会枯萎哦！', 'warn');
+    speak('两盆豆苗都还没有浇水呢！先用洒水壶给左右两盆都适量浇水，再推进时间观察！');
+    updateGuide(false);
+    return;
+  }
+  // 安全试错 3：没有放暗箱形成阳光对比
+  if (!state.sunShadedB) {
+    state.sunWarnDouble = false;
+    beep([310, 260], 0.20);
+    floatWord(new THREE.Vector3(1.05, 2.15, 0.0), '⚠️ 还没罩暗箱，没有形成对比！', 'warn');
+    speak('两盆都在阳光下且都浇了水，没有形成对照哦！先把暗箱罩盖到右边花盆上，制造阴暗环境吧！');
+    updateGuide(false);
+    return;
+  }
+
+  state.sunWarnDouble = false;
+  state.sunRunning = true;
+  state.sunDay = 0;
+  beep([440, 554, 659], 0.20);
+  speak('条件公平！现在推进7天，观察阳光阳台与阴暗处豆苗的生长变化！');
+  var g = resetGen;
+  var start = performance.now();
+  function step() {
+    if (g !== resetGen) return;
+    var p = Math.min(1, (performance.now() - start) / 2200);
+    state.sunDay = p * 7;
+    potSunA.applyVisual(true, 'healthy', p);
+    potSunB.applyVisual(true, 'etiolated', p);
+    drawCharts();
+    if (p < 1) { requestAnimationFrame(step); return; }
+    state.sunRunning = false;
+    state.sunDone = true;
+    floatWord(new THREE.Vector3(-1.35, 2.35, -0.15), '🌿 阳光组：粗壮翠绿 19cm', '');
+    floatWord(new THREE.Vector3(1.05, 2.35, -0.15), '🌾 阴暗组：细弱发黄 11cm', 'gold');
+    addNote('sun', '<b>阳光对照：</b>阳光组粗壮翠绿，阴暗组细弱发黄，证明植物生长需要阳光！');
+    lightStamp('s1');
+    speak('7天到啦！掀起暗箱看看：阳光组豆苗粗壮翠绿长到19厘米，阴暗组豆苗细弱发黄！这证明植物生长离不开阳光！现在点下方2号按钮挑战甲乙丙三组实验吧！');
+    updateGuide(false);
+  }
+  requestAnimationFrame(step);
+}
+
+function runTriExperiment() {
+  if (state.triRunning) return;
+  // 安全试错：检查甲(水✓气✓)、乙(水✗气✓)、丙(水✓气✗)
+  if (state.triSealBing && !state.triWaterBing) {
+    state.triWarnUnfair = true;
+    beep([260, 200], 0.25);
+    floatWord(new THREE.Vector3(1.58, 2.25, -0.2), '⚠️ 丙组既缺水又缺气，双变量不公平！', 'warn');
+    speak('等等！丙组既密封缺空气又没有浇水，同时改变了两个变量不公平！快给丙组适量浇水，只让它缺少空气！');
+    updateGuide(false);
+    return;
+  }
+  if (!state.triWaterJia || state.triWaterYi || !state.triWaterBing || !state.triSealBing) {
+    state.triWarnUnfair = true;
+    beep([280, 220], 0.22);
+    var msg = !state.triWaterJia ? '甲组作为对照组，需要先适量浇水哦！'
+      : state.triWaterYi ? '乙组用来探究水分，应该不浇水！点乙组把水倒掉吧！'
+      : !state.triWaterBing ? '丙组用来探究空气，需要适量浇水保持水分和甲组一致！'
+      : '还没给丙组套上透明密封袋排尽空气哦，点击密封袋套到丙组上吧！';
+    floatWord(new THREE.Vector3(-0.2, 2.25, 0.1), '⚠️ 请按控制变量法配好甲乙丙三组！', 'warn');
+    speak(msg);
+    updateGuide(false);
+    return;
+  }
+
+  state.triWarnUnfair = false;
+  state.triRunning = true;
+  state.triDay = 0;
+  beep([440, 554, 659], 0.20);
+  speak('甲乙丙三组配置非常科学！现在推进7天，同时验证水分和空气对豆苗的影响！');
+  var g = resetGen;
+  var start = performance.now();
+  function step() {
+    if (g !== resetGen) return;
+    var p = Math.min(1, (performance.now() - start) / 2300);
+    state.triDay = p * 7;
+    potJia.applyVisual(true, 'healthy', p);
+    potYi.applyVisual(false, 'wilted', p);
+    potBing.applyVisual(true, 'stunted', p);
+    drawCharts();
+    if (p < 1) { requestAnimationFrame(step); return; }
+    state.triRunning = false;
+    state.triDone = true;
+    floatWord(new THREE.Vector3(-2.05, 2.35, -0.3), '🌿 甲组：水气充足最健壮', '');
+    floatWord(new THREE.Vector3(-0.22, 2.05, -0.3), '🍂 乙组(缺水)：干枯萎蔫', 'warn');
+    floatWord(new THREE.Vector3(1.58, 2.25, -0.3), '💨 丙组(缺气)：瘦弱停滞', 'gold');
+    addNote('tri', '<b>甲乙丙三组：</b>甲健壮、乙缺水枯萎、丙缺空气停滞，证明水与空气都不可或缺！');
+    lightStamp('s2');
+    speak('7天观测完成！甲组生机勃勃，缺水的乙组干枯萎蔫，排尽空气的丙组瘦弱发黄！这证明植物生长不仅需要阳光，还需要水分和空气！快点下方3号按钮钻进绿叶工厂看看吧！');
+    updateGuide(false);
+  }
+  requestAnimationFrame(step);
+}
+
+function connectLeafInput(kind) {
+  state.leafWarnMiss = false;
+  if (kind === 'sun') {
+    state.leafSun = !state.leafSun;
+    beep(state.leafSun ? [587, 784] : [440, 330], 0.16);
+    floatWord(new THREE.Vector3(-1.4, 2.35, 0.2), state.leafSun ? '☀️ 阳光能源已接通！' : '已断开阳光能源', 'gold');
+    if (state.leafSun) speak('阳光作为能源照进叶绿体车间啦！继续接通水分和二氧化碳原料吧！');
+  } else if (kind === 'water') {
+    state.leafWater = !state.leafWater;
+    beep(state.leafWater ? [523, 659] : [440, 330], 0.16);
+    floatWord(new THREE.Vector3(-2.2, 1.45, 0.2), state.leafWater ? '💧 水分沿叶脉流入！' : '已断开水分输送', 'blue');
+    if (state.leafWater) speak('水分正沿着叶脉导管源源不断送进绿叶车间！');
+  } else if (kind === 'co2') {
+    state.leafCO2 = !state.leafCO2;
+    beep(state.leafCO2 ? [494, 659] : [440, 330], 0.16);
+    floatWord(new THREE.Vector3(-0.55, 0.45, 0.8), state.leafCO2 ? '💨 二氧化碳由气孔进入！' : '已关闭气孔进气', 'blue');
+    if (state.leafCO2) speak('空气中的二氧化碳通过叶片下表面的气孔钻进绿叶车间啦！');
+  }
+  if (!state.leafSun || !state.leafWater || !state.leafCO2) state.leafRunning = false;
+  updateGuide(false);
+}
+
+function startLeafFactory() {
+  if (!state.leafSun || !state.leafWater || !state.leafCO2) {
+    state.leafWarnMiss = true;
+    beep([260, 200], 0.24);
+    floatWord(new THREE.Vector3(-0.1, 2.25, 0.2), '⚠️ 能源或原料不齐，工厂无法启动！', 'warn');
+    speak('绿叶工厂还没法启动！必须同时接通阳光能源、水分和二氧化碳三种条件，叶绿体才能制造营养物质和氧气哦！');
+    updateGuide(false);
+    return;
+  }
+  state.leafWarnMiss = false;
+  state.leafRunning = true;
+  beep([523, 659, 784, 988], 0.24);
+  floatWord(new THREE.Vector3(2.05, 1.65, 0.2), '🍬 产出营养物质 + 释放氧气！', '');
+  addNote('leaf', '<b>绿叶工厂(光合作用)：</b>阳光+水+二氧化碳 → 营养物质+氧气！');
+  lightStamp('s3');
+  speak('太神奇啦！叶绿体利用阳光把水和二氧化碳转化成了供植物生长的营养物质，还通过气孔释放出动物和人类呼吸所需的氧气！这就是植物的光合作用！');
+  updateGuide(false);
+}
+
+/* ===== 指针交互（U8：纯 Mesh 优先命中 + 拖拽/单点双通道 + 15px 防抖） ===== */
+var ray = new THREE.Raycaster();
+var mouse = new THREE.Vector2();
+var dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.8);
+var dragPt = new THREE.Vector3();
+var dragState = null; // { kind, obj, home, sx, sy, moved }
+
+function markInteracted() {
+  if (!document.body.classList.contains('interacted')) document.body.classList.add('interacted');
+  if (demo) { demo = false; resetGen++; $('#demoBtn').classList.remove('on'); }
+}
+
+function setMouse(e) {
+  var r = cv.getBoundingClientRect();
+  mouse.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+  mouse.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+  ray.setFromCamera(mouse, camera);
+}
+
+function getHit(e) {
+  setMouse(e);
+  var list = [];
+  if (state.view === 'sun') {
+    if (!state.prediction) list.push({ m: guessSunCard.hit, id: 'guess_sun' }, { m: guessSameCard.hit, id: 'guess_same' });
+    list.push(
+      { m: runSunBtn.hit, id: 'run_sun' },
+      { m: canSun.hit, id: 'can_sun' },
+      { m: hoodHit, id: 'hood' },
+      { m: potSunA.hit, id: 'pot_sun_a' },
+      { m: potSunB.hit, id: 'pot_sun_b' }
+    );
+  } else if (state.view === 'tri') {
+    list.push(
+      { m: runTriBtn.hit, id: 'run_tri' },
+      { m: canTri.hit, id: 'can_tri' },
+      { m: bagHit, id: 'bag' },
+      { m: potJia.hit, id: 'pot_jia' },
+      { m: potYi.hit, id: 'pot_yi' },
+      { m: potBing.hit, id: 'pot_bing' }
+    );
+  } else {
+    list.push(
+      { m: leafStartBtn.hit, id: 'leaf_start' },
+      { m: inpSun.hit, id: 'inp_sun' },
+      { m: inpWater.hit, id: 'inp_water' },
+      { m: inpCO2.hit, id: 'inp_co2' },
+      { m: leafTargetHit, id: 'leaf_body' }
+    );
+  }
+  var meshes = list.map(function (o) { return o.m; });
+  var hits = ray.intersectObjects(meshes, false);
+  if (!hits.length) return null;
+  var hitMesh = hits[0].object;
+  for (var i = 0; i < list.length; i++) if (list[i].m === hitMesh) return list[i].id;
+  return null;
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  markInteracted();
+  var id = getHit(e);
+  if (!id) return;
+  cv.setPointerCapture(e.pointerId);
+  var dragMap = {
+    can_sun: { obj: canSun.g, home: canSunHome, y: 0.45 },
+    hood: { obj: shadeHood, home: state.sunShadedB ? hoodOnB : hoodHome, y: 0.55 },
+    can_tri: { obj: canTri.g, home: canTriHome, y: 0.45 },
+    bag: { obj: bagGrp, home: state.triSealBing ? bagOnBing : bagHome, y: 0.85 },
+    inp_sun: { obj: inpSun.g, home: inpSun.home, y: 1.65 },
+    inp_water: { obj: inpWater.g, home: inpWater.home, y: 1.05 },
+    inp_co2: { obj: inpCO2.g, home: inpCO2.home, y: 0.85 }
+  };
+  if (dragMap[id]) {
+    dragPlane.set(new THREE.Vector3(0, 1, 0), -dragMap[id].y);
+    dragState = { id: id, obj: dragMap[id].obj, home: dragMap[id].home, sx: e.clientX, sy: e.clientY, moved: false };
+    cv.classList.add('grabbing');
+  } else {
+    dragState = { id: id, obj: null, sx: e.clientX, sy: e.clientY, moved: false };
+  }
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!dragState || !dragState.obj) return;
+  if (Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy) > 15) dragState.moved = true;
+  if (!dragState.moved) return;
+  setMouse(e);
+  if (ray.ray.intersectPlane(dragPlane, dragPt)) {
+    dragState.obj.position.x = Math.max(-3.6, Math.min(3.2, dragPt.x));
+    dragState.obj.position.z = Math.max(-2.2, Math.min(2.2, dragPt.z));
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!dragState) return;
+  var ds = dragState;
+  dragState = null;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+
+  if (!ds.moved) {
+    // 单点双通道（U8）：点一下即执行或智能选定！
+    handleTap(ds.id);
+    return;
+  }
+  // 拖拽落点判定
+  var p = ds.obj.position;
+  if (ds.id === 'can_sun') {
+    if (p.distanceTo(potSunA.g.position) < 1.35) waterPot('sun', 'A');
+    else if (p.distanceTo(potSunB.g.position) < 1.35) waterPot('sun', 'B');
+  } else if (ds.id === 'hood') {
+    var nearB = Math.hypot(p.x - potSunB.g.position.x, p.z - potSunB.g.position.z) < 1.5;
+    if (nearB !== state.sunShadedB) toggleShadeB();
+  } else if (ds.id === 'can_tri') {
+    if (p.distanceTo(potJia.g.position) < 1.25) waterPot('tri', 'jia');
+    else if (p.distanceTo(potYi.g.position) < 1.25) waterPot('tri', 'yi');
+    else if (p.distanceTo(potBing.g.position) < 1.25) waterPot('tri', 'bing');
+  } else if (ds.id === 'bag') {
+    var nearBing = Math.hypot(p.x - potBing.g.position.x, p.z - potBing.g.position.z) < 1.5;
+    if (nearBing !== state.triSealBing) toggleSealBing();
+  } else if (ds.id === 'inp_sun' || ds.id === 'inp_water' || ds.id === 'inp_co2') {
+    if (Math.hypot(p.x - leafCenter.x, p.z - leafCenter.z) < 2.6) {
+      connectLeafInput(ds.id === 'inp_sun' ? 'sun' : ds.id === 'inp_water' ? 'water' : 'co2');
+    }
+  }
+});
+
+function handleTap(id) {
+  if (id === 'guess_sun') { pickPrediction('sun_strong'); return; }
+  if (id === 'guess_same') { pickPrediction('same'); return; }
+  if (id === 'hood') {
+    if (state.sunShadedB && !state.sunWaterB) { waterPot('sun', 'B'); return; }
+    toggleShadeB(); return;
+  }
+  if (id === 'can_sun') {
+    // 智能自动给还没浇水的花盆浇水
+    if (!state.sunWaterA) waterPot('sun', 'A');
+    else if (!state.sunWaterB) waterPot('sun', 'B');
+    else { state.selectedTool = 'can_sun'; floatWord(canSun.g.position.clone().setY(1.2), '💧 点花盆可切换浇水', 'blue'); }
+    return;
+  }
+  if (id === 'pot_sun_a') { waterPot('sun', 'A'); return; }
+  if (id === 'pot_sun_b') { waterPot('sun', 'B'); return; }
+  if (id === 'run_sun') { runSunExperiment(); return; }
+
+  if (id === 'can_tri') {
+    if (!state.triWaterJia) waterPot('tri', 'jia');
+    else if (!state.triWaterBing) waterPot('tri', 'bing');
+    else { floatWord(canTri.g.position.clone().setY(1.2), '💧 直接点甲/乙/丙花盆控制浇水', 'blue'); }
+    return;
+  }
+  if (id === 'bag') {
+    if (state.triSealBing && !state.triWaterBing) { waterPot('tri', 'bing'); return; }
+    toggleSealBing(); return;
+  }
+  if (id === 'pot_jia') { waterPot('tri', 'jia'); return; }
+  if (id === 'pot_yi') { waterPot('tri', 'yi'); return; }
+  if (id === 'pot_bing') {
+    if (!state.triWaterBing) waterPot('tri', 'bing');
+    else toggleSealBing();
+    return;
+  }
+  if (id === 'run_tri') { runTriExperiment(); return; }
+
+  if (id === 'inp_sun') { connectLeafInput('sun'); return; }
+  if (id === 'inp_water') { connectLeafInput('water'); return; }
+  if (id === 'inp_co2') { connectLeafInput('co2'); return; }
+  if (id === 'leaf_start') { startLeafFactory(); return; }
+  if (id === 'leaf_body') {
+    if (!state.leafSun) connectLeafInput('sun');
+    else if (!state.leafWater) connectLeafInput('water');
+    else if (!state.leafCO2) connectLeafInput('co2');
+    else startLeafFactory();
+  }
+}
+
+/* ===== 顶部 HUD 与底部阶段按钮事件 ===== */
+$('#tabSun').addEventListener('click', function () { markInteracted(); switchView('sun'); });
+$('#tabTri').addEventListener('click', function () { markInteracted(); switchView('tri'); });
+$('#tabLeaf').addEventListener('click', function () { markInteracted(); switchView('leaf'); });
+
+$('#guideBar').addEventListener('click', function () { markInteracted(); speak(lastGuideTxt, true); });
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted();
+  voiceOn = !voiceOn;
+  $('#voiceBtn').classList.toggle('on', voiceOn);
+  $('#voiceBtn').textContent = voiceOn ? '🔊 语音' : '🔇 静音';
+  if (voiceOn) speak(lastGuideTxt, true); else stopVoice();
+});
+$('#pyBtn').addEventListener('click', function () {
+  document.body.classList.toggle('no-py');
+  $('#pyBtn').classList.toggle('on', !document.body.classList.contains('no-py'));
+});
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  $('#ntTog').textContent = c ? '展开' : '收起';
+});
+
+function resetAll() {
+  resetGen++;
+  demo = false; $('#demoBtn').classList.remove('on');
+  stopVoice();
+  celebrated = false;
+  stamps = { s1: false, s2: false, s3: false };
+  notesMap = {};
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  ['st1', 'st2', 'st3'].forEach(function (id) { $('#' + id).classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').className = 'qfb';
+  $$('#qOpts .qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+
+  state.prediction = null;
+  state.sunWaterA = false; state.sunWaterB = false; state.sunShadedB = false;
+  state.sunDay = 0; state.sunRunning = false; state.sunDone = false; state.sunWarnDouble = false;
+  state.triWaterJia = false; state.triWaterYi = false; state.triWaterBing = false; state.triSealBing = false;
+  state.triDay = 0; state.triRunning = false; state.triDone = false; state.triWarnUnfair = false;
+  state.leafSun = false; state.leafWater = false; state.leafCO2 = false; state.leafRunning = false; state.leafWarnMiss = false;
+  state.pouring = null;
+
+  potSunA.applyVisual(false, 'idle', 0);
+  potSunB.applyVisual(false, 'idle', 0);
+  potJia.applyVisual(false, 'idle', 0);
+  potYi.applyVisual(false, 'idle', 0);
+  potBing.applyVisual(false, 'idle', 0);
+  switchView('sun', true);
+  speak('已重置实验台！先点猜想牌，再来亲手设置阳光对照实验吧！');
+}
+$('#resetBtn').addEventListener('click', function () { markInteracted(); resetAll(); });
+
+// 自动化 ▶ 演示
+$('#demoBtn').addEventListener('click', function () {
+  if (demo) { demo = false; resetGen++; $('#demoBtn').classList.remove('on'); stopVoice(); return; }
+  document.body.classList.add('interacted');
+  resetAll();
+  demo = true; $('#demoBtn').classList.add('on');
+  speak('我来演示一遍！先在阳光对照台选猜想、盖暗箱并给两盆浇水，再推进7天看对比！', true);
+  safeDelay(1400, function () { if (!demo) return; pickPrediction('sun_strong'); });
+  safeDelay(3000, function () { if (!demo) return; toggleShadeB(); });
+  safeDelay(4600, function () { if (!demo) return; waterPot('sun', 'A'); });
+  safeDelay(6200, function () { if (!demo) return; waterPot('sun', 'B'); });
+  safeDelay(7800, function () { if (!demo) return; runSunExperiment(); });
+  safeDelay(11800, function () { if (!demo) return; switchView('tri', true); waterPot('tri', 'jia'); });
+  safeDelay(13300, function () { if (!demo) return; waterPot('tri', 'bing'); });
+  safeDelay(14800, function () { if (!demo) return; toggleSealBing(); });
+  safeDelay(16400, function () { if (!demo) return; runTriExperiment(); });
+  safeDelay(20600, function () { if (!demo) return; switchView('leaf', true); connectLeafInput('sun'); });
+  safeDelay(22000, function () { if (!demo) return; connectLeafInput('water'); });
+  safeDelay(23400, function () { if (!demo) return; connectLeafInput('co2'); });
+  safeDelay(24800, function () { if (!demo) return; startLeafFactory(); demo = false; $('#demoBtn').classList.remove('on'); });
+});
+
+// 弹窗测验与自由续玩（U3 + U4 + U10）
+$$('#qOpts .qopt').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    $$('#qOpts .qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+    if (btn.dataset.ok === '1') {
+      btn.classList.add('ok');
+      $('#qFb').textContent = '🌸 回答正确！控制变量法每次只改变一个条件，小红花已收入书包！';
+      $('#qFb').className = 'qfb ok';
+      saveProgress(LESSON_ID, true);
+      beep([523, 659, 784, 1046], 0.25);
+      speak('回答完全正确！小红花已经收进你的六年级科学书包啦！点继续玩可以随时回实验台自由探索！', true);
+    } else {
+      btn.classList.add('bad');
+      $('#qFb').textContent = btn.dataset.hint;
+      $('#qFb').className = 'qfb';
+      beep([280, 220], 0.20);
+      speak(btn.dataset.hint, true);
+    }
+  });
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', function () { resetAll(); });
+
+/* ===== 屏幕投影、3D浮标与单焦点 #targetCue（U10） ===== */
+var tmpV = new THREE.Vector3();
+function projectToScreen(v) {
+  tmpV.copy(v).project(camera);
+  return { x: (tmpV.x * 0.5 + 0.5) * window.innerWidth, y: (-tmpV.y * 0.5 + 0.5) * window.innerHeight };
+}
+
+var tagEls = {};
+function setTag(id, worldPos, html, cls) {
+  var el = tagEls[id];
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'tag3d';
+    $('#nameTags').appendChild(el);
+    tagEls[id] = el;
+  }
+  el.style.display = 'block';
+  el.className = 'tag3d ' + (cls || '');
+  el.innerHTML = html;
+  var sc = projectToScreen(worldPos);
+  el.style.left = Math.max(85, Math.min(window.innerWidth - 245, sc.x)) + 'px';
+  el.style.top = Math.max(84, Math.min(window.innerHeight - 66, sc.y)) + 'px';
+}
+function hideAllTags() {
+  Object.keys(tagEls).forEach(function (k) { tagEls[k].style.display = 'none'; });
+}
+
+var cueEl = $('#targetCue');
+function updateLabelsAndCue() {
+  hideAllTags();
+  var focusPos = null, focusTxt = '', urgent = false;
+
+  if (state.view === 'sun') {
+    setTag('sunA', new THREE.Vector3(-1.35, 2.02, -0.15),
+      '☀️ 阳光组<div class="sub">' + (state.sunWaterA ? '💧 水分适量' : '🌵 待浇水') + (state.sunDone ? ' · 19cm健壮' : '') + '</div>',
+      state.sunDone ? 'done' : (state.sunWaterA ? 'active' : ''));
+    setTag('sunB', new THREE.Vector3(1.05, state.sunShadedB ? 2.45 : 2.02, -0.15),
+      (state.sunShadedB ? '🌑 阴暗组(已罩)' : '🌤️ 阴暗组(未罩)') + '<div class="sub">' + (state.sunWaterB ? '💧 水分适量' : '🌵 待浇水') + (state.sunDone ? ' · 11cm黄弱' : '') + '</div>',
+      state.sunWarnDouble ? 'warn' : (state.sunDone ? 'gold' : (state.sunShadedB && state.sunWaterB ? 'active' : '')));
+    setTag('canS', new THREE.Vector3(canSun.g.position.x, 1.15, canSun.g.position.z), '💧 洒水壶<div class="sub">点或拖去浇水</div>', 'blue');
+    if (!state.sunShadedB) setTag('hoodT', new THREE.Vector3(shadeHood.position.x, 2.25, shadeHood.position.z), '🌑 暗箱罩<div class="sub">点或拖到阴暗组</div>', '');
+
+    if (!state.prediction) {
+      focusPos = new THREE.Vector3(-1.25, 1.35, 1.72); focusTxt = '🤔 先点猜想牌：阳光组会更壮吗？';
+    } else if (state.sunWarnDouble) {
+      urgent = true;
+      focusPos = !state.sunWaterB ? new THREE.Vector3(1.05, 1.95, -0.15) : new THREE.Vector3(-1.35, 1.95, -0.15);
+      focusTxt = '⚠️ 快补齐浇水，确保两盆水分相同！';
+    } else if (!state.sunShadedB) {
+      focusPos = new THREE.Vector3(shadeHood.position.x, 2.38, shadeHood.position.z); focusTxt = '👆 点或拖暗箱罩到右边花盆！';
+    } else if (!state.sunWaterA) {
+      focusPos = new THREE.Vector3(-1.35, 1.85, -0.15); focusTxt = '💧 点阳光组(或拖水壶)浇适量水！';
+    } else if (!state.sunWaterB) {
+      focusPos = new THREE.Vector3(1.05, 2.15, -0.15); focusTxt = '💧 再给阴暗组也浇等量水！';
+    } else if (!state.sunDone) {
+      focusPos = new THREE.Vector3(-0.15, 0.72, 1.65); focusTxt = '📅 点“推进7天生长”观察结果！';
+    }
+  } else if (state.view === 'tri') {
+    setTag('jia', new THREE.Vector3(-2.05, 2.02, -0.30),
+      '🌿 甲·对照<div class="sub">' + (state.triWaterJia ? '水✓ 气✓' : '水✗ 气✓') + '</div>',
+      state.triDone ? 'done' : (state.triWaterJia ? 'active' : ''));
+    setTag('yi', new THREE.Vector3(-0.22, 2.02, -0.30),
+      '🍂 乙·探水<div class="sub">' + (state.triWaterYi ? '⚠️ 应不浇水' : '水✗(缺水) 气✓') + '</div>',
+      state.triWaterYi ? 'warn' : (state.triDone ? 'warn' : 'gold'));
+    setTag('bing', new THREE.Vector3(1.58, 2.28, -0.30),
+      '💨 丙·探气<div class="sub">' + (state.triWaterBing ? '水✓ ' : '水✗ ') + (state.triSealBing ? '气✗(密封)' : '未密封') + '</div>',
+      (state.triSealBing && !state.triWaterBing) ? 'warn' : (state.triWaterBing && state.triSealBing ? 'active' : 'blue'));
+    if (!state.triSealBing) setTag('bagT', new THREE.Vector3(bagGrp.position.x, 1.62, bagGrp.position.z), '💨 抽气密封袋<div class="sub">点或拖套丙组</div>', 'blue');
+
+    if (state.triWarnUnfair) {
+      urgent = true;
+      if (state.triWaterYi) { focusPos = new THREE.Vector3(-0.22, 1.95, -0.30); focusTxt = '⚠️ 点乙组倒掉水，保持缺水对照！'; }
+      else if (!state.triWaterBing) { focusPos = new THREE.Vector3(1.58, 2.1, -0.30); focusTxt = '⚠️ 快给丙组补水，别同时缺水缺气！'; }
+      else if (!state.triWaterJia) { focusPos = new THREE.Vector3(-2.05, 1.95, -0.30); focusTxt = '⚠️ 点甲组浇适量水！'; }
+      else { focusPos = new THREE.Vector3(bagGrp.position.x, 1.5, bagGrp.position.z); focusTxt = '⚠️ 把密封袋套到丙组上！'; }
+    } else if (!state.triWaterJia) {
+      focusPos = new THREE.Vector3(-2.05, 1.95, -0.30); focusTxt = '💧 第1步：点甲组浇适量水！';
+    } else if (state.triWaterYi) {
+      urgent = true; focusPos = new THREE.Vector3(-0.22, 1.95, -0.30); focusTxt = '⚠️ 点乙组保持干燥(缺水)！';
+    } else if (!state.triWaterBing) {
+      focusPos = new THREE.Vector3(1.58, 1.95, -0.30); focusTxt = '💧 第2步：点丙组也浇适量水！';
+    } else if (!state.triSealBing) {
+      focusPos = new THREE.Vector3(bagGrp.position.x, 1.55, bagGrp.position.z); focusTxt = '💨 第3步：点密封袋套到丙组排空气！';
+    } else if (!state.triDone) {
+      focusPos = new THREE.Vector3(0.18, 0.72, 1.65); focusTxt = '📅 点“推进7天观测”看三组差异！';
+    }
+  } else {
+    setTag('lsun', new THREE.Vector3(inpSun.g.position.x, inpSun.g.position.y + 1.15, inpSun.g.position.z),
+      '☀️ 阳光(能源)<div class="sub">' + (state.leafSun ? '已接通 ✓' : '点我接通') + '</div>', state.leafSun ? 'done' : 'gold');
+    setTag('lwat', new THREE.Vector3(inpWater.g.position.x, inpWater.g.position.y + 1.15, inpWater.g.position.z),
+      '💧 水分(叶脉)<div class="sub">' + (state.leafWater ? '已接通 ✓' : '点我接通') + '</div>', state.leafWater ? 'done' : 'blue');
+    setTag('lco2', new THREE.Vector3(inpCO2.g.position.x, inpCO2.g.position.y + 1.05, inpCO2.g.position.z),
+      '💨 二氧化碳(气孔)<div class="sub">' + (state.leafCO2 ? '已接通 ✓' : '点我接通') + '</div>', state.leafCO2 ? 'done' : 'blue');
+    setTag('lchl', new THREE.Vector3(-0.10, 2.38, -0.15),
+      '🍃 叶绿体微型车间<div class="sub">' + (state.leafRunning ? '✨ 产出营养物质+氧气!' : '等待能源与原料') + '</div>',
+      state.leafRunning ? 'done' : (state.leafWarnMiss ? 'warn' : ''));
+
+    if (!state.leafSun) {
+      focusPos = new THREE.Vector3(inpSun.g.position.x, inpSun.g.position.y + 1.25, inpSun.g.position.z);
+      focusTxt = state.leafWarnMiss ? '⚠️ 还缺阳光能源，点我接通！' : '☀️ 点阳光照进绿叶车间！';
+      urgent = state.leafWarnMiss;
+    } else if (!state.leafWater) {
+      focusPos = new THREE.Vector3(inpWater.g.position.x, inpWater.g.position.y + 1.25, inpWater.g.position.z);
+      focusTxt = state.leafWarnMiss ? '⚠️ 还缺水分原料，点我输入！' : '💧 点水分沿叶脉送入叶片！';
+      urgent = state.leafWarnMiss;
+    } else if (!state.leafCO2) {
+      focusPos = new THREE.Vector3(inpCO2.g.position.x, inpCO2.g.position.y + 1.15, inpCO2.g.position.z);
+      focusTxt = state.leafWarnMiss ? '⚠️ 还缺二氧化碳，点我经气孔吸入！' : '💨 点二氧化碳从气孔进入！';
+      urgent = state.leafWarnMiss;
+    } else if (!state.leafRunning) {
+      focusPos = new THREE.Vector3(1.52, 0.72, 1.65); focusTxt = '⚡ 点“启动绿叶工厂”看光合产出！';
+    }
+  }
+
+  if (focusPos && !celebrated) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', urgent);
+    cueEl.style.left = Math.max(150, Math.min(window.innerWidth - 270, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 85, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+/* ===== 渲染主循环（dt 钳位 + 墙钟入场 + 隐藏省电） ===== */
+function onResize() {
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', onResize);
+onResize();
+
+var introT0 = performance.now();
+var lastT = performance.now();
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (document.hidden) return;
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  live.scale.setScalar(0.01 + 0.99 * (1 - Math.pow(1 - pop, 3)));
+
+  // 阶段 1 动画
+  guessGrp.visible = (state.view === 'sun' && !state.prediction);
+  runSunBtn.g.visible = (state.view === 'sun' && !!state.prediction);
+  if (guessGrp.visible) {
+    guessSunCard.g.position.y = 0.06 + Math.sin(tSec * 3.2) * 0.04;
+    guessSameCard.g.position.y = 0.06 + Math.sin(tSec * 3.2 + 1.4) * 0.04;
+  }
+  if (!dragState || dragState.id !== 'hood') {
+    // 7天结束后暗箱轻微抬起半透，方便看清内部黄化豆苗（Say = See!）
+    var targetH = state.sunShadedB
+      ? new THREE.Vector3(hoodOnB.x, state.sunDone ? 1.15 : 0.02, hoodOnB.z)
+      : hoodHome;
+    shadeHood.position.lerp(targetH, Math.min(1, dt * 8));
+    hoodMat.opacity = state.sunDone ? 0.36 : 0.88;
+  }
+  hoodPulse.material.opacity = (state.view === 'sun' && state.prediction && !state.sunShadedB) ? (0.4 + Math.sin(tSec * 5) * 0.25) : 0;
+
+  // 阶段 2 密封袋平滑归位
+  if (!dragState || dragState.id !== 'bag') {
+    bagGrp.position.lerp(state.triSealBing ? bagOnBing : bagHome, Math.min(1, dt * 8));
+  }
+  bagPulse.material.opacity = (state.view === 'tri' && state.triWaterJia && state.triWaterBing && !state.triSealBing) ? (0.4 + Math.sin(tSec * 5) * 0.25) : 0;
+
+  // 浇水动画与洒水壶归位
+  if (state.pouring) {
+    state.pouring.t += dt;
+    var pc = state.pouring.can, tp = state.pouring.target;
+    pc.g.position.lerp(new THREE.Vector3(tp.x - 0.72, 1.55, tp.z + 0.2), Math.min(1, dt * 12));
+    pc.g.rotation.z = -0.58;
+    pourDrops.forEach(function (d) {
+      d.m.visible = true;
+      var frac = (d.p + state.pouring.t * 2.2) % 1;
+      d.m.position.set(tp.x + (d.p - 0.5) * 0.32, 1.72 - frac * 0.92, tp.z + Math.sin(d.p * 9) * 0.14);
+    });
+    if (state.pouring.t > 0.75) {
+      state.pouring = null;
+      pourDrops.forEach(function (d) { d.m.visible = false; });
+    }
+  } else {
+    if (!dragState || dragState.id !== 'can_sun') { canSun.g.position.lerp(canSunHome, Math.min(1, dt * 8)); canSun.g.rotation.z *= 0.84; }
+    if (!dragState || dragState.id !== 'can_tri') { canTri.g.position.lerp(canTriHome, Math.min(1, dt * 8)); canTri.g.rotation.z *= 0.84; }
+  }
+
+  // 阶段 3 绿叶微观工厂粒子与叶绿体旋转
+  [inpSun, inpWater, inpCO2].forEach(function (inp) {
+    if (!dragState || dragState.obj !== inp.g) inp.g.position.lerp(inp.home, Math.min(1, dt * 8));
+  });
+  if (state.view === 'leaf') {
+    chloroplasts.forEach(function (c) {
+      if (state.leafRunning) {
+        c.m.rotation.y = tSec * 2.4 + c.phase;
+        c.mat.emissive.set('#22c55e');
+        c.mat.emissiveIntensity = 0.55 + Math.sin(tSec * 6 + c.phase) * 0.25;
+      } else if (state.leafWarnMiss) {
+        c.mat.emissive.set('#dc2626');
+        c.mat.emissiveIntensity = 0.35 + Math.sin(tSec * 10) * 0.25;
+      } else {
+        c.m.rotation.y = Math.sin(tSec + c.phase) * 0.25;
+        c.mat.emissive.set('#064e3b');
+        c.mat.emissiveIntensity = 0.2;
+      }
+    });
+    stomataRings.forEach(function (st) {
+      var s = state.leafCO2 || state.leafRunning ? 1.18 + Math.sin(tSec * 4) * 0.08 : 0.85;
+      st.scale.set(s, s, 1);
+    });
+    pSun.forEach(function (p) {
+      p.m.visible = state.leafSun;
+      if (state.leafSun) {
+        var f = (p.phase + tSec * 0.75) % 1;
+        p.m.position.set(-2.5 + f * 2.5, 2.75 - f * 1.35, 0.25 - f * 0.25);
+      }
+    });
+    pWater.forEach(function (p) {
+      p.m.visible = state.leafWater;
+      if (state.leafWater) {
+        var f = (p.phase + tSec * 0.72) % 1;
+        p.m.position.set(-3.0 + f * 2.9, 1.33 + Math.sin(f * 6) * 0.06, -0.10);
+      }
+    });
+    pCO2.forEach(function (p) {
+      p.m.visible = state.leafCO2;
+      if (state.leafCO2) {
+        var f = (p.phase + tSec * 0.70) % 1;
+        p.m.position.set(-0.68 + Math.sin(f * 5) * 0.14, 0.25 + f * 1.02, 0.95 - f * 0.92);
+      }
+    });
+    pNutr.forEach(function (p) {
+      p.m.visible = state.leafRunning;
+      if (state.leafRunning) {
+        var f = (p.phase + tSec * 0.65) % 1;
+        p.m.position.set(0.35 + f * 2.65, 1.07 + Math.sin(f * 8) * 0.05, -0.10);
+      }
+    });
+    pOxy.forEach(function (p) {
+      p.m.visible = state.leafRunning;
+      if (state.leafRunning) {
+        var f = (p.phase + tSec * 0.58) % 1;
+        p.m.position.set(0.48 + Math.sin(f * 6 + p.phase * 9) * 0.25, 0.42 + f * 2.35, 0.32 + f * 0.45);
+      }
+    });
+  }
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      stage: state.view,
+      stamps: Object.assign({}, stamps),
+      state: {
+        prediction: state.prediction,
+        sunWaterA: state.sunWaterA,
+        sunWaterB: state.sunWaterB,
+        sunShadedB: state.sunShadedB,
+        sunDone: state.sunDone,
+        sunWarnDouble: state.sunWarnDouble,
+        triWaterJia: state.triWaterJia,
+        triWaterYi: state.triWaterYi,
+        triWaterBing: state.triWaterBing,
+        triSealBing: state.triSealBing,
+        triDone: state.triDone,
+        triWarnUnfair: state.triWarnUnfair,
+        leafSun: state.leafSun,
+        leafWater: state.leafWater,
+        leafCO2: state.leafCO2,
+        leafRunning: state.leafRunning,
+        leafWarnMiss: state.leafWarnMiss
+      }
+    };
+  },
+  getScreenPos: function (key) {
+    if (key === 'guess_sun') return projectToScreen(new THREE.Vector3(-1.25, 0.56, 1.72));
+    if (key === 'guess_same') return projectToScreen(new THREE.Vector3(1.15, 0.56, 1.72));
+    if (key === 'hood') return projectToScreen(new THREE.Vector3(shadeHood.position.x, 1.05, shadeHood.position.z));
+    if (key === 'pot_sun_a') return projectToScreen(new THREE.Vector3(-1.35, 0.85, -0.15));
+    if (key === 'pot_sun_b') return projectToScreen(new THREE.Vector3(1.05, 0.85, -0.15));
+    if (key === 'run_sun') return projectToScreen(new THREE.Vector3(-0.15, 0.22, 1.65));
+    if (key === 'pot_jia') return projectToScreen(new THREE.Vector3(-2.05, 0.85, -0.30));
+    if (key === 'pot_yi') return projectToScreen(new THREE.Vector3(-0.22, 0.85, -0.30));
+    if (key === 'pot_bing') return projectToScreen(new THREE.Vector3(1.58, 0.85, -0.30));
+    if (key === 'bag') return projectToScreen(new THREE.Vector3(bagGrp.position.x, 0.72, bagGrp.position.z));
+    if (key === 'run_tri') return projectToScreen(new THREE.Vector3(0.18, 0.22, 1.65));
+    if (key === 'inp_sun') return projectToScreen(new THREE.Vector3(inpSun.g.position.x, inpSun.g.position.y + 0.45, inpSun.g.position.z));
+    if (key === 'inp_water') return projectToScreen(new THREE.Vector3(inpWater.g.position.x, inpWater.g.position.y + 0.45, inpWater.g.position.z));
+    if (key === 'inp_co2') return projectToScreen(new THREE.Vector3(inpCO2.g.position.x, inpCO2.g.position.y + 0.45, inpCO2.g.position.z));
+    if (key === 'leaf_start') return projectToScreen(new THREE.Vector3(1.52, 0.22, 1.65));
+    return null;
+  }
+};
+
+drawCharts();
+updateGuide(false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

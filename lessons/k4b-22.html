@@ -1,0 +1,1197 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第22课 明亮的月光 · 3D 月球观测站</title>
+<style>
+:root{--accent:#15803d;--accent-dark:#166534;--gold:#d97706;--ink:#23281e;--line:#d6dfc8;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#121a2e;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#5d6c54;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:9px;
+  padding:7px 13px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(24,38,20,.18)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#3f5236;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.48}
+.hd-sub{font-size:11.5px;color:#5b6b52;font-weight:700}
+
+/* 顶中分步小助手 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(440px,calc(100vw - 650px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,252,240,.97);
+  border:2px solid #d97706;box-shadow:0 6px 18px rgba(105,58,12,.18);
+  font-size:13px;font-weight:800;color:#78350f;cursor:pointer;line-height:1.36;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 11px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13px;font-weight:800;color:#394a31;cursor:pointer;
+  box-shadow:0 3px 0 #c0ccb0;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid #ea580c;color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(234,88,12,.22);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上可收起窄版发现栏 */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:226px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(24,38,20,.18)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--gold)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#55664c;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:10.5px;font-weight:800;
+  border:1.5px dashed #c8d4b8;color:#7c8c72;background:#f4f8ee;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:148px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #dfe8d4;font-size:11.8px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#15803d}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上阶段徽章 */
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:7px;
+  padding:6px 12px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #b8cfa8;
+  font-size:12.2px;font-weight:900;color:#14532d;box-shadow:0 4px 12px rgba(24,38,20,.14);pointer-events:none}
+
+/* 左下 280x280 2D 高清望远镜视野 */
+#loupeBox{position:fixed;left:14px;bottom:14px;z-index:5;width:236px;padding:7px 10px 8px;border-radius:16px;
+  background:rgba(16,32,26,.93);border:2px solid rgba(134,239,172,.58);
+  box-shadow:0 8px 24px rgba(10,24,18,.36);color:#ecfdf5;pointer-events:none;transition:border-color .2s}
+#loupeBox.warn{border-color:#f87171;background:rgba(52,16,18,.94)}
+.lp-hd{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:900;margin-bottom:5px;color:#bbf7d0}
+.lp-sub{font-size:10px;color:#fde68a;font-weight:800}
+#loupeCv{width:204px;height:204px;display:block;margin:0 auto;border-radius:11px;background:#0e211b;border:1px solid rgba(167,243,208,.28)}
+.lp-ft{font-size:10.8px;font-weight:800;margin-top:5px;color:#e2f5ea;line-height:1.35;min-height:28px}
+
+/* 3D 浮标与名称标签 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.plant-tag{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:11px;
+  background:rgba(20,38,26,.92);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(187,247,208,.65);box-shadow:0 3px 10px rgba(0,0,0,.26);text-align:center;line-height:1.3}
+.plant-tag .sub{font-size:10px;color:#fde68a}
+.plant-tag.done{background:rgba(21,128,61,.95);border-color:#86efac}
+.plant-tag.warn{background:rgba(153,27,27,.95);border-color:#fca5a5}
+.tool-tag{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:99px;
+  background:rgba(21,128,61,.94);color:#fff;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid #bbf7d0;box-shadow:0 3px 10px rgba(0,0,0,.24)}
+.tool-tag.warm{background:rgba(180,83,9,.94);border-color:#fde68a}
+.tool-tag.blue{background:rgba(29,78,216,.94);border-color:#bfdbfe}
+.tool-tag.sel{background:rgba(234,88,12,.96);border-color:#fef08a;box-shadow:0 0 0 2px #fde047,0 4px 12px rgba(0,0,0,.32)}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:12.8px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.42)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.4s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}14%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-148%) scale(1)}100%{opacity:0;transform:translate(-50%,-188%) scale(.95)}}
+
+/* 底部 3 阶段切换胶囊（U7：主舞台仅 3 个按钮 <= 4） */
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #cbd9bc;box-shadow:0 8px 24px rgba(20,34,16,.24)}
+.sbtn{height:38px;padding:0 13px;border-radius:12px;border:1.5px solid #cbd9bc;background:#fff;
+  font-family:inherit;font-size:13px;font-weight:900;color:#3d4e34;cursor:pointer;
+  box-shadow:0 3px 0 #becdb0;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.active{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.done-s{border-color:#15803d;color:#14532d;background:#ecfdf5}
+.sbtn.active.done-s{background:#15803d;border-color:#166534;color:#fff;box-shadow:0 3px 0 #14532d}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #166534,0 0 0 0 rgba(21,128,61,.50)}50%{box-shadow:0 3px 0 #166534,0 0 0 8px rgba(21,128,61,0)}}
+
+/* 通关彩带 + 结论巩固弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(16,28,18,.44);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(468px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--accent);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(16,28,18,.34);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--accent);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🔭 点望远镜看月面，找亮高地、暗月海和环形山！</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè míng liàng de yuè guāng">第22课 明亮的月光</div>
+    <div class="hd-sub">活页 · 课本第 54–55 页「月球观测站」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🔭</span>
+  <span id="guideTxt">活动1：点 3D 月球上的亮高地、暗月海和环形山，望远镜会放大给你看！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🔭 阶段 1/3：望远辨月面</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="wàng yuǎn biàn yuè miàn">望远辨月面</span>
+    <span class="st" id="st2" data-py="zhèng yuè guāng fǎn shè">证月光反射</span>
+    <span class="st" id="st3" data-py="tàn cāo miàn fǎn guāng">探糙面反光</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="loupeBox">
+  <div class="lp-hd"><span id="lpTitle">🔭 天文望远镜视野</span><span class="lp-sub" id="lpSub">月球观测站</span></div>
+  <canvas id="loupeCv" width="280" height="280"></canvas>
+  <div class="lp-ft" id="lpFoot">点月面地标，望远镜自动对焦放大观察！</div>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn active" id="stageBtn1" type="button">🔭 1. 望远辨月面</button>
+  <button class="sbtn" id="stageBtn2" type="button">💡 2. 证月光反射</button>
+  <button class="sbtn" id="stageBtn3" type="button">🌑 3. 探糙面反光</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la yuè guāng de mì mì quán zhī dào la">太棒啦！月光的秘密全知道啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>月球<b>自己不发光</b>，我们看到的月光是月球<b>反射的太阳光</b>！月面上明亮的高地是山地，暗黑的「月海」其实是<b>平原</b>，不是海，没有水；环形山是陨石撞击的大坑。表面<b>粗糙</b>的月球能把太阳光向四面八方漫反射，所以黑夜里的我们也能看见明亮的月亮！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">月亮明亮的原因是什么？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">🌙 月球反射太阳光，自己不会发光</button>
+        <button class="qopt" type="button" data-hint="再想想哦！暗室实验证明：没有太阳光照着，月球就是个黑球球，自己不会发光呀！">💡 月球自己会发光</button>
+        <button class="qopt" type="button" data-hint="不对哦！月海不是海，月球上根本没有水，暗黑的地方是平原！">🌊 月海里有水反光</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k4b'); } catch (e) {}
+
+var LESSON_ID = 'k4b-22';
+var BOOK_PROGRESS_KEY = 'xk_k4b_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k4b'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线豆包语音 ===== */
+var actx = null;
+function beep(freqs, dur, type) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.08);
+      g.gain.setValueAtTime(0.001, t + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + (dur || 0.2));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#22c55e', '#eab308', '#38bdf8', '#f43f5e', '#a855f7', '#fb923c'];
+  cfParts = [];
+  for (var i = 0; i < 84; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 场景（夜空） ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#10182e');
+var camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.1, 200);
+camera.position.set(0.20, 4.95, 10.60);
+camera.lookAt(-0.62, 1.35, -0.05);
+
+scene.add(new THREE.HemisphereLight(0x5f7196, 0x101526, 0.55));
+var sunL = new THREE.DirectionalLight(0xfff4de, 1.05);
+sunL.position.set(-6.5, 9.5, 6.0);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -12; sunL.shadow.camera.right = 12;
+sunL.shadow.camera.top = 10; sunL.shadow.camera.bottom = -10;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.3);
+rimL.position.set(6.5, 5.5, -5.2);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([108,108,108,255, 178,178,178,255, 232,232,232,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+var HITBOXES = [];
+
+// 星空
+(function () {
+  var starTex = ctex(512, 256, function (g, w, h) {
+    g.fillStyle = '#0b1124'; g.fillRect(0, 0, w, h);
+    for (var i = 0; i < 220; i++) {
+      g.fillStyle = 'rgba(255,255,255,' + (0.3 + Math.random() * 0.7) + ')';
+      var r = Math.random() * 1.6 + 0.4;
+      g.beginPath(); g.arc(Math.random() * w, Math.random() * h * 0.85, r, 0, 6.28); g.fill();
+    }
+  });
+  var sky = new THREE.Mesh(new THREE.PlaneGeometry(80, 30), new THREE.MeshBasicMaterial({ map: starTex }));
+  sky.position.set(0, 9, -30);
+  scene.add(sky);
+})();
+var ground = new THREE.Mesh(new THREE.PlaneGeometry(56, 44), new THREE.MeshLambertMaterial({ color: '#2b3550' }));
+ground.rotation.x = -Math.PI / 2; ground.position.y = -0.10; ground.receiveShadow = true;
+scene.add(ground);
+
+var live = new THREE.Group();
+scene.add(live);
+
+/* ===== 立牌通用 ===== */
+function makeSign(title, sub, col, w, h) {
+  var tex = ctex(240, 240, function (g, sw, sh) {
+    g.fillStyle = '#fffdf5'; g.fillRect(0, 0, sw, sh);
+    g.strokeStyle = col; g.lineWidth = 10; g.strokeRect(5, 5, sw - 10, sh - 10);
+    g.fillStyle = '#1e293b'; g.font = 'bold 42px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    var lines = String(title).split('\n');
+    lines.forEach(function (ln, i) { g.fillText(ln, sw / 2, 92 + i * 46); });
+    if (sub) {
+      g.fillStyle = '#64748b'; g.font = 'bold 21px "Microsoft YaHei",sans-serif';
+      g.fillText(sub, sw / 2, 214);
+    }
+  });
+  var grp = new THREE.Group();
+  var board = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.09), [
+    toon('#854d0e'), toon('#854d0e'), toon('#854d0e'), toon('#854d0e'),
+    new THREE.MeshLambertMaterial({ map: tex }), toon('#854d0e')
+  ]);
+  board.position.y = h * 0.55 + 0.28; board.rotation.x = -0.16; grp.add(board);
+  var leg = mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.56, 8), toon('#6b4423'));
+  leg.position.y = 0.28; grp.add(leg);
+  return grp;
+}
+
+/* ===== 阶段1：3D 月球 + 望远镜 ===== */
+var stage1Grp = new THREE.Group();
+live.add(stage1Grp);
+var moonTex = ctex(512, 256, function (g, w, h) {
+  g.fillStyle = '#d8d5cc'; g.fillRect(0, 0, w, h);
+  // 亮高地斑块
+  for (var i = 0; i < 26; i++) {
+    g.fillStyle = 'rgba(245,243,235,0.85)';
+    g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, 12 + Math.random() * 26, 8 + Math.random() * 18, 0, 0, 6.28); g.fill();
+  }
+  // 暗月海（平原）
+  var seas = [[110, 90, 46], [210, 130, 34], [320, 78, 28], [400, 150, 40], [150, 180, 30], [290, 190, 24]];
+  seas.forEach(function (s) {
+    var gr = g.createRadialGradient(s[0], s[1], 4, s[0], s[1], s[2]);
+    gr.addColorStop(0, 'rgba(72,74,88,0.95)');
+    gr.addColorStop(1, 'rgba(72,74,88,0)');
+    g.fillStyle = gr;
+    g.beginPath(); g.arc(s[0], s[1], s[2], 0, 6.28); g.fill();
+  });
+  // 环形山
+  for (var k = 0; k < 14; k++) {
+    var cx = Math.random() * w, cy = Math.random() * h, r = 7 + Math.random() * 14;
+    g.fillStyle = 'rgba(160,158,150,0.8)';
+    g.beginPath(); g.arc(cx, cy, r, 0, 6.28); g.fill();
+    g.fillStyle = 'rgba(220,218,210,0.9)';
+    g.beginPath(); g.arc(cx - r * 0.15, cy - r * 0.15, r * 0.62, 0, 6.28); g.fill();
+  }
+});
+var moon = new THREE.Mesh(new THREE.SphereGeometry(1.9, 40, 32), new THREE.MeshLambertMaterial({ map: moonTex, emissive: '#8a8878', emissiveIntensity: 0.22 }));
+moon.position.set(-0.8, 2.6, -1.2);
+stage1Grp.add(moon);
+// 月球缓慢自转
+moon.userData.spin = true;
+// 地标热区（命中点绑定月面本地坐标，跟随自转）
+var LANDMARKS = [
+  { id: 'high', name: '明亮高地', desc: '月面上亮亮的高地是山地，反射太阳光多所以显得亮！', local: new THREE.Vector3(-0.9, 0.9, 1.35).normalize().multiplyScalar(1.92) },
+  { id: 'sea', name: '暗黑月海', desc: '暗黑的「月海」其实是平原，不是海，一滴水都没有！', local: new THREE.Vector3(1.1, 0.3, 1.3).normalize().multiplyScalar(1.92) },
+  { id: 'crater', name: '环形山', desc: '环形山是陨石砸出的大坑，一圈一圈像火山口！', local: new THREE.Vector3(0.2, -1.0, 1.6).normalize().multiplyScalar(1.92) }
+];
+var markRings = [];
+LANDMARKS.forEach(function (lm) {
+  var ring = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.03, 8, 20), new THREE.MeshBasicMaterial({ color: '#4ade80', transparent: true, opacity: 0.75, depthWrite: false }));
+  moon.add(ring);
+  ring.position.copy(lm.local);
+  ring.lookAt(lm.local.clone().multiplyScalar(2));
+  markRings.push(ring);
+  lm.ring = ring;
+  var tag = document.createElement('div');
+  tag.className = 'tool-tag blue';
+  tag.textContent = '🔭 ' + lm.name;
+  $('#nameTags').appendChild(tag);
+  lm.tagEl = tag;
+  var hit = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 10), HIT_MAT);
+  hit.position.copy(lm.local);
+  hit.userData.act = 'land_' + lm.id;
+  moon.add(hit);
+  HITBOXES.push(hit);
+});
+// 望远镜（三脚架）
+var scope = new THREE.Group();
+var sTripod = mesh(new THREE.CylinderGeometry(0.05, 0.24, 0.9, 10), toon('#6b4423'));
+sTripod.position.y = 0.45; scope.add(sTripod);
+var sTube = mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.0, 12), toon('#1e293b'));
+sTube.rotation.z = -0.9; sTube.position.y = 1.15; scope.add(sTube);
+var sLens = new THREE.Mesh(new THREE.CircleGeometry(0.11, 16), new THREE.MeshBasicMaterial({ color: '#93c5fd' }));
+sLens.rotation.z = -0.9 - Math.PI / 2; sLens.position.set(0.42, 1.58, 0); scope.add(sLens);
+scope.position.set(-4.2, 0.02, 1.3);
+stage1Grp.add(scope);
+
+/* ===== 阶段2：暗室反射实验 ===== */
+var stage2Grp = new THREE.Group();
+stage2Grp.visible = false;
+live.add(stage2Grp);
+// 暗室台
+var bench2 = mesh(new THREE.BoxGeometry(6.6, 0.14, 2.6), toon('#3a4a63'));
+bench2.position.set(-0.5, 0.85, 0.4); bench2.receiveShadow = true;
+stage2Grp.add(bench2);
+// 小球 + 纸巾包裹层
+var ball = mesh(new THREE.SphereGeometry(0.34, 22, 18), toon('#f8fafc'));
+ball.position.set(-0.5, 1.2, 0.4);
+stage2Grp.add(ball);
+var wrapLayer = mesh(new THREE.SphereGeometry(0.37, 22, 18), new THREE.MeshLambertMaterial({ color: '#e8e0d0', roughness: 1 }));
+wrapLayer.visible = false;
+wrapLayer.position.copy(ball.position);
+stage2Grp.add(wrapLayer);
+// 手电筒（可开关）
+var torch2 = new THREE.Group();
+var tb = mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.42, 12), toon('#475569'));
+tb.rotation.z = Math.PI / 2; tb.position.y = 0.26; torch2.add(tb);
+var th = mesh(new THREE.CylinderGeometry(0.14, 0.1, 0.14, 12), toon('#94a3b8'));
+th.rotation.z = Math.PI / 2; th.position.set(0.26, 0.26, 0); torch2.add(th);
+var torch2Light = new THREE.SpotLight(0xfff2b0, 1.6, 12, 0.5, 0.6);
+torch2Light.position.set(0.35, 0.26, 0);
+torch2.add(torch2Light);
+torch2Light.target = ball;
+torch2.position.set(-3.3, 0.94, 0.4);
+stage2Grp.add(torch2);
+// 观察窗（地球眼）
+var eyeFrame = mesh(new THREE.TorusGeometry(0.4, 0.05, 10, 22), toon('#0284c7'));
+eyeFrame.position.set(2.9, 2.0, 0.4); eyeFrame.rotation.y = -0.5; stage2Grp.add(eyeFrame);
+// 牌：开关灯 / 裹纸巾
+var lightSign = makeSign('开关\n手电筒', '先暗后亮', '#f59e0b', 1.4, 0.95);
+lightSign.position.set(-5.0, 0, 2.4); stage2Grp.add(lightSign);
+var wrapSign = makeSign('裹皱纸巾', '模拟糙月面', '#16a34a', 1.4, 0.95);
+wrapSign.position.set(1.9, 0, 2.4); stage2Grp.add(wrapSign);
+
+/* ===== 阶段3：糙面 vs 光滑对比 ===== */
+var stage3Grp = new THREE.Group();
+stage3Grp.visible = false;
+live.add(stage3Grp);
+var bench3 = mesh(new THREE.BoxGeometry(6.6, 0.14, 2.6), toon('#3a4a63'));
+bench3.position.set(-0.5, 0.85, 0.4); bench3.receiveShadow = true;
+stage3Grp.add(bench3);
+// 左：光滑镜面球；右：纸巾糙球
+var smoothBall = mesh(new THREE.SphereGeometry(0.34, 26, 20), new THREE.MeshPhongMaterial({ color: '#e8f1ff', shininess: 100, specular: '#ffffff' }));
+smoothBall.position.set(-2.2, 1.2, 0.4);
+stage3Grp.add(smoothBall);
+var roughBall = mesh(new THREE.SphereGeometry(0.34, 22, 18), new THREE.MeshLambertMaterial({ color: '#e8e0d0' }));
+roughBall.position.set(1.2, 1.2, 0.4);
+stage3Grp.add(roughBall);
+// 糙面凸点
+for (var bi = 0; bi < 26; bi++) {
+  var bump = mesh(new THREE.SphereGeometry(0.035, 8, 8), toon('#d8d0c0'));
+  var ba = Math.random() * Math.PI * 2, bb = Math.acos(Math.random() * 2 - 1);
+  bump.position.set(
+    roughBall.position.x + Math.sin(bb) * Math.cos(ba) * 0.34,
+    roughBall.position.y + Math.cos(bb) * 0.34,
+    roughBall.position.z + Math.sin(bb) * Math.sin(ba) * 0.34
+  );
+  stage3Grp.add(bump);
+}
+// 灯照射
+var cmpLight = new THREE.SpotLight(0xfff2b0, 1.5, 14, 0.6, 0.7);
+cmpLight.position.set(-4.6, 3.4, 1.6);
+cmpLight.target = roughBall;
+stage3Grp.add(cmpLight);
+// 牌
+var shinySign = makeSign('点光滑球', '镜面反光看啥', '#0284c7', 1.4, 0.95);
+shinySign.position.set(-4.9, 0, 2.3); stage3Grp.add(shinySign);
+var roughSign = makeSign('点糙纸球', '漫反射像月面', '#16a34a', 1.4, 0.95);
+roughSign.position.set(3.4, 0, 2.3); stage3Grp.add(roughSign);
+
+/* ===== 280x280 望远镜视野 ===== */
+var loupeCv = $('#loupeCv'), loupeCtx = loupeCv.getContext('2d');
+function drawLoupe(mode, title, sub, foot, isWarn) {
+  var g = loupeCtx, W = 280, H = 280;
+  $('#loupeBox').classList.toggle('warn', !!isWarn);
+  $('#lpTitle').textContent = title || '🔭 天文望远镜视野';
+  $('#lpSub').textContent = sub || '';
+  $('#lpFoot').textContent = foot || '';
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = '#0b1124';
+  g.fillRect(0, 0, W, H);
+  // 星点
+  for (var i = 0; i < 40; i++) {
+    g.fillStyle = 'rgba(255,255,255,0.5)';
+    g.fillRect(Math.random() * W, Math.random() * H, 1.5, 1.5);
+  }
+
+  function moonCloseup(highlight) {
+    g.fillStyle = '#d8d5cc';
+    g.beginPath(); g.arc(140, 128, 96, 0, 6.28); g.fill();
+    // 暗海
+    var seas = [[110, 100, 34], [180, 150, 26], [90, 170, 22]];
+    seas.forEach(function (s) {
+      var gr = g.createRadialGradient(s[0], s[1], 3, s[0], s[1], s[2]);
+      gr.addColorStop(0, 'rgba(72,74,88,0.95)');
+      gr.addColorStop(1, 'rgba(72,74,88,0)');
+      g.fillStyle = gr;
+      g.beginPath(); g.arc(s[0], s[1], s[2], 0, 6.28); g.fill();
+    });
+    // 环形山
+    [[180, 92, 16], [130, 190, 13], [200, 180, 10]].forEach(function (c) {
+      g.fillStyle = 'rgba(150,148,140,0.9)';
+      g.beginPath(); g.arc(c[0], c[1], c[2], 0, 6.28); g.fill();
+      g.fillStyle = 'rgba(225,222,214,0.95)';
+      g.beginPath(); g.arc(c[0] - 2, c[1] - 2, c[2] * 0.6, 0, 6.28); g.fill();
+    });
+    if (highlight === 'high') {
+      g.strokeStyle = '#4ade80'; g.lineWidth = 4;
+      g.beginPath(); g.arc(190, 80, 34, 0, 6.28); g.stroke();
+      g.fillStyle = '#fef08a'; g.font = 'bold 15px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+      g.fillText('亮高地=山地', 190, 46);
+    } else if (highlight === 'sea') {
+      g.strokeStyle = '#38bdf8'; g.lineWidth = 4;
+      g.beginPath(); g.arc(112, 108, 42, 0, 6.28); g.stroke();
+      g.fillStyle = '#38bdf8'; g.font = 'bold 15px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+      g.fillText('暗月海=平原，没有水！', 112, 58);
+    } else if (highlight === 'crater') {
+      g.strokeStyle = '#fb923c'; g.lineWidth = 4;
+      g.beginPath(); g.arc(178, 186, 30, 0, 6.28); g.stroke();
+      g.fillStyle = '#fb923c'; g.font = 'bold 15px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+      g.fillText('环形山=陨石坑', 178, 224);
+    }
+  }
+
+  if (mode === 'land_high') {
+    moonCloseup('high');
+    g.fillStyle = '#ecfdf5'; g.font = 'bold 15px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('亮亮的高地反射阳光多', 140, 266);
+  } else if (mode === 'land_sea') {
+    moonCloseup('sea');
+    g.fillStyle = '#e0f2fe'; g.font = 'bold 15px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('暗月海是平原，没有水！', 140, 266);
+  } else if (mode === 'land_crater') {
+    moonCloseup('crater');
+    g.fillStyle = '#fed7aa'; g.font = 'bold 15px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('环形山是陨石砸的大坑', 140, 266);
+  } else if (mode === 'dark') {
+    g.fillStyle = '#0b1124'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#243350';
+    g.beginPath(); g.arc(140, 128, 96, 0, 6.28); g.fill();
+    g.strokeStyle = '#475569'; g.lineWidth = 3;
+    g.beginPath(); g.arc(140, 128, 96, 0, 6.28); g.stroke();
+    g.fillStyle = '#94a3b8'; g.font = 'bold 17px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('灯一关，球看不见了！', 140, 60);
+    g.fillStyle = '#fde68a'; g.font = 'bold 15px "Microsoft YaHei",sans-serif';
+    g.fillText('月球自己不发光，', 140, 250);
+    g.fillText('没有太阳照就是黑球！', 140, 272);
+  } else if (mode === 'reflect') {
+    moonCloseup();
+    // 反射光线示意
+    g.strokeStyle = '#fde047'; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(16, 30); g.lineTo(120, 90); g.stroke();
+    g.beginPath(); g.moveTo(120, 90); g.lineTo(268, 200); g.stroke();
+    g.fillStyle = '#fde047'; g.font = 'bold 15px "Microsoft YaHei",sans-serif';
+    g.fillText('太阳光', 50, 24);
+    g.fillStyle = '#fef08a';
+    g.fillText('反射月光 → 我们', 232, 220);
+  } else if (mode === 'smooth') {
+    g.fillStyle = '#d8e6f5';
+    g.beginPath(); g.arc(140, 120, 88, 0, 6.28); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.95)';
+    g.beginPath(); g.ellipse(108, 86, 26, 14, -0.6, 0, 6.28); g.fill();
+    g.strokeStyle = '#fde047'; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(10, 20); g.lineTo(96, 70); g.stroke();
+    g.beginPath(); g.moveTo(96, 70); g.lineTo(240, 40); g.stroke();
+    g.fillStyle = '#94a3b8'; g.font = 'bold 15px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('光滑面只朝一个方向反光，', 140, 234);
+    g.fillText('只有正对的角度才刺眼！', 140, 258);
+  } else if (mode === 'rough') {
+    g.fillStyle = '#e8e0d0';
+    g.beginPath(); g.arc(140, 120, 88, 0, 6.28); g.fill();
+    for (var k = 0; k < 60; k++) {
+      g.fillStyle = 'rgba(180,172,158,0.8)';
+      g.beginPath(); g.arc(60 + Math.random() * 160, 44 + Math.random() * 152, 3 + Math.random() * 4, 0, 6.28); g.fill();
+    }
+    g.strokeStyle = '#fde047'; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(10, 20); g.lineTo(96, 70); g.stroke();
+    g.strokeStyle = '#fde047'; g.lineWidth = 2.5;
+    [[150, 20], [240, 60], [230, 200], [40, 200]].forEach(function (pt) {
+      g.beginPath(); g.moveTo(120, 110); g.lineTo(pt[0], pt[1]); g.stroke();
+    });
+    g.fillStyle = '#4ade80'; g.font = 'bold 15px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('糙面向四面八方漫反射，', 140, 234);
+    g.fillText('各个角度都亮亮的——像月面！', 140, 258);
+  } else {
+    moonCloseup();
+    g.fillStyle = '#bbf7d0'; g.font = 'bold 14px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('点月面上的绿圈地标！', 140, 266);
+  }
+}
+
+/* ===== 核心状态机 ===== */
+var state = {
+  stage: 1,
+  foundMarks: {},
+  light2On: true,
+  wrapped: false,
+  smoothSeen: false,
+  roughSeen: false,
+  busy: false
+};
+var found = {}, stamps = { s1: false, s2: false, s3: false };
+var celebrated = false, demo = false, resetGen = 0;
+var curGuideSpeech = '';
+var urgentTarget = null, urgentText = '', urgentUntil = 0;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(worldPos, text, cls) {
+  var p = projectToScreen(worldPos);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(150, Math.min(window.innerWidth - 265, p.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 105, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2420);
+}
+function setUrgent(targetKey, txt) {
+  urgentTarget = targetKey;
+  urgentText = txt;
+  urgentUntil = performance.now() + 4500;
+  $('#guideBar').classList.add('warn');
+  safeDelay(function () { $('#guideBar').classList.remove('warn'); }, 3400);
+}
+
+function addDiscovery(key, stampKey, html, spoken) {
+  if (!found[key]) {
+    found[key] = true;
+    var el = document.createElement('div');
+    el.className = 'stk';
+    el.innerHTML = html;
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    var sEl = $('#' + stampKey.replace('s', 'st'));
+    if (sEl) sEl.classList.add('lit');
+  }
+  updateStageButtons();
+  if (!demo && !celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, false);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.24);
+    $('#winToast').classList.add('show');
+    speak('太棒啦！你用望远镜找到了高地月海环形山，暗室实验证明了月亮自己不发光、靠反射太阳光，还懂了糙面漫反射的原理！快来答一题领小红花吧！', true);
+    updateGuide(false);
+    return;
+  }
+  updateGuide(false);
+  if (spoken && !demo) speak(spoken);
+}
+
+function updateStageButtons() {
+  [1, 2, 3].forEach(function (n) {
+    var b = $('#stageBtn' + n);
+    b.classList.toggle('active', state.stage === n);
+    b.classList.toggle('done-s', !!stamps['s' + n]);
+    b.classList.remove('pulse');
+  });
+  if (!celebrated) {
+    if (state.stage === 1 && stamps.s1 && !stamps.s2) $('#stageBtn2').classList.add('pulse');
+    if (state.stage === 2 && stamps.s2 && !stamps.s3) $('#stageBtn3').classList.add('pulse');
+  }
+}
+
+/* ===== 阶段1 ===== */
+function viewLandmark(id) {
+  if (state.busy) return;
+  var lm = LANDMARKS.find(function (x) { return x.id === id; });
+  beep([560, 700, 820], 0.16);
+  drawLoupe('land_' + id, '🔭 望远镜视野', lm.name, lm.desc, false);
+  lm.ring.material.color.set('#fde047');
+  var worldPos = lm.local.clone().applyQuaternion(moon.quaternion).add(moon.position);
+  floatWord(new THREE.Vector3(worldPos.x, worldPos.y + 0.7, worldPos.z), '🔍 发现：' + lm.name + '！', 'gold');
+  speak(lm.name + '！' + lm.desc);
+  if (!state.foundMarks[id]) {
+    state.foundMarks[id] = true;
+    addDiscovery('land_' + id, null, '<b>' + lm.name + '：</b>' + lm.desc, null);
+    var cnt = Object.keys(state.foundMarks).length;
+    if (cnt === 3 && !stamps.s1) {
+      addDiscovery('s1_done', 's1', '<b>月面三地标：</b>亮高地是山地；暗月海是平原不是海没有水；环形山是陨石坑——月面没有水！', '月面三大地标全找到！亮的叫高地，暗的「月海」其实是平原，一滴水都没有，还有陨石砸出的环形山！点击下方第2关做暗室实验！');
+    }
+  }
+  updateGuide(false);
+}
+
+/* ===== 阶段2 ===== */
+function toggleLight2() {
+  if (state.busy) return;
+  state.light2On = !state.light2On;
+  torch2Light.visible = state.light2On;
+  beep(state.light2On ? [520, 660] : [220, 180], 0.18, state.light2On ? 'triangle' : 'sawtooth');
+  if (!state.light2On) {
+    drawLoupe('dark', '💡 暗室安全试错', '灯关了', '球看不见了——月球自己不发光！', true);
+    floatWord(new THREE.Vector3(-3.3, 1.6, 0.4), '🕯️ 灯灭，球变黑球！', 'warn');
+    speak('关掉手电筒，暗室里的小球看不见了！这说明月球自己不会发光，没有太阳照着它就是一颗黑球球！');
+    addDiscovery('dark_test', null, '<b>暗室实证：</b>没有光，球就看不见——月球自己不发光！', null);
+  } else {
+    drawLoupe('reflect', '💡 反射月光', '灯亮了', '光射到球上又反射出来！', false);
+    floatWord(new THREE.Vector3(ball.position.x, 1.8, 0.4), '💡 灯亮，球反光！', '');
+    if (state.wrapped) {
+      speak('手电筒照着裹了皱纸巾的球，各个方向都能看到它亮亮的——就像粗糙的月面反射太阳光，变成明亮的月光！');
+    } else {
+      speak('手电筒照着球，光反射出来我们就看见它亮了！不过光滑球只有正对的方向亮，点「裹皱纸巾」做个更逼真的月面！');
+    }
+  }
+  if (state.wrapped && state.light2On && !stamps.s2) {
+    addDiscovery('s2_done', 's2', '<b>月光反射：</b>暗室实证月球自己不发光；太阳光照到粗糙月面，反射成明亮的月光！', '月光之谜破解！月球自己不发光，我们看到的月光是它反射的太阳光！');
+  }
+  updateGuide(false);
+}
+
+function toggleWrap() {
+  if (state.busy) return;
+  state.wrapped = !state.wrapped;
+  wrapLayer.visible = state.wrapped;
+  beep([500, 640], 0.15);
+  if (state.wrapped) {
+    drawLoupe('reflect', '💡 反射月光', '糙面月模型', '皱纸巾=粗糙月面，光向四面八方漫反射！', false);
+    floatWord(new THREE.Vector3(ball.position.x, 1.8, 0.4), '🧻 裹上皱纸巾=糙月面！', 'gold');
+    speak('裹上皱纸巾，球面变粗糙！粗糙面会把光向四面八方漫反射，这样站在各个角度的我们都能看见明亮的月亮——就像真实的月面！');
+    if (state.light2On && !stamps.s2) {
+      addDiscovery('s2_done', 's2', '<b>月光反射：</b>暗室实证月球自己不发光；太阳光照到粗糙月面，反射成明亮的月光！', '月光之谜破解！月球自己不发光，我们看到的月光是它反射的太阳光！');
+    }
+  } else {
+    drawLoupe('reflect', '💡 反射月光', '光滑球', '点「裹皱纸巾」模拟糙月面！', false);
+    speak('纸巾拆掉了，又变回光滑球！');
+  }
+  updateGuide(false);
+}
+
+/* ===== 阶段3 ===== */
+function viewSmooth() {
+  if (state.busy) return;
+  state.smoothSeen = true;
+  beep([520, 640], 0.14);
+  drawLoupe('smooth', '🔍 光滑镜面球', '只朝一个方向反光', '光滑面反光角度集中，只有正对才亮！', false);
+  floatWord(new THREE.Vector3(smoothBall.position.x, 1.9, 0.4), '✨ 光滑球：定向反光！', '');
+  speak('光滑的镜面球把光集中朝一个方向反射，只有站在正对的角度才觉得刺眼，别的方向看它就不亮！');
+  addDiscovery('smooth', null, '<b>光滑面：</b>定向反光，只有正对角度才亮。', null);
+  checkS3();
+  updateGuide(false);
+}
+
+function viewRough() {
+  if (state.busy) return;
+  state.roughSeen = true;
+  beep([560, 700, 840], 0.16);
+  drawLoupe('rough', '🔍 糙纸巾球', '向四面八方漫反射', '各个角度都亮——像月面！', false);
+  floatWord(new THREE.Vector3(roughBall.position.x, 1.9, 0.4), '🌑 糙球：漫反射！', 'gold');
+  speak('裹着纸巾的粗糙球把光向四面八方漫反射，每个角度看它都亮亮的——月面就是这样把太阳光漫反射成明亮的月光！');
+  addDiscovery('rough', null, '<b>粗糙面：</b>向四面八方漫反射，各个角度都亮——月面如此！', null);
+  checkS3();
+  updateGuide(false);
+}
+
+function checkS3() {
+  if (state.stage !== 3) return;
+  if (state.smoothSeen && state.roughSeen && !stamps.s3) {
+    addDiscovery('s3_done', 's3', '<b>糙面反光：</b>光滑面定向反光，粗糙面漫反射——粗糙的月面把太阳光漫反射，我们在黑夜也能看见明月！', '对比实验完成！光滑面定向反光，粗糙面向四面八方漫反射。粗糙的月面反射太阳光，所以漆黑的夜晚也能看见明亮的月亮！');
+  }
+}
+
+/* ===== 引导 ===== */
+function setupStage(stageNum, announce) {
+  resetGen++;
+  state.stage = stageNum;
+  state.busy = false;
+  urgentTarget = null;
+  stage1Grp.visible = (stageNum === 1);
+  stage2Grp.visible = (stageNum === 2);
+  stage3Grp.visible = (stageNum === 3);
+  LANDMARKS.forEach(function (lm) { lm.tagEl.style.display = stageNum === 1 ? 'block' : 'none'; });
+  if (stageNum === 1) {
+    drawLoupe('welcome', '🔭 天文望远镜视野', '点月面地标', '点月球上三个绿圈地标放大观察！', false);
+  } else if (stageNum === 2) {
+    drawLoupe('reflect', '💡 反射月光', '暗室实验', '先点「开关手电筒」试暗室，再「裹皱纸巾」！', false);
+  } else {
+    drawLoupe('energy', '🔍 糙面 vs 光滑对比', '漫反射原理', '分别点光滑球和糙纸球对比反光！', false);
+  }
+  updateStageButtons();
+  updateGuide(!!announce);
+}
+
+function updateGuide(speakIt) {
+  var bar = $('#guideBar'), pb = $('#phaseBadge');
+  if (state.stage === 1) {
+    pb.textContent = '🔭 阶段 1/3：望远辨月面';
+    var cnt = Object.keys(state.foundMarks).length;
+    if (cnt < 3) {
+      $('#guideIco').textContent = '🔭';
+      curGuideSpeech = '点月球上的三个绿圈地标（已找到 ' + cnt + '/3）：亮高地、暗月海、环形山！';
+    } else {
+      $('#guideIco').textContent = '✅';
+      curGuideSpeech = '月面三大地标找齐！点击下方「2. 证月光反射」做暗室实验！';
+    }
+  } else if (state.stage === 2) {
+    pb.textContent = '💡 阶段 2/3：证月光反射';
+    if (!state.wrapped || !state.light2On) {
+      $('#guideIco').textContent = '💡';
+      curGuideSpeech = '先点「开关手电筒」感受暗室，再点「裹皱纸巾」做糙月面，两步都做！';
+    } else {
+      $('#guideIco').textContent = '✅';
+      curGuideSpeech = '月光反射之谜破解！点击下方「3. 探糙面反光」！';
+    }
+  } else {
+    pb.textContent = '🌑 阶段 3/3：探糙面反光';
+    var done = (state.smoothSeen ? 1 : 0) + (state.roughSeen ? 1 : 0);
+    if (done < 2) {
+      $('#guideIco').textContent = '🔍';
+      curGuideSpeech = '分别点光滑球和糙纸球（已对比 ' + done + '/2），看反光有什么不同！';
+    } else {
+      $('#guideIco').textContent = '🏆';
+      curGuideSpeech = '漫反射原理搞懂啦！可以继续点选自由对比！';
+    }
+  }
+  bar.classList.toggle('done', celebrated);
+  $('#guideTxt').textContent = curGuideSpeech;
+  if (speakIt) speak(curGuideSpeech, true);
+}
+
+/* ===== 点击命中 ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+function addHit(grp, radius, act, stages, hitY) {
+  var h = new THREE.Mesh(new THREE.SphereGeometry(radius, 10, 10), HIT_MAT);
+  h.position.copy(grp.position);
+  h.position.y = grp.position.y + (hitY !== undefined ? hitY : 0.95);
+  h.userData = { act: act, stages: stages };
+  grp.parent.add(h);
+  HITBOXES.push(h);
+  return h;
+}
+addHit(lightSign, 0.9, 'lightSign', [2]);
+addHit(wrapSign, 0.9, 'wrapSign', [2]);
+addHit(shinySign, 0.9, 'shinySign', [3]);
+addHit(roughSign, 0.9, 'roughSign', [3]);
+var smoothHit = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 10), HIT_MAT);
+smoothHit.position.copy(smoothBall.position);
+smoothHit.userData = { act: 'smoothBall', stages: [3] };
+stage3Grp.add(smoothHit); HITBOXES.push(smoothHit);
+var roughHit = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 10), HIT_MAT);
+roughHit.position.copy(roughBall.position);
+roughHit.userData = { act: 'roughBall', stages: [3] };
+stage3Grp.add(roughHit); HITBOXES.push(roughHit);
+
+function handleAct(act) {
+  if (state.busy) return;
+  switch (act) {
+    case 'lightSign': toggleLight2(); break;
+    case 'wrapSign': toggleWrap(); break;
+    case 'shinySign': case 'smoothBall': viewSmooth(); break;
+    case 'roughSign': case 'roughBall': viewRough(); break;
+    default:
+      if (act.indexOf('land_') === 0) viewLandmark(act.slice(5));
+  }
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo || state.busy) return;
+  markInteracted();
+  setRay(e);
+  var activeBoxes = HITBOXES.filter(function (h) { return h.userData.stages.indexOf(state.stage) !== -1; });
+  var hits = ray.intersectObjects(activeBoxes, false);
+  if (hits.length) handleAct(hits[0].object.userData.act);
+});
+
+/* ===== 顶部控件、重置与演示 ===== */
+function resetAll() {
+  resetGen++;
+  demo = false;
+  stopVoice();
+  state = {
+    stage: 1, foundMarks: {}, light2On: true, wrapped: false,
+    smoothSeen: false, roughSeen: false, busy: false
+  };
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false;
+  torch2Light.visible = true;
+  wrapLayer.visible = false;
+  LANDMARKS.forEach(function (lm) { lm.ring.material.color.set('#4ade80'); });
+  urgentTarget = null;
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  setupStage(1, false);
+}
+
+$('#stageBtn1').addEventListener('click', function () { markInteracted(); setupStage(1, true); });
+$('#stageBtn2').addEventListener('click', function () { markInteracted(); setupStage(2, true); });
+$('#stageBtn3').addEventListener('click', function () { markInteracted(); setupStage(3, true); });
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted();
+  if (demo) return;
+  resetAll();
+  demo = true;
+  speak('演示开始：先望月找三大地标，再暗室实验证明月亮自己不发光靠反射，最后对比光滑球和糙纸球懂漫反射！', true);
+  safeDelay(function () { viewLandmark('high'); }, 500);
+  safeDelay(function () { viewLandmark('sea'); }, 1600);
+  safeDelay(function () { viewLandmark('crater'); }, 2700);
+  safeDelay(function () { setupStage(2, false); }, 3900);
+  safeDelay(function () { toggleLight2(); }, 4400);
+  safeDelay(function () { toggleLight2(); }, 5600);
+  safeDelay(function () { toggleWrap(); }, 6500);
+  safeDelay(function () { setupStage(3, false); }, 7600);
+  safeDelay(function () { viewSmooth(); }, 8100);
+  safeDelay(function () { viewRough(); }, 9200);
+  safeDelay(function () {
+    demo = false; resetAll();
+    speak('演示结束啦，轮到你亲手探索月光的秘密啦！', true);
+  }, 10400);
+});
+
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt');
+  if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok');
+    $('#qFb').textContent = '🌸 答对啦！获得本课小红花！';
+    $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true);
+    beep([523, 659, 784], 0.2);
+    speak('答对啦！月球自己不会发光，我们看到的月光是它反射的太阳光！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad');
+    var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h;
+    $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18);
+    speak(h, true);
+  }
+});
+
+/* ===== 帧循环与浮标定位 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+function updateLabelsAndCue() {
+  if (state.stage === 1) {
+    LANDMARKS.forEach(function (lm) {
+      var worldPos = lm.local.clone().applyQuaternion(moon.quaternion).add(moon.position);
+      var sp = projectToScreen(new THREE.Vector3(worldPos.x, worldPos.y + 0.4, worldPos.z));
+      lm.tagEl.style.left = sp.x + 'px';
+      lm.tagEl.style.top = sp.y + 'px';
+    });
+  }
+
+  if (celebrated || demo || state.busy) {
+    cueEl.classList.remove('show');
+    return;
+  }
+
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (state.stage === 1) {
+    var nextLm = LANDMARKS.find(function (x) { return !state.foundMarks[x.id]; });
+    if (nextLm) {
+      var worldPos = nextLm.local.clone().applyQuaternion(moon.quaternion).add(moon.position);
+      focusPos = new THREE.Vector3(worldPos.x, worldPos.y + 0.55, worldPos.z);
+      focusTxt = '🔭 点「' + nextLm.name + '」望远镜观察';
+    } else if (!stamps.s2) {
+      cueEl.textContent = '👇 点下方「2. 证月光反射」继续';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5) + 'px';
+      cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  } else if (state.stage === 2) {
+    if (!state.light2On || !state.wrapped) {
+      focusPos = new THREE.Vector3(-5.0, 1.4, 2.4);
+      focusTxt = state.light2On ? '🔦 点「开关手电筒」试暗室' : '🔦 再开灯，然后裹纸巾';
+    }
+  } else {
+    if (!state.smoothSeen || !state.roughSeen) {
+      focusPos = new THREE.Vector3(state.smoothSeen ? 3.4 : -4.9, 1.35, 2.3);
+      focusTxt = state.smoothSeen ? '🌑 点「糙纸球」看漫反射' : '✨ 点「光滑球」先看定向反光';
+    }
+  }
+
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(155, Math.min(window.innerWidth - 275, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 96, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  // 月球缓慢自转
+  if (moon.userData.spin) moon.rotation.y += dt * 0.12;
+  // 地标环呼吸
+  LANDMARKS.forEach(function (lm, i) {
+    lm.ring.material.opacity = state.foundMarks[lm.id] ? 0.5 : 0.5 + Math.sin(tSec * 4 + i * 2) * 0.3;
+  });
+  // 糙球微转
+  if (state.stage === 3) roughBall.rotation.y += dt * 0.2;
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: {
+        stage: state.stage,
+        foundCount: Object.keys(state.foundMarks).length,
+        light2On: state.light2On,
+        wrapped: state.wrapped,
+        smoothSeen: state.smoothSeen,
+        roughSeen: state.roughSeen,
+        busy: state.busy
+      },
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    if (key === 'lightSign') return projectToScreen(new THREE.Vector3(-5.0, 1.35, 2.4));
+    if (key === 'wrapSign') return projectToScreen(new THREE.Vector3(1.9, 1.35, 2.4));
+    if (key === 'shinySign') return projectToScreen(new THREE.Vector3(-4.9, 1.3, 2.3));
+    if (key === 'roughSign') return projectToScreen(new THREE.Vector3(3.4, 1.3, 2.3));
+    if (key === 'smoothBall') return projectToScreen(new THREE.Vector3(smoothBall.position.x, smoothBall.position.y + 0.3, smoothBall.position.z));
+    if (key === 'roughBall') return projectToScreen(new THREE.Vector3(roughBall.position.x, roughBall.position.y + 0.3, roughBall.position.z));
+    if (key.indexOf('land_') === 0) {
+      var lm = LANDMARKS.find(function (x) { return x.id === key.slice(5); });
+      if (lm) {
+        var worldPos = lm.local.clone().applyQuaternion(moon.quaternion).add(moon.position);
+        return projectToScreen(new THREE.Vector3(worldPos.x, worldPos.y + 0.4, worldPos.z));
+      }
+    }
+    return null;
+  }
+};
+
+setupStage(1, false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

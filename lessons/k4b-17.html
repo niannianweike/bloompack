@@ -1,0 +1,1384 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第17课 设计与制作：风帆小车 · 3D 风洞赛道</title>
+<style>
+:root{--accent:#15803d;--accent-dark:#166534;--gold:#d97706;--ink:#23281e;--line:#d6dfc8;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#6fa3c7;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#5d6c54;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:9px;
+  padding:7px 13px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(24,38,20,.18)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#3f5236;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.48}
+.hd-sub{font-size:11.5px;color:#5b6b52;font-weight:700}
+
+/* 顶中分步小助手 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(440px,calc(100vw - 650px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,252,240,.97);
+  border:2px solid #d97706;box-shadow:0 6px 18px rgba(105,58,12,.18);
+  font-size:13px;font-weight:800;color:#78350f;cursor:pointer;line-height:1.36;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 11px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13px;font-weight:800;color:#394a31;cursor:pointer;
+  box-shadow:0 3px 0 #c0ccb0;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid #ea580c;color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(234,88,12,.22);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上可收起窄版发现栏 */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:226px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(24,38,20,.18)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--gold)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#55664c;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:10.5px;font-weight:800;
+  border:1.5px dashed #c8d4b8;color:#7c8c72;background:#f4f8ee;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:148px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #dfe8d4;font-size:11.8px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#15803d}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上阶段徽章 */
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:7px;
+  padding:6px 12px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #b8cfa8;
+  font-size:12.2px;font-weight:900;color:#14532d;box-shadow:0 4px 12px rgba(24,38,20,.14);pointer-events:none}
+
+/* 左下 280x280 2D 高清特写数据板 */
+#loupeBox{position:fixed;left:14px;bottom:14px;z-index:5;width:236px;padding:7px 10px 8px;border-radius:16px;
+  background:rgba(16,32,26,.93);border:2px solid rgba(134,239,172,.58);
+  box-shadow:0 8px 24px rgba(10,24,18,.36);color:#ecfdf5;pointer-events:none;transition:border-color .2s}
+#loupeBox.warn{border-color:#f87171;background:rgba(52,16,18,.94)}
+.lp-hd{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:900;margin-bottom:5px;color:#bbf7d0}
+.lp-sub{font-size:10px;color:#fde68a;font-weight:800}
+#loupeCv{width:204px;height:204px;display:block;margin:0 auto;border-radius:11px;background:#0e211b;border:1px solid rgba(167,243,208,.28)}
+.lp-ft{font-size:10.8px;font-weight:800;margin-top:5px;color:#e2f5ea;line-height:1.35;min-height:28px}
+
+/* 3D 浮标与名称标签 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.plant-tag{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:11px;
+  background:rgba(20,38,26,.92);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(187,247,208,.65);box-shadow:0 3px 10px rgba(0,0,0,.26);text-align:center;line-height:1.3}
+.plant-tag .sub{font-size:10px;color:#fde68a}
+.plant-tag.done{background:rgba(21,128,61,.95);border-color:#86efac}
+.plant-tag.warn{background:rgba(153,27,27,.95);border-color:#fca5a5}
+.tool-tag{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:99px;
+  background:rgba(21,128,61,.94);color:#fff;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid #bbf7d0;box-shadow:0 3px 10px rgba(0,0,0,.24)}
+.tool-tag.warm{background:rgba(180,83,9,.94);border-color:#fde68a}
+.tool-tag.blue{background:rgba(29,78,216,.94);border-color:#bfdbfe}
+.tool-tag.sel{background:rgba(234,88,12,.96);border-color:#fef08a;box-shadow:0 0 0 2px #fde047,0 4px 12px rgba(0,0,0,.32)}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:12.8px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.42)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.4s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}14%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-148%) scale(1)}100%{opacity:0;transform:translate(-50%,-188%) scale(.95)}}
+
+/* 底部 3 阶段切换胶囊（U7：主舞台仅 3 个按钮 <= 4） */
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #cbd9bc;box-shadow:0 8px 24px rgba(20,34,16,.24)}
+.sbtn{height:38px;padding:0 13px;border-radius:12px;border:1.5px solid #cbd9bc;background:#fff;
+  font-family:inherit;font-size:13px;font-weight:900;color:#3d4e34;cursor:pointer;
+  box-shadow:0 3px 0 #becdb0;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.active{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.done-s{border-color:#15803d;color:#14532d;background:#ecfdf5}
+.sbtn.active.done-s{background:#15803d;border-color:#166534;color:#fff;box-shadow:0 3px 0 #14532d}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #166534,0 0 0 0 rgba(21,128,61,.50)}50%{box-shadow:0 3px 0 #166534,0 0 0 8px rgba(21,128,61,0)}}
+
+/* 通关彩带 + 结论巩固弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(16,28,18,.44);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(468px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--accent);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(16,28,18,.34);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--accent);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🔨 点一块帆材，给小车装上帆！</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè fēng fān xiǎo chē">第17课 风帆小车</div>
+    <div class="hd-sub">设计与制作 · 课本第 42–43 页「风帆小车赛道」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🔨</span>
+  <span id="guideTxt">活动1：在木工台点选帆材、调帆角、调风速，做出跑得最远的风帆小车！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🔨 阶段 1/3：选材拼装风帆车</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="zǔ zhuāng fēng fān chē">组装风帆车</span>
+    <span class="st" id="st2" data-py="dān biàn cè fān jiǎo">单变测帆角</span>
+    <span class="st" id="st3" data-py="tiáo yōu pò jì lù">调优破纪录</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="loupeBox">
+  <div class="lp-hd"><span id="lpTitle">📊 滑行数据特写板</span><span class="lp-sub" id="lpSub">风帆小车</span></div>
+  <canvas id="loupeCv" width="280" height="280"></canvas>
+  <div class="lp-ft" id="lpFoot">每次试跑的滑行距离都会写进左表，比较后选出最优方案！</div>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn active" id="stageBtn1" type="button">🔨 1. 组装风帆车</button>
+  <button class="sbtn" id="stageBtn2" type="button">📐 2. 单变测帆角</button>
+  <button class="sbtn" id="stageBtn3" type="button">🏁 3. 调优破纪录</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la zuì yuǎn jì lù bǎo chí zhě shì tā">太棒啦！最远纪录保持者是它！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>风帆小车靠<b>风推帆面</b>前进。帆要选<b>轻又挺括不漏风</b>的材料（卡纸最合适），帆面要<b>正对来风</b>（90° 时受力最大跑得最远），风越大车跑得越远。每次只改变一个条件、做好记录再比较，就能找到最优设计——这就是<b>公平的对比实验</b>！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">想比较三种帆材哪种跑得最远，每次试跑应该怎么做才公平？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">✅ 每次只换帆材，帆角和风速都保持不变</button>
+        <button class="qopt" type="button" data-hint="再想想哦！帆角也跟着改的话，就分不清是帆材的功劳还是角度的功劳啦！">😅 每次换帆材，帆角也随便调</button>
+        <button class="qopt" type="button" data-hint="不对哦！三种帆材都要试过才能比较出最远的呀！">🏃 只试一种帆材就下结论</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k4b'); } catch (e) {}
+
+var LESSON_ID = 'k4b-17';
+var BOOK_PROGRESS_KEY = 'xk_k4b_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k4b'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线豆包语音 ===== */
+var actx = null;
+function beep(freqs, dur, type) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.08);
+      g.gain.setValueAtTime(0.001, t + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + (dur || 0.2));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#22c55e', '#eab308', '#38bdf8', '#f43f5e', '#a855f7', '#fb923c'];
+  cfParts = [];
+  for (var i = 0; i < 84; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 场景 ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#74a8cd');
+var camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.1, 120);
+camera.position.set(0.20, 4.95, 10.60);
+camera.lookAt(-0.62, 1.35, -0.05);
+
+scene.add(new THREE.HemisphereLight(0xeef7ff, 0x352b1c, 0.64));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.12);
+sunL.position.set(-5.8, 11.5, 6.2);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -14; sunL.shadow.camera.right = 14;
+sunL.shadow.camera.top = 10; sunL.shadow.camera.bottom = -10;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(6.5, 5.5, -5.2);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([108,108,108,255, 178,178,178,255, 232,232,232,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+
+var skyTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#5a94be'); gr.addColorStop(0.55, '#a2cde8'); gr.addColorStop(0.84, '#d9efe4'); gr.addColorStop(1, '#507d57');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(255,255,255,0.45)';
+  [[88,52,38,14],[118,48,26,11],[345,42,46,16],[386,46,28,12]].forEach(function (c) {
+    g.beginPath(); g.ellipse(c[0], c[1], c[2], c[3], 0, 0, 6.28); g.fill();
+  });
+  g.fillStyle = '#5c8c62';
+  for (var x = 0; x < w; x += 28) {
+    g.beginPath(); g.arc(x, h - 16, 22 + (x % 15), Math.PI, 0); g.fill();
+  }
+});
+var backSky = new THREE.Mesh(new THREE.PlaneGeometry(56, 18), new THREE.MeshBasicMaterial({ map: skyTex }));
+backSky.position.set(-0.4, 6.0, -10.5);
+scene.add(backSky);
+
+var grassTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#2d5738'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 420; i++) {
+    g.fillStyle = i % 3 === 0 ? 'rgba(65,118,68,0.28)' : 'rgba(22,48,30,0.22)';
+    g.fillRect(Math.random() * w, Math.random() * h, 4 + Math.random() * 8, 2 + Math.random() * 4);
+  }
+});
+grassTex.wrapS = grassTex.wrapT = THREE.RepeatWrapping; grassTex.repeat.set(6, 4);
+var ground = new THREE.Mesh(new THREE.PlaneGeometry(70, 46), new THREE.MeshLambertMaterial({ map: grassTex }));
+ground.rotation.x = -Math.PI / 2; ground.position.y = -0.10; ground.receiveShadow = true;
+scene.add(ground);
+
+var live = new THREE.Group();
+scene.add(live);
+
+/* ===== 赛道（180cm = 3.6 单位，1m = 2u）+ 终点彩带 180cm ===== */
+var X_START = -4.2;
+var TRACK_LEN = 3.6;
+var X_FINISH = X_START + TRACK_LEN; // -0.6
+var trackZ = -0.5;
+
+var roadTex = ctex(512, 128, function (g, w, h) {
+  g.fillStyle = '#475061'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(250,250,250,0.8)'; g.lineWidth = 5; g.strokeRect(3, 3, w - 6, h - 6);
+  g.fillStyle = 'rgba(250,225,100,0.9)';
+  for (var x = 20; x < w - 30; x += 60) g.fillRect(x, h / 2 - 2, 26, 4);
+});
+var road = new THREE.Mesh(new THREE.BoxGeometry(TRACK_LEN + 2.4, 0.08, 1.15), new THREE.MeshLambertMaterial({ map: roadTex }));
+road.position.set(X_START + (TRACK_LEN + 2.4) / 2 - 1.2, 0.05, trackZ); road.receiveShadow = true;
+live.add(road);
+// 起跑线 + 终点线
+var startLine = mesh(new THREE.BoxGeometry(0.1, 0.02, 1.1), toon('#f8fafc'));
+startLine.position.set(X_START, 0.10, trackZ); live.add(startLine);
+var finTex = ctex(64, 16, function (g, w, h) {
+  for (var i = 0; i < 8; i++) for (var j = 0; j < 2; j++) {
+    g.fillStyle = (i + j) % 2 === 0 ? '#1e293b' : '#facc15';
+    g.fillRect(i * 8, j * 8, 8, 8);
+  }
+});
+var finishLine = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 1.1), new THREE.MeshLambertMaterial({ map: finTex }));
+finishLine.position.set(X_FINISH, 0.10, trackZ); live.add(finishLine);
+// 距离刻度牌（每 30cm 一格）
+for (var dcm = 30; dcm <= 180; dcm += 30) {
+  var tick = mesh(new THREE.BoxGeometry(0.04, 0.02, 0.5), toon('#f8fafc'));
+  tick.position.set(X_START + dcm * 0.02, 0.10, trackZ + 0.72); live.add(tick);
+  var tTex = ctex(96, 56, function (g, w, h) {
+    g.fillStyle = 'rgba(15,23,42,0.85)'; g.beginPath();
+    if (g.roundRect) { g.roundRect(3, 3, w - 6, h - 6, 10); g.fill(); } else g.fillRect(3, 3, w - 6, h - 6);
+    g.fillStyle = '#fef08a'; g.font = 'bold 26px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText(dcm + 'cm', w / 2, h / 2 + 9);
+  });
+  var tLbl = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.26), new THREE.MeshBasicMaterial({ map: tTex, transparent: true }));
+  tLbl.rotation.x = -Math.PI / 2;
+  tLbl.position.set(X_START + dcm * 0.02, 0.11, trackZ + 0.95);
+  live.add(tLbl);
+}
+// 终点彩带（破纪录后飘出）
+var finishRibbon = mesh(new THREE.BoxGeometry(0.03, 0.5, 1.1), toon('#ef4444'));
+finishRibbon.position.set(X_FINISH, 0.3, trackZ); finishRibbon.visible = false;
+live.add(finishRibbon);
+
+/* ===== 风扇（带安全防护网，点扇叶弹安全提醒） ===== */
+var fanGrp = new THREE.Group();
+var fanBase = mesh(new THREE.CylinderGeometry(0.34, 0.42, 0.16, 14), toon('#475569'));
+fanBase.position.y = 0.08; fanGrp.add(fanBase);
+var fanPole = mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.15, 10), toon('#64748b'));
+fanPole.position.y = 0.72; fanGrp.add(fanPole);
+var fanHead = new THREE.Group();
+var ringGuard = mesh(new THREE.TorusGeometry(0.42, 0.035, 10, 26), toon('#94a3b8'));
+fanHead.add(ringGuard);
+var guardV = mesh(new THREE.TorusGeometry(0.42, 0.022, 8, 26), toon('#b0bcc9'));
+guardV.position.y = 0; guardV.rotation.y = Math.PI / 2; guardV.scale.set(1, 1, 0.2); fanHead.add(guardV);
+var blades = new THREE.Group();
+for (var bi = 0; bi < 5; bi++) {
+  var blade = mesh(new THREE.SphereGeometry(0.32, 8, 6), toon('#38bdf8'));
+  blade.scale.set(0.16, 1, 0.28);
+  var holder = new THREE.Group();
+  holder.rotation.z = bi * (Math.PI * 2 / 5);
+  blade.position.y = 0.24;
+  holder.add(blade);
+  blades.add(holder);
+}
+fanHead.add(blades);
+fanGrp.userData.blades = blades;
+fanHead.position.set(0, 1.6, 0);
+fanGrp.add(fanHead);
+var fanHub = mesh(new THREE.SphereGeometry(0.09, 10, 10), toon('#f59e0b'));
+fanHub.position.set(0, 1.6, 0.1); fanGrp.add(fanHub);
+fanGrp.position.set(X_START - 1.7, 0.02, trackZ);
+fanGrp.rotation.y = 0.15;
+live.add(fanGrp);
+// 风流线（开风扇时飘动）
+var windLines = [];
+for (var wi = 0; wi < 4; wi++) {
+  var wMat = new THREE.MeshBasicMaterial({ color: '#bae6fd', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+  var wl = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.024, 6, 18, Math.PI), wMat);
+  wl.rotation.z = -Math.PI / 2;
+  wl.position.set(X_START - 1.0 + wi * 0.75, 0.6 + (wi % 2) * 0.4, trackZ);
+  live.add(wl);
+  windLines.push(wl);
+}
+
+/* ===== 风帆小车（跨阶段主体） ===== */
+var MATS_INFO = {
+  gauze: { name: '纱布帆', say: '纱布太漏风，风都穿过去了，小车爬得像乌龟！', vis: 0.25, col: '#e9d5c8', kind: 'gauze' },
+  iron: { name: '铁皮帆', say: '铁皮帆太重啦，小车被压得跑不动，摇摇晃晃就歪倒了！', vis: 0.3, col: '#8f9aa6', kind: 'iron', heavy: true },
+  paper: { name: '卡纸帆', say: '卡纸帆又轻又挺括不漏风，风推得有力，小车跑得又快又稳！', vis: 1.0, col: '#fef3c7', kind: 'paper' }
+};
+var carGrp = new THREE.Group();
+var carBase = mesh(new THREE.BoxGeometry(0.62, 0.14, 0.34), toon('#f59e0b'));
+carBase.position.y = 0.15; carGrp.add(carBase);
+var carDeck = mesh(new THREE.BoxGeometry(0.5, 0.05, 0.28), toon('#d97706'));
+carDeck.position.y = 0.24; carGrp.add(carDeck);
+carGrp.userData.wheels = [];
+[[-0.2, 0.16], [0.2, 0.16], [-0.2, -0.16], [0.2, -0.16]].forEach(function (p) {
+  var w = mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.05, 12), toon('#1e293b'));
+  w.rotation.x = Math.PI / 2; w.position.set(p[0], 0.08, p[1]); carGrp.add(w);
+  carGrp.userData.wheels.push(w);
+});
+// 桅杆 + 帆（材质随选材变化）
+var mast = mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.75, 8), toon('#8a5a2b'));
+mast.position.set(0, 0.55, 0); carGrp.add(mast);
+var sailPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.52), new THREE.MeshLambertMaterial({ color: '#fef3c7', side: THREE.DoubleSide }));
+sailPlane.position.set(0, 0.62, 0.02);
+var sailPivot = new THREE.Group(); // 帆角旋转轴
+sailPivot.add(sailPlane);
+sailPivot.position.y = 0;
+carGrp.add(sailPivot);
+carGrp.position.set(X_START + 0.2, 0.02, trackZ);
+live.add(carGrp);
+// 帆角刻度弧（0/45/90 标记）
+var arcMarks = new THREE.Group();
+[[0, '0°'], [45, '45°'], [90, '90°']].forEach(function (m) {
+  var rad = -m[0] * Math.PI / 180;
+  var mk = mesh(new THREE.BoxGeometry(0.02, 0.01, 0.02), toon('#fef08a'));
+  mk.position.set(Math.sin(rad) * 0.5, 0.02, Math.cos(rad) * 0.5);
+  arcMarks.add(mk);
+});
+carGrp.add(arcMarks);
+
+/* ===== 材料立牌 ×3（阶段1） ===== */
+function matBoardTex(title, col, drawFn, sub) {
+  return ctex(220, 260, function (g, w, h) {
+    g.fillStyle = '#fffdf5'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = col; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
+    g.fillStyle = '#153428'; g.fillRect(18, 18, w - 36, 138);
+    drawFn(g, w / 2, 88);
+    g.fillStyle = '#1e293b'; g.font = 'bold 26px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText(title, w / 2, 200);
+    g.fillStyle = '#64748b'; g.font = 'bold 18px "Microsoft YaHei",sans-serif';
+    g.fillText(sub, w / 2, 232);
+  });
+}
+function drawGauze(g, cx, cy) {
+  g.fillStyle = '#e9d5c8'; g.fillRect(cx - 50, cy - 42, 100, 84);
+  g.strokeStyle = '#b08a74'; g.lineWidth = 3;
+  for (var x = cx - 46; x <= cx + 46; x += 12) { g.beginPath(); g.moveTo(x, cy - 42); g.lineTo(x, cy + 42); g.stroke(); }
+  for (var y = cy - 38; y <= cy + 38; y += 12) { g.beginPath(); g.moveTo(cx - 50, y); g.lineTo(cx + 50, y); g.stroke(); }
+}
+function drawIron(g, cx, cy) {
+  var gr = g.createLinearGradient(cx - 50, cy - 42, cx + 50, cy + 42);
+  gr.addColorStop(0, '#b8c2cc'); gr.addColorStop(0.5, '#8f9aa6'); gr.addColorStop(1, '#6b7683');
+  g.fillStyle = gr; g.fillRect(cx - 50, cy - 42, 100, 84);
+  g.strokeStyle = '#4d5661'; g.lineWidth = 5; g.strokeRect(cx - 50, cy - 42, 100, 84);
+  g.fillStyle = 'rgba(255,255,255,0.25)';
+  g.beginPath(); g.moveTo(cx - 50, cy + 42); g.lineTo(cx - 10, cy - 42); g.lineTo(cx + 6, cy - 42); g.lineTo(cx - 34, cy + 42); g.fill();
+}
+function drawPaper(g, cx, cy) {
+  g.fillStyle = '#fef3c7'; g.fillRect(cx - 50, cy - 42, 100, 84);
+  g.strokeStyle = '#d9a648'; g.lineWidth = 4; g.strokeRect(cx - 50, cy - 42, 100, 84);
+  g.fillStyle = 'rgba(217,166,72,0.3)';
+  g.beginPath(); g.moveTo(cx - 50, cy - 42); g.lineTo(cx + 50, cy + 42); g.lineTo(cx + 20, cy + 42); g.lineTo(cx - 50, cy - 12); g.fill();
+}
+var MAT_DEFS = [
+  { id: 'gauze', name: '纱布帆', sub: '软软爱漏风', x: -4.15, col: '#b08a74' },
+  { id: 'iron', name: '铁皮帆', sub: '结实但太重', x: -2.95, col: '#6b7683' },
+  { id: 'paper', name: '卡纸帆', sub: '轻挺不漏风', x: -1.75, col: '#d9a648' }
+];
+var MATS = {};
+var matHitMeshes = [];
+MAT_DEFS.forEach(function (md) {
+  var tex = matBoardTex(md.name, md.col, md.id === 'gauze' ? drawGauze : (md.id === 'iron' ? drawIron : drawPaper), md.sub);
+  var grp = new THREE.Group();
+  var board = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.06, 0.08), [
+    toon('#854d0e'), toon('#854d0e'), toon('#854d0e'), toon('#854d0e'),
+    new THREE.MeshLambertMaterial({ map: tex }), toon('#854d0e')
+  ]);
+  board.position.y = 0.56; board.rotation.x = -0.26; grp.add(board);
+  var stand = mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.28, 8), toon('#6b4423'));
+  stand.position.y = 0.12; grp.add(stand);
+  grp.position.set(md.x, 0.02, 1.9);
+  live.add(grp);
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.3, 0.9), HIT_MAT);
+  hit.position.set(md.x, 0.68, 1.9); hit.userData.matId = md.id;
+  live.add(hit); matHitMeshes.push(hit);
+  var tag = document.createElement('div');
+  tag.className = 'tool-tag warm'; tag.textContent = '🔨 ' + md.name;
+  $('#nameTags').appendChild(tag);
+  MATS[md.id] = { id: md.id, def: md, g: grp, tagEl: tag };
+});
+
+/* ===== 帆角旋钮（阶段2/3）+ 风速滑杆牌 ===== */
+var sailKnob = new THREE.Group();
+var knobBase = mesh(new THREE.CylinderGeometry(0.16, 0.19, 0.1, 14), toon('#475569'));
+knobBase.position.y = 0.05; sailKnob.add(knobBase);
+var knobArm = mesh(new THREE.BoxGeometry(0.06, 0.05, 0.3), toon('#ef4444'));
+knobArm.position.set(0, 0.12, 0.12); sailKnob.add(knobArm);
+sailKnob.position.set(X_START + 0.9, 0.02, 1.55);
+live.add(sailKnob);
+
+var windKnob = new THREE.Group();
+var wBase = mesh(new THREE.CylinderGeometry(0.16, 0.19, 0.1, 14), toon('#0e7490'));
+wBase.position.y = 0.05; windKnob.add(wBase);
+var wArm = mesh(new THREE.BoxGeometry(0.06, 0.05, 0.3), toon('#22d3ee'));
+wArm.position.set(0, 0.12, 0.12); windKnob.add(wArm);
+windKnob.position.set(X_START + 2.5, 0.02, 1.55);
+live.add(windKnob);
+
+/* ===== 立牌通用 ===== */
+function makeSign(title, sub, col, w, h) {
+  var tex = ctex(240, 240, function (g, sw, sh) {
+    g.fillStyle = '#fffdf5'; g.fillRect(0, 0, sw, sh);
+    g.strokeStyle = col; g.lineWidth = 10; g.strokeRect(5, 5, sw - 10, sh - 10);
+    g.fillStyle = '#1e293b'; g.font = 'bold 44px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    var lines = String(title).split('\n');
+    lines.forEach(function (ln, i) { g.fillText(ln, sw / 2, 96 + i * 48); });
+    if (sub) {
+      g.fillStyle = '#64748b'; g.font = 'bold 21px "Microsoft YaHei",sans-serif';
+      g.fillText(sub, sw / 2, 212);
+    }
+  });
+  var grp = new THREE.Group();
+  var board = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.09), [
+    toon('#854d0e'), toon('#854d0e'), toon('#854d0e'), toon('#854d0e'),
+    new THREE.MeshLambertMaterial({ map: tex }), toon('#854d0e')
+  ]);
+  board.position.y = h * 0.55 + 0.28; board.rotation.x = -0.16; grp.add(board);
+  var leg = mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.56, 8), toon('#6b4423'));
+  leg.position.y = 0.28; grp.add(leg);
+  return grp;
+}
+var runSign = (function () {
+  var grp = new THREE.Group();
+  var tex = ctex(240, 150, function (g, w, h) {
+    g.fillStyle = '#16a34a'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fff'; g.font = 'bold 46px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('💨 开风试跑', w / 2, h / 2 + 16);
+  });
+  var board = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.85, 0.09), [
+    toon('#854d0e'), toon('#854d0e'), toon('#854d0e'), toon('#854d0e'),
+    new THREE.MeshLambertMaterial({ map: tex }), toon('#854d0e')
+  ]);
+  board.position.y = 0.9; board.rotation.x = -0.18; grp.add(board);
+  var leg = mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.5, 8), toon('#6b4423'));
+  leg.position.y = 0.25; grp.add(leg);
+  grp.position.set(X_START + 3.9, 0, 1.55);
+  return grp;
+})();
+live.add(runSign);
+
+/* ===== 280x280 滑行数据特写板 ===== */
+var loupeCv = $('#loupeCv'), loupeCtx = loupeCv.getContext('2d');
+function drawLoupe(mode, title, sub, foot, isWarn) {
+  var g = loupeCtx, W = 280, H = 280;
+  $('#loupeBox').classList.toggle('warn', !!isWarn);
+  $('#lpTitle').textContent = title || '📊 滑行数据特写板';
+  $('#lpSub').textContent = sub || '';
+  $('#lpFoot').textContent = foot || '';
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = isWarn ? '#240f12' : '#0f251d';
+  g.fillRect(0, 0, W, H);
+
+  if (mode === 'config') {
+    g.fillStyle = '#bbf7d0'; g.font = 'bold 18px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('🛠️ 风帆小车设计单', 140, 38);
+    function row(y, label, val, ok) {
+      g.textAlign = 'left'; g.font = 'bold 18px "Microsoft YaHei",sans-serif';
+      g.fillStyle = '#e2f5ea'; g.fillText(label, 20, y);
+      g.textAlign = 'right';
+      g.fillStyle = ok === null ? '#94a3b8' : (ok ? '#4ade80' : '#f87171');
+      g.font = 'bold 20px "Microsoft YaHei",sans-serif';
+      g.fillText(val, 262, y);
+    }
+    row(84, '① 帆材', state.material ? MATS_INFO[state.material].name : '待选', state.material ? true : null);
+    row(128, '② 帆角', state.sailAngle !== null ? (state.sailAngle + '°') : '待调', state.sailAngle !== null ? true : null);
+    row(172, '③ 风速', state.windLevel !== null ? ['1 级', '2 级', '3 级'][state.windLevel] : '待调', state.windLevel !== null ? true : null);
+    g.textAlign = 'center'; g.font = 'bold 15px "Microsoft YaHei",sans-serif';
+    var ready = state.material && state.sailAngle !== null && state.windLevel !== null;
+    g.fillStyle = ready ? '#4ade80' : '#fde68a';
+    g.fillText(ready ? '✅ 方案就绪，点「开风试跑」！' : '🖱️ 点材料牌 / 旋钮 / 风速钮调整', 140, 232);
+  } else if (mode === 'warn_gauze') {
+    g.fillStyle = '#fca5a5'; g.font = 'bold 21px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('💨 风全漏光了！', 140, 92);
+    g.font = 'bold 16px "Microsoft YaHei",sans-serif'; g.fillStyle = '#fecaca';
+    g.fillText('纱布全是小孔兜不住风，', 140, 134);
+    g.fillText('小车慢得像乌龟爬！', 140, 160);
+    g.fillStyle = '#4ade80'; g.font = 'bold 17px "Microsoft YaHei",sans-serif';
+    g.fillText('✅ 改用轻挺不漏风的帆', 140, 216);
+  } else if (mode === 'warn_iron') {
+    g.fillStyle = '#fca5a5'; g.font = 'bold 21px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('⚓ 帆太重，车压垮啦！', 140, 92);
+    g.font = 'bold 16px "Microsoft YaHei",sans-serif'; g.fillStyle = '#fecaca';
+    g.fillText('铁皮帆沉甸甸，风推不动，', 140, 134);
+    g.fillText('小车摇摇晃晃就歪倒！', 140, 160);
+    g.fillStyle = '#4ade80'; g.font = 'bold 17px "Microsoft YaHei",sans-serif';
+    g.fillText('✅ 改用又轻又挺的帆', 140, 216);
+  } else if (mode === 'run') {
+    g.fillStyle = '#bbf7d0'; g.font = 'bold 18px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('💨 试跑中…', 140, 40);
+    var cm = Math.round(Math.max(0, (carGrp.position.x - X_START - 0.2)) / 2 * 100);
+    g.fillStyle = '#fff'; g.font = 'bold 40px "Consolas","Microsoft YaHei",monospace';
+    g.fillText(cm + ' cm', 140, 120);
+    var pct = cm / 180;
+    g.fillStyle = '#1e293b'; g.fillRect(40, 150, 200, 22);
+    g.fillStyle = '#4ade80'; g.fillRect(40, 150, 200 * Math.min(1, pct), 22);
+    g.strokeStyle = '#94a3b8'; g.lineWidth = 2; g.strokeRect(40, 150, 200, 22);
+    g.fillStyle = '#94a3b8'; g.font = 'bold 13px "Microsoft YaHei",sans-serif';
+    g.fillText('0cm', 44, 188); g.fillText('180cm 终点', 236, 188);
+    g.fillStyle = '#fde68a'; g.font = 'bold 15px "Microsoft YaHei",sans-serif';
+    g.fillText('帆角 ' + state.sailAngle + '° · 风 ' + ['1', '2', '3'][state.windLevel] + ' 级', 140, 226);
+  } else if (mode === 'table') {
+    g.fillStyle = '#bbf7d0'; g.font = 'bold 18px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    var titleMap = { 2: '📐 帆角单变量对比表', 3: '🏁 最优方案冲纪录' };
+    g.fillText(titleMap[state.stage] || '📊 滑行距离记录表', 140, 34);
+    var rows = state.records.slice(-6);
+    g.textAlign = 'left'; g.font = 'bold 14px "Microsoft YaHei",sans-serif';
+    g.fillStyle = '#94a3b8';
+    g.fillText('帆角', 24, 60); g.fillText('风速', 78, 60); g.fillText('帆材', 132, 60);
+    g.fillText('滑行距离', 186, 60);
+    g.fillStyle = '#1e293b'; g.fillRect(20, 68, 240, 2);
+    rows.forEach(function (r, i) {
+      var y = 92 + i * 28;
+      g.fillStyle = i % 2 === 0 ? 'rgba(148,163,184,0.12)' : 'rgba(74,222,128,0.10)';
+      g.fillRect(18, y - 18, 244, 26);
+      g.fillStyle = '#e2f5ea'; g.font = 'bold 15px "Microsoft YaHei",sans-serif';
+      g.fillText(r.angle + '°', 24, y);
+      g.fillText(['1', '2', '3'][r.wind] + '级', 82, y);
+      g.fillText(MATS_INFO[r.mat].name.slice(0, 2), 136, y);
+      g.fillStyle = r.cm >= 180 ? '#4ade80' : '#fde047';
+      g.fillText(r.cm + ' cm', 190, y);
+    });
+    if (!rows.length) {
+      g.textAlign = 'center'; g.fillStyle = '#64748b'; g.font = 'bold 15px "Microsoft YaHei",sans-serif';
+      g.fillText('还没有试跑记录', 140, 120);
+    }
+    var best = 0;
+    state.records.forEach(function (r) { if (r.cm > best) best = r.cm; });
+    g.textAlign = 'center'; g.fillStyle = '#4ade80'; g.font = 'bold 16px "Microsoft YaHei",sans-serif';
+    g.fillText('🏆 最远纪录：' + best + ' cm', 140, 262);
+  } else if (mode === 'safe') {
+    g.fillStyle = '#fca5a5'; g.font = 'bold 21px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('⚠️ 风扇安全提醒', 140, 96);
+    g.font = 'bold 16px "Microsoft YaHei",sans-serif'; g.fillStyle = '#fecaca';
+    g.fillText('扇叶转得飞快，不能用手摸！', 140, 140);
+    g.fillText('实验时手离扇叶远一点哦！', 140, 166);
+    g.fillStyle = '#4ade80'; g.font = 'bold 16px "Microsoft YaHei",sans-serif';
+    g.fillText('✅ 隔着防护网看就安全啦', 140, 218);
+  } else {
+    g.strokeStyle = 'rgba(134,239,172,0.22)'; g.lineWidth = 2;
+    g.beginPath(); g.arc(140, 128, 92, 0, 6.28); g.stroke();
+    g.fillStyle = '#bbf7d0'; g.font = 'bold 17px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('风帆小车 · 数据板', 140, 138);
+    g.font = 'bold 14px "Microsoft YaHei",sans-serif'; g.fillStyle = '#94a3b8';
+    g.fillText('帆材 · 帆角 · 风速 · 距离', 140, 240);
+  }
+}
+
+/* ===== 核心状态机 ===== */
+var state = {
+  stage: 1,
+  material: null,
+  sailAngle: null,   // 0 / 45 / 90
+  windLevel: null,   // 0 / 1 / 2
+  fanOn: false,
+  running: false,
+  records: [],
+  safeWarned: false,
+  busy: false
+};
+var found = {}, stamps = { s1: false, s2: false, s3: false };
+var celebrated = false, demo = false, resetGen = 0;
+var curGuideSpeech = '';
+var urgentTarget = null, urgentText = '', urgentUntil = 0;
+
+// 滑行距离模型（cm）：卡纸 1.0 / 铁皮 0.3 / 纱布 0.25；帆角 90=1.0, 45=0.6, 0=0.02；风 1/2/3 = 0.55/0.8/1.05
+function predictCm() {
+  var matF = MATS_INFO[state.material].vis;
+  var angF = state.sailAngle === 90 ? 1.0 : (state.sailAngle === 45 ? 0.6 : 0.02);
+  var windF = [0.55, 0.8, 1.05][state.windLevel];
+  return Math.round(Math.min(190, 105 * matF * angF * windF * 1.66));
+}
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(worldPos, text, cls) {
+  var p = projectToScreen(worldPos);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(150, Math.min(window.innerWidth - 265, p.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 105, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2420);
+}
+function setUrgent(targetKey, txt) {
+  urgentTarget = targetKey;
+  urgentText = txt;
+  urgentUntil = performance.now() + 4500;
+  $('#guideBar').classList.add('warn');
+  safeDelay(function () { $('#guideBar').classList.remove('warn'); }, 3400);
+}
+
+function addDiscovery(key, stampKey, html, spoken) {
+  if (!found[key]) {
+    found[key] = true;
+    var el = document.createElement('div');
+    el.className = 'stk';
+    el.innerHTML = html;
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    var sEl = $('#' + stampKey.replace('s', 'st'));
+    if (sEl) sEl.classList.add('lit');
+  }
+  updateStageButtons();
+  if (!demo && !celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, false);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.24);
+    $('#winToast').classList.add('show');
+    speak('太棒啦！你选好了最轻最挺的卡纸帆，用单变量对比测出了最佳帆角，还冲过了 180 厘米终点线破纪录！快来答一题领小红花吧！', true);
+    updateGuide(false);
+    return;
+  }
+  updateGuide(false);
+  if (spoken && !demo) speak(spoken);
+}
+
+function updateStageButtons() {
+  [1, 2, 3].forEach(function (n) {
+    var b = $('#stageBtn' + n);
+    b.classList.toggle('active', state.stage === n);
+    b.classList.toggle('done-s', !!stamps['s' + n]);
+    b.classList.remove('pulse');
+  });
+  if (!celebrated) {
+    if (state.stage === 1 && stamps.s1 && !stamps.s2) $('#stageBtn2').classList.add('pulse');
+    if (state.stage === 2 && stamps.s2 && !stamps.s3) $('#stageBtn3').classList.add('pulse');
+  }
+}
+
+function updateSailLook() {
+  if (state.material) {
+    var info = MATS_INFO[state.material];
+    sailPlane.material.color.set(info.col);
+    sailPlane.material.needsUpdate = true;
+  }
+  var rad = -(state.sailAngle || 0) * Math.PI / 180;
+  sailPivot.rotation.y = rad;
+}
+
+function pickMaterial(id) {
+  if (state.busy) return;
+  var info = MATS_INFO[id];
+  state.material = id;
+  state.sailAngle = (state.sailAngle === null) ? 90 : state.sailAngle;
+  updateSailLook();
+  beep([520, 660], 0.14);
+  if (id === 'gauze') {
+    drawLoupe('warn_gauze', '⚠️ 选材安全试错', '纱布帆', info.say, true);
+    floatWord(new THREE.Vector3(carGrp.position.x, 1.4, trackZ), '💨 纱布漏风，小车爬不动！', 'warn');
+    speak(info.say + ' 这就是安全试错：换个材料再试！');
+  } else if (id === 'iron') {
+    drawLoupe('warn_iron', '⚠️ 选材安全试错', '铁皮帆', info.say, true);
+    floatWord(new THREE.Vector3(carGrp.position.x, 1.4, trackZ), '⚓ 帆太重，车歪倒了！', 'warn');
+    carGrp.rotation.z = 0.18;
+    safeDelay(function () { carGrp.rotation.z = 0; }, 1200);
+    speak(info.say + ' 再试试又轻又挺的帆！');
+  } else {
+    drawLoupe('config', '🛠️ 风帆小车设计单', '卡纸帆 ✓', info.say, false);
+    floatWord(new THREE.Vector3(carGrp.position.x, 1.4, trackZ), '✅ 卡纸帆又轻又挺！', 'gold');
+    addDiscovery('mat_paper', null, '<b>选材：</b>卡纸帆又轻又挺括不漏风，是最佳帆材。', info.say);
+  }
+  checkS1();
+  updateGuide(false);
+}
+
+function checkS1() {
+  if (state.stage !== 1) return;
+  if (state.material === 'paper' && state.sailAngle !== null && state.windLevel !== null && !stamps.s1) {
+    addDiscovery('s1_done', 's1', '<b>通过方案：</b>卡纸帆 + 帆角 ' + state.sailAngle + '° + ' + ['1', '2', '3'][state.windLevel] + ' 级风，方案就绪可以试跑！', '方案通过！卡纸帆又轻又挺不漏风。点击下方第2关，用单变量对比找出最佳帆角！');
+  }
+}
+
+function cycleSail() {
+  if (state.busy) return;
+  var seq = [0, 45, 90];
+  var next = state.sailAngle === null ? 0 : seq[(seq.indexOf(state.sailAngle) + 1) % 3];
+  state.sailAngle = next;
+  updateSailLook();
+  beep([500, 620], 0.13);
+  var tip = next === 0 ? '帆侧对着风，几乎不受力，小车原地不动！' : (next === 45 ? '帆斜切风，只受一半力，跑不远！' : '帆正对风，受力最大，跑得最远！');
+  drawLoupe('config', '🛠️ 风帆小车设计单', '帆角 ' + next + '°', tip, false);
+  floatWord(new THREE.Vector3(carGrp.position.x, 1.5, trackZ), '📐 帆角调到 ' + next + '°', '');
+  speak('帆角调到 ' + next + ' 度。' + tip);
+  checkS1();
+  updateGuide(false);
+}
+
+function cycleWind() {
+  if (state.busy) return;
+  var next = state.windLevel === null ? 0 : (state.windLevel + 1) % 3;
+  state.windLevel = next;
+  beep([480, 600, 720], 0.13);
+  var names = ['1 级微风', '2 级中风', '3 级强风'];
+  drawLoupe('config', '🛠️ 风帆小车设计单', names[next], '风速越大，推帆的力越大，小车跑得越远。', false);
+  floatWord(new THREE.Vector3(X_START - 1.7, 2.4, trackZ), '💨 ' + names[next], '');
+  speak('风速调到' + names[next] + '。风速越大，风推帆的力就越大，小车跑得越远！');
+  checkS1();
+  updateGuide(false);
+}
+
+function fanSafety() {
+  state.safeWarned = true;
+  beep([300, 240], 0.2, 'sawtooth');
+  drawLoupe('safe', '⚠️ 风扇安全提醒', '别摸扇叶！', '扇叶转得飞快，实验时手离扇叶远一点！', true);
+  floatWord(new THREE.Vector3(X_START - 1.7, 2.1, trackZ), '⚠️ 扇叶危险，别伸手！', 'warn');
+  speak('安全提醒：扇叶转得飞快，不能用手摸！我们的风扇装了防护网，隔着网看就安全啦。实验时手离扇叶远一点哦！');
+}
+
+function runCar() {
+  if (state.busy || state.running) return;
+  if (!state.material || state.sailAngle === null || state.windLevel === null) {
+    speak('先在木工台把帆材、帆角和风速都定好，再开风试跑！');
+    setUrgent('sailKnob', '📐 先定好帆角和风速！');
+    return;
+  }
+  state.running = true;
+  state.busy = true;
+  state.fanOn = true;
+  carGrp.position.set(X_START + 0.2, 0.02, trackZ);
+  finishRibbon.visible = false;
+  beep([392, 523, 659, 784], 0.24);
+  drawLoupe('run', '💨 试跑中…', '开风！', '小车在跑，盯紧滑行距离！', false);
+  speak('开风！小车出发，看看它能滑多远！');
+  var targetCm = predictCm();
+  var targetX = X_START + 0.2 + targetCm * 0.02;
+  var t0 = performance.now();
+  var g0 = resetGen;
+  var dur = 2600;
+  var iv = setInterval(function () {
+    if (g0 !== resetGen) { clearInterval(iv); return; }
+    var t = (performance.now() - t0) / 1000;
+    var k = Math.min(1, t / (dur / 1000));
+    var easeOut = 1 - Math.pow(1 - k, 2.2);
+    carGrp.position.x = X_START + 0.2 + (targetX - X_START - 0.2) * easeOut;
+    carGrp.userData.wheels.forEach(function (w) { w.rotation.x -= 0.4; });
+    if (k >= 1) {
+      clearInterval(iv);
+      state.fanOn = false;
+      var cm = Math.round((carGrp.position.x - X_START - 0.2) / 2 * 100);
+      var info = MATS_INFO[state.material];
+      state.records.push({ angle: state.sailAngle, wind: state.windLevel, mat: state.material, cm: cm });
+      state.running = false;
+      state.busy = false;
+      if (cm >= 180) {
+        finishRibbon.visible = true;
+        beep([523, 659, 784, 988, 1175], 0.3);
+        floatWord(new THREE.Vector3(X_FINISH, 1.0, trackZ), '🎊 冲线破纪录！' + cm + ' 厘米！', 'gold');
+        speak('冲过终点线啦！' + cm + ' 厘米新纪录！卡纸帆加九十度帆角加三级强风，就是最优设计！');
+        if (!stamps.s3) {
+          addDiscovery('s3_done', 's3', '<b>最优设计：</b>卡纸帆 + 帆角 90° + 3 级风 → 滑行 ' + cm + ' 厘米，冲过 180cm 终点线破纪录！', '恭喜！你的最优风帆小车冲过终点线啦！');
+        }
+      } else {
+        beep([440, 560], 0.16);
+        floatWord(new THREE.Vector3(carGrp.position.x, 1.0, trackZ), '📏 滑行 ' + cm + ' 厘米', '');
+        if (state.stage === 1 && !stamps.s1) {
+          speak(info.say);
+        } else if (state.sailAngle !== 90 && state.stage >= 2) {
+          speak('滑行了 ' + cm + ' 厘米。帆角 ' + state.sailAngle + ' 度受力小，试试调到 90 度正对风！');
+        } else if (state.windLevel < 2 && state.stage >= 2) {
+          speak('滑行了 ' + cm + ' 厘米。风速还不够大，把风速调到 3 级强风再试试！');
+        } else if (state.material !== 'paper') {
+          speak('滑行了 ' + cm + ' 厘米。' + info.say + ' 回阶段1换卡纸帆！');
+        } else {
+          speak('滑行了 ' + cm + ' 厘米，再优化一下冲过 180 厘米终点线！');
+        }
+        drawLoupe('table', '📊 滑行距离记录表', cm + ' cm 已入表', '对比记录，改进方案再跑！', false);
+      }
+      if (stamps.s3 || cm >= 180) drawLoupe('table', '📊 滑行距离记录表', '纪录 ' + bestCm() + ' cm', '可以继续试跑或自由探索！', false);
+      checkStage2Stamp();
+      updateGuide(false);
+    }
+  }, 50);
+  updateGuide(false);
+}
+
+function bestCm() {
+  var best = 0;
+  state.records.forEach(function (r) { if (r.cm > best) best = r.cm; });
+  return best;
+}
+
+function checkStage2Stamp() {
+  if (state.stage !== 2 || stamps.s2) return;
+  // 单变量公平检测：存在 ≥2 条记录，帆材、风速相同，帆角不同 → 得出最佳帆角 90°
+  var recs = state.records;
+  var groups = {};
+  recs.forEach(function (r) {
+    var key = r.mat + '_' + r.wind;
+    (groups[key] = groups[key] || []).push(r);
+  });
+  var fairPair = null;
+  Object.keys(groups).forEach(function (key) {
+    var arr = groups[key];
+    var angles = {};
+    arr.forEach(function (r) { angles[r.angle] = true; });
+    if (Object.keys(angles).length >= 2) fairPair = arr;
+  });
+  if (fairPair) {
+    var has90 = fairPair.some(function (r) { return r.angle === 90; });
+    if (has90) {
+      var best = 0;
+      fairPair.forEach(function (r) { if (r.cm > best) best = r.cm; });
+      addDiscovery('s2_done', 's2', '<b>单变量对比：</b>帆材、风速不变，只改帆角——90° 正对风时滑行最远（' + best + ' cm），最佳帆角是 90°！', '单变量对比完成！帆材和风速保持不变，只改帆角，90 度正对风时跑得最远。点击下方第3关，用最优设计冲过终点线破纪录！');
+    } else {
+      speak('对比记录成功！再试一次 90 度帆角，看看它是不是跑得最远的！');
+    }
+  }
+}
+
+/* ===== 引导 ===== */
+function setupStage(stageNum, announce) {
+  resetGen++;
+  state.stage = stageNum;
+  state.busy = false;
+  state.running = false;
+  urgentTarget = null;
+  MAT_DEFS.forEach(function (md) { MATS[md.id].tagEl.style.display = stageNum === 1 ? 'block' : 'none'; });
+  carGrp.position.set(X_START + 0.2, 0.02, trackZ);
+  carGrp.visible = true;
+  finishRibbon.visible = false;
+  if (stageNum === 1) {
+    drawLoupe('config', '🛠️ 风帆小车设计单', '组装风帆车', '点材料牌选帆材，再调帆角和风速！', false);
+  } else if (stageNum === 2) {
+    drawLoupe('table', '📊 滑行距离记录表', '单变量对比', '保持帆材、风速不变，只改帆角对比试跑！', false);
+  } else {
+    drawLoupe('table', '📊 滑行距离记录表', '冲纪录', '用最优设计：卡纸帆 + 90° + 3 级风，冲过终点线！', false);
+  }
+  updateStageButtons();
+  updateGuide(!!announce);
+}
+
+function updateGuide(speakIt) {
+  var bar = $('#guideBar'), pb = $('#phaseBadge');
+  if (state.stage === 1) {
+    pb.textContent = '🔨 阶段 1/3：选材拼装风帆车';
+    if (!state.material) {
+      $('#guideIco').textContent = '🔨';
+      curGuideSpeech = '点材料牌给小车选帆！先试试纱布或铁皮，看看会发生什么！';
+    } else if (state.sailAngle === null || state.windLevel === null) {
+      $('#guideIco').textContent = '📐';
+      curGuideSpeech = '点「帆角旋钮」和「风速旋钮」定好帆角和风速！';
+    } else if (!stamps.s1) {
+      $('#guideIco').textContent = '💨';
+      curGuideSpeech = '方案就绪！点「开风试跑」验证你的设计！';
+    } else {
+      $('#guideIco').textContent = '✅';
+      curGuideSpeech = '方案通过！点击下方「2. 单变测帆角」继续！';
+    }
+  } else if (state.stage === 2) {
+    pb.textContent = '📐 阶段 2/3：单变量测帆角';
+    if (!stamps.s2) {
+      $('#guideIco').textContent = '📐';
+      curGuideSpeech = '公平对比：保持卡纸帆和风速不变，只改帆角（0°→45°→90°）各跑一次！';
+    } else {
+      $('#guideIco').textContent = '✅';
+      curGuideSpeech = '最佳帆角 90° 找到啦！点击下方「3. 调优破纪录」！';
+    }
+  } else {
+    pb.textContent = '🏁 阶段 3/3：调优破纪录';
+    if (!stamps.s3) {
+      $('#guideIco').textContent = '🏁';
+      curGuideSpeech = '用最优设计（卡纸帆+90°+3 级风）开风试跑，冲过 180cm 终点线破纪录！';
+    } else {
+      $('#guideIco').textContent = '🏆';
+      curGuideSpeech = '纪录保持者诞生！你可以继续改方案自由对比试跑！';
+    }
+  }
+  bar.classList.toggle('done', celebrated);
+  $('#guideTxt').textContent = curGuideSpeech;
+  if (speakIt) speak(curGuideSpeech, true);
+}
+
+/* ===== 点击命中（阶段过滤显式命中盒，U8） ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+var HITBOXES = [];
+function addHit(grp, radius, act, stages, hitY) {
+  var h = new THREE.Mesh(new THREE.SphereGeometry(radius, 10, 10), HIT_MAT);
+  h.position.copy(grp.position);
+  h.position.y = grp.position.y + (hitY !== undefined ? hitY : 0.95);
+  h.userData = { act: act, stages: stages };
+  grp.parent.add(h);
+  HITBOXES.push(h);
+  return h;
+}
+addHit(sailKnob, 0.8, 'sailKnob', [1, 2, 3], 0.4);
+addHit(windKnob, 0.8, 'windKnob', [1, 2, 3], 0.4);
+addHit(runSign, 0.95, 'run', [1, 2, 3]);
+addHit(fanGrp, 0.9, 'fanSafety', [1, 2, 3], 1.4);
+var carHit = new THREE.Mesh(new THREE.SphereGeometry(0.85, 10, 10), HIT_MAT);
+carHit.position.set(X_START + 0.2, 0.5, trackZ);
+carHit.userData = { act: 'carTouch', stages: [1, 2, 3] };
+live.add(carHit);
+HITBOXES.push(carHit);
+
+function handleAct(act) {
+  if (state.busy) return;
+  switch (act) {
+    case 'sailKnob': cycleSail(); break;
+    case 'windKnob': cycleWind(); break;
+    case 'run': runCar(); break;
+    case 'fanSafety': fanSafety(); break;
+    case 'carTouch':
+      drawLoupe('config', '🛠️ 风帆小车设计单', '当前方案', '如左表！点材料牌、旋钮和风速钮继续调整。', false);
+      speak('这是你的风帆小车设计单。改一个条件就试跑一次，做好记录！', false);
+      updateGuide(false);
+      break;
+  }
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo || state.busy) return;
+  markInteracted();
+  setRay(e);
+  var activeBoxes = HITBOXES.filter(function (h) { return h.userData.stages.indexOf(state.stage) !== -1; });
+  var hits = ray.intersectObjects(activeBoxes, false);
+  if (hits.length) { handleAct(hits[0].object.userData.act); return; }
+  if (state.stage === 1) {
+    var mh = ray.intersectObjects(matHitMeshes, false);
+    if (mh.length) pickMaterial(mh[0].object.userData.matId);
+  }
+});
+
+/* ===== 顶部控件、重置与演示 ===== */
+function resetAll() {
+  resetGen++;
+  demo = false;
+  stopVoice();
+  state = {
+    stage: 1, material: null, sailAngle: null, windLevel: null,
+    fanOn: false, running: false, records: [], safeWarned: false, busy: false
+  };
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false;
+  carGrp.position.set(X_START + 0.2, 0.02, trackZ);
+  carGrp.rotation.z = 0;
+  updateSailLook();
+  finishRibbon.visible = false;
+  urgentTarget = null;
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  setupStage(1, false);
+}
+
+$('#stageBtn1').addEventListener('click', function () { markInteracted(); setupStage(1, true); });
+$('#stageBtn2').addEventListener('click', function () { markInteracted(); setupStage(2, true); });
+$('#stageBtn3').addEventListener('click', function () { markInteracted(); setupStage(3, true); });
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted();
+  if (demo) return;
+  resetAll();
+  demo = true;
+  speak('演示开始：先选卡纸帆，调好帆角和风速，开风试跑；再用单变量法对比三种帆角；最后用最优设计冲刺终点线！', true);
+  safeDelay(function () { pickMaterial('gauze'); }, 500);
+  safeDelay(function () { pickMaterial('paper'); }, 2000);
+  safeDelay(function () { cycleWind(); }, 2800);
+  safeDelay(function () { runCar(); }, 3400);
+  safeDelay(function () { setupStage(2, false); }, 7000);
+  safeDelay(function () { cycleSail(); }, 7500);
+  safeDelay(function () { runCar(); }, 8100);
+  safeDelay(function () { cycleSail(); }, 11400);
+  safeDelay(function () { runCar(); }, 12000);
+  safeDelay(function () { setupStage(3, false); }, 15400);
+  safeDelay(function () { cycleWind(); cycleWind(); }, 15900);
+  safeDelay(function () { runCar(); }, 16500);
+  safeDelay(function () {
+    demo = false; resetAll();
+    speak('演示结束啦，轮到你亲手做出最远的风帆小车啦！', true);
+  }, 20000);
+});
+
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt');
+  if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok');
+    $('#qFb').textContent = '🌸 答对啦！获得本课小红花！';
+    $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true);
+    beep([523, 659, 784], 0.2);
+    speak('答对啦！每次只换一个条件、其他条件保持不变，这样的对比实验才公平，才能找出真正的原因！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad');
+    var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h;
+    $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18);
+    speak(h, true);
+  }
+});
+
+/* ===== 帧循环与浮标定位 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+var SIGN_ANCHORS = {
+  sailKnob: [X_START + 0.9, 0.55, 1.55],
+  windKnob: [X_START + 2.5, 0.55, 1.55],
+  run: [X_START + 3.9, 1.3, 1.55],
+  fan: [X_START - 1.7, 1.9, trackZ],
+  car: [X_START + 0.2, 0.85, trackZ]
+};
+
+function updateLabelsAndCue() {
+  if (celebrated || demo || state.busy || state.running) {
+    cueEl.classList.remove('show');
+    return;
+  }
+
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentTarget && performance.now() < urgentUntil && SIGN_ANCHORS[urgentTarget]) {
+    var ua = SIGN_ANCHORS[urgentTarget];
+    focusPos = new THREE.Vector3(ua[0], ua[1], ua[2]);
+    focusTxt = urgentText; isUrgent = true;
+  } else if (state.stage === 1) {
+    if (!state.material) {
+      var ma = MATS.paper;
+      focusPos = new THREE.Vector3(ma.def.x, 1.35, 1.9);
+      focusTxt = '🔨 点材料牌选帆材';
+    } else if (state.sailAngle === null) {
+      var sa = SIGN_ANCHORS.sailKnob;
+      focusPos = new THREE.Vector3(sa[0], sa[1], sa[2]);
+      focusTxt = '📐 点帆角旋钮';
+    } else if (state.windLevel === null) {
+      var wa = SIGN_ANCHORS.windKnob;
+      focusPos = new THREE.Vector3(wa[0], wa[1], wa[2]);
+      focusTxt = '💨 点风速旋钮';
+    } else {
+      var ra = SIGN_ANCHORS.run;
+      focusPos = new THREE.Vector3(ra[0], ra[1], ra[2]);
+      focusTxt = '💨 点「开风试跑」验证方案';
+    }
+  } else if (state.stage === 2) {
+    if (!stamps.s2) {
+      var sa2 = SIGN_ANCHORS.sailKnob;
+      focusPos = new THREE.Vector3(sa2[0], sa2[1], sa2[2]);
+      focusTxt = '📐 改帆角对比试跑（单变量）';
+    }
+  } else {
+    if (!stamps.s3) {
+      var ra2 = SIGN_ANCHORS.run;
+      focusPos = new THREE.Vector3(ra2[0], ra2[1], ra2[2]);
+      focusTxt = '🏁 用最优设计冲终点线';
+    }
+  }
+
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(155, Math.min(window.innerWidth - 275, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 96, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  // 风扇转速随风速/运行状态变化
+  var bladeSpd = state.fanOn ? (12 + state.windLevel * 8) : 0.6;
+  fanGrp.userData.blades.rotation.z -= bladeSpd * dt;
+  // 风流线波动
+  windLines.forEach(function (wl, i) {
+    var op = state.fanOn ? (0.5 + Math.sin(tSec * 9 + i * 1.8) * 0.3) : 0;
+    wl.material.opacity = op;
+    wl.position.y = 0.5 + (i % 2) * 0.45 + Math.sin(tSec * 3 + i) * 0.06;
+    wl.rotation.z = -Math.PI / 2 + Math.sin(tSec * 5 + i * 2) * 0.08;
+  });
+  // 帆面微风摆动（停车时）
+  if (!state.running) sailPlane.rotation.y = Math.sin(tSec * 2.2) * 0.06;
+  // 卡纸帆风鼓效果（运行时）
+  if (state.fanOn) sailPlane.rotation.y = Math.sin(tSec * 16) * 0.05;
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: {
+        stage: state.stage,
+        material: state.material,
+        sailAngle: state.sailAngle,
+        windLevel: state.windLevel,
+        recordCount: state.records.length,
+        safeWarned: state.safeWarned,
+        busy: state.busy
+      },
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    var a = SIGN_ANCHORS[key];
+    if (a) return projectToScreen(new THREE.Vector3(a[0], a[1] - 0.35, a[2]));
+    if (MATS[key]) return projectToScreen(new THREE.Vector3(MATS[key].def.x, 1.1, 1.9));
+    if (key === 'car') return projectToScreen(new THREE.Vector3(carGrp.position.x, 0.7, trackZ));
+    return null;
+  }
+};
+
+setupStage(1, false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

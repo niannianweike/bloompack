@@ -1,0 +1,1583 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第5课 植物的生长 · 种小葱15天观测台</title>
+<style>
+:root{--accent:#2b8a57;--accent-dark:#1c643d;--warm:#d96b1f;--ink:#2a2218;--line:#e2d2b5;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#486953;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#72614b;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(24,38,26,.22)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#5c4b34;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#6e5e48;font-weight:700}
+
+/* 顶中分步引导条 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(470px,calc(100vw - 630px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,250,240,.97);
+  border:2px solid #e0822b;box-shadow:0 6px 18px rgba(100,52,12,.20);
+  font-size:13.5px;font-weight:800;color:#6e3508;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#2b8a57;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#4a3c28;cursor:pointer;
+  box-shadow:0 3px 0 #cdbca0;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid var(--warm);color:#a8440a;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(217,107,31,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上可收起窄版发现栏（D3防遮挡） */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:228px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(24,38,26,.20)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#6c5c45;cursor:pointer}
+.stamps{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:6px}
+.st{text-align:center;padding:3px 3px;border-radius:8px;font-size:11px;font-weight:800;
+  border:1.5px dashed #d7c5a4;color:#9b8a70;background:#faf4e8;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:var(--accent);background:#e7faee;color:#166534;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #ece0c9;font-size:12px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#166534}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上状态徽标（纯读数） */
+#statBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:10px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #96c7a8;
+  font-size:12.5px;font-weight:900;color:#1c4532;box-shadow:0 4px 12px rgba(20,40,28,.18);pointer-events:none}
+#statBadge .val{color:#d96b1f;font-size:13.5px}
+
+/* 3D 场景名称标签与单焦点引导气泡（U10） */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.ntag{position:absolute;transform:translate(-50%,-100%);padding:3px 10px;border-radius:99px;
+  background:rgba(20,46,35,.90);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(167,243,208,.55);box-shadow:0 3px 10px rgba(0,0,0,.26)}
+.ntag.amber{background:rgba(146,64,14,.92);border-color:#fde68a}
+.ntag.blue{background:rgba(29,78,216,.92);border-color:#bfdbfe}
+.ntag.rose{background:rgba(159,18,57,.92);border-color:#fecdd3}
+.ntag.ruler{background:rgba(120,53,15,.92);border-color:#fcd34d;font-size:12px}
+.ntag.locked{opacity:.66}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.40)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(22,101,52,.96);color:#fff;font-size:13.5px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.1s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}16%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-145%) scale(1)}100%{opacity:0;transform:translate(-50%,-185%) scale(.95)}}
+
+/* 底部紧凑 15 天成长时光轴（U7：仅 1 枚按钮 + 滑块） */
+#timeBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:12px;padding:8px 16px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #d7c3a0;box-shadow:0 8px 24px rgba(18,34,22,.26)}
+.tb-meta{display:flex;flex-direction:column;min-width:102px}
+.tb-day{font-size:14px;font-weight:900;color:#1c4532}
+.tb-ht{font-size:11.5px;font-weight:800;color:#b45309}
+.tb-range-wrap{display:flex;flex-direction:column;gap:2px;width:210px}
+#daySlider{width:100%;accent-color:#2b8a57;cursor:pointer;height:8px}
+.tb-ticks{display:flex;justify-content:space-between;font-size:10.5px;font-weight:800;color:#786751}
+#advBtn{height:38px;padding:0 15px;border-radius:12px;border:1.5px solid #1c643d;
+  background:#2b8a57;color:#fff;font-family:inherit;font-size:13.5px;font-weight:900;cursor:pointer;
+  box-shadow:0 3px 0 #165132;transition:all .14s;white-space:nowrap}
+#advBtn:hover{background:#237548}
+#advBtn:active{transform:translateY(2px);box-shadow:0 1px 0 #165132}
+#advBtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #165132,0 0 0 0 rgba(43,138,87,.5)}50%{box-shadow:0 3px 0 #165132,0 0 0 8px rgba(43,138,87,0)}}
+
+/* 彩带与通关巩固弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(20,34,24,.40);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(460px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--accent);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(18,34,22,.34);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#1c643d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--accent);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">👆 拖或点小铲子给花盆松土</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè zhí wù de shēng zhǎng">第5课 植物的生长</div>
+    <div class="hd-sub">活页 · 课本第 21 页「种小葱 15 天全周期观测台」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🌱</span>
+  <span id="guideTxt">第1步：先拖或点小铲子，把花盆里的硬土疏松并挖出小洞！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="statBadge">
+  <span>📏 株高：<b class="val" id="htBadge">0 cm</b></span>
+  <span>💧 土壤：<b class="val" id="soilBadge">干硬未松</b></span>
+</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="sōng tǔ bō zhǒng">松土播种</span>
+    <span class="st" id="st2" data-py="jiāo shuǐ shī rùn">浇水湿润</span>
+    <span class="st" id="st3" data-py="pò tǔ zhǎng gāo">破土长高</span>
+    <span class="st" id="st4" data-py="tiān shōu huò">15天收获</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="timeBar">
+  <div class="tb-meta">
+    <span class="tb-day" id="tbDay">📅 第 0 天</span>
+    <span class="tb-ht" id="tbHt">目标：15–20 cm</span>
+  </div>
+  <div class="tb-range-wrap">
+    <input id="daySlider" type="range" min="0" max="15" step="1" value="0" aria-label="15天成长进度">
+    <div class="tb-ticks"><span>第0天</span><span>第5天</span><span>第10天</span><span>第15天</span></div>
+  </div>
+  <button id="advBtn" type="button">⏱️ 推进成长</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la xiǎo cōng zhòng chéng gōng la">太棒啦！小葱种成功啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>种植小葱要按科学步骤进行：先用小铲子<b>松土</b>并挖约2厘米深的小洞，将种子间隔3到5厘米<b>播种覆土</b>，再定期<b>浇水</b>保持土壤湿润；大约15天后小葱长到15到20厘米就能收获啦！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">把小葱种子播进松软的土里后，如果一直不浇水，15天后会怎样？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">💧 土壤干裂，种子喝不到水很难发芽长高</button>
+        <button class="qopt" type="button" data-hint="不对哦！刚才实验看到，土壤太干时种子吸收不到水分，是不会自己冒出绿芽的！">🌿 不浇水也能自己长成18厘米大葱</button>
+        <button class="qopt" type="button" data-hint="再想想哦！种子需要水分和时间才能发芽长高，不可能种下当天就能收获。">✂️ 种下第1天就可以马上剪下来收获</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k2b'); } catch (e) {}
+
+var LESSON_ID = 'k2b-05';
+var BOOK_PROGRESS_KEY = 'xk_k2b_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k2b'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线豆包语音 ===== */
+var actx = null;
+function beep(freqs, dur) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.08);
+      g.gain.setValueAtTime(0.001, t + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + (dur || 0.2));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#22c55e', '#facc15', '#38bdf8', '#f97316', '#f43f5e', '#a855f7'];
+  cfParts = [];
+  for (var i = 0; i < 82; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js r147 去塑料感三光园艺木桌（严禁 sRGBEncoding + Toon） ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#486953');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 80);
+camera.position.set(0.35, 5.55, 9.35);
+camera.lookAt(-0.18, 1.02, 0.18);
+
+// 三光层次：HemisphereLight + 紧包围阴影主光 + 弱冷补光（调和亮度防过曝）
+scene.add(new THREE.HemisphereLight(0xfff6e5, 0x3b2a1a, 0.62));
+var sunL = new THREE.DirectionalLight(0xfffaf0, 0.88);
+sunL.position.set(-4.8, 10.5, 6.2);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -7.5; sunL.shadow.camera.right = 7.5;
+sunL.shadow.camera.top = 7.5; sunL.shadow.camera.bottom = -7.5;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.28);
+rimL.position.set(6.0, 5.5, -4.5);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([112,112,112,255, 182,182,182,255, 232,232,232,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+// 温暖雪松园艺木桌
+var woodTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#6c472b'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 95; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(34,18,8,0.12)' : 'rgba(154,108,68,0.10)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+  g.strokeStyle = 'rgba(32,16,6,0.22)'; g.lineWidth = 3;
+  for (var y = 85; y < h; y += 85) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+});
+woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.repeat.set(3, 3);
+var tablePlane = new THREE.Mesh(new THREE.PlaneGeometry(50, 50), new THREE.MeshLambertMaterial({ map: woodTex }));
+tablePlane.rotation.x = -Math.PI / 2; tablePlane.position.y = -0.10; tablePlane.receiveShadow = true;
+scene.add(tablePlane);
+
+var live = new THREE.Group();
+scene.add(live);
+
+// 深板岩绿园艺操作垫（偏左/中避开右上 #notes，U11 高对比！）
+var matTex = ctex(640, 420, function (g, w, h) {
+  g.fillStyle = '#1b3f32'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(167,243,208,0.09)'; g.lineWidth = 1.5;
+  for (var x = 32; x < w; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 32; y < h; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  g.strokeStyle = 'rgba(253,230,138,0.58)'; g.lineWidth = 5; g.strokeRect(10, 10, w - 20, h - 20);
+  g.fillStyle = 'rgba(209,250,229,0.52)'; g.font = 'bold 16px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText('小葱园艺种植区 · 先松土 → 播种覆土 → 定期浇水', w / 2, h - 18);
+});
+var gardenMat = new THREE.Mesh(
+  new THREE.BoxGeometry(8.2, 0.08, 4.9),
+  [toon('#112a21'), toon('#112a21'), new THREE.MeshLambertMaterial({ map: matTex }), toon('#112a21'), toon('#112a21'), toon('#112a21')]
+);
+gardenMat.position.set(-0.62, -0.04, 0.35); gardenMat.receiveShadow = true;
+live.add(gardenMat);
+
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+var toolHitMeshes = [], toolVisMeshes = [];
+
+/* ===== 中心：红陶种植盆 + 动态土壤 + 3 颗间隔种子 + 3 丛中空小葱 ===== */
+var POT_POS = new THREE.Vector3(-0.08, 0, 0.05);
+var SOIL_Y = 1.06; // 土壤表面世界高度（对应标尺 0 cm）
+var potGrp = new THREE.Group();
+potGrp.position.copy(POT_POS);
+live.add(potGrp);
+
+// 陶土底托盘
+var saucer = mesh(new THREE.CylinderGeometry(1.06, 0.90, 0.14, 28), toon('#9f411e'));
+saucer.position.y = 0.07; potGrp.add(saucer);
+
+// 经典喇叭口红陶花盆（LatheGeometry 精雕卷唇）
+var potPts = [
+  new THREE.Vector2(0.01, 0.08),
+  new THREE.Vector2(0.76, 0.08),
+  new THREE.Vector2(0.84, 0.28),
+  new THREE.Vector2(1.02, 0.95),
+  new THREE.Vector2(1.14, 0.99),
+  new THREE.Vector2(1.16, 1.18),
+  new THREE.Vector2(1.04, 1.18),
+  new THREE.Vector2(0.98, 1.00),
+  new THREE.Vector2(0.01, 0.98)
+];
+var potBody = mesh(new THREE.LatheGeometry(potPts, 32), toon('#cf5f31'));
+potGrp.add(potBody);
+
+// 盆口卷边微亮高光条
+var potLip = mesh(new THREE.TorusGeometry(1.10, 0.035, 10, 32), toon('#e07342'));
+potLip.rotation.x = Math.PI / 2; potLip.position.y = 1.16; potGrp.add(potLip);
+
+// 盆身正面园艺小铭牌
+var badgeTex = ctex(256, 96, function (g, w, h) {
+  g.fillStyle = '#fffbeb'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#d97706'; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12);
+  g.fillStyle = '#14532d'; g.font = 'bold 34px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText('小葱种植盆', w / 2, 60);
+});
+var potBadge = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.33), new THREE.MeshLambertMaterial({ map: badgeTex }));
+potBadge.position.set(0, 0.58, 0.96); potBadge.rotation.x = -0.14; potGrp.add(potBadge);
+
+// 拖拽悬停金色光环
+var potGlow = new THREE.Mesh(
+  new THREE.TorusGeometry(1.18, 0.048, 10, 36),
+  new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0.0, depthWrite: false })
+);
+potGlow.rotation.x = Math.PI / 2; potGlow.position.y = 1.19; potGrp.add(potGlow);
+
+// 四种状态土壤动态纹理（硬干裂 -> 松软干 -> 湿润深褐 -> 第10天偏干）
+function makeSoilTex(bg, dotA, dotB, cracked, moist) {
+  return ctex(256, 256, function (g, w, h) {
+    g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    for (var i = 0; i < 900; i++) {
+      g.fillStyle = i % 2 === 0 ? dotA : dotB;
+      var r = 1.2 + Math.random() * 3.2;
+      g.beginPath(); g.arc(Math.random() * w, Math.random() * h, r, 0, 6.28); g.fill();
+    }
+    if (cracked) {
+      g.strokeStyle = 'rgba(72,46,24,0.68)'; g.lineWidth = 3.2;
+      [[30,45,105,112,185,82],[120,25,115,120,210,195],[45,175,128,150,220,225],[95,115,52,210]].forEach(function (pts) {
+        g.beginPath(); g.moveTo(pts[0], pts[1]);
+        for (var j = 2; j < pts.length; j += 2) g.lineTo(pts[j], pts[j + 1]);
+        g.stroke();
+      });
+    }
+    if (moist) {
+      g.fillStyle = 'rgba(255,255,255,0.12)';
+      for (var k = 0; k < 28; k++) {
+        g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 3 + Math.random() * 5, 0, 6.28); g.fill();
+      }
+    }
+  });
+}
+var texSoilHard = makeSoilTex('#9c7752', '#825e3c', '#b38e68', true, false);
+var texSoilLoose = makeSoilTex('#785230', '#5e3e22', '#8f653e', false, false);
+var texSoilWet = makeSoilTex('#3b2210', '#291608', '#52311a', false, true);
+var texSoilMidDry = makeSoilTex('#745132', '#5c3e24', '#8c6643', true, false);
+
+var soilMat = new THREE.MeshLambertMaterial({ map: texSoilHard });
+var soilDisk = mesh(new THREE.CylinderGeometry(1.00, 0.96, 0.14, 28), soilMat);
+soilDisk.position.y = SOIL_Y - 0.05; potGrp.add(soilDisk);
+
+// 松土后的蓬松土块 + 3 个间隔 4cm（约 0.56 单位）的 2cm 播种小洞
+var looseClumps = new THREE.Group();
+looseClumps.visible = false;
+potGrp.add(looseClumps);
+var clumpMat = toon('#7c5230');
+for (var ci = 0; ci < 22; ci++) {
+  var ca = ci * 2.399, cr = 0.18 + (ci / 22) * 0.70;
+  var cl = mesh(new THREE.DodecahedronGeometry(0.075 + (ci % 3) * 0.02, 0), clumpMat);
+  cl.scale.set(1.2, 0.62, 1.0);
+  cl.position.set(Math.cos(ca) * cr, SOIL_Y + 0.02, Math.sin(ca) * cr);
+  cl.rotation.y = ci;
+  looseClumps.add(cl);
+}
+
+var HOLE_COORDS = [
+  new THREE.Vector3(-0.44, SOIL_Y + 0.025, 0.12),
+  new THREE.Vector3(0.02, SOIL_Y + 0.025, -0.26),
+  new THREE.Vector3(0.45, SOIL_Y + 0.025, 0.14)
+];
+var holesGrp = new THREE.Group();
+holesGrp.visible = false;
+potGrp.add(holesGrp);
+var coverMounds = [];
+var holeSeeds = [];
+HOLE_COORDS.forEach(function (hc) {
+  var hRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.09, 0.15, 16),
+    new THREE.MeshBasicMaterial({ color: '#5c3b1e', side: THREE.DoubleSide })
+  );
+  hRing.rotation.x = -Math.PI / 2; hRing.position.set(hc.x, hc.y + 0.005, hc.z);
+  holesGrp.add(hRing);
+  var hDark = new THREE.Mesh(
+    new THREE.CircleGeometry(0.095, 16),
+    new THREE.MeshBasicMaterial({ color: '#261408', side: THREE.DoubleSide })
+  );
+  hDark.rotation.x = -Math.PI / 2; hDark.position.set(hc.x, hc.y + 0.008, hc.z);
+  holesGrp.add(hDark);
+
+  // 黑色小葱种子（下落后可见，覆土后盖住）
+  var sd = mesh(new THREE.SphereGeometry(0.055, 10, 8), toon('#18181b'));
+  sd.scale.set(0.85, 0.65, 1.35);
+  sd.position.set(hc.x, hc.y + 0.03, hc.z);
+  sd.visible = false;
+  potGrp.add(sd);
+  holeSeeds.push(sd);
+
+  // 覆土小土堆
+  var cm = mesh(new THREE.SphereGeometry(0.16, 12, 8), clumpMat);
+  cm.scale.set(1.1, 0.42, 1.1);
+  cm.position.set(hc.x, hc.y + 0.01, hc.z);
+  cm.visible = false;
+  potGrp.add(cm);
+  coverMounds.push(cm);
+});
+
+// 3 丛精美中空管状小葱（白葱根 + 嫩绿至翠绿管状葱叶）
+var CM_TO_UNIT = 0.105; // 18cm -> 1.89 世界单位，与旁边 0–20cm 标尺严格 1:1 对齐且顶部留白舒适！
+var scallionClusters = [];
+var whiteBaseMat = toon('#f1f5f9');
+var leafBrightMat = toon('#22c55e');
+var leafDeepMat = toon('#16a34a');
+
+HOLE_COORDS.forEach(function (hc, cIdx) {
+  var clGrp = new THREE.Group();
+  clGrp.position.set(hc.x, SOIL_Y, hc.z);
+  clGrp.visible = false;
+  potGrp.add(clGrp);
+
+  // 白色葱白基部
+  var bulb = mesh(new THREE.CylinderGeometry(0.058, 0.072, 0.42, 12), whiteBaseMat);
+  bulb.position.y = 0.21; clGrp.add(bulb);
+
+  // 5 根微微舒展的圆管小葱叶（高度随 day 精准伸缩）
+  var stalks = [];
+  for (var s = 0; s < 5; s++) {
+    var ang = (s / 5) * Math.PI * 2 + cIdx * 0.7;
+    var lean = 0.06 + (s % 3) * 0.055;
+    var relH = s === 0 ? 1.0 : (0.78 + (s % 3) * 0.085);
+    var pivot = new THREE.Group();
+    pivot.position.set(Math.cos(ang) * 0.025, 0.16, Math.sin(ang) * 0.025);
+    pivot.rotation.set(Math.sin(ang) * lean, ang, Math.cos(ang) * lean);
+    clGrp.add(pivot);
+
+    var tubeH = 1.0; // 基础单位高，按 cm * CM_TO_UNIT 缩放
+    var tube = mesh(new THREE.CylinderGeometry(0.012, 0.044, tubeH, 10), s % 2 === 0 ? leafBrightMat : leafDeepMat);
+    tube.position.y = tubeH / 2;
+    pivot.add(tube);
+    stalks.push({ pivot: pivot, baseLean: lean, ang: ang, relH: relH });
+  }
+  scallionClusters.push({ g: clGrp, stalks: stalks, bulb: bulb });
+});
+
+// 收获后捆好的新鲜小葱束（摆放在右侧木案上，带红丝带！）
+var bundleGrp = new THREE.Group();
+bundleGrp.position.set(1.58, 0.06, 1.38);
+bundleGrp.visible = false;
+live.add(bundleGrp);
+var board = mesh(new THREE.BoxGeometry(1.45, 0.08, 0.85), toon('#c69255'));
+board.position.y = 0.04; bundleGrp.add(board);
+for (var bi = 0; bi < 7; bi++) {
+  var bx = (bi - 3) * 0.045, by = 0.15 + (bi % 2) * 0.045;
+  var bw = mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.36, 10), whiteBaseMat);
+  bw.rotation.z = Math.PI / 2; bw.position.set(-0.42, by, bx); bundleGrp.add(bw);
+  var bg = mesh(new THREE.CylinderGeometry(0.015, 0.036, 0.96, 10), bi % 2 === 0 ? leafBrightMat : leafDeepMat);
+  bg.rotation.z = Math.PI / 2; bg.position.set(0.18, by, bx); bundleGrp.add(bg);
+}
+var ribbon = mesh(new THREE.TorusGeometry(0.125, 0.024, 10, 22), toon('#e11d48'));
+ribbon.rotation.y = Math.PI / 2; ribbon.position.set(-0.15, 0.17, 0); bundleGrp.add(ribbon);
+
+// 花盆超大透明 Mesh 碰撞体（U8）
+var potHit = new THREE.Mesh(new THREE.CylinderGeometry(1.32, 1.12, 3.0, 16), HIT_MAT);
+potHit.position.y = 1.50; potHit.userData.isPot = true;
+potGrp.add(potHit);
+
+/* ===== 紧挨花盆右侧的 3D 木质厘米标尺（0–20 cm，带实时身高游标！） ===== */
+var rulerGrp = new THREE.Group();
+rulerGrp.position.set(1.38, 0, -0.10);
+live.add(rulerGrp);
+
+var rulerBase = mesh(new THREE.BoxGeometry(0.56, 0.14, 0.46), toon('#925c2f'));
+rulerBase.position.y = 0.07; rulerGrp.add(rulerBase);
+
+// 木柱下半段（置于标尺面板背面，绝不挡住 0cm 刻度！）
+var rulerPole = mesh(new THREE.BoxGeometry(0.16, SOIL_Y + 0.18, 0.10), toon('#9e6835'));
+rulerPole.position.set(0, (SOIL_Y + 0.18) / 2, -0.07); rulerGrp.add(rulerPole);
+
+// 0–20 cm 刻度尺面板（高 20 * CM_TO_UNIT = 2.50，底部精准对齐 SOIL_Y！）
+var RULER_H = 20 * CM_TO_UNIT;
+var rulerTex = ctex(160, 640, function (g, w, h) {
+  g.fillStyle = '#fef3c7'; g.fillRect(0, 0, w, h);
+  // 15–20 cm 绿色收获高亮区（y 坐标从上往下，20cm 在顶部 y=16，0cm 在底部 y=624）
+  var yTop = 16, yBot = 624, span = yBot - yTop;
+  var y15 = yBot - (15 / 20) * span;
+  g.fillStyle = 'rgba(34,197,94,0.28)'; g.fillRect(0, yTop, w, y15 - yTop);
+  g.fillStyle = '#15803d'; g.font = 'bold 17px "Microsoft YaHei",sans-serif'; g.textAlign = 'right';
+  g.fillText('收获区', w - 8, yTop + 30);
+
+  g.strokeStyle = '#78350f';
+  for (var cm = 0; cm <= 20; cm++) {
+    var py = yBot - (cm / 20) * span;
+    var major = cm % 5 === 0;
+    g.lineWidth = major ? 4 : 2;
+    g.beginPath(); g.moveTo(0, py); g.lineTo(major ? 46 : 26, py); g.stroke();
+    if (major) {
+      g.fillStyle = cm >= 15 ? '#15803d' : '#451a03';
+      g.font = 'bold 28px "Microsoft YaHei",sans-serif'; g.textAlign = 'left';
+      g.fillText(cm + 'cm', 52, py + 10);
+    }
+  }
+  g.strokeStyle = '#92400e'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
+});
+var rulerBoard = mesh(
+  new THREE.BoxGeometry(0.58, RULER_H + 0.14, 0.08),
+  [toon('#d9a86c'), toon('#d9a86c'), toon('#d9a86c'), toon('#d9a86c'), new THREE.MeshLambertMaterial({ map: rulerTex }), toon('#d9a86c')]
+);
+rulerBoard.position.y = SOIL_Y + RULER_H / 2;
+rulerBoard.rotation.y = -0.18;
+rulerGrp.add(rulerBoard);
+
+// 实时橙色三角身高游标（随小葱高度自动滑到葱尖刻度！）
+var heightPointer = mesh(new THREE.ConeGeometry(0.11, 0.24, 4), toon('#ea580c'));
+heightPointer.rotation.z = -Math.PI / 2;
+heightPointer.position.set(-0.36, SOIL_Y, 0.04);
+rulerGrp.add(heightPointer);
+
+/* ===== 左侧 4 件可拖可点 3D 园艺工具（双通道 U8） ===== */
+var TOOLS = {};
+function registerTool(id, grp, homePos, ringCol, tagText, tagY, tagCls) {
+  var ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.42, 0.46, 32),
+    new THREE.MeshBasicMaterial({ color: ringCol, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false })
+  );
+  ring.rotation.x = -Math.PI / 2; ring.position.set(homePos.x, 0.008, homePos.z);
+  live.add(ring);
+
+  var pulseRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.47, 0.57, 32),
+    new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false })
+  );
+  pulseRing.rotation.x = -Math.PI / 2; pulseRing.position.set(homePos.x, 0.012, homePos.z);
+  live.add(pulseRing);
+
+  var hitBox = new THREE.Mesh(new THREE.SphereGeometry(0.66, 12, 10), HIT_MAT);
+  hitBox.position.set(0, 0.42, 0); hitBox.userData.isHit = true;
+  grp.add(hitBox);
+
+  grp.position.copy(homePos);
+  live.add(grp);
+
+  var tag = document.createElement('div');
+  tag.className = 'ntag' + (tagCls ? ' ' + tagCls : '');
+  tag.textContent = tagText;
+  $('#nameTags').appendChild(tag);
+
+  var rec = { id: id, g: grp, home: homePos.clone(), goal: homePos.clone(), pulseRing: pulseRing, tagEl: tag, tagY: tagY || 0.92, animT: 0, animKind: null };
+  grp.traverse(function (ch) {
+    if (ch.isMesh) {
+      ch.userData.toolRef = rec;
+      if (ch.userData.isHit) toolHitMeshes.push(ch);
+      else toolVisMeshes.push(ch);
+    }
+  });
+  TOOLS[id] = rec;
+  return rec;
+}
+
+// 1. 小铲子（金属弧形铲斗 + 实木手柄 + 黄铜卡环）
+(function buildTrowel() {
+  var g = new THREE.Group();
+  var body = new THREE.Group();
+  body.rotation.set(0.18, 0.55, -0.35);
+  body.position.y = 0.42;
+  g.add(body);
+
+  var handle = mesh(new THREE.CylinderGeometry(0.068, 0.056, 0.54, 14), toon('#b45309'));
+  handle.position.y = 0.28; body.add(handle);
+  var knob = mesh(new THREE.SphereGeometry(0.072, 12, 10), toon('#92400e'));
+  knob.position.y = 0.55; body.add(knob);
+  var ferrule = mesh(new THREE.CylinderGeometry(0.064, 0.064, 0.08, 14), toon('#eab308'));
+  ferrule.position.y = 0.02; body.add(ferrule);
+  var neck = mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.18, 10), toon('#cbd5e1'));
+  neck.position.y = -0.10; body.add(neck);
+  // 弧形铲片
+  var blade = mesh(new THREE.CylinderGeometry(0.19, 0.06, 0.46, 14, 1, true, -0.95, 1.9), new THREE.MeshPhongMaterial({ color: '#cbd5e1', shininess: 120, specular: '#ffffff', side: THREE.DoubleSide }));
+  blade.position.set(0, -0.36, 0.03); body.add(blade);
+
+  registerTool('trowel', g, new THREE.Vector3(-2.35, 0.02, -0.82), '#fbbf24', '🔧 小铲子', 1.05, 'amber');
+})();
+
+// 2. 小葱种子袋（精美彩绘纸袋）
+(function buildSeedPacket() {
+  var g = new THREE.Group();
+  var pktTex = ctex(220, 280, function (ctx, w, h) {
+    ctx.fillStyle = '#fef3c7'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#15803d'; ctx.fillRect(0, 0, w, 56);
+    ctx.fillStyle = '#ffffff'; ctx.font = 'bold 28px "Microsoft YaHei",sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('小葱种子', w / 2, 39);
+    // 绘制几棵卡通绿小葱图案
+    ctx.strokeStyle = '#16a34a'; ctx.lineWidth = 10; ctx.lineCap = 'round';
+    [82, 110, 138].forEach(function (x, i) {
+      ctx.beginPath(); ctx.moveTo(x, 215); ctx.quadraticCurveTo(x + (i - 1) * 14, 140, x + (i - 1) * 24, 88); ctx.stroke();
+    });
+    ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.ellipse(110, 224, 34, 16, 0, 0, 6.28); ctx.fill();
+    ctx.fillStyle = '#78350f'; ctx.font = 'bold 20px "Microsoft YaHei",sans-serif';
+    ctx.fillText('间距 3–5cm', w / 2, 262);
+    ctx.strokeStyle = '#d97706'; ctx.lineWidth = 8; ctx.strokeRect(4, 4, w - 8, h - 8);
+  });
+  var bag = mesh(
+    new THREE.BoxGeometry(0.62, 0.78, 0.16),
+    [toon('#f59e0b'), toon('#f59e0b'), toon('#d97706'), toon('#d97706'), new THREE.MeshLambertMaterial({ map: pktTex }), toon('#fde68a')]
+  );
+  bag.position.y = 0.44; bag.rotation.set(-0.18, 0.25, 0); g.add(bag);
+  registerTool('seeds', g, new THREE.Vector3(-3.45, 0.02, 0.42), '#22c55e', '🌱 小葱种子袋', 1.02, '');
+})();
+
+// 3. 蓝色喷壶（圆润蓝壶身 + 斜长壶嘴 + 金色莲蓬喷头 + 弧形提手）
+(function buildWaterCan() {
+  var g = new THREE.Group();
+  var body = new THREE.Group();
+  body.rotation.y = 0.35;
+  g.add(body);
+
+  var tank = mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.56, 20), toon('#2563eb'));
+  tank.position.y = 0.30; body.add(tank);
+  var topCap = mesh(new THREE.CylinderGeometry(0.18, 0.28, 0.09, 20), toon('#1d4ed8'));
+  topCap.position.y = 0.61; body.add(topCap);
+  var spout = mesh(new THREE.CylinderGeometry(0.042, 0.072, 0.64, 12), toon('#3b82f6'));
+  spout.rotation.z = -0.96; spout.position.set(0.38, 0.42, 0); body.add(spout);
+  var rose = mesh(new THREE.CylinderGeometry(0.12, 0.052, 0.11, 14), toon('#f59e0b'));
+  rose.rotation.z = -0.96; rose.position.set(0.66, 0.60, 0); body.add(rose);
+  var handle = mesh(new THREE.TorusGeometry(0.23, 0.036, 10, 20, Math.PI * 1.35), toon('#1d4ed8'));
+  handle.rotation.z = 1.2; handle.position.set(-0.24, 0.40, 0); body.add(handle);
+
+  registerTool('water', g, new THREE.Vector3(-1.92, 0.02, 1.48), '#38bdf8', '💧 蓝色喷壶', 0.96, 'blue');
+})();
+
+// 4. 园艺小剪刀（双银钢剪刃 + 樱红指环）
+var scissorBladeA = null, scissorBladeB = null;
+(function buildScissors() {
+  var g = new THREE.Group();
+  var scRoot = new THREE.Group();
+  scRoot.position.set(0, 0.24, 0);
+  scRoot.rotation.set(0.22, 0.45, 0.15);
+  g.add(scRoot);
+
+  var metalMat = new THREE.MeshPhongMaterial({ color: '#e2e8f0', shininess: 140, specular: '#ffffff' });
+  var redMat = toon('#e11d48');
+
+  scissorBladeA = new THREE.Group();
+  var b1 = mesh(new THREE.BoxGeometry(0.52, 0.035, 0.08), metalMat); b1.position.x = 0.22; scissorBladeA.add(b1);
+  var r1 = mesh(new THREE.TorusGeometry(0.11, 0.028, 10, 18), redMat); r1.rotation.x = Math.PI / 2; r1.position.set(-0.18, 0, -0.09); scissorBladeA.add(r1);
+  scissorBladeA.rotation.y = 0.22;
+  scRoot.add(scissorBladeA);
+
+  scissorBladeB = new THREE.Group();
+  var b2 = mesh(new THREE.BoxGeometry(0.52, 0.035, 0.08), metalMat); b2.position.set(0.22, 0.036, 0); scissorBladeB.add(b2);
+  var r2 = mesh(new THREE.TorusGeometry(0.11, 0.028, 10, 18), redMat); r2.rotation.x = Math.PI / 2; r2.position.set(-0.18, 0.036, 0.09); scissorBladeB.add(r2);
+  scissorBladeB.rotation.y = -0.22;
+  scRoot.add(scissorBladeB);
+
+  var screw = mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.09, 10), toon('#f59e0b'));
+  screw.position.y = 0.02; scRoot.add(screw);
+
+  registerTool('scissors', g, new THREE.Vector3(-3.20, 0.02, 1.85), '#fb7185', '✂️ 收获小剪刀', 0.85, 'rose');
+})();
+
+/* ===== 动态 3D 粒子（水滴 / 弹落种子 / 土屑） ===== */
+var fxParticles = [];
+var dropGeo = new THREE.SphereGeometry(0.042, 8, 8);
+var dropMat = new THREE.MeshPhongMaterial({ color: '#38bdf8', shininess: 130, specular: '#ffffff' });
+var crumbGeo = new THREE.DodecahedronGeometry(0.048, 0);
+var crumbMat = toon('#784c27');
+var bounceSeedMat = toon('#111827');
+
+function spawnFX(kind, origin, count) {
+  for (var i = 0; i < count; i++) {
+    var m = new THREE.Mesh(
+      kind === 'water' ? dropGeo : (kind === 'seedBounce' ? dropGeo : crumbGeo),
+      kind === 'water' ? dropMat : (kind === 'seedBounce' ? bounceSeedMat : crumbMat)
+    );
+    m.position.copy(origin);
+    m.position.x += (Math.random() - 0.5) * (kind === 'water' ? 0.55 : 0.35);
+    m.position.z += (Math.random() - 0.5) * (kind === 'water' ? 0.55 : 0.35);
+    scene.add(m);
+    fxParticles.push({
+      m: m,
+      vx: kind === 'seedBounce' ? (Math.random() - 0.5) * 2.8 : (Math.random() - 0.5) * (kind === 'water' ? 0.45 : 1.8),
+      vy: kind === 'water' ? -1.4 - Math.random() * 1.1 : (1.5 + Math.random() * 1.6),
+      vz: kind === 'seedBounce' ? (Math.random() - 0.5) * 2.8 : (Math.random() - 0.5) * (kind === 'water' ? 0.45 : 1.8),
+      life: kind === 'water' ? 0.72 : 0.88,
+      kind: kind
+    });
+  }
+}
+
+/* ===== 教学核心状态（严格 D6 生物学因果） ===== */
+var state = {
+  loosened: false,
+  seeded: false,
+  watered1: false,
+  watered2: false,
+  day: 0,
+  targetDay: 0,
+  harvested: false,
+  dryWarnCount: 0
+};
+var found = {}, stamps = { s1: false, s2: false, s3: false, s4: false };
+var celebrated = false, demo = false, resetGen = 0;
+var curGuideSpeech = '';
+var urgentCueTarget = null, urgentCueText = '', urgentUntil = 0;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(worldPos, text, warn) {
+  var p = projectToScreen(worldPos);
+  var el = document.createElement('div');
+  el.className = 'fword' + (warn ? ' warn' : '');
+  el.textContent = text;
+  el.style.left = Math.max(130, Math.min(window.innerWidth - 260, p.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 100, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2150);
+}
+function setUrgentCue(toolKey, text) {
+  urgentCueTarget = toolKey;
+  urgentCueText = text;
+  urgentUntil = performance.now() + 4500;
+  $('#guideBar').classList.add('warn');
+  safeDelay(function () { $('#guideBar').classList.remove('warn'); }, 3200);
+}
+
+// 真实生物学株高曲线（cm）：仅在播种+浇水后随天数增长，15天达 18cm！
+function calcHeightCm(day) {
+  if (!state.seeded || !state.watered1) return 0;
+  if (day <= 2) return 0;
+  if (day <= 5) return Math.round(((day - 2) / 3) * 5 * 10) / 10;     // 第5天 5cm
+  if (day <= 10) return Math.round((5 + ((day - 5) / 5) * 6) * 10) / 10; // 第10天 11cm
+  return Math.round((11 + ((day - 10) / 5) * 7) * 10) / 10;           // 第15天 18cm
+}
+
+function updateSoilVisual() {
+  var badge = $('#soilBadge');
+  if (!state.loosened) {
+    soilMat.map = texSoilHard;
+    looseClumps.visible = false;
+    holesGrp.visible = false;
+    badge.textContent = '干硬未松';
+  } else if (!state.watered1) {
+    soilMat.map = texSoilLoose;
+    looseClumps.visible = true;
+    holesGrp.visible = !state.seeded;
+    badge.textContent = state.seeded ? '已播待浇水' : '松软待播种';
+  } else if (state.targetDay >= 10 && !state.watered2 && !celebrated) {
+    soilMat.map = texSoilMidDry;
+    looseClumps.visible = true;
+    holesGrp.visible = false;
+    badge.textContent = '表土变干(需补水)';
+  } else {
+    soilMat.map = texSoilWet;
+    looseClumps.visible = true;
+    holesGrp.visible = false;
+    badge.textContent = '湿润肥沃';
+  }
+  soilMat.needsUpdate = true;
+  clumpMat.color.set(soilMat.map === texSoilWet ? '#4a2e18' : '#7c5230');
+}
+
+function updatePlantVisual(dayVal, tNow) {
+  var cm = calcHeightCm(dayVal);
+  var displayCm = state.harvested && dayVal >= 15 ? 3 : cm;
+  $('#htBadge').textContent = (state.harvested && dayVal >= 15 ? '已收获(18 cm)' : cm.toFixed(cm % 1 ? 1 : 0) + ' cm');
+  $('#tbDay').textContent = '📅 第 ' + Math.round(dayVal) + ' 天';
+  $('#tbHt').textContent = cm >= 15 ? '✅ 已达 15–20cm 收获高度！' : ('株高 ' + cm.toFixed(0) + ' cm / 目标 15–20cm');
+
+  // 更新标尺高度游标
+  var targetY = SOIL_Y + Math.min(20, cm) * CM_TO_UNIT;
+  heightPointer.position.y += (targetY - heightPointer.position.y) * 0.25;
+
+  // 更新 3 丛小葱几何高度
+  var showPlant = displayCm > 0.2;
+  var totalUnits = displayCm * CM_TO_UNIT;
+  scallionClusters.forEach(function (cl, idx) {
+    cl.g.visible = showPlant;
+    if (!showPlant) return;
+    var bulbScale = Math.min(1, 0.35 + displayCm / 15);
+    cl.bulb.scale.set(bulbScale, Math.min(1, totalUnits / 0.65), bulbScale);
+    cl.bulb.position.y = 0.21 * cl.bulb.scale.y;
+    cl.stalks.forEach(function (st, sIdx) {
+      var h = Math.max(0.08, (totalUnits - 0.14) * st.relH);
+      st.pivot.scale.set(0.6 + bulbScale * 0.45, h, 0.6 + bulbScale * 0.45);
+      var sway = Math.sin(tNow * 1.9 + idx * 1.3 + sIdx * 0.8) * 0.035 * Math.min(1, displayCm / 12);
+      st.pivot.rotation.x = Math.sin(st.ang) * st.baseLean + sway;
+      st.pivot.rotation.z = Math.cos(st.ang) * st.baseLean + sway * 0.7;
+    });
+  });
+
+  // 剪刀未达 15cm 时标签淡显提示
+  if (TOOLS.scissors) {
+    TOOLS.scissors.tagEl.classList.toggle('locked', cm < 15 && !celebrated);
+  }
+}
+
+function addDiscovery(key, stampKey, html, spoken) {
+  if (!found[key]) {
+    found[key] = true;
+    var el = document.createElement('div');
+    el.className = 'stk';
+    el.innerHTML = html;
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    var sEl = $('#' + stampKey.replace('s', 'st'));
+    if (sEl) sEl.classList.add('lit');
+  }
+  if (!demo && !celebrated && stamps.s1 && stamps.s2 && stamps.s3 && stamps.s4) {
+    celebrated = true;
+    saveProgress(LESSON_ID, true);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.24);
+    $('#winToast').classList.add('show');
+    speak('太棒啦！小葱从松土播种、定期浇水到15天长高收获全过程你都亲手完成啦！快来看看科学小结论并领小红花吧！', true);
+    updateGuide(false);
+    return;
+  }
+  updateGuide(false);
+  if (spoken && !demo) speak(spoken);
+}
+
+function updateGuide(speakIt) {
+  var bar = $('#guideBar');
+  var advBtn = $('#advBtn');
+  advBtn.classList.remove('pulse');
+  if (!state.loosened) {
+    curGuideSpeech = '第1步：先拖或点左侧小铲子到花盆里，把硬土疏松并挖出小洞！';
+    $('#guideIco').textContent = '🔧';
+  } else if (!state.seeded) {
+    curGuideSpeech = '第2步：拖或点小葱种子袋，把种子间隔3到5厘米播进小洞并覆土！';
+    $('#guideIco').textContent = '🌱';
+  } else if (!state.watered1) {
+    curGuideSpeech = '第3步：拖或点蓝色喷壶给花盆浇透水，让干燥土壤变得湿润！';
+    $('#guideIco').textContent = '💧';
+  } else if (state.targetDay < 10) {
+    curGuideSpeech = '第4步：点下方「推进成长」按钮或拖时光条，观察小葱破土长高！';
+    $('#guideIco').textContent = '📅';
+    advBtn.classList.add('pulse');
+  } else if (!state.watered2) {
+    curGuideSpeech = '第5步：过了一周表土变干啦，再拖或点蓝色喷壶浇一次水保持湿润！';
+    $('#guideIco').textContent = '💧';
+  } else if (state.targetDay < 15) {
+    curGuideSpeech = '第6步：点「推进成长」到第15天，看标尺上小葱长到18厘米！';
+    $('#guideIco').textContent = '📏';
+    advBtn.classList.add('pulse');
+  } else if (!state.harvested) {
+    curGuideSpeech = '最后一步：小葱已超过15厘米！拖或点小剪刀（或直接点小葱）收获吧！';
+    $('#guideIco').textContent = '✂️';
+  } else {
+    curGuideSpeech = '太棒啦！小葱种植收获全通关！可以自由拖动下方15天滑块回看成长变化！';
+    $('#guideIco').textContent = '🏆';
+  }
+  bar.classList.toggle('done', celebrated);
+  $('#guideTxt').textContent = curGuideSpeech;
+  if (speakIt) speak(curGuideSpeech, true);
+}
+
+/* ===== 4 项工具核心动作（含真实因果拦截 D6） ===== */
+function flyToolToPot(toolId, animKind, onMid) {
+  var rec = TOOLS[toolId];
+  rec.goal.set(POT_POS.x - 0.55, SOIL_Y + 0.72, POT_POS.z + 0.25);
+  rec.animKind = animKind;
+  rec.animT = 0.001;
+  safeDelay(function () {
+    if (onMid) onMid();
+  }, 360);
+  safeDelay(function () {
+    rec.goal.copy(rec.home);
+    rec.animKind = null;
+    rec.animT = 0;
+  }, 950);
+}
+
+function useTrowel() {
+  if (state.loosened) {
+    flyToolToPot('trowel', 'dig', function () {
+      spawnFX('crumb', new THREE.Vector3(POT_POS.x, SOIL_Y + 0.1, POT_POS.z), 10);
+      beep([320, 420], 0.14);
+      floatWord(new THREE.Vector3(POT_POS.x, SOIL_Y + 0.6, POT_POS.z), '土壤已经很松软啦！', false);
+      if (!state.seeded) speak('土壤已经疏松好并挖出小洞啦，快去播小葱种子吧！');
+    });
+    return;
+  }
+  flyToolToPot('trowel', 'dig', function () {
+    state.loosened = true;
+    urgentCueTarget = null;
+    spawnFX('crumb', new THREE.Vector3(POT_POS.x, SOIL_Y + 0.12, POT_POS.z), 18);
+    beep([300, 440, 560], 0.15);
+    updateSoilVisual();
+    floatWord(new THREE.Vector3(POT_POS.x, SOIL_Y + 0.75, POT_POS.z), '✨ 松土成功！挖好3个2cm小洞', false);
+    addDiscovery('loosen', null, '<b>松土挖洞：</b>疏松硬土并挖出约2厘米深的小洞', '土壤变松软啦，还挖好了约2厘米深的小洞！下一步把小葱种子间隔3到5厘米播进去吧！');
+  });
+}
+
+function useSeeds() {
+  // D6 严守真实因果：未松土不能播种，种子从硬壳弹走！
+  if (!state.loosened) {
+    flyToolToPot('seeds', 'pour', function () {
+      spawnFX('seedBounce', new THREE.Vector3(POT_POS.x, SOIL_Y + 0.16, POT_POS.z), 12);
+      beep([260, 195], 0.22);
+      floatWord(new THREE.Vector3(POT_POS.x, SOIL_Y + 0.9, POT_POS.z), '⚠️ 土太硬！种子滚落啦，先用小铲子松土', true);
+      setUrgentCue('trowel', '👆 先拖或点小铲子把土疏松！');
+      speak('土壤还硬邦邦的，种子滚落啦！先用小铲子把土疏松挖出约2厘米的小洞吧！');
+    });
+    return;
+  }
+  if (state.seeded) {
+    floatWord(new THREE.Vector3(POT_POS.x, SOIL_Y + 0.8, POT_POS.z), '种子已经间距4cm播好覆土啦！', false);
+    if (!state.watered1) speak('小葱种子已经播好覆土啦，快拿蓝色喷壶给它浇水吧！');
+    return;
+  }
+  flyToolToPot('seeds', 'pour', function () {
+    urgentCueTarget = null;
+    holeSeeds.forEach(function (sd) { sd.visible = true; });
+    beep([420, 540, 660], 0.16);
+    floatWord(new THREE.Vector3(POT_POS.x, SOIL_Y + 0.85, POT_POS.z), '🌱 间隔4cm播下种子并轻轻覆土！', false);
+    safeDelay(function () {
+      state.seeded = true;
+      holeSeeds.forEach(function (sd) { sd.visible = false; });
+      coverMounds.forEach(function (cm) { cm.visible = true; });
+      updateSoilVisual();
+      addDiscovery('seed', 's1', '<b>松土播种：</b>种子间隔3–5cm放入2cm小洞并覆土', '太棒啦！三粒小葱种子间隔约4厘米放进小洞并盖好松土啦！接下来给它浇水吧！');
+    }, 420);
+  });
+}
+
+function useWater() {
+  flyToolToPot('water', 'water', function () {
+    spawnFX('water', new THREE.Vector3(POT_POS.x, SOIL_Y + 0.72, POT_POS.z), 30);
+    beep([520, 640, 760], 0.14);
+    urgentCueTarget = null;
+    if (!state.seeded) {
+      floatWord(new THREE.Vector3(POT_POS.x, SOIL_Y + 0.85, POT_POS.z), '💧 湿润了一点！记得先松土播种再浇透水', true);
+      speak('先用小铲子松土并播下小葱种子，种好后再浇水才能发芽哦！');
+      return;
+    }
+    if (!state.watered1) {
+      state.watered1 = true;
+      updateSoilVisual();
+      floatWord(new THREE.Vector3(POT_POS.x, SOIL_Y + 0.85, POT_POS.z), '💧 浇水成功！干土变成深褐湿土', false);
+      addDiscovery('water1', 's2', '<b>浇水湿润：</b>浇水后干浅土变为深褐色湿润土壤', '看！干干的浅色土喝饱水变成深褐色湿润土啦！现在点下方推进成长，观察小葱发芽吧！');
+      return;
+    }
+    if (state.day >= 10 && !state.watered2) {
+      state.watered2 = true;
+      updateSoilVisual();
+      floatWord(new THREE.Vector3(POT_POS.x, SOIL_Y + 1.4, POT_POS.z), '💧 定期补水！小葱充满活力继续冲刺！', false);
+      addDiscovery('water2', null, '<b>定期补水：</b>第10天再次浇水，保持土壤湿润', '真细心！隔几天再浇一次水保持土壤湿润，小葱就能冲刺长到18厘米啦！');
+      return;
+    }
+    floatWord(new THREE.Vector3(POT_POS.x, SOIL_Y + 1.1, POT_POS.z), '💧 土壤已经湿润清凉啦！', false);
+    if (!demo) speak('土壤保持湿润啦，小葱正咕嘟咕嘟喝水呢！');
+  });
+}
+
+function useScissors() {
+  var cm = calcHeightCm(state.day);
+  if (cm < 15) {
+    beep([260, 210], 0.18);
+    var tip = !state.seeded ? '还没播种发芽呢，先按顺序松土、播种、浇水吧！'
+      : ('小葱才长到' + cm.toFixed(0) + '厘米，还没到15到20厘米的收获高度呢，继续照顾它长大吧！');
+    floatWord(new THREE.Vector3(POT_POS.x, SOIL_Y + 1.0, POT_POS.z), '📏 才 ' + cm.toFixed(0) + 'cm，长到15–20cm再剪哦', true);
+    speak(tip);
+    return;
+  }
+  flyToolToPot('scissors', 'snip', function () {
+    state.harvested = true;
+    bundleGrp.visible = true;
+    beep([660, 880, 1046], 0.16);
+    floatWord(new THREE.Vector3(POT_POS.x, SOIL_Y + 1.8, POT_POS.z), '✂️ 咔嚓！收获 18cm 新鲜绿小葱！', false);
+    addDiscovery('harvest', 's4', '<b>15天收获：</b>小葱长到18厘米，剪下新鲜葱束！', '咔嚓咔嚓！15天长到18厘米的新鲜小葱收获啦！');
+  });
+}
+
+/* ===== 15 天时光推进逻辑（严守 D6 干土不发芽！） ===== */
+function requestDay(nextDay, fromSlider) {
+  nextDay = Math.max(0, Math.min(15, Math.round(nextDay)));
+  // 通关后自由滑块模式：随意回放 0–15 天！
+  if (celebrated) {
+    state.targetDay = nextDay;
+    state.day = nextDay;
+    $('#daySlider').value = String(nextDay);
+    if (nextDay < 15) {
+      // 回看早期天数时暂时显示未剪断的植株，回到15天显示葱束
+      bundleGrp.visible = (nextDay >= 15 && state.harvested);
+    } else {
+      bundleGrp.visible = state.harvested;
+    }
+    updateSoilVisual();
+    return;
+  }
+
+  // 未播种时推进天数
+  if (!state.seeded) {
+    $('#daySlider').value = '0';
+    beep([240, 190], 0.2);
+    floatWord(new THREE.Vector3(POT_POS.x, SOIL_Y + 0.85, POT_POS.z), '⚠️ 还没播种呢，花盆里空空的！', true);
+    setUrgentCue(state.loosened ? 'seeds' : 'trowel', state.loosened ? '👆 先播小葱种子哦！' : '👆 先用小铲子松土！');
+    speak(state.loosened ? '还没把小葱种子播进土里呢，先拖或点种子袋播种吧！' : '还没松土播种呢，先用小铲子给花盆松土吧！');
+    return;
+  }
+
+  // D6 严守真实因果：播了种但未浇水 -> 干裂无芽！
+  if (!state.watered1) {
+    $('#daySlider').value = '0';
+    state.dryWarnCount++;
+    beep([240, 185], 0.24);
+    soilMat.map = texSoilHard; soilMat.needsUpdate = true;
+    floatWord(new THREE.Vector3(POT_POS.x, SOIL_Y + 0.95, POT_POS.z), '🏜️ 土壤干裂 0 发芽！种子喝不到水', true);
+    setUrgentCue('water', '👆 土太干发不了芽，快拿喷壶浇水！');
+    speak('土太干了，种子喝不到水发不了芽，快拿蓝色喷壶给它浇水吧！');
+    return;
+  }
+
+  // 未补第2次水时最多推进到第10天
+  if (!state.watered2 && nextDay > 10) {
+    if (state.day < 10) {
+      nextDay = 10;
+    } else {
+      $('#daySlider').value = '10';
+      beep([280, 220], 0.2);
+      floatWord(new THREE.Vector3(POT_POS.x, SOIL_Y + 1.5, POT_POS.z), '💧 表土又干啦！再浇一次水才能继续长高', true);
+      setUrgentCue('water', '👆 用喷壶再浇一次水保持湿润！');
+      speak('过了10天表土又变干啦，快拿蓝色喷壶再浇一次水，小葱才能冲刺长到18厘米哦！');
+      return;
+    }
+  }
+
+  state.targetDay = nextDay;
+  $('#daySlider').value = String(nextDay);
+  beep([440, 554, 659], 0.14);
+
+  if (nextDay >= 5 && nextDay < 10) {
+    floatWord(new THREE.Vector3(POT_POS.x, SOIL_Y + 1.0, POT_POS.z), '🌱 第5天：破土长出 5cm 嫩绿小苗！', false);
+    addDiscovery('sprout5', null, '<b>第5天破土：</b>嫩绿小葱苗钻出湿土，长到5厘米', '快看！第5天小葱破土发芽长到5厘米啦！继续推进时间看看第10天的变化吧！');
+  } else if (nextDay >= 10 && nextDay < 15) {
+    updateSoilVisual();
+    floatWord(new THREE.Vector3(POT_POS.x, SOIL_Y + 1.65, POT_POS.z), '🌿 第10天：长高到 11cm！表土有点干了', false);
+    addDiscovery('grow10', 's3', '<b>破土长高：</b>第10天长到11厘米，表土变干需补水', '小葱长高到11厘米啦！注意看，过了几天土壤表层变干了，再拿喷壶浇一次水保持湿润吧！');
+  } else if (nextDay >= 15) {
+    floatWord(new THREE.Vector3(POT_POS.x, SOIL_Y + 2.35, POT_POS.z), '📏 第15天：长到 18cm！进入收获区啦！', false);
+    updateGuide(false);
+    if (!demo) speak('哇！第15天小葱长到18厘米，已经进入标尺15到20厘米收获区啦！快拿小剪刀或点小葱收获吧！');
+  }
+}
+
+$('#advBtn').addEventListener('click', function () {
+  markInteracted();
+  if (celebrated) {
+    var nxt = state.targetDay >= 15 ? 0 : (state.targetDay < 5 ? 5 : (state.targetDay < 10 ? 10 : 15));
+    requestDay(nxt, false);
+    return;
+  }
+  if (!state.seeded || !state.watered1) {
+    requestDay(5, false);
+    return;
+  }
+  if (state.targetDay < 5) requestDay(5, false);
+  else if (state.targetDay < 10) requestDay(10, false);
+  else if (!state.watered2) requestDay(15, false); // 触发补水温和提醒
+  else if (state.targetDay < 15) requestDay(15, false);
+  else {
+    floatWord(new THREE.Vector3(POT_POS.x, SOIL_Y + 2.2, POT_POS.z), '✂️ 已经第15天啦，快用小剪刀收获！', false);
+    speak('小葱已经长到18厘米啦，拖或点小剪刀就能收获！');
+  }
+});
+$('#daySlider').addEventListener('input', function () {
+  markInteracted();
+  requestDay(Number(this.value), true);
+});
+
+/* ===== 3D 拖拽 + 单点双通道交互（U8：纯 Mesh 命中表 + 15px 阈值） ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+var dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(SOIL_Y + 0.45));
+var dragPt = new THREE.Vector3();
+var dragState = null;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+function triggerTool(id) {
+  if (id === 'trowel') useTrowel();
+  else if (id === 'seeds') useSeeds();
+  else if (id === 'water') useWater();
+  else if (id === 'scissors') useScissors();
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+  // 优先检测工具可视化与碰撞体（绝不被背景或正飞回原位的其他工具误拦）
+  var hits = ray.intersectObjects(toolVisMeshes, false).concat(ray.intersectObjects(toolHitMeshes, false));
+  if (hits.length) {
+    var picked = hits.find(function (h) {
+      var r = h.object.userData.toolRef;
+      return r && !r.animKind && r.g.position.distanceTo(r.home) < 0.75;
+    }) || hits[0];
+    var rec = picked.object.userData.toolRef;
+    if (rec) {
+      dragState = { rec: rec, sx: e.clientX, sy: e.clientY, moved: false };
+      cv.classList.add('grabbing');
+      cv.setPointerCapture(e.pointerId);
+      return;
+    }
+  }
+  // 检测直接点击花盆（15天可直接触发收获，其他时候温柔提示用工具——绝不点盆直接神奇长高！）
+  var pHits = ray.intersectObjects([potHit], false);
+  if (pHits.length) {
+    if (calcHeightCm(state.day) >= 15 && !state.harvested) {
+      useScissors();
+    } else if (!state.loosened) {
+      floatWord(new THREE.Vector3(POT_POS.x, SOIL_Y + 0.85, POT_POS.z), '硬邦邦的土！先用小铲子松土哦', true);
+      setUrgentCue('trowel', '👆 拖或点小铲子给花盆松土');
+      speak('点花盆小葱不会自己长出来哦，先用左侧小铲子把土疏松吧！');
+    } else if (!state.seeded) {
+      setUrgentCue('seeds', '👆 拖或点小葱种子袋播种');
+      speak('小洞挖好啦，快拿小葱种子袋播种吧！');
+    } else if (!state.watered1) {
+      setUrgentCue('water', '👆 拖或点蓝色喷壶浇水');
+      speak('种好后记得拿蓝色喷壶浇水哦！');
+    } else if (state.day >= 10 && !state.watered2) {
+      setUrgentCue('water', '👆 再拿蓝色喷壶补水！');
+      speak('表土干啦，拿喷壶再浇一次水吧！');
+    } else {
+      floatWord(new THREE.Vector3(POT_POS.x, SOIL_Y + 1.5, POT_POS.z), '📏 当前株高 ' + calcHeightCm(state.day).toFixed(0) + ' cm', false);
+    }
+  }
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!dragState) return;
+  if (Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy) > 15) dragState.moved = true;
+  if (dragState.moved) {
+    setRay(e);
+    if (ray.ray.intersectPlane(dragPlane, dragPt)) {
+      dragState.rec.goal.set(
+        Math.max(-3.6, Math.min(2.2, dragPt.x)),
+        SOIL_Y + 0.55,
+        Math.max(-1.6, Math.min(2.4, dragPt.z))
+      );
+      dragState.rec.g.position.copy(dragState.rec.goal);
+    }
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!dragState) return;
+  var rec = dragState.rec, moved = dragState.moved;
+  dragState = null;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+
+  if (!moved) {
+    // 单点双通道：自动飞向花盆执行！
+    triggerTool(rec.id);
+  } else {
+    var dist = Math.hypot(rec.g.position.x - POT_POS.x, rec.g.position.z - POT_POS.z);
+    if (dist < 1.85) {
+      triggerTool(rec.id);
+    } else {
+      rec.goal.copy(rec.home);
+    }
+  }
+});
+
+/* ===== 顶部控件与演示 ===== */
+function resetAll() {
+  resetGen++;
+  demo = false;
+  stopVoice();
+  state = { loosened: false, seeded: false, watered1: false, watered2: false, day: 0, targetDay: 0, harvested: false, dryWarnCount: 0 };
+  found = {}; stamps = { s1: false, s2: false, s3: false, s4: false }; celebrated = false;
+  urgentCueTarget = null;
+  holeSeeds.forEach(function (s) { s.visible = false; });
+  coverMounds.forEach(function (m) { m.visible = false; });
+  bundleGrp.visible = false;
+  Object.keys(TOOLS).forEach(function (k) {
+    TOOLS[k].goal.copy(TOOLS[k].home);
+    TOOLS[k].g.position.copy(TOOLS[k].home);
+    TOOLS[k].animKind = null; TOOLS[k].animT = 0;
+  });
+  $('#daySlider').value = '0';
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  updateSoilVisual();
+  updatePlantVisual(0, 0);
+  updateGuide(false);
+}
+
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted();
+  voiceOn = !voiceOn;
+  this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted();
+  if (demo) return;
+  resetAll();
+  demo = true;
+  speak('看一遍种小葱的完整步骤：松土、播种覆土、浇水、长大、再补水、15天收获！', true);
+  safeDelay(function () { useTrowel(); }, 500);
+  safeDelay(function () { useSeeds(); }, 1800);
+  safeDelay(function () { useWater(); }, 3400);
+  safeDelay(function () { requestDay(10, false); }, 4800);
+  safeDelay(function () { useWater(); }, 6100);
+  safeDelay(function () { requestDay(15, false); }, 7500);
+  safeDelay(function () { useScissors(); }, 8800);
+  safeDelay(function () {
+    demo = false;
+    resetAll();
+    speak('演示结束啦，现在轮到你亲自种一盆小葱吧！', true);
+  }, 10600);
+});
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt');
+  if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok');
+    $('#qFb').textContent = '🌸 答对啦！获得本课小红花！';
+    $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true);
+    beep([523, 659, 784], 0.2);
+    speak('答对啦！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad');
+    var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h;
+    $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18);
+    speak(h, true);
+  }
+});
+
+/* ===== 帧循环（wall-clock 入场 + dt 钳位 + 单焦点 #targetCue 防遮挡） ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+function updateLabelsAndCue(tNow) {
+  // 工具名称标签投影
+  Object.keys(TOOLS).forEach(function (k) {
+    var rec = TOOLS[k];
+    var p = projectToScreen(new THREE.Vector3(rec.g.position.x, rec.g.position.y + rec.tagY, rec.g.position.z));
+    rec.tagEl.style.left = p.x + 'px';
+    rec.tagEl.style.top = p.y + 'px';
+  });
+
+  // 单焦点 #targetCue（U10，避开 #guideBar 和 #notes）
+  if (celebrated || dragState || demo) {
+    cueEl.classList.remove('show');
+    return;
+  }
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentCueTarget && performance.now() < urgentUntil && TOOLS[urgentCueTarget]) {
+    var ut = TOOLS[urgentCueTarget];
+    focusPos = new THREE.Vector3(ut.g.position.x, ut.g.position.y + 1.25, ut.g.position.z);
+    focusTxt = urgentCueText;
+    isUrgent = true;
+  } else if (!state.loosened) {
+    focusPos = new THREE.Vector3(TOOLS.trowel.home.x, 1.32, TOOLS.trowel.home.z);
+    focusTxt = '👆 拖或点小铲子松土';
+  } else if (!state.seeded) {
+    focusPos = new THREE.Vector3(TOOLS.seeds.home.x, 1.32, TOOLS.seeds.home.z);
+    focusTxt = '👆 拖或点小葱种子袋播种';
+  } else if (!state.watered1) {
+    focusPos = new THREE.Vector3(TOOLS.water.home.x, 1.25, TOOLS.water.home.z);
+    focusTxt = '👆 拖或点蓝色喷壶浇水';
+  } else if (state.targetDay < 10) {
+    // 指向底部推进按钮上方
+    cueEl.textContent = '👇 点下方「推进成长」看发芽';
+    cueEl.classList.remove('urgent');
+    cueEl.style.left = (window.innerWidth * 0.5 + 150) + 'px';
+    cueEl.style.top = (window.innerHeight - 78) + 'px';
+    cueEl.classList.add('show');
+    return;
+  } else if (!state.watered2) {
+    focusPos = new THREE.Vector3(TOOLS.water.home.x, 1.25, TOOLS.water.home.z);
+    focusTxt = '👆 表土干了！再用喷壶补水';
+  } else if (state.targetDay < 15) {
+    cueEl.textContent = '👇 点「推进成长」冲刺第15天';
+    cueEl.classList.remove('urgent');
+    cueEl.style.left = (window.innerWidth * 0.5 + 150) + 'px';
+    cueEl.style.top = (window.innerHeight - 78) + 'px';
+    cueEl.classList.add('show');
+    return;
+  } else if (!state.harvested) {
+    focusPos = new THREE.Vector3(TOOLS.scissors.home.x, 1.15, TOOLS.scissors.home.z);
+    focusTxt = '✂️ 拖或点小剪刀收获18cm小葱';
+  }
+
+  if (focusPos) {
+    var sp = projectToScreen(focusPos);
+    var safeX = Math.max(135, Math.min(window.innerWidth - 275, sp.x));
+    var safeY = Math.max(96, Math.min(window.innerHeight - 95, sp.y));
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = safeX + 'px';
+    cueEl.style.top = safeY + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  // wall-clock 入场弹性缩放
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  // 平滑插值天数与株高
+  if (Math.abs(state.day - state.targetDay) > 0.02) {
+    state.day += (state.targetDay - state.day) * Math.min(1, dt * 5.2);
+  } else {
+    state.day = state.targetDay;
+  }
+  updatePlantVisual(state.day, tSec);
+
+  // 工具平滑回位与动作动画
+  var activeToolHint = !state.loosened ? 'trowel' : (!state.seeded ? 'seeds' : ((!state.watered1 || (state.day >= 10 && !state.watered2)) ? 'water' : (state.day >= 15 && !state.harvested ? 'scissors' : null)));
+  Object.keys(TOOLS).forEach(function (k) {
+    var rec = TOOLS[k];
+    if (!dragState || dragState.rec !== rec) {
+      rec.g.position.lerp(rec.goal, Math.min(1, dt * 8.5));
+    }
+    if (rec.animKind) {
+      rec.animT += dt;
+      if (rec.animKind === 'dig') {
+        rec.g.rotation.z = Math.sin(rec.animT * 14) * 0.45;
+      } else if (rec.animKind === 'pour') {
+        rec.g.rotation.z = -0.85;
+      } else if (rec.animKind === 'water') {
+        rec.g.rotation.z = -0.58;
+      } else if (rec.animKind === 'snip') {
+        var openA = 0.12 + Math.abs(Math.sin(rec.animT * 14)) * 0.34;
+        if (scissorBladeA) scissorBladeA.rotation.y = openA;
+        if (scissorBladeB) scissorBladeB.rotation.y = -openA;
+      }
+    } else {
+      rec.g.rotation.z *= 0.85;
+      if (k === 'scissors' && scissorBladeA) {
+        scissorBladeA.rotation.y = 0.22;
+        scissorBladeB.rotation.y = -0.22;
+      }
+    }
+    // 引导脉冲地环
+    var glowOn = (!celebrated && !demo && (activeToolHint === k || urgentCueTarget === k));
+    rec.pulseRing.material.opacity = glowOn ? (0.35 + Math.sin(tSec * 5) * 0.25) : 0;
+  });
+
+  // 拖拽靠近花盆亮起金色光环
+  var nearPot = false;
+  if (dragState && dragState.moved) {
+    nearPot = Math.hypot(dragState.rec.g.position.x - POT_POS.x, dragState.rec.g.position.z - POT_POS.z) < 1.85;
+  }
+  potGlow.material.opacity = nearPot ? (0.55 + Math.sin(tSec * 8) * 0.25) : 0;
+
+  // 粒子更新
+  for (var i = fxParticles.length - 1; i >= 0; i--) {
+    var p = fxParticles[i];
+    p.life -= dt;
+    p.m.position.x += p.vx * dt;
+    p.m.position.y += p.vy * dt;
+    p.m.position.z += p.vz * dt;
+    p.vy -= (p.kind === 'water' ? 3.8 : 6.4) * dt;
+    if (p.life <= 0 || p.m.position.y < 0.02) {
+      scene.remove(p.m);
+      fxParticles.splice(i, 1);
+    }
+  }
+
+  tickConfetti();
+  updateLabelsAndCue(tSec);
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: { loosened: state.loosened, seeded: state.seeded, watered1: state.watered1, watered2: state.watered2, day: Math.round(state.day), harvested: state.harvested, dryWarnCount: state.dryWarnCount },
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    if (key === 'pot') return projectToScreen(new THREE.Vector3(POT_POS.x, SOIL_Y + 0.1, POT_POS.z));
+    if (TOOLS[key]) return projectToScreen(new THREE.Vector3(TOOLS[key].g.position.x, TOOLS[key].g.position.y + 0.4, TOOLS[key].g.position.z));
+    return null;
+  }
+};
+
+updateSoilVisual();
+updatePlantVisual(0, 0);
+updateGuide(false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1684 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第8课 蚕的一生 · 3D 透明养蚕盒与生命周期实验室</title>
+<style>
+:root{--accent:#d97706;--accent-dark:#b45309;--green:#15803d;--ink:#2a2218;--line:#e3d3b6;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#6b9682;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#72614b;font-weight:600}
+body.no-py rt{display:none}
+
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(34,26,14,.20)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#5c4b34;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#6e5e48;font-weight:700}
+
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(460px,calc(100vw - 640px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,250,238,.97);
+  border:2px solid #d97706;box-shadow:0 6px 18px rgba(120,62,12,.20);
+  font-size:13.5px;font-weight:800;color:#78350f;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#4a3c28;cursor:pointer;
+  box-shadow:0 3px 0 #cdbca0;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid var(--accent);color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(217,119,6,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:228px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(34,26,14,.20)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#6c5c45;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:10.8px;font-weight:800;
+  border:1.5px dashed #d7c5a4;color:#9b8a70;background:#faf4e8;transition:all .2s;line-height:1.35}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:148px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #ece0c9;font-size:11.8px;font-weight:700;line-height:1.36;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#15803d}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #e3b978;
+  font-size:12.5px;font-weight:900;color:#78350f;box-shadow:0 4px 12px rgba(34,26,14,.16);pointer-events:none}
+
+/* 左下 2D 养蚕观察日记卡（课本 P31 同款，纯只读 0 按钮） */
+#diaryBox{position:fixed;left:14px;bottom:14px;z-index:5;width:238px;padding:8px 10px;border-radius:16px;
+  background:rgba(255,252,242,.95);border:2px solid #d9b678;
+  box-shadow:0 8px 24px rgba(34,24,10,.26);color:#3b2d1b;pointer-events:none}
+.dy-hd{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:900;margin-bottom:5px;color:#92400e}
+.dy-date{font-size:10.5px;padding:1px 7px;border-radius:99px;background:#fef3c7;border:1px solid #f59e0b;color:#92400e}
+#diaryCv{width:214px;height:104px;display:block;border-radius:10px;background:#1e352a;border:1.5px solid #c7aa74}
+.dy-txt{font-size:11.5px;font-weight:800;line-height:1.38;margin-top:5px;color:#4a3925;min-height:32px}
+
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.item-tag{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:10px;
+  background:rgba(20,38,32,.93);color:#f8fafc;font-size:11.2px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(167,243,208,.68);box-shadow:0 3px 10px rgba(0,0,0,.28);text-align:center;line-height:1.28}
+.item-tag .sub{font-size:9.8px;color:#fde68a}
+.item-tag.ok{background:rgba(21,128,61,.95);border-color:#86efac}
+.item-tag.warn{background:rgba(185,28,28,.95);border-color:#fecaca}
+.item-tag.sel{background:rgba(217,119,6,.96);border-color:#fef08a;box-shadow:0 0 0 2px rgba(254,240,138,.65)}
+.item-tag.tool{background:rgba(180,83,9,.94);border-color:#fde68a}
+.item-tag.sky{background:rgba(3,105,161,.94);border-color:#bae6fd}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.42)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13.5px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.4s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}16%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-146%) scale(1)}100%{opacity:0;transform:translate(-50%,-186%) scale(.95)}}
+
+/* 底部 3 阶段切换胶囊（U7 铁律：主舞台仅 3 个按钮 <= 4） */
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #dfcaa4;box-shadow:0 8px 24px rgba(26,20,10,.26)}
+.sbtn{height:38px;padding:0 13px;border-radius:12px;border:1.5px solid #dcc8a4;background:#fff;
+  font-family:inherit;font-size:13px;font-weight:900;color:#5c4830;cursor:pointer;
+  box-shadow:0 3px 0 #d4c09c;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.active{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.done-s{border-color:#15803d;color:#14532d;background:#ecfdf5}
+.sbtn.active.done-s{background:#15803d;border-color:#166534;color:#fff;box-shadow:0 3px 0 #14532d}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #92400e,0 0 0 0 rgba(217,119,6,.52)}50%{box-shadow:0 3px 0 #92400e,0 0 0 8px rgba(217,119,6,0)}}
+
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(28,20,10,.42);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(486px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(24,20,10,.34);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">☀️ 点击温暖孵化灯孵化蚕卵</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè cán de yī shēng">第8课 蚕的一生</div>
+    <div class="hd-sub">活页 · 课本第 30–33 页「透明养蚕盒 + 生命周期盘 + 生命长与短」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🥚</span>
+  <span id="guideTxt">阶段1（养蚕日记）：蚕卵像芝麻大小，点左侧「温暖孵化灯」观察蚕卵由淡黄变灰绿并孵出蚁蚕！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🐛 阶段 1/3：透明养蚕盒全周期培育</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="yǎng cán sì jiē duàn">养蚕四阶段</span>
+    <span class="st" id="st2" data-py="pái shēng mìng zhōu qī">排生命周期</span>
+    <span class="st" id="st3" data-py="shēng mìng cháng yǔ duǎn">生命长与短</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="diaryBox">
+  <div class="dy-hd"><span id="dyTitle">📖 小妍的养蚕日记</span><span class="dy-date" id="dyDate">9月22日 · 晴</span></div>
+  <canvas id="diaryCv" width="214" height="104"></canvas>
+  <div class="dy-txt" id="dyTxt">蚕卵像芝麻一般大小，呈淡黄色，等待温暖孵化……</div>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn active" id="stageBtn1" type="button">🐛 阶段1：透明养蚕盒</button>
+  <button class="sbtn" id="stageBtn2" type="button">🔄 阶段2：排生命周期</button>
+  <button class="sbtn" id="stageBtn3" type="button">⏳ 阶段3：生命长与短</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la zhǎng wò cán de yī shēng la">太棒啦！掌握蚕的一生啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>蚕的一生要经历<b>卵 → 幼虫 → 蛹 → 成虫</b>四个形态完全不同的阶段（完全变态发育），养蚕必须喂食<b>干爽新鲜的桑叶</b>！无论是朝生暮死的<b>蜉蝣</b>还是百年<b>乌龟</b>，动物的一生都要经历<b>出生 → 生长发育 → 繁殖 → 死亡</b>。
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">蚕的一生按正确先后顺序，要经历哪四个生长阶段？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">🥚 卵 → 🐛 幼虫 → ⏳ 蛹（茧内） → 🦋 成虫（蚕蛾）</button>
+        <button class="qopt" type="button" data-hint="不对哦！蚕宝宝是从芝麻大小的蚕卵孵化出来的，所以「卵」一定是第一阶段！">🐛 幼虫 → 🥚 卵 → 🦋 成虫 → ⏳ 蛹</button>
+        <button class="qopt" type="button" data-hint="漏掉重要阶段啦！熟蚕吐丝结茧后，要先在茧里变成不吃不动的「蛹」，才能羽化成蚕蛾！">🥚 卵 → 🐛 幼虫 → 🦋 成虫（没有蛹阶段）</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k4a'); } catch (e) {}
+
+var LESSON_ID = 'k4a-08';
+var BOOK_PROGRESS_KEY = 'xk_k4a_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+$('#backBtn').addEventListener('click', function () { try { sessionStorage.setItem('xk_last_vol', 'k4a'); } catch (e) {} });
+
+/* ===== 柔和音效与离线语音 ===== */
+var actx = null;
+function beep(freqs, dur, type) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'triangle';
+      o.frequency.setValueAtTime(f, t + idx * 0.08);
+      g.gain.setValueAtTime(0.001, t + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + (dur || 0.2));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#f59e0b', '#22c55e', '#38bdf8', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 82; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 场景 + 去塑料感三光配方 ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#5f8c7a');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 80);
+camera.position.set(-0.25, 5.15, 9.65);
+camera.lookAt(-0.78, 0.85, 0.10);
+
+scene.add(new THREE.HemisphereLight(0xeef6ff, 0x332211, 0.64));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.10);
+sunL.position.set(-5.0, 10.4, 5.8);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -8.5; sunL.shadow.camera.right = 8.5;
+sunL.shadow.camera.top = 7.5; sunL.shadow.camera.bottom = -7.5;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(5.5, 5.2, -4.5);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([112,112,112,255, 182,182,182,255, 234,234,234,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+var wallTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#467464'); gr.addColorStop(0.58, '#7ea892'); gr.addColorStop(1, '#dbe6cf');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+});
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(28, 12), new THREE.MeshBasicMaterial({ map: wallTex }));
+backWall.position.set(-0.5, 4.1, -3.8); scene.add(backWall);
+
+var woodTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#5a3a22'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 95; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(28,14,5,0.14)' : 'rgba(156,104,60,0.09)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.repeat.set(3, 2);
+var floor = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: woodTex }));
+floor.rotation.x = -Math.PI / 2; floor.position.y = -0.02; floor.receiveShadow = true;
+scene.add(floor);
+
+var live = new THREE.Group();
+scene.add(live);
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+
+var resetGen = 0;
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v3) {
+  var p = v3.clone().project(camera);
+  return { x: (p.x * 0.5 + 0.5) * window.innerWidth, y: (-p.y * 0.5 + 0.5) * window.innerHeight };
+}
+function spawnFloatWord(v3, text, cls) {
+  var sc = projectToScreen(v3);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(120, Math.min(window.innerWidth - 260, sc.x)) + 'px';
+  el.style.top = Math.max(92, Math.min(window.innerHeight - 95, sc.y)) + 'px';
+  $('#labels').appendChild(el);
+  setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2450);
+}
+
+var found = {};
+function addNote(key, title, desc) {
+  if (found[key]) return;
+  found[key] = true;
+  var div = document.createElement('div');
+  div.className = 'stk';
+  div.innerHTML = '<b>' + esc(title) + '：</b>' + esc(desc);
+  $('#ntList').appendChild(div);
+  $('#ntCnt').textContent = String(Object.keys(found).length);
+  $('#ntList').scrollTop = $('#ntList').scrollHeight;
+}
+
+var stamps = { s1: false, s2: false, s3: false };
+var celebrated = false, demo = false;
+function lightStamp(k, elId) {
+  if (stamps[k]) return;
+  stamps[k] = true;
+  $('#' + elId).classList.add('lit');
+  beep([523, 659, 784], 0.22);
+  checkWin();
+}
+function checkWin() {
+  if (celebrated || demo) return;
+  if (stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, false);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.28);
+    $('#guideBar').classList.add('done');
+    $('#guideBar').classList.remove('warn');
+    $('#guideIco').textContent = '🏆';
+    $('#guideTxt').textContent = '恭喜通关！你完整经历了养蚕四阶段，排对生命周期盘并对比了生命长与短！';
+    safeDelay(function () {
+      $('#winToast').classList.add('show');
+      speak('太棒啦！你成功把蚕宝宝从蚕卵养成了吐丝结茧、破茧产卵的蚕蛾，还学会了动物的生命周期规律！快来答一题领小红花吧！', true);
+    }, 650);
+  }
+}
+function markInteracted() { document.body.classList.add('interacted'); }
+
+/* ===== 2D 养蚕观察日记绘图（课本 P31 同款） ===== */
+var diaryCv = $('#diaryCv'), diaryCtx = diaryCv.getContext('2d');
+function drawDiary(mode, dateStr, desc) {
+  $('#dyDate').textContent = dateStr || '9月22日 · 晴';
+  $('#dyTxt').textContent = desc || '';
+  var g = diaryCtx, w = diaryCv.width, h = diaryCv.height;
+  g.clearRect(0, 0, w, h);
+  g.fillStyle = '#1d362b'; g.fillRect(0, 0, w, h);
+
+  if (mode === 'egg_yellow' || mode === 'egg_gray') {
+    var col = mode === 'egg_yellow' ? '#fde047' : '#849678';
+    for (var i = 0; i < 12; i++) {
+      g.fillStyle = col;
+      g.beginPath(); g.ellipse(42 + (i % 6) * 26, 36 + Math.floor(i / 6) * 28, 7, 5.5, 0.2, 0, 6.28); g.fill();
+    }
+    g.fillStyle = '#fef3c7'; g.font = 'bold 11px sans-serif';
+    g.fillText(mode === 'egg_yellow' ? '芝麻大小 · 淡黄色蚕卵' : '颜色变深 · 灰绿色将孵化', 38, 92);
+  } else if (mode === 'ant') {
+    g.fillStyle = '#22c55e'; g.beginPath(); g.ellipse(106, 56, 68, 28, 0, 0, 6.28); g.fill();
+    g.fillStyle = '#3f2e21';
+    for (var k = 0; k < 3; k++) {
+      g.beginPath(); g.ellipse(76 + k * 32, 52 + (k % 2) * 8, 12, 4.5, 0.1, 0, 6.28); g.fill();
+    }
+    g.fillStyle = '#fef3c7'; g.font = 'bold 11px sans-serif'; g.fillText('刚孵出黑褐色细毛「蚁蚕」', 36, 94);
+  } else if (mode === 'sick') {
+    g.fillStyle = '#15803d'; g.beginPath(); g.ellipse(106, 52, 62, 24, 0, 0, 6.28); g.fill();
+    g.fillStyle = '#38bdf8';
+    [[74, 44], [122, 42], [100, 60]].forEach(function (p) { g.beginPath(); g.arc(p[0], p[1], 5, 0, 6.28); g.fill(); });
+    g.strokeStyle = '#ef4444'; g.lineWidth = 3;
+    g.beginPath(); g.arc(106, 52, 16, 0.5, 5.2); g.stroke();
+    g.fillStyle = '#fca5a5'; g.font = 'bold 11px sans-serif'; g.fillText('⚠️ 湿桑叶致病！快换干桑叶', 30, 94);
+  } else if (mode === 'grow' || mode === 'mature') {
+    var rad = mode === 'mature' ? 13 : 9;
+    g.fillStyle = mode === 'mature' ? '#f8fafc' : '#e2e8f0';
+    for (var s = 0; s < 6; s++) {
+      g.beginPath(); g.arc(54 + s * 20, 50 + Math.sin(s) * 4, rad, 0, 6.28); g.fill();
+    }
+    g.fillStyle = '#1e293b'; g.beginPath(); g.arc(160, 48, 2.5, 0, 6.28); g.fill();
+    g.fillStyle = '#fef3c7'; g.font = 'bold 11px sans-serif';
+    g.fillText(mode === 'mature' ? '多次蜕皮 · 白胖5龄熟蚕' : '大口吃干桑叶 · 蜕皮长大', 38, 94);
+  } else if (mode === 'cocoon' || mode === 'pupa') {
+    g.fillStyle = mode === 'pupa' ? 'rgba(248,250,252,0.34)' : '#f8fafc';
+    g.strokeStyle = '#e2e8f0'; g.lineWidth = 2;
+    g.beginPath(); g.ellipse(106, 48, 48, 28, 0, 0, 6.28); g.fill(); g.stroke();
+    if (mode === 'pupa') {
+      g.fillStyle = '#92400e';
+      for (var ps = 0; ps < 5; ps++) {
+        g.beginPath(); g.ellipse(76 + ps * 14, 48, 12, 14 - Math.abs(ps - 2) * 2, 0, 0, 6.28); g.fill();
+      }
+      g.fillStyle = '#fde68a'; g.font = 'bold 11px sans-serif'; g.fillText('🔍 透视茧内：褐色分节「蚕蛹」', 26, 94);
+    } else {
+      g.fillStyle = '#fef3c7'; g.font = 'bold 11px sans-serif'; g.fillText('吐丝结成椭圆白茧（点切窗看蛹）', 20, 94);
+    }
+  } else if (mode === 'moth') {
+    g.fillStyle = '#f8fafc';
+    g.beginPath(); g.ellipse(76, 44, 30, 18, -0.3, 0, 6.28); g.fill();
+    g.beginPath(); g.ellipse(136, 44, 30, 18, 0.3, 0, 6.28); g.fill();
+    g.fillStyle = '#fef3c7'; g.beginPath(); g.ellipse(106, 52, 11, 22, 0, 0, 6.28); g.fill();
+    g.fillStyle = '#fde047';
+    [[64, 78], [76, 80], [88, 78], [124, 78], [136, 80]].forEach(function (p) { g.beginPath(); g.arc(p[0], p[1], 3.5, 0, 6.28); g.fill(); });
+    g.fillStyle = '#86efac'; g.font = 'bold 11px sans-serif'; g.fillText('破茧羽化蚕蛾 · 产下新卵循环!', 24, 96);
+  } else if (mode === 'wheel') {
+    g.strokeStyle = '#fbbf24'; g.lineWidth = 3;
+    g.beginPath(); g.arc(106, 48, 30, 0, 6.28); g.stroke();
+    g.fillStyle = '#fef3c7'; g.font = 'bold 11px sans-serif';
+    g.fillText('按顺序排列：卵→幼虫→蛹→成虫', 20, 94);
+  } else if (mode === 'lifespan') {
+    g.fillStyle = '#38bdf8'; g.fillRect(36, 62, 34, 14);
+    g.fillStyle = '#f59e0b'; g.fillRect(122, 22, 54, 54);
+    g.fillStyle = '#e0f2fe'; g.font = 'bold 11px sans-serif';
+    g.fillText('蜉蝣(数小时)', 24, 92); g.fillText('乌龟(100+年)', 114, 92);
+  }
+}
+
+/* ===== 状态定义 ===== */
+var state = {
+  stage: 1,
+  bioStep: 0,       // 0:卵 1:蚁蚕 2:成长蚕 3:熟蚕 4:茧/蛹 5:蚕蛾产卵
+  eggsDark: false,
+  sick: false,
+  wetLeafTried: false,
+  pupaCutaway: false,
+  pupaViewed: false,
+  wheelSel: null,
+  wheelPlaced: { 1: null, 2: null, 3: null, 4: null },
+  wheelWrongCount: 0,
+  mayflySeen: false,
+  tortoiseSeen: false,
+  lifeRuleDone: false
+};
+
+/* ===== 阶段 1：3D 透明养蚕盒 + 孵化灯 + 干/湿桑叶 + 透视切窗 ===== */
+var stage1Grp = new THREE.Group();
+live.add(stage1Grp);
+
+var BOX_X = -0.95, BOX_Z = -0.45;
+var boxGrp = new THREE.Group();
+boxGrp.position.set(BOX_X, 0, BOX_Z);
+stage1Grp.add(boxGrp);
+
+// 养蚕盒底座、铺纸与木框立柱（玻璃绝不挡射线！）
+var boxBase = mesh(new THREE.BoxGeometry(3.85, 0.16, 2.25), toon('#784c28'));
+boxBase.position.y = 0.08; boxGrp.add(boxBase);
+var paperPad = mesh(new THREE.BoxGeometry(3.52, 0.05, 1.92), toon('#faf5e4'));
+paperPad.position.y = 0.18; boxGrp.add(paperPad);
+
+var frameM = toon('#925d32');
+[[-1.85, -1.04], [1.85, -1.04], [-1.85, 1.04], [1.85, 1.04]].forEach(function (p) {
+  var col = mesh(new THREE.BoxGeometry(0.10, 1.88, 0.10), frameM);
+  col.position.set(p[0], 1.08, p[1]); boxGrp.add(col);
+});
+var topEdgeB = mesh(new THREE.BoxGeometry(3.82, 0.08, 0.10), frameM); topEdgeB.position.set(0, 2.02, -1.04); boxGrp.add(topEdgeB);
+var topEdgeF = mesh(new THREE.BoxGeometry(3.82, 0.08, 0.10), frameM); topEdgeF.position.set(0, 2.02, 1.04); boxGrp.add(topEdgeF);
+
+// 透明透气玻璃侧壁（不加入 hitList）
+var glassM = new THREE.MeshPhongMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.18, shininess: 110, depthWrite: false, side: THREE.DoubleSide });
+var gFront = new THREE.Mesh(new THREE.PlaneGeometry(3.64, 1.82), glassM); gFront.position.set(0, 1.08, 1.04); boxGrp.add(gFront);
+var gBack = new THREE.Mesh(new THREE.PlaneGeometry(3.64, 1.82), glassM); gBack.position.set(0, 1.08, -1.04); boxGrp.add(gBack);
+
+// 盒内斜枝（供熟蚕吐丝结茧与蚕蛾停栖）
+var twig = mesh(new THREE.CylinderGeometry(0.055, 0.08, 1.85, 8), toon('#6b4423'));
+twig.position.set(0.95, 0.78, -0.18); twig.rotation.z = -0.58; boxGrp.add(twig);
+
+// 盒内铺放的新鲜桑叶装饰（吃叶后显示）
+var boxLeaf = mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.03, 10), toon('#22c55e'));
+boxLeaf.scale.set(1.2, 1, 0.78); boxLeaf.position.set(-0.35, 0.22, 0.15); boxLeaf.visible = false; boxGrp.add(boxLeaf);
+
+// 1) 蚕卵群（淡黄 → 灰绿）
+var eggsGrp = new THREE.Group();
+eggsGrp.position.set(-0.55, 0.22, 0.12);
+boxGrp.add(eggsGrp);
+var eggMat = toon('#fde047');
+for (var e = 0; e < 14; e++) {
+  var em = mesh(new THREE.SphereGeometry(0.052, 8, 6), eggMat);
+  em.scale.set(1.2, 0.65, 1.0);
+  em.position.set(((e % 5) - 2) * 0.16 + (Math.random() - 0.5) * 0.04, 0.02, (Math.floor(e / 5) - 1) * 0.16);
+  eggsGrp.add(em);
+}
+
+// 2) 3 条动态生长的 3D 蚕宝宝（蚁蚕 → 成长蚕 → 白胖熟蚕）
+var wormsGrp = new THREE.Group();
+wormsGrp.visible = false;
+boxGrp.add(wormsGrp);
+var WORMS = [];
+var wormMat = toon('#3f2e21');
+for (var w = 0; w < 3; w++) {
+  var wg = new THREE.Group();
+  var segs = [];
+  for (var s = 0; s < 6; s++) {
+    var sm = mesh(new THREE.SphereGeometry(0.085, 10, 8), wormMat);
+    sm.position.set(s * 0.11 - 0.28, 0.08, 0);
+    wg.add(sm); segs.push(sm);
+  }
+  var head = mesh(new THREE.SphereGeometry(0.078, 10, 8), toon('#d97706'));
+  head.position.set(0.36, 0.09, 0); wg.add(head);
+  wg.position.set(-0.65 + w * 0.55, 0.24, -0.20 + (w % 2) * 0.42);
+  wormsGrp.add(wg);
+  WORMS.push({ g: wg, segs: segs, head: head, baseX: wg.position.x, baseZ: wg.position.z, phase: w * 1.9 });
+}
+
+// 蜕下的旧皮（蜕皮视觉铁证）
+var moltGrp = new THREE.Group();
+moltGrp.visible = false;
+boxGrp.add(moltGrp);
+for (var ms = 0; ms < 2; ms++) {
+  var ml = mesh(new THREE.CylinderGeometry(0.025, 0.032, 0.24, 6), toon('#d6c6a5'));
+  ml.rotation.z = Math.PI / 2; ml.position.set(-0.95 + ms * 0.65, 0.23, 0.58); moltGrp.add(ml);
+}
+
+// 3) 白色椭圆蚕茧 + 内部褐色分节蚕蛹（透视切窗切换透明度！）
+var cocoonGrp = new THREE.Group();
+cocoonGrp.position.set(0.92, 1.02, -0.15);
+cocoonGrp.visible = false;
+boxGrp.add(cocoonGrp);
+
+var cocoonShellMat = new THREE.MeshToonMaterial({ color: new THREE.Color('#f8fafc'), gradientMap: ramp, transparent: true, opacity: 0.98 });
+var cocoonShell = mesh(new THREE.SphereGeometry(0.36, 16, 12), cocoonShellMat);
+cocoonShell.scale.set(1.45, 0.92, 0.92);
+cocoonGrp.add(cocoonShell);
+
+var pupaGrp = new THREE.Group();
+cocoonGrp.add(pupaGrp);
+var pupaMat = toon('#92400e');
+for (var p = 0; p < 5; p++) {
+  var pm = mesh(new THREE.SphereGeometry(0.16 - Math.abs(p - 2) * 0.022, 10, 8), pupaMat);
+  pm.position.x = (p - 2) * 0.14;
+  pupaGrp.add(pm);
+}
+
+// 4) 白色蚕蛾 + 新产蚕卵
+var mothGrp = new THREE.Group();
+mothGrp.position.set(0.75, 1.18, -0.05);
+mothGrp.visible = false;
+boxGrp.add(mothGrp);
+var mBody = mesh(new THREE.SphereGeometry(0.16, 10, 8), toon('#fef3c7'));
+mBody.scale.set(1.6, 0.85, 0.9); mothGrp.add(mBody);
+var mWingL = mesh(new THREE.BoxGeometry(0.34, 0.03, 0.42), toon('#ffffff'));
+mWingL.position.set(-0.04, 0.06, -0.26); mothGrp.add(mWingL);
+var mWingR = mesh(new THREE.BoxGeometry(0.34, 0.03, 0.42), toon('#ffffff'));
+mWingR.position.set(-0.04, 0.06, 0.26); mothGrp.add(mWingR);
+var newEggsGrp = new THREE.Group();
+newEggsGrp.position.set(0.35, 0.22, 0.42);
+newEggsGrp.visible = false;
+boxGrp.add(newEggsGrp);
+for (var ne = 0; ne < 10; ne++) {
+  var nem = mesh(new THREE.SphereGeometry(0.048, 8, 6), toon('#fde047'));
+  nem.scale.set(1.2, 0.6, 1.0);
+  nem.position.set((ne % 5) * 0.12 - 0.24, 0.02, Math.floor(ne / 5) * 0.13);
+  newEggsGrp.add(nem);
+}
+
+// 盒内主交互碰撞盒（点击熟蚕吐丝 / 点蚕茧切窗透视 / 点破茧羽化）
+var boxActionHit = new THREE.Mesh(new THREE.BoxGeometry(3.55, 1.65, 1.95), HIT_MAT);
+boxActionHit.position.set(0, 0.95, 0); boxActionHit.userData = { kind: 'boxAction' };
+boxGrp.add(boxActionHit);
+
+// 阶段1 前排 3D 工具：孵化暖灯 + 干爽桑叶 + 沾水脏桑叶（安全试错！）
+var stage1ToolHits = [];
+var TOOLS1 = {};
+
+function makeLeafMesh(isWet) {
+  var lg = new THREE.Group();
+  var plate = mesh(new THREE.CylinderGeometry(0.50, 0.56, 0.08, 18), toon('#334155'));
+  plate.position.y = 0.04; lg.add(plate);
+  var lf = mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.04, 8), toon(isWet ? '#15803d' : '#22c55e'));
+  lf.scale.set(1.25, 1, 0.85); lf.position.y = 0.12; lg.add(lf);
+  var stem = mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.28, 6), toon('#166534'));
+  stem.rotation.z = Math.PI / 2; stem.position.set(-0.46, 0.12, 0); lg.add(stem);
+  if (isWet) {
+    // 醒目水珠 + 泥点
+    var dropM = new THREE.MeshPhongMaterial({ color: '#38bdf8', shininess: 140 });
+    [[-0.14, 0.18, 0.10], [0.16, 0.18, -0.08], [0.02, 0.18, 0.16], [0.22, 0.18, 0.12]].forEach(function (p) {
+      var dr = mesh(new THREE.SphereGeometry(0.068, 10, 8), dropM);
+      dr.position.set(p[0], p[1], p[2]); lg.add(dr);
+    });
+    var mud = mesh(new THREE.SphereGeometry(0.075, 8, 6), toon('#713f12'));
+    mud.scale.set(1.4, 0.4, 1.1); mud.position.set(-0.08, 0.16, -0.10); lg.add(mud);
+  }
+  return lg;
+}
+
+// 温暖孵化灯
+var lampG = new THREE.Group();
+lampG.position.set(-3.15, 0, 1.38);
+stage1Grp.add(lampG);
+var lampBase = mesh(new THREE.CylinderGeometry(0.36, 0.44, 0.14, 16), toon('#475569'));
+lampBase.position.y = 0.07; lampG.add(lampBase);
+var lampPole = mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.72, 8), toon('#94a3b8'));
+lampPole.position.y = 0.45; lampG.add(lampPole);
+var lampBulb = mesh(new THREE.SphereGeometry(0.24, 14, 12), toon('#facc15'));
+lampBulb.position.y = 0.88; lampG.add(lampBulb);
+var lampHit = new THREE.Mesh(new THREE.BoxGeometry(0.98, 1.25, 0.98), HIT_MAT);
+lampHit.position.y = 0.62; lampHit.userData = { kind: 'tool1', toolId: 'lamp' }; lampG.add(lampHit);
+stage1ToolHits.push(lampHit);
+var lampTag = document.createElement('div');
+lampTag.className = 'item-tag tool'; lampTag.innerHTML = '☀️ 温暖孵化灯<div class="sub">点我孵化蚕卵</div>';
+$('#nameTags').appendChild(lampTag);
+TOOLS1.lamp = { g: lampG, home: lampG.position.clone(), goal: lampG.position.clone(), tagEl: lampTag, draggable: false };
+
+// 干爽新鲜桑叶
+var dryG = makeLeafMesh(false);
+dryG.position.set(-1.55, 0, 1.56);
+stage1Grp.add(dryG);
+var dryHit = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.68, 1.18), HIT_MAT);
+dryHit.position.y = 0.30; dryHit.userData = { kind: 'tool1', toolId: 'dryLeaf' }; dryG.add(dryHit);
+stage1ToolHits.push(dryHit);
+var dryTag = document.createElement('div');
+dryTag.className = 'item-tag ok'; dryTag.innerHTML = '🍃 干爽新鲜桑叶<div class="sub">拖或点喂蚕宝宝</div>';
+$('#nameTags').appendChild(dryTag);
+TOOLS1.dryLeaf = { g: dryG, home: dryG.position.clone(), goal: dryG.position.clone(), tagEl: dryTag, draggable: true };
+
+// 沾水脏桑叶（安全试错道具！）
+var wetG = makeLeafMesh(true);
+wetG.position.set(0.15, 0, 1.56);
+stage1Grp.add(wetG);
+var wetHit = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.68, 1.18), HIT_MAT);
+wetHit.position.y = 0.30; wetHit.userData = { kind: 'tool1', toolId: 'wetLeaf' }; wetG.add(wetHit);
+stage1ToolHits.push(wetHit);
+var wetTag = document.createElement('div');
+wetTag.className = 'item-tag sky'; wetTag.innerHTML = '💧 带水脏桑叶<div class="sub">沾着水珠的叶子</div>';
+$('#nameTags').appendChild(wetTag);
+TOOLS1.wetLeaf = { g: wetG, home: wetG.position.clone(), goal: wetG.position.clone(), tagEl: wetTag, draggable: true };
+
+// 透视切窗镜（结茧后亮起可点击！）
+var xrayG = new THREE.Group();
+xrayG.position.set(1.52, 0, 1.48);
+stage1Grp.add(xrayG);
+var xrBase = mesh(new THREE.CylinderGeometry(0.38, 0.44, 0.10, 16), toon('#334155'));
+xrBase.position.y = 0.05; xrayG.add(xrBase);
+var xrRing = mesh(new THREE.TorusGeometry(0.28, 0.055, 10, 22), toon('#38bdf8'));
+xrRing.position.y = 0.46; xrayG.add(xrRing);
+var xrGlass = new THREE.Mesh(new THREE.CircleGeometry(0.26, 18), new THREE.MeshPhongMaterial({ color: '#7dd3fc', transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }));
+xrGlass.position.y = 0.46; xrayG.add(xrGlass);
+var xrHit = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.92, 1.05), HIT_MAT);
+xrHit.position.y = 0.45; xrHit.userData = { kind: 'tool1', toolId: 'xray' }; xrayG.add(xrHit);
+stage1ToolHits.push(xrHit);
+var xrTag = document.createElement('div');
+xrTag.className = 'item-tag tool'; xrTag.innerHTML = '🔍 茧壳透视切窗<div class="sub">结茧后看褐色蚕蛹</div>';
+$('#nameTags').appendChild(xrTag);
+TOOLS1.xray = { g: xrayG, home: xrayG.position.clone(), goal: xrayG.position.clone(), tagEl: xrTag, draggable: false };
+
+var boxTag = document.createElement('div');
+boxTag.className = 'item-tag';
+boxTag.innerHTML = '📦 透明养蚕盒 · 蚕卵期';
+$('#nameTags').appendChild(boxTag);
+
+/* ===== 阶段 2：3D 环形生命周期盘 + 4 个打乱标本 ===== */
+var stage2Grp = new THREE.Group();
+stage2Grp.visible = false;
+live.add(stage2Grp);
+
+var WHEEL_X = -0.95, WHEEL_Z = -0.58;
+var wheelBase = mesh(new THREE.CylinderGeometry(1.75, 1.85, 0.14, 32), toon('#784c28'));
+wheelBase.position.set(WHEEL_X, 0.07, WHEEL_Z); stage2Grp.add(wheelBase);
+var wheelRing = mesh(new THREE.TorusGeometry(1.18, 0.055, 8, 36), toon('#f59e0b'));
+wheelRing.rotation.x = Math.PI / 2; wheelRing.position.set(WHEEL_X, 0.16, WHEEL_Z); stage2Grp.add(wheelRing);
+
+var SLOT_DEFS = [
+  { idx: 1, x: WHEEL_X, z: WHEEL_Z - 1.18, want: 'egg', label: '阶段 1（起点）' },
+  { idx: 2, x: WHEEL_X + 1.18, z: WHEEL_Z, want: 'larva', label: '阶段 2' },
+  { idx: 3, x: WHEEL_X, z: WHEEL_Z + 1.18, want: 'pupa', label: '阶段 3' },
+  { idx: 4, x: WHEEL_X - 1.18, z: WHEEL_Z, want: 'adult', label: '阶段 4' }
+];
+var SLOTS = {}, slotHits = [];
+SLOT_DEFS.forEach(function (sd) {
+  var sg = new THREE.Group(); sg.position.set(sd.x, 0.15, sd.z); stage2Grp.add(sg);
+  var pad = mesh(new THREE.CylinderGeometry(0.46, 0.50, 0.08, 18), toon('#2b4c3f'));
+  pad.position.y = 0.04; sg.add(pad);
+  var ring = new THREE.Mesh(new THREE.RingGeometry(0.48, 0.57, 24), new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.09; sg.add(ring);
+  var hb = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.72, 1.08), HIT_MAT);
+  hb.position.y = 0.34; hb.userData = { kind: 'slot', slotIdx: sd.idx }; sg.add(hb); slotHits.push(hb);
+  var tag = document.createElement('div');
+  tag.className = 'item-tag'; tag.innerHTML = sd.label + '<div class="sub">放对应标本</div>';
+  $('#nameTags').appendChild(tag);
+  SLOTS[sd.idx] = { def: sd, g: sg, ring: ring, tagEl: tag };
+});
+
+// 4 个打乱顺序的 3D 标本（刻意打乱：蛹、成虫、卵、幼虫）
+var SPEC_DEFS = [
+  { id: 'pupa', name: '蛹（茧内）', wantSlot: 3, x: -3.02, z: 1.72, hint: '「蛹」是熟蚕吐丝结茧后变成的，属于第 3 阶段哦！' },
+  { id: 'adult', name: '成虫（蚕蛾）', wantSlot: 4, x: -1.62, z: 1.72, hint: '「成虫（蚕蛾）」是破茧羽化后产卵的最终形态，属于第 4 阶段哦！' },
+  { id: 'egg', name: '卵（蚕卵）', wantSlot: 1, x: -0.22, z: 1.72, hint: '蚕的一生从芝麻大小的「卵」开始，属于第 1 阶段哦！' },
+  { id: 'larva', name: '幼虫（蚕）', wantSlot: 2, x: 1.18, z: 1.72, hint: '蚕卵孵化后吃桑叶蜕皮长大的是「幼虫」，属于第 2 阶段哦！' }
+];
+var SPECS = {}, specHits = [];
+SPEC_DEFS.forEach(function (sd) {
+  var g = new THREE.Group(); g.position.set(sd.x, 0.22, sd.z); stage2Grp.add(g);
+  var disc = mesh(new THREE.CylinderGeometry(0.38, 0.42, 0.07, 18), toon('#334155'));
+  disc.position.y = -0.16; g.add(disc);
+  var pulse = new THREE.Mesh(new THREE.RingGeometry(0.40, 0.49, 24), new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0, side: THREE.DoubleSide }));
+  pulse.rotation.x = -Math.PI / 2; pulse.position.y = -0.11; g.add(pulse);
+
+  if (sd.id === 'egg') {
+    for (var i = 0; i < 7; i++) {
+      var e2 = mesh(new THREE.SphereGeometry(0.058, 8, 6), toon('#fde047'));
+      e2.scale.set(1.2, 0.7, 1.0);
+      e2.position.set(Math.cos(i * 1.1) * 0.14, -0.05, Math.sin(i * 1.1) * 0.14); g.add(e2);
+    }
+  } else if (sd.id === 'larva') {
+    for (var l = 0; l < 5; l++) {
+      var ls = mesh(new THREE.SphereGeometry(0.09, 10, 8), toon('#f8fafc'));
+      ls.position.set((l - 2) * 0.11, -0.02, 0); g.add(ls);
+    }
+  } else if (sd.id === 'pupa') {
+    var pp = mesh(new THREE.SphereGeometry(0.17, 12, 10), toon('#92400e'));
+    pp.scale.set(1.45, 0.85, 0.85); pp.position.y = 0.02; g.add(pp);
+  } else {
+    var mb = mesh(new THREE.SphereGeometry(0.11, 10, 8), toon('#fef3c7')); mb.scale.set(1.5, 0.8, 0.9); mb.position.y = 0.04; g.add(mb);
+    var wl = mesh(new THREE.BoxGeometry(0.26, 0.025, 0.34), toon('#ffffff')); wl.position.set(0, 0.08, -0.20); g.add(wl);
+    var wr = mesh(new THREE.BoxGeometry(0.26, 0.025, 0.34), toon('#ffffff')); wr.position.set(0, 0.08, 0.20); g.add(wr);
+  }
+
+  var hb = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.76, 0.95), HIT_MAT);
+  hb.position.y = 0.12; hb.userData = { kind: 'spec', specId: sd.id }; g.add(hb); specHits.push(hb);
+
+  var tag = document.createElement('div');
+  tag.className = 'item-tag'; tag.innerHTML = sd.name + '<div class="sub">拖或点放上圆盘</div>';
+  $('#nameTags').appendChild(tag);
+  SPECS[sd.id] = { def: sd, g: g, pulse: pulse, tagEl: tag, home: new THREE.Vector3(sd.x, 0.22, sd.z), goal: new THREE.Vector3(sd.x, 0.22, sd.z), placed: false, shakeT: 0 };
+});
+
+/* ===== 阶段 3：课本 P33「生命的长与短」蜉蝣 vs 百年乌龟 ===== */
+var stage3Grp = new THREE.Group();
+stage3Grp.visible = false;
+live.add(stage3Grp);
+
+var stage3Hits = [];
+
+// 左侧：朝生暮死的蜉蝣展台
+var mayflyGrp = new THREE.Group();
+mayflyGrp.position.set(-2.35, 0, -0.35);
+stage3Grp.add(mayflyGrp);
+var mfBase = mesh(new THREE.BoxGeometry(2.15, 0.18, 1.85), toon('#1e3a5f'));
+mfBase.position.y = 0.09; mayflyGrp.add(mfBase);
+var mfWater = mesh(new THREE.BoxGeometry(1.95, 0.06, 1.65), new THREE.MeshPhongMaterial({ color: '#38bdf8', transparent: true, opacity: 0.72, shininess: 90 }));
+mfWater.position.y = 0.20; mayflyGrp.add(mfWater);
+var mfBodyGrp = new THREE.Group(); mfBodyGrp.position.set(0, 0.85, 0); mayflyGrp.add(mfBodyGrp);
+var mfTorso = mesh(new THREE.CylinderGeometry(0.055, 0.035, 0.65, 8), toon('#d97706'));
+mfTorso.rotation.z = Math.PI / 2; mfBodyGrp.add(mfTorso);
+var mfWingL = mesh(new THREE.BoxGeometry(0.32, 0.44, 0.02), new THREE.MeshPhongMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.78 }));
+mfWingL.position.set(0.05, 0.26, -0.06); mfWingL.rotation.x = -0.3; mfBodyGrp.add(mfWingL);
+var mfWingR = mesh(new THREE.BoxGeometry(0.32, 0.44, 0.02), new THREE.MeshPhongMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.78 }));
+mfWingR.position.set(0.05, 0.26, 0.06); mfWingR.rotation.x = 0.3; mfBodyGrp.add(mfWingR);
+for (var tf = -1; tf <= 1; tf++) {
+  var tailF = mesh(new THREE.CylinderGeometry(0.008, 0.006, 0.55, 5), toon('#fef08a'));
+  tailF.rotation.z = Math.PI / 2 + tf * 0.14; tailF.position.set(-0.56, tf * 0.06, tf * 0.04); mfBodyGrp.add(tailF);
+}
+// 极短寿命柱（代表数小时）
+var mfBar = mesh(new THREE.BoxGeometry(0.32, 0.16, 0.32), toon('#38bdf8'));
+mfBar.position.set(-0.78, 0.28, -0.58); mayflyGrp.add(mfBar);
+var mfHit = new THREE.Mesh(new THREE.BoxGeometry(2.25, 1.55, 1.95), HIT_MAT);
+mfHit.position.y = 0.75; mfHit.userData = { kind: 'stage3', target: 'mayfly' }; mayflyGrp.add(mfHit);
+stage3Hits.push(mfHit);
+var mfTag = document.createElement('div');
+mfTag.className = 'item-tag sky'; mfTag.innerHTML = '⏱️ 蜉蝣（朝生暮死）<div class="sub">点我查看4阶段与寿命</div>';
+$('#nameTags').appendChild(mfTag);
+
+// 右侧：百年乌龟展台
+var tortGrp = new THREE.Group();
+tortGrp.position.set(0.45, 0, -0.35);
+stage3Grp.add(tortGrp);
+var ttBase = mesh(new THREE.BoxGeometry(2.15, 0.18, 1.85), toon('#3f6212'));
+ttBase.position.y = 0.09; tortGrp.add(ttBase);
+var ttActor = new THREE.Group(); ttActor.position.set(-0.15, 0.24, 0.12); tortGrp.add(ttActor);
+var shell = mesh(new THREE.SphereGeometry(0.54, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), toon('#4d7c0f'));
+shell.scale.set(1.18, 0.85, 0.92); ttActor.add(shell);
+var shellRim = mesh(new THREE.CylinderGeometry(0.56, 0.58, 0.10, 14), toon('#a16207'));
+shellRim.scale.set(1.18, 1, 0.92); shellRim.position.y = 0.04; ttActor.add(shellRim);
+var ttHead = mesh(new THREE.SphereGeometry(0.16, 10, 8), toon('#65a30d'));
+ttHead.position.set(0.72, 0.22, 0); ttActor.add(ttHead);
+[[-0.36, 0.36], [0.36, 0.36], [-0.36, -0.36], [0.36, -0.36]].forEach(function (lp) {
+  var leg = mesh(new THREE.CylinderGeometry(0.09, 0.10, 0.22, 8), toon('#65a30d'));
+  leg.position.set(lp[0], 0.06, lp[1]); ttActor.add(leg);
+});
+// 百年超高金色寿命柱
+var ttBar = mesh(new THREE.BoxGeometry(0.32, 1.75, 0.32), toon('#f59e0b'));
+ttBar.position.set(0.78, 1.05, -0.58); tortGrp.add(ttBar);
+var ttHit = new THREE.Mesh(new THREE.BoxGeometry(2.25, 1.95, 1.95), HIT_MAT);
+ttHit.position.y = 0.95; ttHit.userData = { kind: 'stage3', target: 'tortoise' }; tortGrp.add(ttHit);
+stage3Hits.push(ttHit);
+var ttTag = document.createElement('div');
+ttTag.className = 'item-tag ok'; ttTag.innerHTML = '🐢 乌龟（百年长寿）<div class="sub">点我查看百年标尺</div>';
+$('#nameTags').appendChild(ttTag);
+
+// 前方：动物生命规律归纳木牌
+var rulePlaque = new THREE.Group();
+rulePlaque.position.set(-0.95, 0.06, 1.52);
+stage3Grp.add(rulePlaque);
+var ruleTex = ctex(420, 104, function (g, w, h) {
+  g.fillStyle = '#b45309'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#fef08a'; g.lineWidth = 6; g.strokeRect(5, 5, w - 10, h - 10);
+  g.fillStyle = '#fff'; g.font = 'bold 22px sans-serif'; g.textAlign = 'center';
+  g.fillText('点我归纳：动物一生的四个共同过程', w / 2, 60);
+});
+var ruleSideM = toon('#78350f');
+var ruleTopM = new THREE.MeshLambertMaterial({ map: ruleTex });
+var ruleBoard = mesh(new THREE.BoxGeometry(3.15, 0.14, 0.78), [ruleSideM, ruleSideM, ruleTopM, ruleSideM, ruleSideM, ruleSideM]);
+ruleBoard.rotation.x = 0.48; ruleBoard.position.y = 0.26; rulePlaque.add(ruleBoard);
+var ruleHit = new THREE.Mesh(new THREE.BoxGeometry(3.25, 0.78, 0.95), HIT_MAT);
+ruleHit.position.y = 0.28; ruleHit.userData = { kind: 'stage3', target: 'rule' }; rulePlaque.add(ruleHit);
+stage3Hits.push(ruleHit);
+
+/* ===== 阶段1 核心养蚕状态更新 ===== */
+var urgentPos = null, urgentText = '', urgentUntil = 0;
+function setUrgent(v3, text, ms) {
+  urgentPos = v3 ? v3.clone() : null; urgentText = text; urgentUntil = performance.now() + (ms || 3600);
+}
+
+function syncBoxVisuals() {
+  eggsGrp.visible = (state.bioStep === 0);
+  eggMat.color.set(state.eggsDark ? '#78866b' : '#fde047');
+
+  wormsGrp.visible = (state.bioStep >= 1 && state.bioStep <= 3);
+  moltGrp.visible = (state.bioStep >= 2 && state.bioStep <= 3);
+  boxLeaf.visible = (state.bioStep >= 1 && state.bioStep <= 3);
+
+  if (state.sick) {
+    wormMat.color.set('#a3b18a');
+  } else if (state.bioStep === 1) {
+    wormMat.color.set('#3f2e21');
+  } else if (state.bioStep === 2) {
+    wormMat.color.set('#e5e7eb');
+  } else if (state.bioStep === 3) {
+    wormMat.color.set('#f8fafc');
+  }
+  var sc = state.bioStep === 1 ? 0.58 : (state.bioStep === 2 ? 0.92 : 1.24);
+  WORMS.forEach(function (w, idx) {
+    w.g.scale.setScalar(sc);
+    if (state.bioStep === 3 && idx === 2) {
+      w.g.position.set(0.75, 0.76, -0.15);
+      w.g.rotation.z = 0.55;
+    } else {
+      w.g.position.set(w.baseX, 0.24, w.baseZ);
+      w.g.rotation.z = 0;
+    }
+  });
+
+  cocoonGrp.visible = (state.bioStep >= 4);
+  cocoonShellMat.opacity = state.pupaCutaway ? 0.26 : 0.98;
+  pupaGrp.visible = (state.bioStep === 4);
+
+  mothGrp.visible = (state.bioStep === 5);
+  newEggsGrp.visible = (state.bioStep === 5);
+
+  var stageNames = ['蚕卵期', '蚁蚕期(幼虫)', '蜕皮成长期(幼虫)', '白胖熟蚕(吐丝前)', state.pupaCutaway ? '茧壳透视·蚕蛹' : '吐丝结白茧', '羽化蚕蛾产新卵'];
+  boxTag.innerHTML = '📦 透明养蚕盒 · ' + stageNames[state.bioStep];
+  boxTag.className = 'item-tag ' + (state.sick ? 'warn' : (state.bioStep === 5 ? 'ok' : ''));
+}
+
+function updateGuide(doSpeak) {
+  var txt = '', ico = '🐛', warn = false;
+  if (celebrated) {
+    ico = '🏆'; txt = '恭喜通关！你现在可以自由切换三个阶段，重温透视蚕茧、生命周期盘与生命长短对比！';
+  } else if (state.stage === 1) {
+    $('#phaseBadge').textContent = '🐛 阶段 1/3：透明养蚕盒（步骤 ' + Math.min(5, state.bioStep) + '/5）';
+    if (state.sick) {
+      ico = '⚠️'; warn = true;
+      txt = '糟了！蚕宝宝吃了带水脏桑叶不舒服！快拖或点「干爽新鲜桑叶」救救它！';
+    } else if (state.bioStep === 0) {
+      ico = '☀️'; txt = '第1步：点击左下「温暖孵化灯」，看淡黄色蚕卵变灰绿并孵出黑褐色蚁蚕！';
+    } else if (state.bioStep === 1) {
+      ico = '🍃'; txt = '第2步：黑褐色蚁蚕孵出啦！拖或点「干爽新鲜桑叶」喂养（注意别错喂带水脏桑叶哦）！';
+    } else if (state.bioStep === 2) {
+      ico = '🍃'; txt = '第3步：蚕宝宝蜕皮长大啦！再喂一次「干爽新鲜桑叶」，看它变成白胖5龄熟蚕！';
+    } else if (state.bioStep === 3) {
+      ico = '✨'; txt = '第4步：白胖熟蚕爬上桑枝啦！点击养蚕盒里的熟蚕，看它吐丝结出椭圆白茧！';
+    } else if (state.bioStep === 4 && !state.pupaViewed) {
+      ico = '🔍'; txt = '第5步：椭圆白茧结好啦！点击右下「茧壳透视切窗」（或点白茧）看茧内褐色的蚕蛹！';
+    } else if (state.bioStep === 4 && state.pupaViewed) {
+      ico = '🦋'; txt = '看清褐色蚕蛹啦！再次点击养蚕盒里的白茧，看蚕蛾破茧羽化并产下新卵！';
+    } else {
+      ico = '🔄'; txt = '养蚕四阶段全部完成！点下方进入「阶段2：排生命周期」把 4 个标本按顺序排上圆盘！';
+    }
+  } else if (state.stage === 2) {
+    var cnt = Object.values(state.wheelPlaced).filter(Boolean).length;
+    $('#phaseBadge').textContent = '🔄 阶段 2/3：排生命周期盘（已排 ' + cnt + '/4）';
+    if (cnt < 4) {
+      ico = '🔄'; txt = '阶段2：请把桌前打乱的 4 个 3D 标本（卵、幼虫、蛹、成虫）拖或点排到圆盘正确顺序上！';
+    } else {
+      ico = '⏳'; txt = '生命周期盘排对啦！点下方进入「阶段3：生命长与短」对比蜉蝣和百年乌龟！';
+    }
+  } else {
+    $('#phaseBadge').textContent = '⏳ 阶段 3/3：生命的长与短（蜉蝣 vs 乌龟）';
+    if (!state.mayflySeen) {
+      ico = '⏱️'; txt = '阶段3：先点击左侧「蜉蝣展台」，看看“朝生暮死”的蜉蝣一生有多短！';
+    } else if (!state.tortoiseSeen) {
+      ico = '🐢'; txt = '再点击右侧「乌龟展台」，对比能活百年以上的乌龟寿命标尺！';
+    } else if (!state.lifeRuleDone) {
+      ico = '✨'; txt = '点击前方金色木牌，归纳不同寿命动物共同经历的生命四过程！';
+    } else {
+      ico = '✅'; txt = '阶段3完成！' + (!stamps.s1 || !stamps.s2 ? '请点击下方完成其他阶段的印章！' : '');
+    }
+  }
+  $('#guideIco').textContent = ico;
+  $('#guideTxt').textContent = txt;
+  $('#guideBar').classList.toggle('done', celebrated);
+  $('#guideBar').classList.toggle('warn', warn);
+  $('#stageBtn1').classList.toggle('done-s', stamps.s1);
+  $('#stageBtn2').classList.toggle('done-s', stamps.s2);
+  $('#stageBtn3').classList.toggle('done-s', stamps.s3);
+  $('#stageBtn2').classList.toggle('pulse', !celebrated && state.stage === 1 && stamps.s1 && !stamps.s2);
+  $('#stageBtn3').classList.toggle('pulse', !celebrated && state.stage === 2 && stamps.s2 && !stamps.s3);
+  if (doSpeak) speak(txt, true);
+}
+
+/* ===== 阶段1 动作处理器 ===== */
+function doWarmHatch() {
+  markInteracted();
+  if (state.bioStep > 0) {
+    beep([494], 0.14);
+    spawnFloatWord(new THREE.Vector3(BOX_X, 1.35, BOX_Z), '蚕卵已经孵出啦！继续培育吧', 'gold');
+    return;
+  }
+  state.eggsDark = true;
+  syncBoxVisuals();
+  drawDiary('egg_gray', '9月26日 · 晴', '蚕卵由淡黄色逐渐变为灰绿色，马上就要破壳孵化啦！');
+  spawnFloatWord(new THREE.Vector3(BOX_X - 0.5, 1.05, BOX_Z), '🥚 淡黄 → 灰绿色！正在孵化…', 'gold');
+  beep([523, 659], 0.18);
+  speak('看！温暖照耀下，芝麻大小的淡黄色蚕卵逐渐变深成了灰绿色，小蚁蚕破壳而出啦！', true);
+  addNote('s1_egg', '蚕卵孵化', '淡黄色蚕卵变深成灰绿色，孵出黑褐色细毛蚁蚕！');
+  safeDelay(function () {
+    if (state.bioStep === 0) {
+      state.bioStep = 1;
+      syncBoxVisuals();
+      drawDiary('ant', '9月28日 · 晴', '刚孵出的小蚕黑褐色、身披细毛像蚂蚁，叫「蚁蚕」，快喂干爽桑叶！');
+      spawnFloatWord(new THREE.Vector3(BOX_X, 1.15, BOX_Z), '🐛 黑褐色「蚁蚕」孵出啦！', '');
+      beep([659, 784], 0.18);
+      updateGuide(false);
+    }
+  }, 1100);
+}
+
+function feedLeaf(isWet) {
+  markInteracted();
+  var tool = isWet ? TOOLS1.wetLeaf : TOOLS1.dryLeaf;
+  tool.goal.set(BOX_X, 0.95, BOX_Z + 0.15);
+  safeDelay(function () { if (!dragState) tool.goal.copy(tool.home); }, 380);
+
+  if (state.bioStep === 0) {
+    beep([260, 210], 0.18);
+    setUrgent(new THREE.Vector3(-3.15, 1.28, 1.38), '☀️ 先点温暖孵化灯孵出蚁蚕！', 3000);
+    speak('蚕卵还没孵化成蚕宝宝呢，先点左下角温暖孵化灯孵出蚁蚕吧！', true);
+    return;
+  }
+  if (state.bioStep >= 3) {
+    beep([494], 0.14);
+    var tip = state.bioStep === 3 ? '熟蚕吃饱准备吐丝啦，请点击养蚕盒里的熟蚕结茧！' : '蚕宝宝已经结茧或羽化，不再吃桑叶啦！';
+    spawnFloatWord(new THREE.Vector3(BOX_X, 1.3, BOX_Z), tip, 'gold');
+    speak(tip, true);
+    return;
+  }
+
+  if (isWet) {
+    // 安全试错：沾水脏桑叶！
+    state.sick = true;
+    state.wetLeafTried = true;
+    syncBoxVisuals();
+    drawDiary('sick', '警示记录', '误喂沾水脏桑叶！蚕宝宝蜷缩不适，桑叶必须擦干保持新鲜干爽！');
+    beep([240, 180], 0.24);
+    spawnFloatWord(new THREE.Vector3(BOX_X, 1.32, BOX_Z), '⚠️ 桑叶带水！蚕宝宝拉肚子啦！', 'warn');
+    setUrgent(new THREE.Vector3(-1.55, 0.92, 1.56), '🍃 快换「干爽新鲜桑叶」救它！', 4400);
+    addNote('s1_wet_err', '养蚕避坑', '桑叶不能带水或沾泥，否则蚕宝宝会生病拉肚子！');
+    updateGuide(false);
+    speak('哎呀！桑叶不能带水，否则蚕宝宝会生病拉肚子！快换成旁边干爽新鲜的桑叶救救它吧！', true);
+    return;
+  }
+
+  // 干爽新鲜桑叶：治愈并成长蜕皮
+  var wasSick = state.sick;
+  state.sick = false;
+  urgentPos = null;
+  state.bioStep++;
+  syncBoxVisuals();
+  beep([523, 659, 784], 0.18);
+  if (state.bioStep === 2) {
+    drawDiary('grow', '10月08日 · 晴', '大口啃食干爽桑叶，顺利蜕去旧皮，身体变大变白啦！');
+    spawnFloatWord(new THREE.Vector3(BOX_X, 1.25, BOX_Z), wasSick ? '💚 恢复健康！蜕皮长大啦！' : '🍃 沙沙吃叶，蜕皮长大啦！', '');
+    speak((wasSick ? '换上干爽桑叶后，蚕宝宝恢复活力啦！' : '') + '蚕宝宝大口吃着干爽桑叶，经历蜕皮身体明显变大变白！再喂一次干爽桑叶吧！', true);
+  } else if (state.bioStep === 3) {
+    drawDiary('mature', '10月18日 · 晴', '多次蜕皮成长为白白胖胖的5龄熟蚕，爬上桑枝准备吐丝结茧！');
+    spawnFloatWord(new THREE.Vector3(BOX_X + 0.65, 1.38, BOX_Z), '🐛 白胖熟蚕爬上枝头啦！', '');
+    addNote('s1_larva', '幼虫蜕皮', '吃干爽桑叶多次蜕皮，从黑褐色蚁蚕长成白胖熟蚕！');
+    speak('哇！经历多次蜕皮，蚕宝宝长成了白白胖胖的熟蚕并爬上桑枝！点击养蚕盒里的熟蚕，看它吐丝结茧吧！', true);
+  }
+  updateGuide(false);
+}
+
+function toggleCocoonXray() {
+  markInteracted();
+  if (state.bioStep < 4) {
+    beep([260, 210], 0.16);
+    spawnFloatWord(new THREE.Vector3(1.52, 1.05, 1.48), '等熟蚕吐丝结茧后就能透视看蚕蛹！', 'gold');
+    speak('蚕宝宝还没结茧呢，等熟蚕吐丝结出白茧后，就能用透视切窗看见茧里的褐色蚕蛹啦！', true);
+    return;
+  }
+  state.pupaCutaway = !state.pupaCutaway;
+  if (state.pupaCutaway && state.bioStep === 4) {
+    state.pupaViewed = true;
+    drawDiary('pupa', '10月24日 · 晴', '打开透视切窗！白茧里面藏着一节节褐色的「蚕蛹」，不吃也不动！');
+    spawnFloatWord(new THREE.Vector3(BOX_X + 0.92, 1.55, BOX_Z), '🔍 看清茧内褐色「蚕蛹」！', '');
+    addNote('s1_pupa', '结茧化蛹', '熟蚕吐丝结白茧，透视可见茧内褐色的蚕蛹！');
+    beep([587, 740, 880], 0.2);
+    speak('哇！透视切窗打开啦！快看白茧里面，蚕已经变成了褐色的蚕蛹！现在再点一下白茧，看它破茧羽化吧！', true);
+  } else if (!state.pupaCutaway && state.bioStep === 4) {
+    drawDiary('cocoon', '10月22日 · 晴', '白茧外壳闭合，可随时再点透视切窗查看茧内蚕蛹！');
+    beep([494], 0.14);
+  }
+  syncBoxVisuals();
+  updateGuide(false);
+}
+
+function handleBoxClick() {
+  markInteracted();
+  if (state.bioStep === 0) {
+    doWarmHatch();
+  } else if (state.bioStep === 1 || state.bioStep === 2) {
+    setUrgent(new THREE.Vector3(-1.55, 0.92, 1.56), '🍃 请拖或点「干爽新鲜桑叶」喂蚕！', 3000);
+    beep([440], 0.14);
+    speak('蚕宝宝饿啦！请拖动或点击桌前的干爽新鲜桑叶来喂养它！', true);
+  } else if (state.bioStep === 3) {
+    // 熟蚕吐丝结白茧
+    state.bioStep = 4;
+    state.pupaCutaway = false;
+    syncBoxVisuals();
+    drawDiary('cocoon', '10月22日 · 晴', '熟蚕不停吐出细细白丝，把自己包成了一个椭圆的白色蚕茧！');
+    spawnFloatWord(new THREE.Vector3(BOX_X + 0.92, 1.55, BOX_Z), '✨ 吐丝结出椭圆白茧！', 'gold');
+    beep([523, 659, 784], 0.22);
+    speak('熟蚕吐丝结出了椭圆的白色蚕茧！快点右下角「茧壳透视切窗」或再点白茧，看看里面变成了什么！', true);
+    updateGuide(false);
+  } else if (state.bioStep === 4) {
+    if (!state.pupaViewed) {
+      toggleCocoonXray();
+    } else {
+      // 破茧羽化蚕蛾并产下新卵
+      state.bioStep = 5;
+      state.pupaCutaway = false;
+      syncBoxVisuals();
+      drawDiary('moth', '11月02日 · 晴', '白色蚕蛾破茧而出！扇动翅膀并产下淡黄新卵，开启新生命循环！');
+      spawnFloatWord(new THREE.Vector3(BOX_X + 0.75, 1.72, BOX_Z), '🦋 破茧羽化蚕蛾 · 产下新卵！', '');
+      addNote('s1_moth', '羽化产卵', '蚕蛹破茧羽化成白色蚕蛾，产下新蚕卵完成一生循环！');
+      lightStamp('s1', 'st1');
+      updateGuide(false);
+      speak('太神奇啦！蚕蛹破茧羽化成了白色的蚕蛾，还产下了新的淡黄色蚕卵，完成了完整的生命循环！快去阶段2排列生命周期盘吧！', true);
+    }
+  } else {
+    beep([587, 740], 0.14);
+    spawnFloatWord(new THREE.Vector3(BOX_X + 0.75, 1.65, BOX_Z), '🦋 蚕蛾已产下新卵，生命代代延续！', '');
+  }
+}
+
+/* ===== 阶段 2 生命周期盘逻辑 ===== */
+function selectSpec(specId) {
+  var sp = SPECS[specId];
+  if (!sp || sp.placed) return;
+  markInteracted();
+  state.wheelSel = specId;
+  SPEC_DEFS.forEach(function (d) {
+    var r = SPECS[d.id];
+    if (!r.placed) {
+      r.tagEl.className = 'item-tag ' + (d.id === specId ? 'sel' : '');
+      r.tagEl.innerHTML = d.name + '<div class="sub">' + (d.id === specId ? '✨ 点上方圆盘槽位' : '拖或点放上圆盘') + '</div>';
+    }
+  });
+  beep([523], 0.12);
+  speak('已选中「' + sp.def.name + '」，它应该排在圆盘的第几个阶段？点击或拖到对应槽位吧！', false);
+}
+
+function tryPlaceSpec(specId, slotIdx) {
+  var sp = SPECS[specId], sl = SLOTS[slotIdx];
+  if (!sp || !sl || sp.placed) return;
+  markInteracted();
+  if (state.wheelPlaced[slotIdx]) {
+    sp.goal.copy(sp.home);
+    beep([260], 0.14);
+    return;
+  }
+  if (sl.def.want === specId) {
+    sp.placed = true;
+    state.wheelPlaced[slotIdx] = specId;
+    if (state.wheelSel === specId) state.wheelSel = null;
+    sp.goal.set(sl.def.x, 0.36, sl.def.z);
+    sp.tagEl.style.display = 'none';
+    sl.tagEl.className = 'item-tag ok';
+    sl.tagEl.innerHTML = '✅ 阶段' + slotIdx + '：' + sp.def.name;
+    beep([523, 659, 784], 0.18);
+    spawnFloatWord(new THREE.Vector3(sl.def.x, 0.95, sl.def.z), '✅ 阶段' + slotIdx + '：' + sp.def.name, '');
+
+    var total = Object.values(state.wheelPlaced).filter(Boolean).length;
+    if (total === 4) {
+      addNote('s2_wheel', '蚕的生命周期', '卵 → 幼虫 → 蛹 → 成虫，首尾相接循环不息！');
+      lightStamp('s2', 'st2');
+      speak('全部排对啦！蚕的一生按顺序经历卵、幼虫、蛹、成虫四个阶段！快去阶段3对比生命的长与短吧！', true);
+    } else {
+      speak('放对啦！阶段' + slotIdx + '正是' + sp.def.name + '！继续排列下一个标本吧！', false);
+    }
+    updateGuide(false);
+  } else {
+    state.wheelWrongCount++;
+    sp.goal.copy(sp.home);
+    sp.shakeT = 0.65;
+    beep([240, 190], 0.22);
+    spawnFloatWord(new THREE.Vector3(sl.def.x, 1.05, sl.def.z), '❌ 顺序不对哦！', 'warn');
+    var rightSlot = SLOTS[sp.def.wantSlot];
+    setUrgent(new THREE.Vector3(rightSlot.def.x, 0.95, rightSlot.def.z), '💡 「' + sp.def.name + '」该放这里！', 3600);
+    $('#guideBar').classList.add('warn');
+    $('#guideTxt').textContent = '小提醒：' + sp.def.hint;
+    speak(sp.def.hint, true);
+  }
+}
+
+/* ===== 阶段 3 生命长与短逻辑 ===== */
+function handleStage3(target) {
+  markInteracted();
+  if (target === 'mayfly') {
+    state.mayflySeen = true;
+    mfTag.className = 'item-tag ok';
+    mfTag.innerHTML = '✅ 蜉蝣：成虫仅数小时<div class="sub">卵→稚虫→亚成虫→成虫</div>';
+    beep([587, 740], 0.16);
+    spawnFloatWord(new THREE.Vector3(-2.35, 1.55, -0.35), '⏱️ 朝生暮死 · 成虫仅数小时！', 'gold');
+    addNote('s3_mayfly', '短命蜉蝣', '经历卵、稚虫、亚成虫、成虫4阶段，成虫不饮不食仅活数小时！');
+    speak('蜉蝣一生经历卵、稚虫、亚成虫和成虫四个阶段。成虫不饮不食，只能存活数小时，所以古人称它朝生暮死！', true);
+    updateGuide(false);
+  } else if (target === 'tortoise') {
+    state.tortoiseSeen = true;
+    ttTag.className = 'item-tag ok';
+    ttTag.innerHTML = '✅ 乌龟：可活百年以上<div class="sub">寿命超长寿标杆</div>';
+    beep([440, 554, 659], 0.18);
+    spawnFloatWord(new THREE.Vector3(0.45, 1.85, -0.35), '🐢 百年长寿 · 可活 100 年以上！', '');
+    addNote('s3_tortoise', '百年乌龟', '寿命长的动物如乌龟，有的可以活到一百年以上！');
+    speak('看右侧高高的金色寿命柱！寿命长的动物比如乌龟，有的可以活到一百年以上，和数小时的蜉蝣差别真大呀！', true);
+    updateGuide(false);
+  } else if (target === 'rule') {
+    if (!state.mayflySeen || !state.tortoiseSeen) {
+      beep([260, 210], 0.16);
+      var missPos = !state.mayflySeen ? new THREE.Vector3(-2.35, 1.45, -0.35) : new THREE.Vector3(0.45, 1.75, -0.35);
+      setUrgent(missPos, !state.mayflySeen ? '⏱️ 先点左侧蜉蝣对比观察！' : '🐢 再点右侧乌龟对比观察！', 3200);
+      speak('请先分别点击左侧蜉蝣和右侧乌龟，对比它们的寿命后再来归纳生命规律吧！', true);
+      return;
+    }
+    state.lifeRuleDone = true;
+    beep([523, 659, 784, 1046], 0.24);
+    spawnFloatWord(new THREE.Vector3(-0.95, 1.05, 1.52), '✨ 出生 → 生长发育 → 繁殖 → 死亡', '');
+    addNote('s3_rule', '动物一生规律', '无论寿命长短，都要经历：出生→生长发育→繁殖→死亡！');
+    lightStamp('s3', 'st3');
+    updateGuide(false);
+    speak('总结得真棒！不同动物寿命有长有短，但一生都要经历出生、生长发育、繁殖、死亡四个共同过程！', true);
+  }
+}
+
+function setupStage(n, doSpeak) {
+  state.stage = n;
+  stage1Grp.visible = (n === 1);
+  stage2Grp.visible = (n === 2);
+  stage3Grp.visible = (n === 3);
+  $('#stageBtn1').classList.toggle('active', n === 1);
+  $('#stageBtn2').classList.toggle('active', n === 2);
+  $('#stageBtn3').classList.toggle('active', n === 3);
+  urgentPos = null;
+  if (n === 1) {
+    syncBoxVisuals();
+    var dModes = [state.eggsDark ? 'egg_gray' : 'egg_yellow', state.sick ? 'sick' : 'ant', state.sick ? 'sick' : 'grow', 'mature', state.pupaCutaway ? 'pupa' : 'cocoon', 'moth'];
+    var dDates = ['9月22日 · 晴', '9月28日 · 晴', '10月08日 · 晴', '10月18日 · 晴', '10月24日 · 晴', '11月02日 · 晴'];
+    var dTexts = ['蚕卵像芝麻一般大小，等待温暖孵化。', '黑褐色蚁蚕孵出，需要干爽新鲜桑叶！', '蚕宝宝蜕皮长大啦！', '白胖熟蚕爬上枝头准备吐丝！', state.pupaCutaway ? '透视切窗可见茧内褐色蚕蛹！' : '吐丝结成椭圆白茧，可点透视切窗！', '白色蚕蛾破茧而出并产下新卵！'];
+    drawDiary(dModes[state.bioStep], dDates[state.bioStep], dTexts[state.bioStep]);
+  } else if (n === 2) {
+    drawDiary('wheel', '整理日记', '按先后顺序把 4 个打乱的标本排上环形生命周期盘！');
+  } else {
+    drawDiary('lifespan', '生命长与短', '对比数小时寿命的蜉蝣与百年乌龟，归纳生命四过程！');
+  }
+  updateGuide(!!doSpeak);
+}
+
+/* ===== 指针交互（U8 纯 Mesh 优先 hitList + 15px 阈值 + 拖/点双通道） ===== */
+var ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+var dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.45);
+var dragPt = new THREE.Vector3();
+var dragState = null;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ndc.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+  ndc.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+  ray.setFromCamera(ndc, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+
+  if (state.stage === 1) {
+    var tH = ray.intersectObjects(stage1ToolHits, false);
+    if (tH.length) {
+      var tid = tH[0].object.userData.toolId;
+      if (tid === 'lamp') { doWarmHatch(); return; }
+      if (tid === 'xray') { toggleCocoonXray(); return; }
+      dragState = { kind: 'tool1', tid: tid, rec: TOOLS1[tid], sx: e.clientX, sy: e.clientY, moved: false };
+      cv.classList.add('grabbing'); cv.setPointerCapture(e.pointerId); return;
+    }
+    var bH = ray.intersectObjects([boxActionHit], false);
+    if (bH.length) { handleBoxClick(); return; }
+  } else if (state.stage === 2) {
+    var spH = ray.intersectObjects(specHits, false);
+    if (spH.length) {
+      var sid = spH[0].object.userData.specId;
+      if (!SPECS[sid].placed) {
+        dragState = { kind: 'spec', sid: sid, sx: e.clientX, sy: e.clientY, moved: false };
+        cv.classList.add('grabbing'); cv.setPointerCapture(e.pointerId); return;
+      }
+    }
+    var slH = ray.intersectObjects(slotHits, false);
+    if (slH.length) {
+      var idx = slH[0].object.userData.slotIdx;
+      if (state.wheelSel) tryPlaceSpec(state.wheelSel, idx);
+      else {
+        beep([494], 0.12);
+        speak('先点选或拖动下方的一个 3D 标本，再放到阶段' + idx + '槽位里吧！', true);
+      }
+      return;
+    }
+  } else {
+    var s3H = ray.intersectObjects(stage3Hits, false);
+    if (s3H.length) { handleStage3(s3H[0].object.userData.target); return; }
+  }
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!dragState) return;
+  if (Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy) > 15) dragState.moved = true;
+  if (!dragState.moved) return;
+  setRay(e);
+  if (ray.ray.intersectPlane(dragPlane, dragPt)) {
+    var cx = Math.max(-4.2, Math.min(2.2, dragPt.x));
+    var cz = Math.max(-1.9, Math.min(2.3, dragPt.z));
+    if (dragState.kind === 'tool1') {
+      dragState.rec.goal.set(cx, 0.85, cz);
+      dragState.rec.g.position.copy(dragState.rec.goal);
+    } else if (dragState.kind === 'spec') {
+      var sp = SPECS[dragState.sid];
+      sp.goal.set(cx, 0.65, cz);
+      sp.g.position.copy(sp.goal);
+    }
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!dragState) return;
+  var ds = dragState; dragState = null;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+
+  if (ds.kind === 'tool1') {
+    if (!ds.moved) {
+      feedLeaf(ds.tid === 'wetLeaf');
+    } else {
+      var nearBox = Math.abs(ds.rec.g.position.x - BOX_X) < 2.25 && Math.abs(ds.rec.g.position.z - BOX_Z) < 1.55;
+      if (nearBox) feedLeaf(ds.tid === 'wetLeaf');
+      else ds.rec.goal.copy(ds.rec.home);
+    }
+  } else if (ds.kind === 'spec') {
+    var sp = SPECS[ds.sid];
+    if (!ds.moved) {
+      selectSpec(ds.sid);
+    } else {
+      var nearSl = null, bestD = 1.1;
+      SLOT_DEFS.forEach(function (sd) {
+        var d2 = Math.hypot(sp.g.position.x - sd.x, sp.g.position.z - sd.z);
+        if (d2 < bestD) { bestD = d2; nearSl = sd.idx; }
+      });
+      if (nearSl) tryPlaceSpec(ds.sid, nearSl);
+      else sp.goal.copy(sp.home);
+    }
+  }
+});
+
+/* ===== 重置、演示与按钮事件 ===== */
+function resetAll() {
+  resetGen++; demo = false; stopVoice();
+  state = {
+    stage: 1, bioStep: 0, eggsDark: false, sick: false, wetLeafTried: false,
+    pupaCutaway: false, pupaViewed: false, wheelSel: null,
+    wheelPlaced: { 1: null, 2: null, 3: null, 4: null }, wheelWrongCount: 0,
+    mayflySeen: false, tortoiseSeen: false, lifeRuleDone: false
+  };
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false; urgentPos = null;
+  Object.keys(TOOLS1).forEach(function (k) { TOOLS1[k].goal.copy(TOOLS1[k].home); TOOLS1[k].g.position.copy(TOOLS1[k].home); });
+  SLOT_DEFS.forEach(function (sd) {
+    SLOTS[sd.idx].tagEl.className = 'item-tag';
+    SLOTS[sd.idx].tagEl.innerHTML = sd.label + '<div class="sub">放对应标本</div>';
+  });
+  SPEC_DEFS.forEach(function (sd) {
+    var r = SPECS[sd.id];
+    r.placed = false; r.shakeT = 0; r.goal.copy(r.home); r.g.position.copy(r.home);
+    r.tagEl.className = 'item-tag'; r.tagEl.innerHTML = sd.name + '<div class="sub">拖或点放上圆盘</div>';
+  });
+  mfTag.className = 'item-tag sky'; mfTag.innerHTML = '⏱️ 蜉蝣（朝生暮死）<div class="sub">点我查看4阶段与寿命</div>';
+  ttTag.className = 'item-tag ok'; ttTag.innerHTML = '🐢 乌龟（百年长寿）<div class="sub">点我查看百年标尺</div>';
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  setupStage(1, false);
+}
+
+$('#stageBtn1').addEventListener('click', function () { markInteracted(); setupStage(1, true); });
+$('#stageBtn2').addEventListener('click', function () { markInteracted(); setupStage(2, true); });
+$('#stageBtn3').addEventListener('click', function () { markInteracted(); setupStage(3, true); });
+$('#voiceBtn').addEventListener('click', function () { markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn); if (voiceOn) updateGuide(true); else stopVoice(); });
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () { var c = $('#notes').classList.toggle('collapsed'); this.textContent = c ? '展开' : '收起'; });
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); updateGuide(false); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt'); if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok'); $('#qFb').textContent = '🌸 答对啦！获得本课小红花！'; $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true); beep([523, 659, 784], 0.2);
+    speak('答对啦！蚕的一生按顺序经历卵、幼虫、蛹、成虫四个阶段！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad'); var h = b.dataset.hint || '再想想哦！'; $('#qFb').textContent = h; $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18); speak(h, true);
+  }
+});
+
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted(); if (demo) return;
+  resetAll(); demo = true;
+  speak('演示开始：孵化蚕卵、体验带水桑叶避坑、喂干桑叶吐丝结茧并透视看蚕蛹，再看生命周期盘与蜉蝣乌龟寿命对比！', true);
+  safeDelay(function () { doWarmHatch(); }, 450);
+  safeDelay(function () { feedLeaf(true); }, 2200);
+  safeDelay(function () { feedLeaf(false); }, 3600);
+  safeDelay(function () { feedLeaf(false); }, 4800);
+  safeDelay(function () { handleBoxClick(); }, 5900);
+  safeDelay(function () { toggleCocoonXray(); }, 7000);
+  safeDelay(function () { handleBoxClick(); }, 8200);
+  safeDelay(function () { setupStage(3, false); handleStage3('mayfly'); }, 9500);
+  safeDelay(function () { demo = false; resetAll(); speak('演示结束啦，轮到你亲手养蚕观察吧！', true); }, 11800);
+});
+
+/* ===== 帧循环与标签防撞 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit); fit();
+
+function placeTagClamped(el, x, y) {
+  var cx = Math.max(76, Math.min(window.innerWidth - 256, x));
+  var cy = Math.max(88, Math.min(window.innerHeight - 68, y));
+  el.style.left = cx + 'px'; el.style.top = cy + 'px';
+  return { el: el, x: cx, y: cy };
+}
+function resolveTagOverlaps(items) {
+  items.sort(function (a, b) { return a.y - b.y; });
+  for (var i = 0; i < items.length; i++) {
+    for (var j = i + 1; j < items.length; j++) {
+      if (Math.abs(items[i].x - items[j].x) < 92 && Math.abs(items[i].y - items[j].y) < 34) {
+        items[j].y = Math.min(window.innerHeight - 66, items[i].y + 35);
+        items[j].el.style.top = items[j].y + 'px';
+      }
+    }
+  }
+}
+
+function updateLabelsAndCue() {
+  var s1 = state.stage === 1, s2 = state.stage === 2, s3 = state.stage === 3;
+  var activeTags = [];
+
+  boxTag.style.display = s1 ? 'block' : 'none';
+  if (s1) {
+    var bp = projectToScreen(new THREE.Vector3(BOX_X, 2.22, BOX_Z));
+    activeTags.push(placeTagClamped(boxTag, bp.x, bp.y));
+  }
+  Object.keys(TOOLS1).forEach(function (k) {
+    var t = TOOLS1[k];
+    t.tagEl.style.display = s1 ? 'block' : 'none';
+    if (s1) {
+      var sp = projectToScreen(new THREE.Vector3(t.g.position.x, t.g.position.y + (k === 'lamp' ? 1.18 : 0.62), t.g.position.z + 0.15));
+      activeTags.push(placeTagClamped(t.tagEl, sp.x, sp.y + (k === 'lamp' ? 0 : 28)));
+    }
+  });
+
+  SLOT_DEFS.forEach(function (sd) {
+    var el = SLOTS[sd.idx].tagEl;
+    el.style.display = s2 ? 'block' : 'none';
+    if (s2) {
+      var tx = WHEEL_X + (sd.x - WHEEL_X) * 1.48;
+      var tz = WHEEL_Z + (sd.z - WHEEL_Z) * 1.24;
+      var sp = projectToScreen(new THREE.Vector3(tx, 0.52, tz));
+      activeTags.push(placeTagClamped(el, sp.x, sp.y + (sd.idx === 3 ? 34 : 0)));
+    }
+  });
+  SPEC_DEFS.forEach(function (sd) {
+    var r = SPECS[sd.id];
+    var vis = s2 && !r.placed;
+    r.tagEl.style.display = vis ? 'block' : 'none';
+    if (vis) {
+      var sp = projectToScreen(new THREE.Vector3(r.g.position.x, r.g.position.y + 0.36, r.g.position.z + 0.20));
+      activeTags.push(placeTagClamped(r.tagEl, sp.x, sp.y + 28));
+    }
+  });
+
+  mfTag.style.display = s3 ? 'block' : 'none';
+  ttTag.style.display = s3 ? 'block' : 'none';
+  if (s3) {
+    var mfp = projectToScreen(new THREE.Vector3(-2.35, 1.65, -0.35));
+    activeTags.push(placeTagClamped(mfTag, mfp.x, mfp.y));
+    var ttp = projectToScreen(new THREE.Vector3(0.45, 2.02, -0.35));
+    activeTags.push(placeTagClamped(ttTag, ttp.x, ttp.y));
+  }
+  resolveTagOverlaps(activeTags);
+
+  if (celebrated || dragState || demo) { cueEl.classList.remove('show'); return; }
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentPos && performance.now() < urgentUntil) {
+    focusPos = urgentPos; focusTxt = urgentText; isUrgent = true;
+  } else if (s1) {
+    if (state.sick) {
+      focusPos = new THREE.Vector3(-1.55, 0.92, 1.56); focusTxt = '🍃 快点干爽新鲜桑叶救蚕宝宝！'; isUrgent = true;
+    } else if (state.bioStep === 0) {
+      focusPos = new THREE.Vector3(-3.15, 1.38, 1.38); focusTxt = '☀️ 点温暖孵化灯孵出蚁蚕';
+    } else if (state.bioStep === 1 || state.bioStep === 2) {
+      focusPos = new THREE.Vector3(-1.55, 0.92, 1.56); focusTxt = '🍃 拖或点干爽新鲜桑叶喂养';
+    } else if (state.bioStep === 3) {
+      focusPos = new THREE.Vector3(BOX_X + 0.72, 1.35, BOX_Z); focusTxt = '✨ 点熟蚕吐丝结椭圆白茧';
+    } else if (state.bioStep === 4 && !state.pupaViewed) {
+      focusPos = new THREE.Vector3(1.52, 1.05, 1.48); focusTxt = '🔍 点透视切窗看茧内褐色蚕蛹';
+    } else if (state.bioStep === 4 && state.pupaViewed) {
+      focusPos = new THREE.Vector3(BOX_X + 0.92, 1.52, BOX_Z); focusTxt = '🦋 再点白茧看蚕蛾破茧产卵';
+    } else if (!stamps.s2) {
+      cueEl.textContent = '👇 点下方进入「阶段2：排生命周期」';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5) + 'px';
+      cueEl.style.top = (window.innerHeight - 74) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  } else if (s2) {
+    if (state.wheelSel) {
+      focusPos = new THREE.Vector3(WHEEL_X, 0.95, WHEEL_Z);
+      focusTxt = '👆 点圆盘对应阶段槽位放入';
+    } else {
+      var nextSp = SPEC_DEFS.find(function (d) { return !SPECS[d.id].placed; });
+      if (nextSp) {
+        focusPos = new THREE.Vector3(SPECS[nextSp.id].g.position.x, 0.78, SPECS[nextSp.id].g.position.z);
+        focusTxt = '🔄 拖或点「' + nextSp.name + '」排上圆盘';
+      } else if (!stamps.s3) {
+        cueEl.textContent = '👇 点下方进入「阶段3：生命长与短」';
+        cueEl.classList.remove('urgent');
+        cueEl.style.left = (window.innerWidth * 0.5 + 150) + 'px';
+        cueEl.style.top = (window.innerHeight - 74) + 'px';
+        cueEl.classList.add('show');
+        return;
+      }
+    }
+  } else {
+    if (!state.mayflySeen) {
+      focusPos = new THREE.Vector3(-2.35, 1.62, -0.35); focusTxt = '⏱️ 点左侧观察短命蜉蝣';
+    } else if (!state.tortoiseSeen) {
+      focusPos = new THREE.Vector3(0.45, 1.98, -0.35); focusTxt = '🐢 点右侧观察百年乌龟';
+    } else if (!state.lifeRuleDone) {
+      focusPos = new THREE.Vector3(-0.95, 0.92, 1.52); focusTxt = '✨ 点木牌归纳动物生命四过程';
+    }
+  }
+
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(150, Math.min(window.innerWidth - 285, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 94, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  live.scale.setScalar(0.01 + 0.99 * (1 - Math.pow(1 - pop, 3)));
+
+  if (state.stage === 1) {
+    Object.keys(TOOLS1).forEach(function (k) {
+      var t = TOOLS1[k];
+      if (!dragState || dragState.rec !== t) t.g.position.lerp(t.goal, Math.min(1, dt * 8));
+    });
+    // 蚕宝宝蠕动 / 蜷缩不适动画
+    WORMS.forEach(function (w, idx) {
+      w.segs.forEach(function (seg, si) {
+        if (state.sick) {
+          seg.position.y = 0.08 + Math.sin(tSec * 22 + si) * 0.025;
+          seg.position.z = Math.sin(si * 0.9) * 0.14;
+        } else {
+          seg.position.y = 0.08 + Math.sin(tSec * 4.2 + w.phase + si * 0.7) * 0.025;
+          seg.position.z = Math.sin(tSec * 3.0 + w.phase + si * 0.6) * 0.03;
+        }
+      });
+    });
+    if (pupaGrp.visible) pupaGrp.scale.setScalar(1 + Math.sin(tSec * 2.8) * 0.03);
+    if (mothGrp.visible) {
+      mWingL.rotation.x = Math.sin(tSec * 9) * 0.35;
+      mWingR.rotation.x = -Math.sin(tSec * 9) * 0.35;
+    }
+    lampBulb.scale.setScalar(1 + Math.sin(tSec * 4) * 0.05);
+  } else if (state.stage === 2) {
+    SPEC_DEFS.forEach(function (sd) {
+      var r = SPECS[sd.id];
+      if (!dragState || dragState.sid !== sd.id) r.g.position.lerp(r.goal, Math.min(1, dt * 8));
+      if (r.shakeT > 0) { r.shakeT -= dt; r.g.rotation.z = Math.sin(tSec * 40) * 0.32; }
+      else r.g.rotation.z *= 0.85;
+      r.pulse.material.opacity = (state.wheelSel === sd.id) ? (0.48 + Math.sin(tSec * 6) * 0.28) : 0;
+    });
+    SLOT_DEFS.forEach(function (sd) {
+      var hl = !state.wheelPlaced[sd.idx] && (!!state.wheelSel || (dragState && dragState.kind === 'spec' && dragState.moved));
+      SLOTS[sd.idx].ring.material.opacity = hl ? (0.42 + Math.sin(tSec * 6) * 0.25) : 0;
+    });
+  } else {
+    mfBodyGrp.position.y = 0.85 + Math.sin(tSec * 4.5) * 0.10;
+    mfWingL.rotation.x = -0.3 + Math.sin(tSec * 16) * 0.32;
+    mfWingR.rotation.x = 0.3 - Math.sin(tSec * 16) * 0.32;
+    ttHead.position.y = 0.22 + Math.sin(tSec * 1.8) * 0.03;
+  }
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: Object.assign({}, state),
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    if (TOOLS1[key]) return projectToScreen(new THREE.Vector3(TOOLS1[key].g.position.x, TOOLS1[key].g.position.y + 0.42, TOOLS1[key].g.position.z));
+    if (key === 'box') return projectToScreen(new THREE.Vector3(BOX_X, 0.95, BOX_Z));
+    if (SPECS[key]) return projectToScreen(new THREE.Vector3(SPECS[key].g.position.x, SPECS[key].g.position.y + 0.12, SPECS[key].g.position.z));
+    if (key.indexOf('slot') === 0) {
+      var idx = Number(key.slice(4));
+      if (SLOTS[idx]) return projectToScreen(new THREE.Vector3(SLOTS[idx].def.x, 0.35, SLOTS[idx].def.z));
+    }
+    if (key === 'mayfly') return projectToScreen(new THREE.Vector3(-2.35, 0.85, -0.35));
+    if (key === 'tortoise') return projectToScreen(new THREE.Vector3(0.45, 0.85, -0.35));
+    if (key === 'rule') return projectToScreen(new THREE.Vector3(-0.95, 0.28, 1.52));
+    return null;
+  }
+};
+
+setupStage(1, false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

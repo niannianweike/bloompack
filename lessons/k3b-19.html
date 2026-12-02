@@ -1,0 +1,1786 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第19课 观测云和雨 · 绿豆测云盘与简易雨量器</title>
+<style>
+:root{--accent:#d97706;--accent-dark:#b45309;--green:#15803d;--ink:#2a2218;--line:#e3d3b6;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#68a0cb;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#72614b;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(34,26,14,.20)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#5c4b34;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#6e5e48;font-weight:700}
+
+/* 顶中分步小助手 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(470px,calc(100vw - 630px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,250,238,.97);
+  border:2px solid #d97706;box-shadow:0 6px 18px rgba(120,62,12,.20);
+  font-size:13.5px;font-weight:800;color:#78350f;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#4a3c28;cursor:pointer;
+  box-shadow:0 3px 0 #cdbca0;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid var(--accent);color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(217,119,6,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上可收起窄版发现栏 */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:228px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(34,26,14,.20)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#6c5c45;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:11px;font-weight:800;
+  border:1.5px dashed #d7c5a4;color:#9b8a70;background:#faf4e8;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:148px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #ece0c9;font-size:12px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#15803d}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上阶段状态卡 */
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #e3b978;
+  font-size:12.5px;font-weight:900;color:#78350f;box-shadow:0 4px 12px rgba(34,26,14,.16);pointer-events:none}
+
+/* 左下 2D 科学参考仪（云量标准表 / 雨量器直尺平视放大镜，纯只读不占按钮配额） */
+#meterBox{position:fixed;left:14px;bottom:14px;z-index:5;width:270px;padding:8px 10px;border-radius:16px;
+  background:rgba(15,28,42,.93);border:1.5px solid rgba(125,211,252,.58);
+  box-shadow:0 8px 22px rgba(10,18,30,.36);color:#e0f2fe;pointer-events:none}
+.mb-hd{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:900;color:#bae6fd;margin-bottom:5px}
+.mb-val{color:#fde047;font-size:12px}
+#meterCv{width:248px;height:136px;display:block;border-radius:10px;background:#0a1724;border:1px solid rgba(148,163,184,.3)}
+.mb-ft{margin-top:5px;font-size:10.5px;font-weight:800;color:#fef08a;display:flex;justify-content:space-between}
+
+/* 3D 标签 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.obj-tag{position:absolute;transform:translate(-50%,-100%);padding:4px 10px;border-radius:11px;
+  background:rgba(18,36,50,.92);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(186,230,253,.68);box-shadow:0 3px 9px rgba(0,0,0,.28);text-align:center;line-height:1.32}
+.obj-tag .sub{font-size:10px;color:#fde68a}
+.obj-tag.green{background:rgba(21,128,61,.95);border-color:#86efac}
+.obj-tag.warn{background:rgba(180,83,9,.94);border-color:#fde68a}
+.obj-tag.bad{background:rgba(153,27,27,.94);border-color:#fca5a5}
+.obj-tag.card{padding:4px 11px;border-color:#fde047;background:rgba(30,58,138,.92)}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.42)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13.5px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.45s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}14%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-148%) scale(1)}100%{opacity:0;transform:translate(-50%,-188%) scale(.95)}}
+
+/* 底部极简 2 阶段切换胶囊（严格 U7：主舞台仅 2 按钮 <= 4） */
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #dfcaa4;box-shadow:0 8px 24px rgba(26,20,10,.26)}
+.sbtn{height:38px;padding:0 14px;border-radius:12px;border:1.5px solid #dcc8a4;background:#fff;
+  font-family:inherit;font-size:13px;font-weight:900;color:#5c4830;cursor:pointer;
+  box-shadow:0 3px 0 #cdbca0;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.done{border-color:#15803d;color:#14532d;background:#ecfdf5}
+.sbtn.on.done{background:#15803d;border-color:#14532d;color:#fff;box-shadow:0 3px 0 #14532d}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #92400e,0 0 0 0 rgba(217,119,6,.5)}50%{box-shadow:0 3px 0 #92400e,0 0 0 8px rgba(217,119,6,0)}}
+
+/* 通关彩带 + 结论巩固弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(28,20,10,.42);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(474px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(24,20,10,.34);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🟢 拖或点绿豆碗，把云朵投影并用绿豆铺在十等份圆盘上！</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè guān cè yún hé yǔ">第19课 观测云和雨</div>
+    <div class="hd-sub">活页 · 课本第 78–81 页「十等份绿豆测云 × 简易雨量器双试错」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">☁️</span>
+  <span id="guideTxt">第1步：抬头看天空云层（⚠️ 不能直视太阳），拖或点翠绿豆碗把云朵铺进十等份圆盘！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">☁️ 阶段 1/2：天空十等份绿豆测云量 (0/3)</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="lǜ dòu cè yún">绿豆测云</span>
+    <span class="st" id="st2" data-py="xuǎn duì liàng qì">选对量器</span>
+    <span class="st" id="st3" data-py="shí cè yǔ jí">实测雨级</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="meterBox">
+  <div class="mb-hd"><span id="mbTitle">☁️ 云量划分标准 (十等份)</span><span class="mb-val" id="mbVal">待铺绿豆</span></div>
+  <canvas id="meterCv" width="248" height="136"></canvas>
+  <div class="mb-ft"><span id="mbTipL">⚠️ 观云时不能直视太阳！</span><span id="mbTipR">课本 P79</span></div>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn on" id="stageBtn1" type="button">1. 绿豆测云量</button>
+  <button class="sbtn" id="stageBtn2" type="button">2. 雨量器测雨级</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la xué huì guān cè yún hé yǔ la">太棒啦！学会观测云和雨啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>把天空分为 10 等份测云量：0–2份为<b>晴</b>、3–5份为<b>少云</b>、6–8份为<b>多云</b>、9–10份为<b>阴</b>（观云不可直视太阳）。制作简易雨量器要选<b>平底直筒塑料瓶</b>并放在<b>户外空旷露天处</b>，再按 24 小时降水量（毫米）划分小雨、中雨、大雨和暴雨！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">制作简易雨量器时，如果用了上宽下窄的锥形瓶，测出的降水量会怎样？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">📏 同样多的雨水在窄底被挤得虚高，测出的降水量严重偏大不准</button>
+        <button class="qopt" type="button" data-hint="不对哦！瓶底越窄，同样体积的雨水在底部堆得越高，毫米读数会比真实降水量大得多！">💧 和平底直筒瓶测得完全一样准确</button>
+        <button class="qopt" type="button" data-hint="再想想哦！上宽下窄接雨口大而底面小，液面会严重偏高而不是偏低！">☁️ 水面会被拉平，读数偏低</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k3b'); } catch (e) {}
+
+var LESSON_ID = 'k3b-19';
+var BOOK_PROGRESS_KEY = 'xk_k3b_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k3b'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线语音 ===== */
+var actx = null;
+function beep(freqs, dur) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.08);
+      g.gain.setValueAtTime(0.001, t + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + (dur || 0.2));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#f59e0b', '#22c55e', '#38bdf8', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 82; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js r147 场景初始化（去塑料感三光，禁 sRGBEncoding） ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#68a0cb');
+var camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.1, 90);
+camera.position.set(0.35, 6.0, 10.4);
+camera.lookAt(-0.48, 0.95, 0.10);
+
+scene.add(new THREE.HemisphereLight(0xddeeff, 0x332211, 0.62));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.12);
+sunL.position.set(-5.6, 10.5, 5.2);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -9; sunL.shadow.camera.right = 9;
+sunL.shadow.camera.top = 8; sunL.shadow.camera.bottom = -8;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(5.8, 5.4, -4.6);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([112,112,112,255, 184,184,184,255, 236,236,236,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+// 桌面木纹底面
+var deskTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#5c3d24'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 85; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(26,12,4,0.14)' : 'rgba(145,98,55,0.09)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+deskTex.wrapS = deskTex.wrapT = THREE.RepeatWrapping; deskTex.repeat.set(3, 2);
+var floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: deskTex }));
+floorMesh.rotation.x = -Math.PI / 2; floorMesh.position.y = -0.18; floorMesh.receiveShadow = true;
+scene.add(floorMesh);
+
+var live = new THREE.Group();
+scene.add(live);
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+
+/* ================================================================
+   阶段 1：3D 穹顶天空云层 + 十等份绿豆圆盘 + 4 块天空状况立体牌
+   ================================================================ */
+var s1Grp = new THREE.Group();
+live.add(s1Grp);
+
+// 桌面绘图板（承载十等份圆盘与绿豆碗，略偏左居中避开 #notes）
+var deskBoard = mesh(new THREE.BoxGeometry(9.2, 0.20, 5.6), toon('#214552'));
+deskBoard.position.set(-0.70, -0.04, 0.45);
+s1Grp.add(deskBoard);
+
+// 后上方 3D 穹顶蓝天观云窗口（整体落于 #guideBar 下方清晰视野内！）
+var skyArchGrp = new THREE.Group();
+skyArchGrp.position.set(-0.65, 2.15, -2.25);
+skyArchGrp.scale.setScalar(0.88);
+s1Grp.add(skyArchGrp);
+
+var domeBack = new THREE.Mesh(
+  new THREE.CircleGeometry(2.65, 36, 0, Math.PI),
+  new THREE.MeshBasicMaterial({ color: '#58a8e3', side: THREE.DoubleSide })
+);
+domeBack.position.y = -0.55;
+skyArchGrp.add(domeBack);
+var domeRim = new THREE.Mesh(
+  new THREE.TorusGeometry(2.65, 0.075, 10, 36, Math.PI),
+  toon('#f8fafc')
+);
+domeRim.position.y = -0.55;
+skyArchGrp.add(domeRim);
+
+// 穹顶右上柔和太阳（提醒不直视太阳！）
+var skySun = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 12), new THREE.MeshBasicMaterial({ color: '#fde047' }));
+skySun.position.set(-1.72, 1.05, 0.12);
+skyArchGrp.add(skySun);
+
+// 10 朵 3D 蓬松云团（根据当前考题云量份数显示对应数量的云朵！）
+var skyClouds = [];
+var CLOUD_SLOTS = [
+  [-1.10, 0.85, 0.25], [0.05, 1.15, 0.22], [1.15, 0.72, 0.26], [-1.55, 0.18, 0.28], [-0.45, 0.35, 0.25],
+  [0.65,  0.22, 0.28], [1.55, 0.08, 0.26], [-0.95,-0.12, 0.30], [0.15, -0.18, 0.30], [1.05, -0.22, 0.30]
+];
+CLOUD_SLOTS.forEach(function (pos, ci) {
+  var cg = new THREE.Group();
+  cg.position.set(pos[0], pos[1], pos[2]);
+  var cMat = toon('#f8fafc');
+  var p1 = mesh(new THREE.SphereGeometry(0.28, 12, 10), cMat); cg.add(p1);
+  var p2 = mesh(new THREE.SphereGeometry(0.22, 10, 8), cMat); p2.position.set(-0.22, -0.05, 0.04); cg.add(p2);
+  var p3 = mesh(new THREE.SphereGeometry(0.21, 10, 8), cMat); p3.position.set(0.23, -0.06, 0.03); cg.add(p3);
+  skyArchGrp.add(cg);
+  skyClouds.push({ g: cg, base: new THREE.Vector3(pos[0], pos[1], pos[2]), mat: cMat, idx: ci });
+});
+
+// 桌面中央 3D 十等份圆盘（带动态 Canvas 绘制 10 扇区 + 归拢高亮！）
+var DISC_POS = new THREE.Vector3(-1.15, 0.10, 0.25);
+var discCanvas = document.createElement('canvas');
+discCanvas.width = 512; discCanvas.height = 512;
+var discCtx = discCanvas.getContext('2d');
+var discTex = new THREE.CanvasTexture(discCanvas);
+discTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+
+var discGrp = new THREE.Group();
+discGrp.position.copy(DISC_POS);
+s1Grp.add(discGrp);
+var discBase = mesh(new THREE.CylinderGeometry(1.78, 1.86, 0.14, 36), toon('#e2e8f0'));
+discBase.position.y = 0.07; discGrp.add(discBase);
+var discTop = new THREE.Mesh(new THREE.CircleGeometry(1.72, 36), new THREE.MeshLambertMaterial({ map: discTex }));
+discTop.rotation.x = -Math.PI / 2; discTop.position.y = 0.148; discGrp.add(discTop);
+
+var discPulse = new THREE.Mesh(
+  new THREE.RingGeometry(1.86, 2.02, 36),
+  new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false })
+);
+discPulse.rotation.x = -Math.PI / 2; discPulse.position.y = 0.03; discGrp.add(discPulse);
+
+var discHit = new THREE.Mesh(new THREE.CylinderGeometry(1.92, 1.92, 0.72, 24), HIT_MAT);
+discHit.position.y = 0.36; discHit.userData.isDisc = true; discGrp.add(discHit);
+
+// 60 颗 3D 翠绿小绿豆（每 1 份云对应 6 颗立体绿豆，支持散落铺云 -> 平滑归拢到扇区 1..N！）
+var BEAN_COUNT = 60;
+var beans = [];
+var beanGeo = new THREE.SphereGeometry(0.068, 9, 7);
+var beanMat = toon('#22c55e');
+for (var bi = 0; bi < BEAN_COUNT; bi++) {
+  var bm = mesh(beanGeo, beanMat);
+  bm.scale.set(1.15, 0.72, 0.92);
+  bm.visible = false;
+  discGrp.add(bm);
+  beans.push({ m: bm, cur: new THREE.Vector3(0, 0.22, 0), goal: new THREE.Vector3(0, 0.22, 0), active: false });
+}
+
+// 桌右侧 3D 翠绿绿豆碗（可拖可点！）
+var bowlRec = null;
+var s1ToolMeshes = [], s1ToolHits = [];
+(function buildBeanBowl() {
+  var g = new THREE.Group();
+  var bowl = mesh(new THREE.CylinderGeometry(0.56, 0.36, 0.38, 22), toon('#d97706'));
+  bowl.position.y = 0.19; g.add(bowl);
+  var inner = mesh(new THREE.CylinderGeometry(0.50, 0.48, 0.08, 20), toon('#16a34a'));
+  inner.position.y = 0.36; g.add(inner);
+  // 碗内隆起绿豆装饰
+  for (var k = 0; k < 14; k++) {
+    var a = k * 0.85, r = (k % 3) * 0.14;
+    var db = mesh(beanGeo, beanMat);
+    db.position.set(Math.cos(a) * r, 0.41 + (k % 2) * 0.04, Math.sin(a) * r);
+    g.add(db);
+  }
+  var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.82, 1.05, 16), HIT_MAT);
+  hit.position.y = 0.45; hit.userData.isHit = true; g.add(hit);
+
+  var home = new THREE.Vector3(1.88, 0.10, 0.18);
+  g.position.copy(home);
+  s1Grp.add(g);
+
+  var pulse = new THREE.Mesh(
+    new THREE.RingGeometry(0.56, 0.70, 28),
+    new THREE.MeshBasicMaterial({ color: '#4ade80', transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false })
+  );
+  pulse.rotation.x = -Math.PI / 2; pulse.position.set(home.x, 0.12, home.z);
+  s1Grp.add(pulse);
+
+  var tag = document.createElement('div');
+  tag.className = 'obj-tag green';
+  tag.textContent = '🟢 绿豆碗（拖或点）';
+  $('#nameTags').appendChild(tag);
+
+  bowlRec = { id: 'bowl', g: g, home: home.clone(), goal: home.clone(), pulse: pulse, tagEl: tag };
+  g.traverse(function (ch) {
+    if (ch.isMesh) {
+      ch.userData.toolRef = bowlRec;
+      if (ch.userData.isHit) s1ToolHits.push(ch);
+      else s1ToolMeshes.push(ch);
+    }
+  });
+})();
+
+// 圆盘前方 4 块 3D 天空状况判定牌（整体右移避开左下 #meterBox，零遮挡！）
+var SKY_CARDS = [
+  { id: 'clear',  name: '晴',   ico: '☀️', range: '0–2份',  min: 0, max: 2,  col: '#eab308', x: -2.05 },
+  { id: 'few',    name: '少云', ico: '⛅', range: '3–5份',  min: 3, max: 5,  col: '#38bdf8', x: -0.60 },
+  { id: 'cloudy', name: '多云', ico: '☁️', range: '6–8份',  min: 6, max: 8,  col: '#64748b', x: 0.85 },
+  { id: 'over',   name: '阴',   ico: '🌫️', range: '9–10份', min: 9, max: 10, col: '#475569', x: 2.30 }
+];
+var skyCardHits = [];
+var skyCardMap = {};
+SKY_CARDS.forEach(function (c) {
+  var g = new THREE.Group();
+  g.position.set(c.x, 0.12, 2.52);
+  s1Grp.add(g);
+  var pad = mesh(new THREE.BoxGeometry(1.22, 0.22, 0.72), toon(c.col));
+  pad.position.y = 0.11; g.add(pad);
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.95, 0.92), HIT_MAT);
+  hit.position.y = 0.45; hit.userData.skyCardId = c.id; g.add(hit);
+  skyCardHits.push(hit);
+
+  var tag = document.createElement('div');
+  tag.className = 'obj-tag card';
+  tag.innerHTML = '<div>' + c.ico + ' ' + c.name + '</div><div class="sub">' + c.range + '</div>';
+  $('#nameTags').appendChild(tag);
+
+  skyCardMap[c.id] = { def: c, g: g, pos: new THREE.Vector3(c.x, 0.48, 2.52), tagEl: tag };
+});
+
+/* ================================================================
+   阶段 2：课本 P80 简易雨量器（选瓶试错 -> 露天放置试错 -> 接雨判雨级）
+   ================================================================ */
+var s2Grp = new THREE.Group();
+s2Grp.visible = false;
+live.add(s2Grp);
+
+// 2A 子场景：3 只对比透明塑料瓶（锥形瓶 / 凹凸底瓶 / 平底直筒瓶）
+var s2BottleGrp = new THREE.Group();
+s2Grp.add(s2BottleGrp);
+
+var labBench = mesh(new THREE.BoxGeometry(9.0, 0.22, 5.4), toon('#214552'));
+labBench.position.set(-0.70, -0.05, 0.35);
+s2BottleGrp.add(labBench);
+
+var glassMat = new THREE.MeshPhongMaterial({ color: '#bae6fd', transparent: true, opacity: 0.36, shininess: 110, depthWrite: false });
+var waterMat = toon('#38bdf8', { transparent: true, opacity: 0.84 });
+
+var BOTTLES = {};
+var BOTTLE_DEFS = [
+  { id: 'cone', name: 'A 上宽下窄锥形瓶', sub: '口宽底窄', x: -3.25, ok: false,
+    err: '⚠️ 锥形瓶上宽下窄！同样多的雨水在窄底会被挤得虚高，测出的降水量严重偏大不准！' },
+  { id: 'bump', name: 'B 凹凸花瓣底瓶',   sub: '瓶底凸起不平', x: -0.75, ok: false,
+    err: '⚠️ 凹凸底瓶底面不平！雨水藏在凹槽里，直尺没法从 0 刻度准确量出深度！' },
+  { id: 'flat', name: 'C 平底直筒塑料瓶', sub: '上下同粗 · 瓶底平整', x: 1.75, ok: true,
+    err: '' }
+];
+var bottleHits = [];
+
+BOTTLE_DEFS.forEach(function (def) {
+  var g = new THREE.Group();
+  g.position.set(def.x, 0.08, 0.15);
+  s2BottleGrp.add(g);
+
+  var basePad = mesh(new THREE.CylinderGeometry(0.86, 0.92, 0.10, 24), toon('#92400e'));
+  basePad.position.y = 0.05; g.add(basePad);
+
+  var waterMesh = null;
+  if (def.id === 'cone') {
+    var shellC = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.20, 1.72, 24, 1, true), glassMat);
+    shellC.position.y = 0.96; g.add(shellC);
+    var botC = mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.06, 20), toon('#93c5fd'));
+    botC.position.y = 0.13; g.add(botC);
+    var rimC = mesh(new THREE.TorusGeometry(0.62, 0.032, 8, 24), toon('#e0f2fe'));
+    rimC.rotation.x = Math.PI / 2; rimC.position.y = 1.82; g.add(rimC);
+    // 同样水量在窄底锥形瓶液面会飙到超高！
+    var wGeoC = new THREE.CylinderGeometry(0.49, 0.19, 1.12, 20);
+    wGeoC.translate(0, 0.56, 0);
+    waterMesh = mesh(wGeoC, waterMat);
+    waterMesh.position.y = 0.16; waterMesh.scale.y = 0.001; waterMesh.visible = false;
+    g.add(waterMesh);
+  } else if (def.id === 'bump') {
+    var shellB = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 1.72, 24, 1, true), glassMat);
+    shellB.position.y = 0.96; g.add(shellB);
+    // 明显凸起的花瓣凹凸底，一眼看穿底部不平！
+    var mound = mesh(new THREE.SphereGeometry(0.36, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), toon('#93c5fd'));
+    mound.position.y = 0.11; g.add(mound);
+    var rimB = mesh(new THREE.TorusGeometry(0.46, 0.032, 8, 24), toon('#e0f2fe'));
+    rimB.rotation.x = Math.PI / 2; rimB.position.y = 1.82; g.add(rimB);
+    var wGeoB = new THREE.CylinderGeometry(0.43, 0.43, 0.52, 20);
+    wGeoB.translate(0, 0.26, 0);
+    waterMesh = mesh(wGeoB, waterMat);
+    waterMesh.position.y = 0.12; waterMesh.scale.y = 0.001; waterMesh.visible = false;
+    g.add(waterMesh);
+  } else {
+    // 标准平底直筒塑料瓶 + 侧面毫米直尺条！
+    var shellF = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 1.72, 24, 1, true), glassMat);
+    shellF.position.y = 0.96; g.add(shellF);
+    var botF = mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.06, 24), toon('#93c5fd'));
+    botF.position.y = 0.13; g.add(botF);
+    var rimF = mesh(new THREE.TorusGeometry(0.46, 0.032, 8, 24), toon('#38bdf8'));
+    rimF.rotation.x = Math.PI / 2; rimF.position.y = 1.82; g.add(rimF);
+    // 附带毫米刻度条
+    var rulerTex = ctex(64, 256, function (ctx, w, h) {
+      ctx.fillStyle = '#fffbeb'; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#b45309'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, w - 4, h - 4);
+      for (var mm = 0; mm <= 100; mm += 10) {
+        var yy = h - 18 - (mm / 100) * (h - 36);
+        ctx.strokeStyle = '#0f172a'; ctx.lineWidth = mm % 20 === 0 ? 3 : 2;
+        ctx.beginPath(); ctx.moveTo(6, yy); ctx.lineTo(mm % 20 === 0 ? 30 : 20, yy); ctx.stroke();
+      }
+    });
+    var rulerStrip = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 1.56), new THREE.MeshLambertMaterial({ map: rulerTex }));
+    rulerStrip.position.set(0.46, 0.96, 0.12); rulerStrip.rotation.y = 0.35; g.add(rulerStrip);
+    var wGeoF = new THREE.CylinderGeometry(0.43, 0.43, 0.56, 20);
+    wGeoF.translate(0, 0.28, 0);
+    waterMesh = mesh(wGeoF, waterMat);
+    waterMesh.position.y = 0.16; waterMesh.scale.y = 0.001; waterMesh.visible = false;
+    g.add(waterMesh);
+  }
+
+  var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.88, 2.05, 16), HIT_MAT);
+  hit.position.y = 1.02; hit.userData.bottleId = def.id; g.add(hit);
+  bottleHits.push(hit);
+
+  var tag = document.createElement('div');
+  tag.className = 'obj-tag';
+  tag.style.display = 'none';
+  $('#nameTags').appendChild(tag);
+
+  BOTTLES[def.id] = {
+    def: def, g: g, water: waterMesh, pos: new THREE.Vector3(def.x, 2.05, 0.15), tagEl: tag, tried: false, fillGoal: 0
+  };
+});
+
+// 2B & 2C 子场景：户外校园草坪（树下 / 屋檐下 / 露天草地）+ 组装好的简易雨量器 + 4 块雨级判定牌
+var s2OutdoorGrp = new THREE.Group();
+s2OutdoorGrp.visible = false;
+s2Grp.add(s2OutdoorGrp);
+
+var lawn = mesh(new THREE.BoxGeometry(9.4, 0.24, 5.8), toon('#56a852'));
+lawn.position.set(-0.70, -0.05, 0.35);
+s2OutdoorGrp.add(lawn);
+
+// 左后：大树（大树下遮雨试错点）
+var outTree = new THREE.Group();
+outTree.position.set(-3.35, 0.08, -0.65);
+s2OutdoorGrp.add(outTree);
+var otTrunk = mesh(new THREE.CylinderGeometry(0.18, 0.28, 1.95, 12), toon('#784523'));
+otTrunk.position.y = 0.98; outTree.add(otTrunk);
+[[0, 2.25, 0.15, 1.05], [-0.55, 2.0, 0.35, 0.72], [0.60, 2.05, 0.25, 0.74]].forEach(function (c) {
+  var lf = mesh(new THREE.SphereGeometry(c[3], 14, 12), toon('#2f8f46'));
+  lf.position.set(c[0], c[1], c[2]); outTree.add(lf);
+});
+
+// 右后：小屋屋檐（屋檐下遮雨试错点）
+var outHouse = new THREE.Group();
+outHouse.position.set(1.95, 0.08, -0.75);
+s2OutdoorGrp.add(outHouse);
+var ohWall = mesh(new THREE.BoxGeometry(1.55, 1.85, 1.85), toon('#e2c7a4'));
+ohWall.position.y = 0.92; outHouse.add(ohWall);
+var ohEave = mesh(new THREE.BoxGeometry(2.35, 0.16, 2.15), toon('#b45309'));
+ohEave.position.set(-0.35, 1.92, 0.15); ohEave.rotation.z = 0.16; outHouse.add(ohEave);
+
+// 3 处户外放量器点位
+var PLACES = {};
+var PLACE_DEFS = [
+  { id: 'underTree', name: '① 大树浓荫下', sub: '树冠遮挡滴水', x: -3.20, z: 0.45, ok: false,
+    err: '⚠️ 大树下树叶会挡住雨水，还会往下滴大水滴，测不准真实降水量！' },
+  { id: 'underEave', name: '② 房屋屋檐下', sub: '屋檐遮雨/檐水', x: 1.35,  z: 0.45, ok: false,
+    err: '⚠️ 屋檐下挡住了斜落的雨，还可能接进屋顶流下的檐水！请放到空旷露天草地上！' },
+  { id: 'openLawn',  name: '③ 户外露天草地', sub: '空旷平坦无遮挡', x: -0.95, z: 0.35, ok: true,
+    err: '' }
+];
+var placeHits = [];
+PLACE_DEFS.forEach(function (def) {
+  var g = new THREE.Group();
+  g.position.set(def.x, 0.09, def.z);
+  s2OutdoorGrp.add(g);
+  var ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.62, 0.78, 28),
+    new THREE.MeshBasicMaterial({ color: def.ok ? '#4ade80' : '#facc15', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })
+  );
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; g.add(ring);
+  var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 1.85, 16), HIT_MAT);
+  hit.position.y = 0.92; hit.userData.placeId = def.id; g.add(hit);
+  placeHits.push(hit);
+
+  var tag = document.createElement('div');
+  tag.className = 'obj-tag';
+  tag.style.display = 'none';
+  $('#nameTags').appendChild(tag);
+
+  PLACES[def.id] = { def: def, g: g, ring: ring, tagEl: tag, tried: false };
+});
+
+// 组装好的简易雨量器 3D 模型（平底直筒 + 倒扣防蒸发漏斗 + 内部动态蓝水柱，可拖可点！）
+var gaugeRec = null;
+var gaugeWater = null;
+var gaugeHitMeshes = [], gaugeVisMeshes = [];
+(function buildRainGauge() {
+  var g = new THREE.Group();
+  var base = mesh(new THREE.CylinderGeometry(0.46, 0.48, 0.07, 24), toon('#cbd5e1'));
+  base.position.y = 0.035; g.add(base);
+  var shell = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 1.55, 24, 1, true), glassMat);
+  shell.position.y = 0.84; g.add(shell);
+  // 倒扣漏斗顶盖（还原课本P80剪开瓶口倒扣防蒸发工艺！）
+  var funnel = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.14, 0.36, 20, 1, true), glassMat);
+  funnel.position.y = 1.48; g.add(funnel);
+  var topRim = mesh(new THREE.TorusGeometry(0.44, 0.03, 8, 24), toon('#38bdf8'));
+  topRim.rotation.x = Math.PI / 2; topRim.position.y = 1.66; g.add(topRim);
+
+  var wGeo = new THREE.CylinderGeometry(0.41, 0.41, 1.25, 22);
+  wGeo.translate(0, 0.625, 0);
+  gaugeWater = mesh(wGeo, waterMat);
+  gaugeWater.position.y = 0.07; gaugeWater.scale.y = 0.005;
+  g.add(gaugeWater);
+
+  // 贴在瓶侧的毫米刻度直尺
+  var rTex = ctex(64, 256, function (ctx, w, h) {
+    ctx.fillStyle = '#fffbeb'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#d97706'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, w - 4, h - 4);
+    for (var mm = 0; mm <= 100; mm += 10) {
+      var yy = h - 14 - (mm / 100) * (h - 28);
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = mm % 20 === 0 ? 3 : 2;
+      ctx.beginPath(); ctx.moveTo(6, yy); ctx.lineTo(mm % 20 === 0 ? 32 : 20, yy); ctx.stroke();
+    }
+  });
+  var ruler = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 1.38), new THREE.MeshLambertMaterial({ map: rTex }));
+  ruler.position.set(0.45, 0.78, 0.08); ruler.rotation.y = 0.25; g.add(ruler);
+
+  var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 1.95, 16), HIT_MAT);
+  hit.position.y = 0.95; hit.userData.isHit = true; g.add(hit);
+
+  var home = new THREE.Vector3(-0.95, 0.09, 2.02);
+  g.position.copy(home);
+  s2OutdoorGrp.add(g);
+
+  var tag = document.createElement('div');
+  tag.className = 'obj-tag green';
+  tag.textContent = '📏 简易雨量器';
+  tag.style.display = 'none';
+  $('#nameTags').appendChild(tag);
+
+  gaugeRec = { id: 'gauge', g: g, home: home.clone(), goal: home.clone(), tagEl: tag };
+  g.traverse(function (ch) {
+    if (ch.isMesh) {
+      ch.userData.toolRef = gaugeRec;
+      if (ch.userData.isHit) gaugeHitMeshes.push(ch);
+      else gaugeVisMeshes.push(ch);
+    }
+  });
+})();
+
+// 降雨乌云 + 3D 银白雨丝（放好雨量器后出现）
+var rainCloudGrp = new THREE.Group();
+rainCloudGrp.position.set(-0.95, 3.15, 0.35);
+rainCloudGrp.visible = false;
+s2OutdoorGrp.add(rainCloudGrp);
+[[-0.55, 0, 0, 0.45], [0, 0.14, 0.08, 0.56], [0.58, -0.02, -0.04, 0.46], [0.22, -0.06, -0.22, 0.40]].forEach(function (c) {
+  var p = mesh(new THREE.SphereGeometry(c[3], 12, 10), toon('#64748b'));
+  p.position.set(c[0], c[1], c[2]); rainCloudGrp.add(p);
+});
+var rainCloudHit = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.2, 1.4), HIT_MAT);
+rainCloudHit.userData.isRainCloud = true;
+rainCloudGrp.add(rainCloudHit);
+
+var rainDrops = [];
+var rdGeo = new THREE.CylinderGeometry(0.016, 0.016, 0.36, 5);
+var rdMat = new THREE.MeshBasicMaterial({ color: '#bae6fd', transparent: true, opacity: 0.82 });
+for (var ri = 0; ri < 42; ri++) {
+  var rm = new THREE.Mesh(rdGeo, rdMat);
+  rm.visible = false;
+  s2OutdoorGrp.add(rm);
+  rainDrops.push({
+    m: rm,
+    ox: -0.95 + (Math.random() - 0.5) * 1.95,
+    oz: 0.35 + (Math.random() - 0.5) * 1.35,
+    y: 0.3 + Math.random() * 2.8,
+    spd: 4.5 + Math.random() * 2.5
+  });
+}
+
+// 草坪前方 4 块 3D 雨级立体判定牌（整体右移彻底避开左下直尺放大镜！）
+var RAIN_CARDS = [
+  { id: 'light',  name: '小雨', ico: '🌧️', range: '0.1–9.9mm',   sample: 6.5,  col: '#38bdf8', x: -2.05 },
+  { id: 'mod',    name: '中雨', ico: '🌧️', range: '10–24.9mm',   sample: 18.0, col: '#0284c7', x: -0.60 },
+  { id: 'heavy',  name: '大雨', ico: '⛈️', range: '25–49.9mm',   sample: 36.5, col: '#2563eb', x: 0.85 },
+  { id: 'storm',  name: '暴雨', ico: '⛈️', range: '50–99.9mm',   sample: 64.0, col: '#7c3aed', x: 2.30 }
+];
+var rainCardGrp = new THREE.Group();
+rainCardGrp.visible = false;
+s2OutdoorGrp.add(rainCardGrp);
+var rainCardHits = [];
+var rainCardMap = {};
+RAIN_CARDS.forEach(function (rc) {
+  var g = new THREE.Group();
+  g.position.set(rc.x, 0.10, 2.48);
+  rainCardGrp.add(g);
+  var pad = mesh(new THREE.BoxGeometry(1.22, 0.22, 0.72), toon(rc.col));
+  pad.position.y = 0.11; g.add(pad);
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.95, 0.92), HIT_MAT);
+  hit.position.y = 0.45; hit.userData.rainCardId = rc.id; g.add(hit);
+  rainCardHits.push(hit);
+
+  var tag = document.createElement('div');
+  tag.className = 'obj-tag card';
+  tag.style.display = 'none';
+  tag.innerHTML = '<div>' + rc.ico + ' ' + rc.name + '</div><div class="sub">' + rc.range + '</div>';
+  $('#nameTags').appendChild(tag);
+
+  rainCardMap[rc.id] = { def: rc, g: g, pos: new THREE.Vector3(rc.x, 0.48, 2.48), tagEl: tag };
+});
+
+/* ===== 教学状态机 ===== */
+var CLOUD_QUIZ = [
+  { shares: 2, ans: 'clear',  label: '晴 (2/10份)' },
+  { shares: 4, ans: 'few',    label: '少云 (4/10份)' },
+  { shares: 7, ans: 'cloudy', label: '多云 (7/10份)' }
+];
+var RAIN_QUIZ = [
+  { mm: 18.0, ans: 'mod',   label: '中雨 (18.0mm)' },
+  { mm: 64.0, ans: 'storm', label: '暴雨 (64.0mm)' }
+];
+
+var state = {
+  stage: 1,              // 1:绿豆测云量, 2:雨量器测雨级
+  cloudIdx: 0,
+  curShares: 2,
+  beanStep: 0,           // 0:未铺豆, 1:已散铺云影, 2:已归拢可计数
+  wrongCloudCount: 0,
+  cloudDone: false,
+  rainSub: 'bottle',     // 'bottle' -> 'place' -> 'measure'
+  wrongBottleCount: 0,   // 安全试错1：选错塑料瓶
+  wrongPlaceCount: 0,    // 安全试错2：放树下/屋檐下
+  wrongRainCount: 0,
+  rainIdx: 0,
+  curMM: 0,
+  targetMM: 0,
+  raining: false,
+  rainDone: false
+};
+var found = {}, stamps = { s1: false, s2: false, s3: false };
+var celebrated = false, demo = false, resetGen = 0;
+var curGuideSpeech = '';
+var urgentPos = null, urgentText = '', urgentUntil = 0;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(worldPos, text, cls) {
+  var p = projectToScreen(worldPos);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(150, Math.min(window.innerWidth - 260, p.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 105, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2450);
+}
+function setUrgent(worldV3, txt) {
+  urgentPos = worldV3.clone();
+  urgentText = txt;
+  urgentUntil = performance.now() + 4500;
+  $('#guideBar').classList.add('warn');
+  safeDelay(function () { $('#guideBar').classList.remove('warn'); }, 3200);
+}
+
+function addDiscovery(key, stampKey, html, spoken) {
+  if (!found[key]) {
+    found[key] = true;
+    var el = document.createElement('div');
+    el.className = 'stk';
+    el.innerHTML = html;
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    var sEl = $('#' + stampKey.replace('s', 'st'));
+    if (sEl) sEl.classList.add('lit');
+  }
+  if (stamps.s1) $('#stageBtn1').classList.add('done');
+  if (stamps.s2 && stamps.s3) $('#stageBtn2').classList.add('done');
+  if (!demo && !celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, true);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.24);
+    $('#winToast').classList.add('show');
+    speak('太棒啦！绿豆十等份测云量、选对雨量器和实测降水量等级全部闯关完成！快来看看科学结论并领小红花吧！', true);
+    updateGuide(false);
+    return;
+  }
+  updateGuide(false);
+  if (spoken && !demo) speak(spoken);
+}
+
+/* ===== 绘制十等份圆盘 Canvas ===== */
+function drawTenDisc() {
+  var g = discCtx, cx = 256, cy = 256, r = 232;
+  g.clearRect(0, 0, 512, 512);
+  g.fillStyle = '#f8fafc';
+  g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
+
+  // 如果已归拢（beanStep === 2），用翠绿高光扇区清晰标出 1..curShares 份！
+  for (var i = 0; i < 10; i++) {
+    var a0 = -Math.PI / 2 + i * (Math.PI * 2 / 10);
+    var a1 = a0 + Math.PI * 2 / 10;
+    g.beginPath();
+    g.moveTo(cx, cy);
+    g.arc(cx, cy, r - 6, a0, a1);
+    g.closePath();
+    if (state.beanStep === 2 && i < state.curShares) {
+      g.fillStyle = 'rgba(74, 222, 128, 0.42)';
+      g.fill();
+    } else if (state.beanStep === 1 && i < state.curShares) {
+      g.fillStyle = 'rgba(186, 230, 253, 0.35)';
+      g.fill();
+    }
+    g.strokeStyle = '#64748b'; g.lineWidth = 3;
+    g.setLineDash([7, 5]);
+    g.stroke();
+    g.setLineDash([]);
+
+    // 外圈扇区编号 1~10
+    var mid = (a0 + a1) / 2;
+    g.fillStyle = (state.beanStep === 2 && i < state.curShares) ? '#15803d' : '#475569';
+    g.font = 'bold 24px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(String(i + 1), cx + Math.cos(mid) * (r - 28), cy + Math.sin(mid) * (r - 28));
+  }
+
+  g.strokeStyle = '#0f172a'; g.lineWidth = 8;
+  g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+  discTex.needsUpdate = true;
+}
+
+/* ===== 刷新当前云层与绿豆布置 ===== */
+function setupCloudRound(shares) {
+  state.curShares = shares;
+  state.beanStep = 0;
+  skyClouds.forEach(function (c, i) {
+    c.g.visible = (i < shares);
+    c.mat.color.set(shares >= 8 ? '#cbd5e1' : '#ffffff');
+  });
+  skySun.visible = (shares < 9);
+  domeBack.material.color.set(shares >= 9 ? '#7d8fa3' : (shares >= 6 ? '#6b9ec7' : '#4ca4e6'));
+
+  beans.forEach(function (b) { b.active = false; b.m.visible = false; });
+  drawTenDisc();
+}
+
+function scatterBeansOnDisc() {
+  var activeN = state.curShares * 6;
+  state.beanStep = 1;
+  beep([480, 620, 740], 0.14);
+  for (var i = 0; i < BEAN_COUNT; i++) {
+    var b = beans[i];
+    if (i < activeN) {
+      b.active = true;
+      b.m.visible = true;
+      // 散落在圆盘多处模拟天空零散云影
+      var cluster = i % state.curShares;
+      var ang = (cluster / state.curShares) * Math.PI * 2 + (i * 0.71) % 0.6;
+      var rad = 0.32 + ((i * 37) % 100) / 100 * 1.08;
+      b.cur.set(2.4, 0.85, 0);
+      b.m.position.copy(b.cur);
+      b.goal.set(Math.cos(ang) * rad, 0.21, Math.sin(ang) * rad);
+    } else {
+      b.active = false;
+      b.m.visible = false;
+    }
+  }
+  drawTenDisc();
+  floatWord(new THREE.Vector3(DISC_POS.x, 1.1, DISC_POS.z), '🟢 已用绿豆铺满云朵！再点圆盘把绿豆归拢数份数！', 'gold');
+  speak('绿豆已经铺满画出的云朵啦！再点击十等份圆盘，把所有绿豆归拢到一起，数一数占了几份！');
+  updateGuide(false);
+}
+
+function gatherBeansOnDisc() {
+  var activeN = state.curShares * 6;
+  state.beanStep = 2;
+  beep([523, 659, 880], 0.15);
+  for (var i = 0; i < activeN; i++) {
+    var b = beans[i];
+    var sector = Math.floor(i / 6);      // 0 .. curShares-1 严格对应圆盘 1..N 扇区！
+    var slot = i % 6;
+    // Canvas 的角度 a0 = -PI/2 + sector*(2PI/10)；对应 CircleGeometry 绕 X 转 -PI/2 后 (cos(a), sin(a)) -> (x, z)！
+    // 校验：CircleGeometry 上画布 (u, v) = (0.5 + x/2, 0.5 - y/2)，y=+1(顶) 对应画布 v=0(顶)，绕X转-PI/2后 y=+1 变 z=-1!
+    // 所以画布角度 ang (cos=右+X, sin=下+Z) 恰好直接对应 3D 的 (x = cos(ang), z = sin(ang))！
+    var a0 = -Math.PI / 2 + sector * (Math.PI * 2 / 10);
+    var aMid = a0 + Math.PI / 10 + (slot % 2 === 0 ? -0.10 : 0.10);
+    var rad = 0.45 + Math.floor(slot / 2) * 0.34;
+    b.goal.set(Math.cos(aMid) * rad, 0.21, Math.sin(aMid) * rad);
+  }
+  drawTenDisc();
+  floatWord(new THREE.Vector3(DISC_POS.x, 1.25, DISC_POS.z), '✨ 绿豆整齐归拢！共占 ' + state.curShares + ' / 10 份，快选前方天气牌！', '');
+  speak('哇，绿豆整齐归拢啦！快数一数占了十等份里的' + state.curShares + '份，对照标准点击前方对应的天空状况牌吧！');
+  updateGuide(false);
+}
+
+function pickSkyCard(cardId) {
+  var card = skyCardMap[cardId];
+  if (!card) return;
+
+  // 通关后自由模式：点击任意天空牌切换该种云量自由体验！
+  if (state.cloudDone) {
+    var preset = { clear: 2, few: 4, cloudy: 7, over: 9 }[cardId] || 4;
+    setupCloudRound(preset);
+    scatterBeansOnDisc();
+    safeDelay(function () { gatherBeansOnDisc(); }, 650);
+    floatWord(card.pos, card.def.ico + ' 自由体验：' + card.def.name + ' (' + preset + '/10份)', 'gold');
+    return;
+  }
+
+  if (state.beanStep < 2) {
+    beep([260, 200], 0.18);
+    var tip = state.beanStep === 0
+      ? '先拖或点绿豆碗，把云朵铺进十等份圆盘再判断哦！'
+      : '再点一下十等份圆盘，把散开的绿豆归拢在一起更容易数清楚！';
+    floatWord(new THREE.Vector3(DISC_POS.x, 1.2, DISC_POS.z), '⚠️ ' + tip, 'warn');
+    setUrgent(state.beanStep === 0 ? bowlRec.home : DISC_POS, state.beanStep === 0 ? '👆 先点绿豆碗铺豆！' : '👆 点圆盘归拢绿豆！');
+    speak(tip);
+    return;
+  }
+
+  var q = CLOUD_QUIZ[state.cloudIdx];
+  if (cardId === q.ans) {
+    urgentPos = null;
+    beep([523, 659, 880], 0.16);
+    floatWord(card.pos, '✅ 判准啦！占 ' + q.shares + '/10 份属于「' + card.def.name + '」！', '');
+    state.cloudIdx++;
+    if (state.cloudIdx >= CLOUD_QUIZ.length) {
+      state.cloudDone = true;
+      addDiscovery('cloud3', 's1', '<b>绿豆测云：</b>十等份圆盘归拢数豆，0-2晴、3-5少云、6-8多云、9-10阴', '太棒啦！晴、少云、多云三种天空状况全都测准了！快点下方「2. 雨量器测雨级」动手选雨量器吧！');
+    } else {
+      var nq = CLOUD_QUIZ[state.cloudIdx];
+      setupCloudRound(nq.shares);
+      speak('答对啦！现在天空云层变化啦，再用绿豆碗铺豆、归拢，测一测新的天空状况吧！');
+      updateGuide(false);
+    }
+  } else {
+    state.wrongCloudCount++;
+    beep([260, 195], 0.2);
+    floatWord(card.pos, '❌ 数一数归拢后占了 ' + q.shares + ' 份，再对照左下标准表选哦！', 'warn');
+    setUrgent(skyCardMap[q.ans].pos, '👆 ' + q.shares + '份属于「' + skyCardMap[q.ans].def.name + '」！');
+    speak('再仔细数一数哦，归拢后的绿豆占了' + q.shares + '份，对照左下角标准表再选一次吧！');
+  }
+}
+
+/* ===== 阶段 2 动作：选瓶双试错 -> 选址双试错 -> 接雨判级 ===== */
+function pickBottle(bid) {
+  var b = BOTTLES[bid];
+  if (!b) return;
+  b.tried = true;
+  b.water.visible = true;
+  if (!b.def.ok) {
+    state.wrongBottleCount++;
+    b.fillGoal = bid === 'cone' ? 1.0 : 0.72; // 锥形瓶水面飙超高形成震撼视觉对比！
+    beep([250, 190, 155], 0.24);
+    floatWord(b.pos, b.def.err, 'warn');
+    setUrgent(BOTTLES.flat.pos, '👆 选平底直筒塑料瓶！');
+    speak(b.def.err);
+    updateGuide(false);
+    return;
+  }
+
+  b.fillGoal = 0.52;
+  urgentPos = null;
+  beep([523, 659, 880], 0.16);
+  floatWord(b.pos, '✅ 选对啦！平底直筒塑料瓶，上下同粗底面平，刻度准确！', '');
+  speak('选得太准啦！平底直筒塑料瓶倒扣瓶口防蒸发、贴上毫米刻度尺，现在把它放到户外合适的位置接雨水吧！');
+  safeDelay(function () {
+    setRainSub('place');
+  }, 850);
+}
+
+function setRainSub(sub) {
+  state.rainSub = sub;
+  s2BottleGrp.visible = (state.stage === 2 && sub === 'bottle');
+  s2OutdoorGrp.visible = (state.stage === 2 && (sub === 'place' || sub === 'measure'));
+  rainCloudGrp.visible = (state.stage === 2 && sub === 'measure');
+  rainCardGrp.visible = (state.stage === 2 && sub === 'measure');
+
+  BOTTLE_DEFS.forEach(function (d) {
+    BOTTLES[d.id].tagEl.style.display = (state.stage === 2 && sub === 'bottle') ? 'block' : 'none';
+  });
+  PLACE_DEFS.forEach(function (d) {
+    PLACES[d.id].tagEl.style.display = (state.stage === 2 && sub === 'place') ? 'block' : 'none';
+    PLACES[d.id].ring.visible = (sub === 'place');
+  });
+  RAIN_CARDS.forEach(function (rc) {
+    rainCardMap[rc.id].tagEl.style.display = (state.stage === 2 && sub === 'measure') ? 'block' : 'none';
+  });
+  gaugeRec.tagEl.style.display = (state.stage === 2 && (sub === 'place' || sub === 'measure')) ? 'block' : 'none';
+
+  if (sub === 'measure') {
+    gaugeRec.goal.set(PLACES.openLawn.def.x, 0.09, PLACES.openLawn.def.z);
+    startRainfall(state.rainDone ? 18.0 : RAIN_QUIZ[state.rainIdx].mm);
+  }
+  updateGuide(false);
+}
+
+function placeGaugeAt(placeId) {
+  var p = PLACES[placeId];
+  if (!p) return;
+  p.tried = true;
+  gaugeRec.goal.set(p.def.x, 0.09, p.def.z);
+
+  if (!p.def.ok) {
+    state.wrongPlaceCount++;
+    beep([250, 190, 155], 0.24);
+    floatWord(new THREE.Vector3(p.def.x, 2.0, p.def.z), p.def.err, 'warn');
+    setUrgent(new THREE.Vector3(PLACES.openLawn.def.x, 1.3, PLACES.openLawn.def.z), '👆 移到空旷无遮挡的露天草地！');
+    speak(p.def.err);
+    updateGuide(false);
+    return;
+  }
+
+  urgentPos = null;
+  beep([523, 659, 880], 0.16);
+  floatWord(new THREE.Vector3(p.def.x, 2.1, p.def.z), '✅ 放置达标！户外露天草地无遮挡，开始 24 小时接雨！', '');
+  addDiscovery('gauge_ok', 's2', '<b>选对量器：</b>平底直筒塑料瓶 + 户外空旷露天草地无遮挡', '太棒啦！简易雨量器选对容器又放对露天草地！现在24小时降雨开始啦，看直尺平视读数判断雨量等级吧！');
+  safeDelay(function () {
+    setRainSub('measure');
+  }, 750);
+}
+
+function startRainfall(mmVal) {
+  state.curMM = 0;
+  state.targetMM = mmVal;
+  state.raining = true;
+  beep([380, 480], 0.14);
+}
+
+function pickRainCard(rcId) {
+  var card = rainCardMap[rcId];
+  if (!card) return;
+
+  // 通关后自由模式：点击4张雨级牌自由触发对应大雨/小雨模拟！
+  if (state.rainDone) {
+    startRainfall(card.def.sample);
+    floatWord(card.pos, card.def.ico + ' 自由模拟：' + card.def.name + ' (' + card.def.sample.toFixed(1) + ' mm)', 'gold');
+    return;
+  }
+
+  var q = RAIN_QUIZ[state.rainIdx];
+  if (rcId === q.ans) {
+    urgentPos = null;
+    beep([523, 659, 880], 0.16);
+    floatWord(card.pos, '✅ 判准啦！24小时 ' + q.mm.toFixed(1) + ' mm 属于「' + card.def.name + '」！', '');
+    state.rainIdx++;
+    if (state.rainIdx >= RAIN_QUIZ.length) {
+      state.rainDone = true;
+      addDiscovery('rain_ok', 's3', '<b>实测雨级：</b>按 24 小时降水量毫米数准确区分小/中/大/暴雨', '两场降雨全都精准读数并判对等级啦！');
+    } else {
+      var nq = RAIN_QUIZ[state.rainIdx];
+      startRainfall(nq.mm);
+      speak('判对啦，18毫米是中雨！现在天空降下一场强降雨，平视直尺读出新的毫米数并判断等级吧！');
+      updateGuide(false);
+    }
+  } else {
+    state.wrongRainCount++;
+    beep([260, 195], 0.2);
+    floatWord(card.pos, '❌ 直尺读数是 ' + q.mm.toFixed(1) + ' 毫米，对照左下等级表再选一次！', 'warn');
+    setUrgent(rainCardMap[q.ans].pos, '👆 ' + q.mm.toFixed(1) + 'mm 属于「' + rainCardMap[q.ans].def.name + '」！');
+    speak('再对照左下角降水量等级表看看哦，这次测得' + q.mm.toFixed(1) + '毫米，属于哪个等级呢？');
+  }
+}
+
+/* ===== 2D 左下参考仪（云量标准表 / 雨量器直尺平视放大镜） ===== */
+var meterCv = $('#meterCv'), mCtx = meterCv.getContext('2d');
+function drawMeter() {
+  var w = meterCv.width, h = meterCv.height;
+  mCtx.clearRect(0, 0, w, h);
+  mCtx.fillStyle = '#0c1b2a';
+  mCtx.fillRect(0, 0, w, h);
+
+  if (state.stage === 1) {
+    $('#mbTitle').textContent = '☁️ 云量划分标准 (十等份)';
+    $('#mbVal').textContent = state.beanStep === 2 ? ('实测 ' + state.curShares + '/10 份') : (state.beanStep === 1 ? '待归拢计数' : '待铺绿豆');
+    $('#mbTipL').textContent = '⚠️ 观云时不能直视太阳！';
+    $('#mbTipR').textContent = '课本 P79';
+
+    var rows = [
+      { n: '☀️ 晴',   r: '0 ~ 2 份',  ok: state.beanStep === 2 && state.curShares <= 2, col: '#facc15' },
+      { n: '⛅ 少云', r: '3 ~ 5 份',  ok: state.beanStep === 2 && state.curShares >= 3 && state.curShares <= 5, col: '#38bdf8' },
+      { n: '☁️ 多云', r: '6 ~ 8 份',  ok: state.beanStep === 2 && state.curShares >= 6 && state.curShares <= 8, col: '#94a3b8' },
+      { n: '🌫️ 阴',  r: '9 ~ 10 份', ok: state.beanStep === 2 && state.curShares >= 9, col: '#cbd5e1' }
+    ];
+    rows.forEach(function (rw, i) {
+      var y0 = 10 + i * 31;
+      mCtx.fillStyle = rw.ok ? 'rgba(34,197,94,0.28)' : 'rgba(30,41,59,0.75)';
+      mCtx.fillRect(8, y0, w - 16, 25);
+      mCtx.strokeStyle = rw.ok ? '#4ade80' : '#334155';
+      mCtx.lineWidth = rw.ok ? 2 : 1;
+      mCtx.strokeRect(8, y0, w - 16, 25);
+      mCtx.fillStyle = rw.ok ? '#fde047' : '#e2e8f0';
+      mCtx.font = 'bold 12px "Microsoft YaHei",sans-serif';
+      mCtx.textAlign = 'left'; mCtx.fillText(rw.n, 16, y0 + 17);
+      mCtx.fillStyle = rw.col;
+      mCtx.textAlign = 'right'; mCtx.fillText(rw.r, w - 16, y0 + 17);
+    });
+  } else {
+    $('#mbTitle').textContent = '📏 24小时降水量直尺放大镜';
+    $('#mbVal').textContent = state.rainSub === 'measure' ? (state.curMM.toFixed(1) + ' mm') : '组装选址中';
+    $('#mbTipL').textContent = '平底直筒 · 0刻度对准底面';
+    $('#mbTipR').textContent = '课本 P80–81';
+
+    // 左侧：直尺与蓝色水柱 (0 ~ 80mm)
+    var rx = 38, topY = 12, botY = h - 14, span = botY - topY;
+    mCtx.fillStyle = '#0f2942'; mCtx.fillRect(rx - 22, topY, 44, span);
+    mCtx.strokeStyle = '#38bdf8'; mCtx.lineWidth = 1.5; mCtx.strokeRect(rx - 22, topY, 44, span);
+
+    var showMM = state.rainSub === 'measure' ? state.curMM : 0;
+    var frac = Math.max(0, Math.min(1, showMM / 80));
+    var waterH = frac * span;
+    if (waterH > 1) {
+      mCtx.fillStyle = 'rgba(56,189,248,0.82)';
+      mCtx.fillRect(rx - 20, botY - waterH, 40, waterH);
+    }
+    for (var mm = 0; mm <= 80; mm += 10) {
+      var yy = botY - (mm / 80) * span;
+      mCtx.strokeStyle = mm % 20 === 0 ? '#fde047' : '#94a3b8';
+      mCtx.lineWidth = mm % 20 === 0 ? 1.6 : 1;
+      mCtx.beginPath(); mCtx.moveTo(rx + 22, yy); mCtx.lineTo(rx + (mm % 20 === 0 ? 34 : 28), yy); mCtx.stroke();
+      if (mm % 20 === 0) {
+        mCtx.fillStyle = '#cbd5e1'; mCtx.font = 'bold 9.5px sans-serif'; mCtx.textAlign = 'left';
+        mCtx.fillText(mm + 'mm', rx + 36, yy + 3);
+      }
+    }
+    if (showMM > 0.5) {
+      var ly = botY - waterH;
+      mCtx.save(); mCtx.setLineDash([3, 3]); mCtx.strokeStyle = '#fde047'; mCtx.lineWidth = 1.5;
+      mCtx.beginPath(); mCtx.moveTo(rx - 20, ly); mCtx.lineTo(rx + 36, ly); mCtx.stroke();
+      mCtx.restore();
+    }
+
+    // 右侧：24小时降水强度等级划分表（课本P81）
+    var tx = 114, tw = 126;
+    mCtx.fillStyle = '#94a3b8'; mCtx.font = 'bold 10px sans-serif'; mCtx.textAlign = 'left';
+    mCtx.fillText('24h 降水等级 (mm)', tx, 16);
+    var lvls = [
+      ['小雨', '0.1–9.9',   showMM > 0 && showMM < 10],
+      ['中雨', '10–24.9',   showMM >= 10 && showMM < 25],
+      ['大雨', '25–49.9',   showMM >= 25 && showMM < 50],
+      ['暴雨', '50–99.9',   showMM >= 50 && showMM < 100],
+      ['大暴雨', '100–249.9', showMM >= 100]
+    ];
+    lvls.forEach(function (lv, i) {
+      var y0 = 24 + i * 21;
+      mCtx.fillStyle = lv[2] ? 'rgba(56,189,248,0.32)' : 'rgba(30,41,59,0.72)';
+      mCtx.fillRect(tx, y0, tw, 18);
+      mCtx.fillStyle = lv[2] ? '#fde047' : '#e2e8f0';
+      mCtx.font = 'bold 10px "Microsoft YaHei",sans-serif'; mCtx.textAlign = 'left';
+      mCtx.fillText(lv[0], tx + 5, y0 + 13);
+      mCtx.fillStyle = '#bae6fd'; mCtx.textAlign = 'right';
+      mCtx.fillText(lv[1], tx + tw - 5, y0 + 13);
+    });
+  }
+}
+
+/* ===== 阶段切换与引导 ===== */
+function setStage(n, speakIt) {
+  state.stage = n;
+  urgentPos = null;
+  $('#stageBtn1').classList.toggle('on', n === 1);
+  $('#stageBtn2').classList.toggle('on', n === 2);
+  s1Grp.visible = (n === 1);
+  s2Grp.visible = (n === 2);
+
+  bowlRec.tagEl.style.display = (n === 1) ? 'block' : 'none';
+  SKY_CARDS.forEach(function (c) { skyCardMap[c.id].tagEl.style.display = (n === 1) ? 'block' : 'none'; });
+
+  if (n === 2) {
+    setRainSub(state.rainSub);
+  } else {
+    BOTTLE_DEFS.forEach(function (d) { BOTTLES[d.id].tagEl.style.display = 'none'; });
+    PLACE_DEFS.forEach(function (d) { PLACES[d.id].tagEl.style.display = 'none'; });
+    RAIN_CARDS.forEach(function (rc) { rainCardMap[rc.id].tagEl.style.display = 'none'; });
+    gaugeRec.tagEl.style.display = 'none';
+  }
+  updateGuide(!!speakIt);
+}
+
+function updateGuide(speakIt) {
+  var pb = $('#phaseBadge');
+  var bar = $('#guideBar');
+  $('#stageBtn2').classList.remove('pulse');
+
+  if (celebrated) {
+    pb.textContent = '🏆 全部通关 · 自由观测模式';
+    curGuideSpeech = '太棒啦！云和雨的观测全部掌握啦！你可以自由点天空牌测不同云量，或点雨级牌模拟小雨到暴雨！';
+    $('#guideIco').textContent = '🏆';
+  } else if (state.stage === 1) {
+    if (!state.cloudDone) {
+      pb.textContent = '☁️ 阶段 1/2：绿豆测云量 (' + state.cloudIdx + '/3)';
+      if (state.beanStep === 0) {
+        curGuideSpeech = '第' + (state.cloudIdx + 1) + '/3轮：观察天空云层（不能直视太阳），拖或点翠绿豆碗把云朵铺进十等份圆盘！';
+        $('#guideIco').textContent = '🟢';
+      } else if (state.beanStep === 1) {
+        curGuideSpeech = '绿豆铺好啦！再点击十等份圆盘，把所有绿豆归拢到连续格子里数一数占几份！';
+        $('#guideIco').textContent = '🔍';
+      } else {
+        curGuideSpeech = '归拢后共占 ' + state.curShares + '/10 份！对照左下标准表，点击前方对应的 3D 天空状况牌！';
+        $('#guideIco').textContent = '☁️';
+      }
+    } else {
+      pb.textContent = '✅ 阶段 1 完成 · 前往制作简易雨量器';
+      curGuideSpeech = '绿豆测云全测准啦！点下方「2. 雨量器测雨级」，挑对塑料瓶、放对露天草地测降水量吧！';
+      $('#guideIco').textContent = '🌧️';
+      $('#stageBtn2').classList.add('pulse');
+    }
+  } else {
+    if (state.rainSub === 'bottle') {
+      pb.textContent = '📏 阶段 2/2：第1步 选对雨量器容器（支持安全试错）';
+      curGuideSpeech = '制作简易雨量器：从锥形瓶、凹凸底瓶和平底直筒瓶里选哪只？点击任意瓶子试试看！';
+      $('#guideIco').textContent = '📏';
+    } else if (state.rainSub === 'place') {
+      pb.textContent = '🌳 阶段 2/2：第2步 放对户外测雨地点（支持安全试错）';
+      curGuideSpeech = '把简易雨量器拖或点放到户外合适位置：大树下、屋檐下还是空旷的露天草地？';
+      $('#guideIco').textContent = '🌳';
+    } else if (!state.rainDone) {
+      pb.textContent = '🌧️ 阶段 2/2：第3步 读直尺判雨级 (' + state.rainIdx + '/2)';
+      curGuideSpeech = '24小时降雨实测 ' + state.targetMM.toFixed(1) + ' 毫米！平视左下直尺放大镜，点击前方对应的 3D 雨级牌！';
+      $('#guideIco').textContent = '🌧️';
+    } else {
+      pb.textContent = '🏆 阶段 2 完成 · 自由模拟降雨';
+      curGuideSpeech = '雨量器测雨通关啦！回到阶段1补齐印章或点前方雨级牌自由体验小雨到暴雨！';
+      $('#guideIco').textContent = '🏆';
+    }
+  }
+  bar.classList.toggle('done', celebrated);
+  $('#guideTxt').textContent = curGuideSpeech;
+  if (speakIt) speak(curGuideSpeech, true);
+}
+
+/* ===== 3D 拖拽 + 单点双通道（U8） ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+var dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.65);
+var dragPt = new THREE.Vector3();
+var dragState = null;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+
+  if (state.stage === 1) {
+    // 1) 前方 4 块天空状况牌
+    var ch = ray.intersectObjects(skyCardHits, false);
+    if (ch.length) { pickSkyCard(ch[0].object.userData.skyCardId); return; }
+    // 2) 绿豆碗（可拖可点）
+    var bh = ray.intersectObjects(s1ToolMeshes, false);
+    if (!bh.length) bh = ray.intersectObjects(s1ToolHits, false);
+    if (bh.length) {
+      dragState = { rec: bowlRec, sx: e.clientX, sy: e.clientY, moved: false };
+      cv.classList.add('grabbing');
+      cv.setPointerCapture(e.pointerId);
+      return;
+    }
+    // 3) 十等份圆盘（点铺豆/点归拢）
+    var dh = ray.intersectObject(discHit, false);
+    if (dh.length) {
+      if (state.beanStep === 0) scatterBeansOnDisc();
+      else if (state.beanStep === 1) gatherBeansOnDisc();
+      else floatWord(new THREE.Vector3(DISC_POS.x, 1.1, DISC_POS.z), '✨ 共占 ' + state.curShares + '/10 份，请点前方天空牌！', 'gold');
+    }
+  } else if (state.stage === 2) {
+    if (state.rainSub === 'bottle') {
+      var bth = ray.intersectObjects(bottleHits, false);
+      if (bth.length) pickBottle(bth[0].object.userData.bottleId);
+    } else if (state.rainSub === 'place') {
+      // 优先检测可拖拽的雨量器
+      var gh = ray.intersectObjects(gaugeVisMeshes, false);
+      if (!gh.length) gh = ray.intersectObjects(gaugeHitMeshes, false);
+      if (gh.length) {
+        dragState = { rec: gaugeRec, sx: e.clientX, sy: e.clientY, moved: false };
+        cv.classList.add('grabbing');
+        cv.setPointerCapture(e.pointerId);
+        return;
+      }
+      var ph = ray.intersectObjects(placeHits, false);
+      if (ph.length) placeGaugeAt(ph[0].object.userData.placeId);
+    } else if (state.rainSub === 'measure') {
+      var rch = ray.intersectObjects(rainCardHits, false);
+      if (rch.length) { pickRainCard(rch[0].object.userData.rainCardId); return; }
+      var clh = ray.intersectObject(rainCloudHit, false);
+      if (clh.length) startRainfall(state.targetMM || 18.0);
+    }
+  }
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!dragState) return;
+  if (Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy) > 15) dragState.moved = true;
+  if (dragState.moved) {
+    setRay(e);
+    if (ray.ray.intersectPlane(dragPlane, dragPt)) {
+      dragState.rec.goal.set(
+        Math.max(-3.6, Math.min(2.4, dragPt.x)),
+        0.55,
+        Math.max(-1.2, Math.min(2.2, dragPt.z))
+      );
+      dragState.rec.g.position.copy(dragState.rec.goal);
+    }
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!dragState) return;
+  var rec = dragState.rec, moved = dragState.moved;
+  dragState = null;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+
+  if (rec.id === 'bowl') {
+    rec.goal.copy(rec.home);
+    if (!moved) {
+      if (state.beanStep === 0) scatterBeansOnDisc();
+      else if (state.beanStep === 1) gatherBeansOnDisc();
+    } else {
+      var d = Math.hypot(rec.g.position.x - DISC_POS.x, rec.g.position.z - DISC_POS.z);
+      if (d < 2.2) {
+        if (state.beanStep === 0) scatterBeansOnDisc();
+        else if (state.beanStep === 1) gatherBeansOnDisc();
+      }
+    }
+  } else if (rec.id === 'gauge') {
+    if (!moved) {
+      placeGaugeAt('openLawn');
+    } else {
+      var bestP = null, bestD = 1.95;
+      PLACE_DEFS.forEach(function (pd) {
+        var dist = Math.hypot(rec.g.position.x - pd.x, rec.g.position.z - pd.z);
+        if (dist < bestD) { bestD = dist; bestP = pd.id; }
+      });
+      if (bestP) placeGaugeAt(bestP);
+      else rec.goal.copy(rec.home);
+    }
+  }
+});
+
+/* ===== 顶部控件与自动演示 ===== */
+function resetAll() {
+  resetGen++;
+  demo = false;
+  stopVoice();
+  state = {
+    stage: 1, cloudIdx: 0, curShares: 2, beanStep: 0, wrongCloudCount: 0, cloudDone: false,
+    rainSub: 'bottle', wrongBottleCount: 0, wrongPlaceCount: 0, wrongRainCount: 0,
+    rainIdx: 0, curMM: 0, targetMM: 0, raining: false, rainDone: false
+  };
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false;
+  urgentPos = null;
+
+  BOTTLE_DEFS.forEach(function (d) {
+    BOTTLES[d.id].tried = false;
+    BOTTLES[d.id].fillGoal = 0;
+    BOTTLES[d.id].water.scale.y = 0.001;
+    BOTTLES[d.id].water.visible = false;
+  });
+  PLACE_DEFS.forEach(function (d) { PLACES[d.id].tried = false; });
+  gaugeRec.goal.copy(gaugeRec.home); gaugeRec.g.position.copy(gaugeRec.home);
+  gaugeWater.scale.y = 0.005;
+  bowlRec.goal.copy(bowlRec.home); bowlRec.g.position.copy(bowlRec.home);
+
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $$('.sbtn').forEach(function (b) { b.classList.remove('done', 'pulse'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  setupCloudRound(CLOUD_QUIZ[0].shares);
+  setStage(1, false);
+}
+
+$('#stageBtn1').addEventListener('click', function () { markInteracted(); setStage(1, true); });
+$('#stageBtn2').addEventListener('click', function () { markInteracted(); setStage(2, true); });
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted();
+  voiceOn = !voiceOn;
+  this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted();
+  if (demo) return;
+  resetAll();
+  demo = true;
+  speak('演示观测云和雨：先用绿豆铺云归拢数份数，再选平底直筒瓶放露天草地测降水量！', true);
+  safeDelay(function () { scatterBeansOnDisc(); }, 500);
+  safeDelay(function () { gatherBeansOnDisc(); }, 1400);
+  safeDelay(function () { pickSkyCard('clear'); }, 2400);
+  safeDelay(function () { setStage(2, false); }, 3400);
+  safeDelay(function () { pickBottle('cone'); }, 4100);
+  safeDelay(function () { pickBottle('flat'); }, 5400);
+  safeDelay(function () { placeGaugeAt('openLawn'); }, 6900);
+  safeDelay(function () { pickRainCard('mod'); }, 8800);
+  safeDelay(function () { demo = false; resetAll(); speak('演示结束，请你亲手来测云量与雨量吧！', true); }, 10400);
+});
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt');
+  if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok');
+    $('#qFb').textContent = '🌸 答对啦！获得本课小红花！';
+    $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true);
+    beep([523, 659, 784], 0.2);
+    speak('答对啦！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad');
+    var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h;
+    $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18);
+    speak(h, true);
+  }
+});
+
+/* ===== 帧循环与标签/单焦点气泡 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+function updateLabelsAndCue() {
+  if (state.stage === 1) {
+    var bsp = projectToScreen(new THREE.Vector3(bowlRec.g.position.x, bowlRec.g.position.y + 0.72, bowlRec.g.position.z));
+    bowlRec.tagEl.style.left = bsp.x + 'px';
+    bowlRec.tagEl.style.top = bsp.y + 'px';
+    SKY_CARDS.forEach(function (c) {
+      var m = skyCardMap[c.id];
+      var sp = projectToScreen(m.pos);
+      m.tagEl.style.left = sp.x + 'px';
+      m.tagEl.style.top = sp.y + 'px';
+    });
+  } else if (state.stage === 2) {
+    if (state.rainSub === 'bottle') {
+      BOTTLE_DEFS.forEach(function (d) {
+        var b = BOTTLES[d.id];
+        var sp = projectToScreen(b.pos);
+        b.tagEl.style.left = sp.x + 'px';
+        b.tagEl.style.top = sp.y + 'px';
+        b.tagEl.className = 'obj-tag' + (!d.ok && b.tried ? ' bad' : (d.ok && b.tried ? ' green' : ''));
+        b.tagEl.innerHTML = '<div>' + d.name + (b.tried ? (d.ok ? ' ✅' : ' ❌') : '') + '</div><div class="sub">' + d.sub + '</div>';
+      });
+    } else if (state.rainSub === 'place') {
+      PLACE_DEFS.forEach(function (d) {
+        var p = PLACES[d.id];
+        var sp = projectToScreen(new THREE.Vector3(d.x, 0.45, d.z + 0.55));
+        p.tagEl.style.left = sp.x + 'px';
+        p.tagEl.style.top = (sp.y + 18) + 'px';
+        p.tagEl.className = 'obj-tag' + (!d.ok && p.tried ? ' bad' : (d.ok ? ' green' : ''));
+        p.tagEl.innerHTML = '<div>' + d.name + (p.tried ? (d.ok ? ' ✅' : ' ❌') : '') + '</div><div class="sub">' + d.sub + '</div>';
+      });
+      var gsp = projectToScreen(new THREE.Vector3(gaugeRec.g.position.x, gaugeRec.g.position.y + 1.85, gaugeRec.g.position.z));
+      gaugeRec.tagEl.style.left = gsp.x + 'px';
+      gaugeRec.tagEl.style.top = gsp.y + 'px';
+    } else {
+      var gsp2 = projectToScreen(new THREE.Vector3(gaugeRec.g.position.x, gaugeRec.g.position.y + 1.85, gaugeRec.g.position.z));
+      gaugeRec.tagEl.style.left = gsp2.x + 'px';
+      gaugeRec.tagEl.style.top = gsp2.y + 'px';
+      gaugeRec.tagEl.textContent = '📏 实测 ' + state.curMM.toFixed(1) + ' mm';
+      RAIN_CARDS.forEach(function (rc) {
+        var m = rainCardMap[rc.id];
+        var sp = projectToScreen(m.pos);
+        m.tagEl.style.left = sp.x + 'px';
+        m.tagEl.style.top = sp.y + 'px';
+      });
+    }
+  }
+
+  if (celebrated || dragState || demo) {
+    cueEl.classList.remove('show');
+    return;
+  }
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentPos && performance.now() < urgentUntil) {
+    focusPos = urgentPos; focusTxt = urgentText; isUrgent = true;
+  } else if (state.stage === 1) {
+    if (!state.cloudDone) {
+      if (state.beanStep === 0) {
+        focusPos = new THREE.Vector3(bowlRec.home.x, 1.05, bowlRec.home.z);
+        focusTxt = '🟢 拖或点绿豆碗，铺满云朵！';
+      } else if (state.beanStep === 1) {
+        focusPos = new THREE.Vector3(DISC_POS.x, 0.95, DISC_POS.z);
+        focusTxt = '👆 再点圆盘把绿豆归拢计数！';
+      } else {
+        focusPos = new THREE.Vector3(-0.85, 0.95, 2.52);
+        focusTxt = '☁️ 占 ' + state.curShares + '/10 份，点前方对应天空牌！';
+      }
+    } else {
+      cueEl.textContent = '👇 点下方「2. 雨量器测雨级」继续';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5 + 85) + 'px';
+      cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  } else if (state.stage === 2) {
+    if (state.rainSub === 'bottle') {
+      focusPos = new THREE.Vector3(-0.75, 2.25, 0.15);
+      focusTxt = '📏 哪个瓶子最适合做简易雨量器？点瓶子试试！';
+    } else if (state.rainSub === 'place') {
+      focusPos = new THREE.Vector3(gaugeRec.g.position.x, gaugeRec.g.position.y + 2.0, gaugeRec.g.position.z);
+      focusTxt = '🌳 拖雨量器或点选户外放量器的最佳地点！';
+    } else if (!state.rainDone) {
+      focusPos = new THREE.Vector3(-0.85, 0.95, 2.48);
+      focusTxt = '🌧️ 平视直尺 ' + state.targetMM.toFixed(1) + 'mm，点前方对应雨级牌！';
+    }
+  }
+
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(155, Math.min(window.innerWidth - 280, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 96, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  // 阶段 1 动画：天空云轻飘 + 绿豆平滑铺落/归拢
+  if (state.stage === 1) {
+    skyClouds.forEach(function (c) {
+      c.g.position.x = c.base.x + Math.sin(tSec * 0.7 + c.idx) * 0.08;
+    });
+    beans.forEach(function (b) {
+      if (b.active) {
+        b.cur.lerp(b.goal, Math.min(1, dt * 7.5));
+        b.m.position.copy(b.cur);
+      }
+    });
+    if (!dragState || dragState.rec !== bowlRec) {
+      bowlRec.g.position.lerp(bowlRec.goal, Math.min(1, dt * 8.0));
+    }
+    bowlRec.pulse.material.opacity = (!state.cloudDone && state.beanStep === 0) ? (0.38 + Math.sin(tSec * 5) * 0.25) : 0;
+    discPulse.material.opacity = (!state.cloudDone && state.beanStep === 1) ? (0.38 + Math.sin(tSec * 5) * 0.25) : 0.14;
+  } else {
+    // 阶段 2 动画：对比瓶试错涨水 + 户外雨量器平滑移动 + 降雨雨丝 + 水柱上升
+    BOTTLE_DEFS.forEach(function (d) {
+      var b = BOTTLES[d.id];
+      if (b.fillGoal > 0) {
+        var ny = b.water.scale.y + (b.fillGoal - b.water.scale.y) * Math.min(1, dt * 5.0);
+        b.water.scale.y = Math.max(0.001, ny);
+      }
+    });
+    if (!dragState || dragState.rec !== gaugeRec) {
+      gaugeRec.g.position.lerp(gaugeRec.goal, Math.min(1, dt * 8.0));
+    }
+    if (state.rainSub === 'measure') {
+      if (Math.abs(state.curMM - state.targetMM) > 0.15) {
+        state.curMM += (state.targetMM - state.curMM) * Math.min(1, dt * 2.6);
+      } else {
+        state.curMM = state.targetMM;
+      }
+      gaugeWater.scale.y = Math.max(0.005, Math.min(1.0, state.curMM / 80));
+
+      rainDrops.forEach(function (rd) {
+        rd.m.visible = state.raining;
+        if (state.raining) {
+          rd.y -= rd.spd * dt * (state.targetMM > 40 ? 1.45 : 1.0);
+          if (rd.y < 0.25) rd.y = 2.95;
+          rd.m.position.set(rd.ox, rd.y, rd.oz);
+        }
+      });
+    } else {
+      rainDrops.forEach(function (rd) { rd.m.visible = false; });
+    }
+  }
+
+  drawMeter();
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: {
+        stage: state.stage,
+        cloudIdx: state.cloudIdx,
+        curShares: state.curShares,
+        beanStep: state.beanStep,
+        wrongCloudCount: state.wrongCloudCount,
+        cloudDone: state.cloudDone,
+        rainSub: state.rainSub,
+        wrongBottleCount: state.wrongBottleCount,
+        wrongPlaceCount: state.wrongPlaceCount,
+        wrongRainCount: state.wrongRainCount,
+        rainIdx: state.rainIdx,
+        curMM: Number(state.curMM.toFixed(1)),
+        targetMM: state.targetMM,
+        rainDone: state.rainDone
+      },
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    if (key === 'bowl') return projectToScreen(new THREE.Vector3(bowlRec.g.position.x, bowlRec.g.position.y + 0.35, bowlRec.g.position.z));
+    if (key === 'disc') return projectToScreen(new THREE.Vector3(DISC_POS.x, 0.30, DISC_POS.z));
+    if (skyCardMap[key]) return projectToScreen(new THREE.Vector3(skyCardMap[key].def.x, 0.25, 2.52));
+    if (BOTTLES[key]) return projectToScreen(new THREE.Vector3(BOTTLES[key].def.x, 0.95, 0.15));
+    if (PLACES[key]) return projectToScreen(new THREE.Vector3(PLACES[key].def.x, 0.35, PLACES[key].def.z));
+    if (key === 'gauge') return projectToScreen(new THREE.Vector3(gaugeRec.g.position.x, gaugeRec.g.position.y + 0.85, gaugeRec.g.position.z));
+    if (rainCardMap[key]) return projectToScreen(new THREE.Vector3(rainCardMap[key].def.x, 0.25, 2.48));
+    return null;
+  }
+};
+
+setupCloudRound(CLOUD_QUIZ[0].shares);
+setStage(1, false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

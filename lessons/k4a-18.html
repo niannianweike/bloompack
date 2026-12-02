@@ -1,0 +1,1629 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第18课 声音的强弱 · 3D 轻重敲鼓与钢尺单变量实验</title>
+<style>
+:root{--accent:#d97706;--accent-dark:#b45309;--green:#15803d;--ink:#2a2218;--line:#e3d3b6;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#5b7fa3;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#72614b;font-weight:600}
+body.no-py rt{display:none}
+
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(34,26,14,.20)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#5c4b34;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#6e5e48;font-weight:700}
+
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(460px,calc(100vw - 640px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,250,238,.97);
+  border:2px solid #d97706;box-shadow:0 6px 18px rgba(120,62,12,.20);
+  font-size:13px;font-weight:800;color:#78350f;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#4a3c28;cursor:pointer;
+  box-shadow:0 3px 0 #cdbca0;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid var(--accent);color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(217,119,6,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:232px;padding:9px 10px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(34,26,14,.20)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#6c5c45;cursor:pointer}
+.stamps{display:flex;gap:3px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 1px;border-radius:8px;font-size:10px;font-weight:800;white-space:nowrap;
+  border:1.5px dashed #d7c5a4;color:#9b8a70;background:#faf4e8;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:148px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #ece0c9;font-size:12px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#15803d}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #e3b978;
+  font-size:12.5px;font-weight:900;color:#78350f;box-shadow:0 4px 12px rgba(34,26,14,.16);pointer-events:none}
+
+#dataCard{position:fixed;left:14px;bottom:14px;z-index:5;width:252px;padding:9px 11px;border-radius:15px;
+  background:rgba(26,20,16,.92);border:1.5px solid rgba(251,146,60,.60);
+  box-shadow:0 8px 22px rgba(10,18,30,.34);color:#ffedd5;pointer-events:none}
+.dc-hd{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:900;color:#fed7aa;margin-bottom:6px}
+.dc-tag{font-size:10.5px;color:#fde047;font-weight:800}
+.dc-body{font-size:11.5px;line-height:1.5;color:#f8fafc}
+.dc-row{display:flex;justify-content:space-between;align-items:center;padding:3px 6px;border-radius:7px;background:rgba(255,255,255,.07);margin-bottom:4px}
+.dc-row.hi{background:rgba(22,163,74,.28);border:1px solid rgba(134,239,172,.55);color:#bbf7d0}
+.dc-row.warn{background:rgba(220,38,38,.30);border:1px solid rgba(252,165,165,.60);color:#fecaca}
+.dc-row.mid{background:rgba(217,119,6,.24);border:1px solid rgba(253,230,138,.45);color:#fde68a}
+.dc-val{font-weight:900;color:#fde68a}
+#waveCv{display:block;width:100%;border-radius:9px;background:#0b1220;border:1px solid rgba(148,163,184,.35);margin-bottom:6px}
+
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.item-tag{position:absolute;transform:translate(-50%,-100%);padding:4px 9px;border-radius:10px;
+  background:rgba(15,34,46,.92);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(125,211,252,.72);box-shadow:0 3px 10px rgba(0,0,0,.28);text-align:center;line-height:1.28}
+.item-tag .sub{font-size:10px;color:#fde68a}
+.item-tag.ok{background:rgba(21,128,61,.94);border-color:#86efac}
+.item-tag.warn{background:rgba(185,28,28,.95);border-color:#fecaca}
+.item-tag.amber{background:rgba(146,64,14,.94);border-color:#fde68a}
+.item-tag.blue{background:rgba(3,105,161,.94);border-color:#bae6fd}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.42)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13.5px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.4s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+.fword.blue{background:rgba(2,132,199,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}16%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-145%) scale(1)}100%{opacity:0;transform:translate(-50%,-185%) scale(.95)}}
+
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #dfcaa4;box-shadow:0 8px 24px rgba(26,20,10,.26)}
+.sbtn{height:38px;padding:0 13px;border-radius:12px;border:1.5px solid #dcc8a4;background:#fff;
+  font-family:inherit;font-size:13px;font-weight:900;color:#5c4830;cursor:pointer;
+  box-shadow:0 3px 0 #d4c09c;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.active{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.done-s{border-color:#15803d;color:#14532d;background:#ecfdf5}
+.sbtn.active.done-s{background:#15803d;border-color:#166534;color:#fff;box-shadow:0 3px 0 #14532d}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #92400e,0 0 0 0 rgba(217,119,6,.52)}50%{box-shadow:0 3px 0 #92400e,0 0 0 8px rgba(217,119,6,0)}}
+
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(28,20,10,.42);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(480px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(24,20,10,.34);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🤔 先点木牌猜：用力敲鼓声音会怎样</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè shēng yīn de qiáng ruò">第18课 声音的强弱</div>
+    <div class="hd-sub">活页 · 课本第 74–77 页「振动幅度与响度实验台」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🥁</span>
+  <span id="guideTxt">第1站（先猜想）：在鼓面上撒些豆子，分别轻轻敲和用力敲，你猜哪种敲法豆子蹦得更高、声音更强？点木牌猜一猜！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🥁 站 1/3：鼓面撒豆 · 轻敲对重敲</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="qīng zhòng qiāo gǔ dòu">轻重敲鼓豆</span>
+    <span class="st" id="st2" data-py="chǐ zi dān biàn liàng">尺子单变量</span>
+    <span class="st" id="st3" data-py="fēn bèi yí pàn qiáng">分贝仪判强</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="dataCard">
+  <div class="dc-hd"><span id="dcTitle">📋 实验记录 · 声音的强弱</span><span class="dc-tag" id="dcTag">振动幅度→响度</span></div>
+  <canvas id="waveCv" width="226" height="54"></canvas>
+  <div class="dc-body" id="dcBody"></div>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn active" id="stageBtn1" type="button">🥁 站1：轻重敲鼓</button>
+  <button class="sbtn" id="stageBtn2" type="button">📏 站2：钢尺单变量</button>
+  <button class="sbtn" id="stageBtn3" type="button">🔊 站3：分贝仪判强</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la jiē mì shēng yīn de qiáng ruò la">太棒啦！揭秘声音的强弱啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>声音的强弱（响度）由物体<b>振动的幅度</b>决定：用力敲，振动幅度大，豆子蹦得高，声音就<b>强</b>；轻轻敲，振动幅度小，声音就<b>弱</b>。钢尺实验还要学会<b>控制变量</b>——伸出长度保持 15cm 不变，只改变下压距离！计量强弱常用单位：<b>分贝（dB）</b>。
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">用力敲鼓和轻轻敲鼓相比，鼓面振动和鼓声有什么变化？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">💢 用力敲时鼓面振动幅度大，发出的声音更强（更响）</button>
+        <button class="qopt" type="button" data-hint="再想想哦！力度改变的是振动的「幅度」，声音变的是强弱；声音的高低（音调）是另一回事，轻重敲鼓几乎不改变高低！">🎵 用力敲时鼓面振动更快，声音变得更高</button>
+        <button class="qopt" type="button" data-hint="不对哦！轻敲和重敲豆子的跳动高度差别很明显，振动幅度和声音强弱都会变化！">🤫 用力敲和轻轻敲完全一样，没有任何区别</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k4a'); } catch (e) {}
+
+var LESSON_ID = 'k4a-18';
+var BOOK_PROGRESS_KEY = 'xk_k4a_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+$('#backBtn').addEventListener('click', function () { try { sessionStorage.setItem('xk_last_vol', 'k4a'); } catch (e) {} });
+
+/* ===== UI 提示音 ===== */
+var actx = null;
+function ensureAudio() {
+  if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function beep(freqs, dur, type) {
+  try {
+    var ctx = ensureAudio(), t = ctx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type || 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.08);
+      g.gain.setValueAtTime(0.001, t + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.10, t + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + (dur || 0.2));
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+
+/* ===== 离线 Web Audio 真实声学合成（响度 = 振幅，音量克制柔和） ===== */
+function strikeCluster(baseFreq, partials, peak, decay) {
+  try {
+    var ctx = ensureAudio(), t = ctx.currentTime;
+    partials.forEach(function (pt) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(baseFreq * pt.r, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.001, peak * pt.g), t + 0.014);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.12, decay * pt.dec));
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t); o.stop(t + Math.max(0.15, decay * pt.dec) + 0.05);
+    });
+  } catch (e) {}
+}
+// 鼓：低频带泛音衰减正弦簇（heavy→振幅大→增益大）
+function playDrum(heavy) {
+  strikeCluster(138, [
+    { r: 1, g: 1, dec: 1 }, { r: 2.02, g: 0.4, dec: 0.55 }, { r: 2.96, g: 0.18, dec: 0.4 }
+  ], heavy ? 0.12 : 0.03, heavy ? 1.15 : 0.55);
+}
+// 尺子嗡鸣：低频三角波 + 轻微颤音（长度不变频率固定，只有振幅变化）
+function playRulerHum(gainPeak) {
+  try {
+    var ctx = ensureAudio(), t = ctx.currentTime, dur = 1.5;
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(140, t);
+    var lfo = ctx.createOscillator(), lg = ctx.createGain();
+    lfo.frequency.value = 5.5; lg.gain.value = 4.5;
+    lfo.connect(lg); lg.connect(o.frequency);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gainPeak, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(t); lfo.start(t); o.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
+  } catch (e) {}
+}
+// 音叉：纯正弦 + 高次泛音微量（heavy→振幅大）
+function playFork(heavy) {
+  strikeCluster(370, [{ r: 1, g: 1, dec: 1 }, { r: 6.26, g: 0.08, dec: 0.4 }], heavy ? 0.11 : 0.045, heavy ? 1.8 : 1.0);
+}
+// 分贝参考音：白噪声 + 低通滤波（dB→增益，克制柔和）
+function playDbSample(db) {
+  try {
+    var ctx = ensureAudio(), dur = 1.15, len = Math.floor(ctx.sampleRate * dur);
+    var buf = ctx.createBuffer(1, len, ctx.sampleRate), ch = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * (i < len * 0.06 ? i / (len * 0.06) : (1 - (i - len * 0.06) / (len * 0.94)));
+    var src = ctx.createBufferSource(); src.buffer = buf;
+    var flt = ctx.createBiquadFilter();
+    flt.type = 'lowpass';
+    flt.frequency.value = db >= 70 ? 2600 : (db >= 45 ? 1100 : 520);
+    var g = ctx.createGain();
+    var pk = Math.min(0.12, Math.max(0.018, Math.pow(db / 100, 1.7) * 0.32));
+    g.gain.setValueAtTime(pk, ctx.currentTime);
+    src.connect(flt); flt.connect(g); g.connect(ctx.destination); src.start();
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#f59e0b', '#22c55e', '#38bdf8', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 82; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== 实时波形窗（Canvas 2D 小窗画当前波形：振幅/频率随实验状态变化） ===== */
+var wvC = $('#waveCv'), wvG = wvC.getContext('2d');
+var wave = { amp: 0.10, freq: 140, jag: 0, phase: 0, off: 0 };
+var noiseArr = [];
+for (var ni = 0; ni < 200; ni++) noiseArr.push(Math.sin(ni * 1.7) * Math.cos(ni * 0.53) + (Math.random() * 2 - 1));
+function jagAt(x) {
+  var i = Math.floor(x / 7) % 200;
+  var a = noiseArr[(i + 200) % 200], b = noiseArr[(i + 1) % 200];
+  var f = (x / 7) - Math.floor(x / 7);
+  return a + (b - a) * f;
+}
+function setWave(amp, freq, jag) { wave.amp = Math.max(0.02, Math.min(1, amp)); wave.freq = freq; wave.jag = Math.max(0, Math.min(1, jag || 0)); }
+function drawWave(dt) {
+  wave.phase += dt * (1.6 + wave.freq * 0.014);
+  wave.off += dt * 130;
+  var W = wvC.width, H = wvC.height, g = wvG;
+  g.fillStyle = '#0b1220'; g.fillRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(148,163,184,0.22)';
+  g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke();
+  var cycles = Math.max(0.9, Math.min(9, wave.freq / 105));
+  g.strokeStyle = '#4ade80'; g.lineWidth = 1.6; g.beginPath();
+  for (var x = 0; x <= W; x += 2) {
+    var y = Math.sin(x / W * Math.PI * 2 * cycles + wave.phase) * (1 - wave.jag * 0.85)
+          + jagAt(x + wave.off) * wave.jag;
+    y *= wave.amp;
+    var py = H / 2 - y * (H / 2 - 5);
+    if (x === 0) g.moveTo(x, py); else g.lineTo(x, py);
+  }
+  g.stroke();
+  g.fillStyle = 'rgba(226,232,240,0.9)'; g.font = 'bold 9px sans-serif';
+  g.fillText('实时波形窗 · 振幅' + (wave.amp < 0.2 ? '小' : (wave.amp < 0.55 ? '中' : '大')) + ' 声音' + (wave.amp < 0.2 ? '弱' : (wave.amp < 0.55 ? '中' : '强')), 6, 11);
+}
+
+/* ===== Three.js 三光去塑料感舞台 ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#5b7fa3');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 80);
+camera.position.set(0.28, 4.95, 9.85);
+camera.lookAt(-0.48, 1.25, 0.02);
+
+scene.add(new THREE.HemisphereLight(0xddeeff, 0x332211, 0.62));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.12);
+sunL.position.set(-5.2, 10.6, 5.8);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -8.5; sunL.shadow.camera.right = 8.5;
+sunL.shadow.camera.top = 7.5; sunL.shadow.camera.bottom = -7.5;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(5.6, 5.2, -4.5);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([112,112,112,255, 182,182,182,255, 234,234,234,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+var wallTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#3e6288'); gr.addColorStop(0.55, '#729dc2'); gr.addColorStop(1, '#d7d0c2');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+});
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(26, 12), new THREE.MeshBasicMaterial({ map: wallTex }));
+backWall.position.set(-0.2, 4.2, -3.6); scene.add(backWall);
+
+var woodTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#5a3a22'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 96; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(28,14,5,0.14)' : 'rgba(154,104,60,0.09)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.repeat.set(3, 2);
+var floor = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: woodTex }));
+floor.rotation.x = -Math.PI / 2; floor.position.y = -0.05; floor.receiveShadow = true;
+scene.add(floor);
+
+var matBoard = mesh(new THREE.BoxGeometry(7.2, 0.05, 3.6), toon('#3b4e5a'));
+matBoard.position.set(-0.62, 0.0, 0.25); matBoard.castShadow = false;
+scene.add(matBoard);
+
+var live = new THREE.Group();
+scene.add(live);
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+
+function makePulseRing(r1, r2, col) {
+  var m = new THREE.Mesh(new THREE.RingGeometry(r1, r2, 32), new THREE.MeshBasicMaterial({ color: col || '#f59e0b', transparent: true, opacity: 0, side: THREE.DoubleSide }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.04;
+  return m;
+}
+function makeTag(html, cls) {
+  var el = document.createElement('div');
+  el.className = 'item-tag ' + (cls || '');
+  el.innerHTML = html;
+  $('#nameTags').appendChild(el);
+  return el;
+}
+
+/* 猜想木牌（站前 POE） */
+function buildGuessPlaque(parent, hitList, store, id, x, z, title, sub, col) {
+  var g = new THREE.Group(); g.position.set(x, 0.04, z); parent.add(g);
+  var tex = ctex(320, 116, function (c, w, h) {
+    c.fillStyle = '#fffbeb'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = col; c.lineWidth = 10; c.strokeRect(5, 5, w - 10, h - 10);
+    c.fillStyle = '#78350f'; c.font = 'bold 30px "Noto Sans SC","Microsoft YaHei",sans-serif'; c.textAlign = 'center';
+    c.fillText(title, w / 2, 50);
+    c.fillStyle = col; c.font = 'bold 21px "Noto Sans SC","Microsoft YaHei",sans-serif';
+    c.fillText(sub, w / 2, 90);
+  });
+  var stand = mesh(new THREE.BoxGeometry(2.02, 0.74, 0.14), [toon('#b45309'), toon('#b45309'), toon('#b45309'), toon('#b45309'), new THREE.MeshBasicMaterial({ map: tex }), toon('#b45309')]);
+  stand.position.y = 0.42; stand.rotation.x = -0.32; g.add(stand);
+  var base = mesh(new THREE.BoxGeometry(2.10, 0.10, 0.42), toon('#92400e')); base.position.y = 0.05; g.add(base);
+  var hbox = new THREE.Mesh(new THREE.BoxGeometry(2.20, 0.94, 0.65), HIT_MAT); hbox.position.y = 0.45; hbox.userData.guessId = id; g.add(hbox);
+  hitList.push(hbox); store[id] = { g: g, x: x, z: z };
+}
+
+/* ========================================================
+   站 1：鼓面撒豆 · 轻敲 vs 重敲（真 Web Audio 响度联动）
+   ======================================================== */
+var stage1Grp = new THREE.Group();
+live.add(stage1Grp);
+var s1GuessHits = [], s1DragHits = [], s1ActionHits = [];
+var S1_GUESSES = {};
+
+var DRUM_X = -1.55, DRUM_Z = -0.35;
+var drumGrp = new THREE.Group();
+drumGrp.position.set(DRUM_X, 0.04, DRUM_Z);
+stage1Grp.add(drumGrp);
+var drumBody = mesh(new THREE.CylinderGeometry(0.86, 0.78, 0.82, 26), toon('#b91c1c'));
+drumBody.position.y = 0.41; drumGrp.add(drumBody);
+var drumRingT = mesh(new THREE.TorusGeometry(0.86, 0.055, 10, 26), toon('#fbbf24'));
+drumRingT.rotation.x = Math.PI / 2; drumRingT.position.y = 0.82; drumGrp.add(drumRingT);
+var drumRingB = mesh(new THREE.TorusGeometry(0.79, 0.05, 10, 26), toon('#fbbf24'));
+drumRingB.rotation.x = Math.PI / 2; drumRingB.position.y = 0.05; drumGrp.add(drumRingB);
+var drumHead = mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.05, 26), toon('#fde8c8'));
+drumHead.position.y = 0.83; drumGrp.add(drumHead);
+var drumDeco = ctex(256, 128, function (g, w, h) {
+  g.fillStyle = '#b91c1c'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#fde047'; g.font = 'bold 44px "Noto Sans SC",sans-serif'; g.textAlign = 'center';
+  g.fillText('鼓', w / 2, 82);
+});
+var drumDecoM = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.55), new THREE.MeshBasicMaterial({ map: drumDeco }));
+drumDecoM.position.set(0, 0.42, 0.79); drumGrp.add(drumDecoM);
+
+// 豆子（红绿黄小豆，重敲蹦得高）
+var beans = [];
+var beanCols = ['#f97316', '#22c55e', '#facc15', '#ef4444'];
+for (var bi = 0; bi < 22; bi++) {
+  var ang = (bi / 22) * Math.PI * 2 + Math.sin(bi * 7) * 0.5;
+  var rr = 0.12 + (bi % 5) * 0.14;
+  var bm = mesh(new THREE.SphereGeometry(0.045, 7, 6), new THREE.MeshToonMaterial({ color: beanCols[bi % 4], gradientMap: ramp }));
+  bm.position.set(Math.cos(ang) * rr, 0.90, Math.sin(ang) * rr);
+  drumGrp.add(bm);
+  beans.push({ m: bm, y: 0, vy: 0 });
+}
+
+// 鼓槌（可拖拽，拖上鼓面敲击；也可点敲击台）
+var malletGrp = new THREE.Group();
+malletGrp.position.set(-0.15, 0.04, 0.62);
+stage1Grp.add(malletGrp);
+var mStick = mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.9, 10), toon('#d97706'));
+mStick.position.y = 0.45; malletGrp.add(mStick);
+var mHead = mesh(new THREE.SphereGeometry(0.14, 12, 10), toon('#fafafa'));
+mHead.position.y = 0.95; malletGrp.add(mHead);
+var malletHit = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 1.3, 10), HIT_MAT);
+malletHit.position.y = 0.62; malletHit.userData.dragId = 'mallet'; malletGrp.add(malletHit);
+s1DragHits.push(malletHit);
+var MALLET_HOME = new THREE.Vector3(-0.15, 0.04, 0.62);
+var malletGoal = MALLET_HOME.clone();
+
+var drumHit = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 1.3, 14), HIT_MAT);
+drumHit.position.y = 0.6; drumHit.userData.act = 'tapDrum'; drumGrp.add(drumHit);
+s1ActionHits.push(drumHit);
+
+// 轻敲台 / 重敲台（3D 敲击选择垫，点选后鼓槌自动敲击）
+function buildHitPad(x, z, col, labelTex, actId, h) {
+  var g = new THREE.Group(); g.position.set(x, 0.04, z); stage1Grp.add(g);
+  var pad = mesh(new THREE.CylinderGeometry(0.46, 0.5, h || 0.16, 20), toon(col));
+  pad.position.y = (h || 0.16) / 2; g.add(pad);
+  var tex = ctex(160, 96, function (c, w, hh) {
+    c.fillStyle = '#fffbeb'; c.fillRect(0, 0, w, hh);
+    c.strokeStyle = col; c.lineWidth = 8; c.strokeRect(4, 4, w - 8, hh - 8);
+    c.fillStyle = '#78350f'; c.font = 'bold 34px "Noto Sans SC",sans-serif'; c.textAlign = 'center';
+    c.fillText(labelTex, w / 2, 62);
+  });
+  var sign = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.42), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+  sign.position.y = (h || 0.16) + 0.44; sign.rotation.x = -0.35; g.add(sign);
+  var post = mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.46, 6), toon('#92400e'));
+  post.position.y = (h || 0.16) + 0.22; g.add(post);
+  var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 1.0 + (h || 0.16), 12), HIT_MAT);
+  hit.position.y = (1.0 + (h || 0.16)) / 2; hit.userData.act = actId; g.add(hit);
+  s1ActionHits.push(hit);
+  return g;
+}
+var padLight = buildHitPad(0.95, 0.95, '#0ea5e9', '轻轻敲', 'hit_light', 0.12);
+var padHeavy = buildHitPad(2.15, 0.95, '#dc2626', '用力敲', 'hit_heavy', 0.30);
+
+buildGuessPlaque(stage1Grp, s1GuessHits, S1_GUESSES, 'g1_strong', -2.10, 1.62, '猜：用力敲声更强', '豆子蹦得高鼓面振幅大', '#ea580c');
+buildGuessPlaque(stage1Grp, s1GuessHits, S1_GUESSES, 'g1_same', 0.35, 1.62, '猜：轻敲重敲一样', '声音强弱与力度无关', '#0284c7');
+
+var drumTag = makeTag('🥁 大红鼓（撒了豆子）<div class="sub">点鼓面=轻敲一下</div>', 'amber');
+var malletTag = makeTag('🥢 鼓槌<div class="sub">拖上鼓面松手敲鼓</div>', 'blue');
+var padLightTag = makeTag('💙 轻敲台<div class="sub">点此轻轻敲鼓</div>', 'blue');
+var padHeavyTag = makeTag('❗ 重敲台<div class="sub">点此用力敲鼓</div>', 'warn');
+
+/* ========================================================
+   站 2：钢尺单变量 POE（伸出锁定 15cm，改下压距离 1/3/5cm）
+   ======================================================== */
+var stage2Grp = new THREE.Group();
+stage2Grp.visible = false;
+live.add(stage2Grp);
+var s2GuessHits = [], s2DragHits = [], s2ActionHits = [];
+var S2_GUESSES = {};
+
+var TAB_X = -0.15, TAB_Z = -0.55;
+var tabGrp = new THREE.Group();
+tabGrp.position.set(TAB_X, 0.04, TAB_Z);
+stage2Grp.add(tabGrp);
+var tabTop = mesh(new THREE.BoxGeometry(2.5, 0.14, 1.3), toon('#a16207'));
+tabTop.position.y = 0.93; tabGrp.add(tabTop);
+var tabLegL = mesh(new THREE.BoxGeometry(0.14, 0.86, 1.1), toon('#854d0e'));
+tabLegL.position.set(-1.08, 0.43, 0); tabGrp.add(tabLegL);
+var tabLegR = mesh(new THREE.BoxGeometry(0.14, 0.86, 1.1), toon('#854d0e'));
+tabLegR.position.set(1.08, 0.43, 0); tabGrp.add(tabLegR);
+
+// 钢尺（伸出桌面 15cm，蓝色尺面刻度纹理），root 在桌沿，free 组绕桌沿轴转动
+var RULER_ROOT = new THREE.Vector3(TAB_X, 1.005, TAB_Z + 0.62);
+var rulerGrp = new THREE.Group();
+rulerGrp.position.copy(RULER_ROOT);
+stage2Grp.add(rulerGrp);
+var rulerTex = ctex(128, 512, function (g, w, h) {
+  g.fillStyle = '#dbeafe'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#1d4ed8';
+  for (var i = 1; i <= 15; i++) {
+    var y = h - (i / 15) * (h - 30);
+    g.fillRect(8, y, i % 5 === 0 ? 60 : 34, 4);
+  }
+  g.fillStyle = '#1d4ed8'; g.font = 'bold 26px "Noto Sans SC",sans-serif';
+  g.fillText('15cm', 10, 480);
+});
+var rulerOnTable = mesh(new THREE.BoxGeometry(0.26, 0.035, 0.72), new THREE.MeshToonMaterial({ color: '#dbeafe', gradientMap: ramp }));
+rulerOnTable.position.set(0, 0.02, -0.36); rulerGrp.add(rulerOnTable);
+var rulerFree = new THREE.Group();
+rulerGrp.add(rulerFree);
+var rulerOut = mesh(new THREE.BoxGeometry(0.26, 0.035, 1.62), [toon('#dbeafe'), toon('#dbeafe'), toon('#dbeafe'), toon('#dbeafe'), new THREE.MeshBasicMaterial({ map: rulerTex }), toon('#dbeafe')]);
+rulerOut.position.set(0, -0.018, 0.81); rulerFree.add(rulerOut);
+var rulerTipHit = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.5, 0.9), HIT_MAT);
+rulerTipHit.position.set(0, 0, 0.95); rulerTipHit.userData.act = 'pluckRuler'; rulerFree.add(rulerTipHit);
+s2ActionHits.push(rulerTipHit);
+rulerOut.castShadow = true;
+
+// 15cm 锁定卡扣（绿色卡扣 + 锁形纹理，可视化单变量锁定）
+var clampTex = ctex(160, 110, function (g, w, h) {
+  g.fillStyle = '#dcfce7'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#16a34a'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8);
+  g.fillStyle = '#15803d'; g.font = 'bold 34px "Noto Sans SC",sans-serif'; g.textAlign = 'center';
+  g.fillText('锁定15cm', w / 2, 48);
+  g.font = 'bold 26px "Noto Sans SC",sans-serif';
+  g.fillText('🔒 单变量', w / 2, 90);
+});
+var clampSign = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.55), new THREE.MeshBasicMaterial({ map: clampTex, side: THREE.DoubleSide }));
+clampSign.position.set(RULER_ROOT.x + 0.62, RULER_ROOT.y + 0.34, RULER_ROOT.z - 0.1);
+clampSign.rotation.y = -0.28; clampSign.rotation.x = -0.12;
+stage2Grp.add(clampSign);
+var clampBlock = mesh(new THREE.BoxGeometry(0.3, 0.1, 0.24), toon('#16a34a'));
+clampBlock.position.set(RULER_ROOT.x, RULER_ROOT.y + 0.03, RULER_ROOT.z - 0.06);
+stage2Grp.add(clampBlock);
+
+// 下压距离档位杆（1cm / 3cm / 5cm 三个 3D 压杆）
+function buildPressPeg(x, z, cm, col) {
+  var g = new THREE.Group(); g.position.set(x, 0.04, z); stage2Grp.add(g);
+  var h = 0.22 + cm * 0.11;
+  var rod = mesh(new THREE.CylinderGeometry(0.07, 0.07, h, 12), toon(col));
+  rod.position.y = h / 2; g.add(rod);
+  var knob = mesh(new THREE.SphereGeometry(0.13, 12, 10), toon(col));
+  knob.position.y = h; g.add(knob);
+  var tex = ctex(96, 64, function (c, w, hh) {
+    c.fillStyle = '#fff'; c.fillRect(0, 0, w, hh);
+    c.fillStyle = col; c.font = 'bold 30px sans-serif'; c.textAlign = 'center';
+    c.fillText(cm + 'cm', w / 2, 42);
+  });
+  var lbl = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.28), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+  lbl.position.y = 0.1; lbl.rotation.x = -Math.PI / 2 + 0.42; g.add(lbl);
+  var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, h + 0.5, 12), HIT_MAT);
+  hit.position.y = (h + 0.5) / 2; hit.userData.act = 'press_' + cm; g.add(hit);
+  s2ActionHits.push(hit);
+  return g;
+}
+var peg1 = buildPressPeg(-1.15, 1.28, 1, '#0ea5e9');
+var peg3 = buildPressPeg(-0.15, 1.42, 3, '#f59e0b');
+var peg5 = buildPressPeg(0.85, 1.28, 5, '#dc2626');
+
+// 违规长度档（10cm / 20cm 灰色带红叉，点选触发单变量警报）
+function buildBadLenPeg(x, z, cm) {
+  var g = new THREE.Group(); g.position.set(x, 0.04, z); stage2Grp.add(g);
+  var rod = mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.34, 10), toon('#94a3b8'));
+  rod.position.y = 0.17; g.add(rod);
+  var tex = ctex(96, 72, function (c, w, h) {
+    c.fillStyle = '#fef2f2'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#dc2626'; c.lineWidth = 7; c.strokeRect(3, 3, w - 6, h - 6);
+    c.fillStyle = '#dc2626'; c.font = 'bold 27px sans-serif'; c.textAlign = 'center';
+    c.fillText(cm + 'cm', w / 2, 32);
+    c.font = 'bold 24px sans-serif';
+    c.fillText('❌', w / 2, 60);
+  });
+  var lbl = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.33), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+  lbl.position.y = 0.52; lbl.rotation.x = -0.3; g.add(lbl);
+  var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.9, 12), HIT_MAT);
+  hit.position.y = 0.45; hit.userData.act = 'badlen_' + cm; g.add(hit);
+  s2ActionHits.push(hit);
+  return g;
+}
+var badLen10 = buildBadLenPeg(1.95, 0.35, 10);
+var badLen20 = buildBadLenPeg(2.55, 0.95, 20);
+
+buildGuessPlaque(stage2Grp, s2GuessHits, S2_GUESSES, 'g2_strong', -2.35, 1.70, '猜：压得越深声越强', '下压大→振幅大→更强', '#ea580c');
+buildGuessPlaque(stage2Grp, s2GuessHits, S2_GUESSES, 'g2_weak', 0.45, 1.70, '猜：压得越深声越弱', '下压大反而更轻？', '#0284c7');
+
+var rulerTag = makeTag('📏 钢尺（伸出锁定15cm）<div class="sub">点尺头拨动钢尺</div>', 'blue');
+var clampTag = makeTag('🔒 15cm锁定卡扣<div class="sub">伸出长度保持不变！</div>', 'ok');
+var pegTag = makeTag('⬇️ 下压距离档位<div class="sub">点 1 / 3 / 5cm 压杆</div>', 'amber');
+var badLenTag = makeTag('⚠️ 试错：乱改伸出长度<div class="sub">点 10 / 20cm 看警报</div>', 'warn');
+
+/* ========================================================
+   站 3：声级计分贝标尺 + 音叉振幅判强弱
+   ======================================================== */
+var stage3Grp = new THREE.Group();
+stage3Grp.visible = false;
+live.add(stage3Grp);
+var s3ActionHits = [];
+var S3_TILES = {};
+
+// 大声级计（分贝标尺板 + 指针 + 数字屏）
+var meterGrp = new THREE.Group();
+meterGrp.position.set(-1.75, 0.04, 0.12);
+stage3Grp.add(meterGrp);
+var meterStand = mesh(new THREE.BoxGeometry(1.5, 0.16, 0.9), toon('#334155'));
+meterStand.position.y = 0.08; meterGrp.add(meterStand);
+var meterPost = mesh(new THREE.BoxGeometry(0.18, 0.9, 0.18), toon('#475569'));
+meterPost.position.y = 0.55; meterGrp.add(meterPost);
+var meterFaceTex = ctex(360, 230, function (g, w, h) {
+  g.fillStyle = '#f8fafc'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#334155'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8);
+  // 分贝色区弧形标尺
+  var zones = [['#22c55e', 0, 40], ['#facc15', 40, 60], ['#f97316', 60, 70], ['#dc2626', 70, 100]];
+  var cx = w / 2, cy = 150, R = 100;
+  zones.forEach(function (z) {
+    var a0 = Math.PI - (z[1] / 100) * Math.PI, a1 = Math.PI - (z[2] / 100) * Math.PI;
+    g.beginPath(); g.strokeStyle = z[0]; g.lineWidth = 16;
+    g.arc(cx, cy, R, a0, a1); g.stroke();
+  });
+  g.fillStyle = '#334155'; g.font = 'bold 20px sans-serif'; g.textAlign = 'center';
+  [0, 20, 40, 60, 80, 100].forEach(function (v) {
+    var a = Math.PI - (v / 100) * Math.PI;
+    g.fillText(String(v), cx + Math.cos(a) * (R + 26), cy - Math.sin(a) * (R + 26) + 6);
+  });
+  g.font = 'bold 17px "Noto Sans SC",sans-serif';
+  g.fillText('声级计（单位：分贝 dB）', cx, 210);
+});
+var meterFace = new THREE.Mesh(new THREE.PlaneGeometry(1.62, 1.04), new THREE.MeshBasicMaterial({ map: meterFaceTex }));
+meterFace.position.y = 1.55; meterGrp.add(meterFace);
+var needleGrp = new THREE.Group();
+needleGrp.position.set(-0.02, 1.18, 0.01);
+meterGrp.add(needleGrp);
+var needleM = mesh(new THREE.BoxGeometry(0.035, 0.78, 0.02), toon('#dc2626'));
+needleM.position.y = 0.37; needleGrp.add(needleM);
+var meterNumTex = ctex(160, 72, function (g, w, h) {
+  g.fillStyle = '#0b1220'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#4ade80'; g.font = 'bold 40px Consolas,monospace'; g.textAlign = 'center';
+  g.fillText('-- dB', w / 2, 50);
+});
+var meterNum = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.32), new THREE.MeshBasicMaterial({ map: meterNumTex }));
+meterNum.position.set(0.42, 0.92, 0.02); meterGrp.add(meterNum);
+var meterHit = new THREE.Mesh(new THREE.BoxGeometry(1.9, 2.3, 1.1), HIT_MAT);
+meterHit.position.y = 1.0; meterHit.userData.act = 'meterInfo'; meterGrp.add(meterHit);
+s3ActionHits.push(meterHit);
+
+// 分贝参考tiles：微风树叶10 / 安静35 / 交谈50 / 干扰72
+function buildDbTile(x, z, id, emoji, label, col) {
+  var g = new THREE.Group(); g.position.set(x, 0.04, z); stage3Grp.add(g);
+  var tex = ctex(200, 130, function (c, w, h) {
+    c.fillStyle = '#fffbeb'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = col; c.lineWidth = 9; c.strokeRect(5, 5, w - 10, h - 10);
+    c.font = '34px sans-serif'; c.textAlign = 'center';
+    c.fillText(emoji, 40, 58);
+    c.fillStyle = '#78350f'; c.font = 'bold 25px "Noto Sans SC",sans-serif';
+    c.fillText(label, w / 2 + 14, 52);
+    c.fillStyle = col; c.font = 'bold 27px sans-serif';
+    c.fillText(id, w / 2 + 14, 95);
+  });
+  var board = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.6, 0.09), [toon('#b45309'), toon('#b45309'), toon('#b45309'), toon('#b45309'), new THREE.MeshBasicMaterial({ map: tex }), toon('#b45309')]);
+  board.position.y = 0.4; board.rotation.x = -0.3; g.add(board);
+  var base2 = mesh(new THREE.BoxGeometry(0.7, 0.09, 0.34), toon('#92400e')); base2.position.y = 0.05; g.add(base2);
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.95, 0.6), HIT_MAT);
+  hit.position.y = 0.42; hit.userData.act = 'tile_' + id; g.add(hit);
+  s3ActionHits.push(hit);
+  S3_TILES[id] = g;
+}
+buildDbTile(-0.35, 1.35, '10dB', '🍃', '微风树叶沙沙', '#22c55e');
+buildDbTile(0.72, 1.35, '35dB', '🤫', '理想安静环境', '#84cc16');
+buildDbTile(1.79, 1.35, '50dB', '🗣️', '正常交谈', '#f59e0b');
+buildDbTile(2.86, 1.35, '72dB', '⚠️', '干扰谈话', '#dc2626');
+
+// 音叉（轻敲/重敲判强弱）
+var forkGrp = new THREE.Group();
+forkGrp.position.set(0.35, 0.04, -0.15);
+stage3Grp.add(forkGrp);
+var forkBase = mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.1, 16), toon('#7c2d12'));
+forkBase.position.y = 0.05; forkGrp.add(forkBase);
+var forkStem = mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.62, 10), new THREE.MeshToonMaterial({ color: '#cbd5e1', gradientMap: ramp }));
+forkStem.position.y = 0.4; forkGrp.add(forkStem);
+var forkYoke = mesh(new THREE.BoxGeometry(0.3, 0.09, 0.09), new THREE.MeshToonMaterial({ color: '#cbd5e1', gradientMap: ramp }));
+forkYoke.position.y = 0.73; forkGrp.add(forkYoke);
+var forkL = mesh(new THREE.BoxGeometry(0.07, 0.6, 0.07), new THREE.MeshToonMaterial({ color: '#e2e8f0', gradientMap: ramp }));
+forkL.position.set(-0.11, 1.06, 0); forkGrp.add(forkL);
+var forkR = forkL.clone(); forkR.position.x = 0.11; forkGrp.add(forkR);
+var forkHit = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.6, 0.8), HIT_MAT);
+forkHit.position.y = 0.8; forkHit.userData.act = 'tapFork'; forkGrp.add(forkHit);
+s3ActionHits.push(forkHit);
+
+function buildForkPad(x, z, col, label, actId) {
+  var g = new THREE.Group(); g.position.set(x, 0.04, z); stage3Grp.add(g);
+  var pad = mesh(new THREE.CylinderGeometry(0.44, 0.48, 0.14, 18), toon(col));
+  pad.position.y = 0.07; g.add(pad);
+  var tex = ctex(160, 96, function (c, w, h) {
+    c.fillStyle = '#fffbeb'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = col; c.lineWidth = 8; c.strokeRect(4, 4, w - 8, h - 8);
+    c.fillStyle = '#78350f'; c.font = 'bold 32px "Noto Sans SC",sans-serif'; c.textAlign = 'center';
+    c.fillText(label, w / 2, 60);
+  });
+  var sign = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.46), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+  sign.position.y = 0.56; sign.rotation.x = -0.35; g.add(sign);
+  var post = mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.44, 6), toon('#92400e'));
+  post.position.y = 0.36; g.add(post);
+  var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 1.0, 12), HIT_MAT);
+  hit.position.y = 0.5; hit.userData.act = actId; g.add(hit);
+  s3ActionHits.push(hit);
+  return g;
+}
+var forkPadL = buildForkPad(-0.55, 1.02, '#0ea5e9', '轻敲音叉', 'fork_light');
+var forkPadH = buildForkPad(1.35, 1.02, '#dc2626', '用力敲音叉', 'fork_heavy');
+
+var meterTag = makeTag('🔊 声级计（分贝标尺）<div class="sub">点指针盘听讲解</div>', 'blue');
+var tileTag = makeTag('📊 分贝参考卡<div class="sub">点卡片听对应声音</div>', 'amber');
+var forkTag = makeTag('🎼 音叉<div class="sub">点音叉=轻敲一下</div>', 'blue');
+var forkPadTag = makeTag('强弱敲击台<div class="sub">轻敲 vs 用力敲对比</div>', 'warn');
+
+/* ===== 状态与进度 ===== */
+var resetGen = 0, demo = false, celebrated = false;
+var state = {
+  stage: 1,
+  pred1: null,
+  drumLight: false, drumHeavy: false,
+  malletAnim: null,        // {t0,dur,heavy,fired}
+  drumVib: 0, drumVibT: 0,
+  pred2: null,
+  pressed: { 1: false, 3: false, 5: false },
+  pressAnim: null,         // {t0,dur,cm,fired}
+  rulerVib: 0, rulerVibT: 0,
+  triedBadLen: false,
+  forkLight: false, forkHeavy: false,
+  forkAmp: 0, forkT: 0,
+  meterDb: null, meterShown: 0, meterNumTxt: '-- dB',
+  lastTile: null
+};
+var stamps = { s1: false, s2: false, s3: false };
+var found = {};
+var urgentPos = null, urgentText = '', urgentUntil = 0;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v) {
+  var p = v.clone().project(camera);
+  return { x: (p.x * 0.5 + 0.5) * window.innerWidth, y: (-p.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(v3, text, cls) {
+  var p = projectToScreen(v3);
+  var el = document.createElement('div');
+  el.className = 'fword ' + (cls || '');
+  el.textContent = text;
+  el.style.left = Math.max(120, Math.min(window.innerWidth - 260, p.x)) + 'px';
+  el.style.top = Math.max(90, Math.min(window.innerHeight - 95, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2450);
+}
+function addDiscovery(key, stampId, html, speech) {
+  if (!found[key]) {
+    found[key] = true;
+    var el = document.createElement('div'); el.className = 'stk'; el.innerHTML = html;
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampId && !stamps[stampId]) {
+    stamps[stampId] = true;
+    $('#' + (stampId === 's1' ? 'st1' : (stampId === 's2' ? 'st2' : 'st3'))).classList.add('lit');
+    updateStageButtons();
+    beep([523, 659, 784], 0.18);
+  }
+  if (speech) speak(speech);
+  checkWin();
+}
+function checkWin() {
+  if (!celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, false);
+    updateStageButtons();
+    updateGuide(false);
+    safeDelay(function () {
+      burstConfetti();
+      beep([523, 659, 784, 1046], 0.26);
+      $('#winToast').classList.add('show');
+      speak('太棒啦！你已经掌握声音强弱的全部奥秘！快答对小测领小红花吧！', true);
+    }, 800);
+  }
+}
+
+function ampWord(a) { return a < 0.2 ? '小' : (a < 0.55 ? '中' : '大'); }
+function loudWord(a) { return a < 0.2 ? '弱' : (a < 0.55 ? '中' : '强'); }
+
+function updateDataCard() {
+  var t = $('#dcTitle'), tag = $('#dcTag'), b = $('#dcBody');
+  if (state.stage === 1) {
+    t.textContent = '🥁 课本P74 · 敲鼓轻重记录';
+    tag.textContent = '振幅→强弱';
+    b.innerHTML =
+      '<div class="dc-row ' + (state.drumLight ? 'hi' : '') + '"><span>轻轻敲：豆子微跳</span><span class="dc-val">' + (state.drumLight ? '振幅小 · 声音弱 ✓' : '待敲击') + '</span></div>' +
+      '<div class="dc-row ' + (state.drumHeavy ? 'hi' : '') + '"><span>用力敲：豆子蹦高</span><span class="dc-val">' + (state.drumHeavy ? '振幅大 · 声音强 ✓' : '待敲击') + '</span></div>' +
+      '<div class="dc-row"><span>当前波形振幅</span><span class="dc-val">' + ampWord(wave.amp) + ' · 声音' + loudWord(wave.amp) + '</span></div>';
+  } else if (state.stage === 2) {
+    t.textContent = '📏 课本P75 · 钢尺单变量（伸出锁定15cm）';
+    tag.textContent = '控制变量法';
+    b.innerHTML =
+      '<div class="dc-row ' + (state.pressed[1] ? 'hi' : '') + '"><span>下压 1cm</span><span class="dc-val">' + (state.pressed[1] ? '振幅小 · 声音弱 ✓' : '待实验') + '</span></div>' +
+      '<div class="dc-row ' + (state.pressed[3] ? 'mid' : '') + '"><span>下压 3cm</span><span class="dc-val">' + (state.pressed[3] ? '振幅中 · 声音中 ✓' : '待实验') + '</span></div>' +
+      '<div class="dc-row ' + (state.pressed[5] ? 'hi' : '') + '"><span>下压 5cm</span><span class="dc-val">' + (state.pressed[5] ? '振幅大 · 声音强 ✓' : '待实验') + '</span></div>' +
+      '<div class="dc-row ' + (state.triedBadLen ? 'warn' : '') + '"><span>伸出长度单变量</span><span class="dc-val">' + (state.triedBadLen ? '必须保持15cm！🔒' : '锁定 15cm 🔒') + '</span></div>';
+  } else {
+    t.textContent = '🔊 声级计 · 分贝(dB)判强弱';
+    tag.textContent = '音叉振幅小测';
+    b.innerHTML =
+      '<div class="dc-row ' + (state.forkLight ? 'hi' : '') + '"><span>音叉轻敲</span><span class="dc-val">' + (state.forkLight ? '约45dB · 弱 ✓' : '待敲击') + '</span></div>' +
+      '<div class="dc-row ' + (state.forkHeavy ? 'hi' : '') + '"><span>音叉重敲</span><span class="dc-val">' + (state.forkHeavy ? '约78dB · 强 ✓' : '待敲击') + '</span></div>' +
+      '<div class="dc-row"><span>当前读数</span><span class="dc-val">' + (state.meterDb === null ? '-- dB' : Math.round(state.meterDb) + ' dB') + '</span></div>';
+  }
+}
+
+function updateStageButtons() {
+  [1, 2, 3].forEach(function (idx) {
+    var btn = $('#stageBtn' + idx);
+    var done = stamps['s' + idx];
+    btn.classList.toggle('active', state.stage === idx);
+    btn.classList.toggle('done-s', done);
+    var pulse = false;
+    if (!celebrated) {
+      if (idx === 2 && stamps.s1 && !stamps.s2 && state.stage === 1) pulse = true;
+      if (idx === 3 && stamps.s2 && !stamps.s3 && state.stage === 2) pulse = true;
+    }
+    btn.classList.toggle('pulse', pulse);
+  });
+}
+
+function updateGuide(doSpeak) {
+  var ico = $('#guideIco'), txt = $('#guideTxt'), gb = $('#guideBar'), pb = $('#phaseBadge');
+  gb.classList.remove('done', 'warn');
+  var msg = '';
+  if (celebrated) {
+    ico.textContent = '🏆'; gb.classList.add('done');
+    pb.textContent = '🎉 自由探索模式 · 全部 3 站已完成';
+    msg = '声音强弱实验全部通关！你可以继续自由敲鼓、拨钢尺和测音叉，比比谁敲出的声音更强！';
+  } else if (state.stage === 1) {
+    ico.textContent = '🥁'; pb.textContent = '🥁 站 1/3：鼓面撒豆 · 轻敲对重敲';
+    if (state.triedBadLen && state.stage === 1) { /* 不会发生 */ }
+    if (!state.pred1) {
+      msg = '第1步（先猜想）：同样敲这面鼓，用力敲和轻轻敲，哪种豆子蹦得更高、声音更强？点击桌前木牌猜一猜！';
+    } else if (!state.drumLight) {
+      msg = '第2步：点蓝色「轻轻敲」台（或直接点鼓面），看豆子跳多高、听声音多弱！';
+    } else if (!state.drumHeavy) {
+      msg = '第3步：再点红色「用力敲」台（或拖鼓槌上鼓面），对比豆子蹦得高不高、声音强不强！';
+    } else {
+      gb.classList.add('done');
+      msg = '第1站完成！用力敲→振幅大→声音强！点下方「站2：钢尺单变量」继续！';
+    }
+  } else if (state.stage === 2) {
+    ico.textContent = '📏'; pb.textContent = '📏 站 2/3：钢尺单变量（锁定15cm）';
+    if (state.triedBadLen && (performance.now() < urgentUntil)) {
+      gb.classList.add('warn');
+      msg = '⚠️ 单变量公平警报！要控制变量：伸出长度必须保持 15cm 不变！只准改下压距离（1/3/5cm）！';
+    } else if (!state.pred2) {
+      msg = '第1步（先预测）：尺子伸出15cm不变，下压距离越大，声音会越强还是越弱？点木牌猜一猜！';
+    } else if (!(state.pressed[1] && state.pressed[3] && state.pressed[5])) {
+      var next = !state.pressed[1] ? '1' : (!state.pressed[3] ? '3' : '5');
+      msg = '第2步：伸出长度锁定15cm不变！点' + next + 'cm 下压压杆，再点尺头拨动钢尺，听声音多强、看振幅多大！';
+    } else {
+      gb.classList.add('done');
+      msg = '第2站完成！下压越大→振幅越大→声音越强！点下方「站3：分贝仪判强」继续！';
+    }
+  } else {
+    ico.textContent = '🔊'; pb.textContent = '🔊 站 3/3：声级计分贝 + 音叉判强弱';
+    if (!state.forkLight) {
+      msg = '第1步：点「轻敲音叉」台（或点音叉），看声级计读数和波形振幅！';
+    } else if (!state.forkHeavy) {
+      msg = '第2步：再点「用力敲音叉」台，对比振幅变大后分贝读数升到多少！';
+    } else {
+      gb.classList.add('done');
+      msg = '第3站完成！分贝(dB)是计量声音强弱的单位，振幅越大分贝越高！也可以点分贝参考卡听更多声音！';
+    }
+  }
+  txt.textContent = msg;
+  updateDataCard();
+  if (doSpeak) speak(msg, true);
+}
+
+function setupStage(num, doSpeak) {
+  state.stage = num;
+  stage1Grp.visible = (num === 1);
+  stage2Grp.visible = (num === 2);
+  stage3Grp.visible = (num === 3);
+  [drumTag, malletTag, padLightTag, padHeavyTag].forEach(function (el) { el.style.display = (num === 1) ? 'block' : 'none'; });
+  [rulerTag, clampTag, pegTag, badLenTag].forEach(function (el) { el.style.display = (num === 2) ? 'block' : 'none'; });
+  [meterTag, tileTag, forkTag, forkPadTag].forEach(function (el) { el.style.display = (num === 3) ? 'block' : 'none'; });
+  s1GuessGrpVis(num === 1 && !state.pred1);
+  s2GuessGrpVis(num === 2 && !state.pred2);
+  urgentPos = null;
+  updateStageButtons();
+  updateGuide(doSpeak);
+}
+function s1GuessGrpVis(v) {
+  for (var k in S1_GUESSES) S1_GUESSES[k].g.visible = v;
+}
+function s2GuessGrpVis(v) {
+  for (var k in S2_GUESSES) S2_GUESSES[k].g.visible = v;
+}
+
+/* ===== 站 1 逻辑 ===== */
+function pickPred1(id) {
+  state.pred1 = id;
+  s1GuessGrpVis(false);
+  beep([440, 587], 0.16);
+  floatWord(new THREE.Vector3(DRUM_X, 1.7, DRUM_Z), id === 'g1_strong' ? '🤔 猜想：用力敲声更强' : '🤔 猜想：轻重敲都一样', 'gold');
+  speak(id === 'g1_strong'
+    ? '你猜用力敲声音更强！快点蓝色轻敲台和红色用力敲台，对比豆子高度和声音强弱吧！'
+    : '你猜轻重敲没有差别？究竟对不对呢？快点敲击台做实验验证吧！');
+  updateGuide(false);
+}
+
+function strikeDrum(heavy) {
+  if (!state.pred1) {
+    urgentPos = new THREE.Vector3(-0.9, 1.0, 1.62);
+    urgentText = '🤔 先点木牌猜一猜再敲鼓哦！'; urgentUntil = performance.now() + 2600;
+    beep([260, 200], 0.16);
+    speak('先点桌前木牌猜一猜用力敲和轻轻敲有什么不同吧！');
+    return;
+  }
+  state.malletAnim = { t0: performance.now(), dur: 760, heavy: heavy, fired: false };
+  malletGoal.copy(MALLET_HOME);
+}
+
+function drumHitFx(heavy) {
+  playDrum(heavy);
+  state.drumVib = heavy ? 1.0 : 0.38;
+  state.drumVibT = performance.now();
+  setWave(heavy ? 0.92 : 0.34, 140, 0);
+  for (var i = 0; i < beans.length; i++) {
+    beans[i].vy = heavy ? 1.7 + Math.random() * 1.5 : 0.42 + Math.random() * 0.22;
+  }
+  if (heavy) {
+    state.drumHeavy = true;
+    floatWord(new THREE.Vector3(DRUM_X, 1.6, DRUM_Z), '💢 用力敲：豆子蹦得高！振幅大 · 声音强！', '');
+    addDiscovery('s1_heavy', (state.drumLight ? 's1' : null), '<b>用力敲鼓：</b>豆子蹦得高，鼓面振幅大，声音强！',
+      '听到啦！用力敲鼓，鼓面振动幅度大，豆子蹦得老高，声音好强啊！');
+  } else {
+    state.drumLight = true;
+    floatWord(new THREE.Vector3(DRUM_X, 1.6, DRUM_Z), '💙 轻轻敲：豆子微微跳，振幅小 · 声音弱', 'blue');
+    addDiscovery('s1_light', null, '<b>轻轻敲鼓：</b>豆子只是微微跳动，振幅小，声音弱！',
+      '轻轻敲鼓，鼓面振动幅度小，豆子只是微微跳动，声音也很弱！');
+  }
+  if (state.drumLight && state.drumHeavy && !stamps.s1) {
+    addDiscovery('s1_done', 's1', '<b>敲鼓结论：</b>振动幅度越大，声音越强；幅度越小，声音越弱！', null);
+  }
+  updateGuide(false);
+}
+
+/* ===== 站 2 逻辑 ===== */
+function pickPred2(id) {
+  state.pred2 = id;
+  s2GuessGrpVis(false);
+  beep([440, 587], 0.16);
+  floatWord(new THREE.Vector3(TAB_X, 1.7, TAB_Z + 0.6), id === 'g2_strong' ? '🤔 预测：压得越深声越强' : '🤔 预测：压得越深声越弱', 'gold');
+  speak(id === 'g2_strong'
+    ? '你预测下压越深声音越强！伸出长度已锁定15厘米，快点下压压杆做实验验证！'
+    : '你预测下压越深声音越弱？快点下压压杆，用实验说话！');
+  updateGuide(false);
+}
+
+function badLenAlarm(cm) {
+  state.triedBadLen = true;
+  beep([220, 180, 220], 0.22);
+  floatWord(new THREE.Vector3(TAB_X, 1.85, TAB_Z + 0.6), '⚠️ 单变量警报：不能乱改伸出长度！必须保持 15cm！', 'warn');
+  urgentPos = new THREE.Vector3(RULER_ROOT.x + 0.6, 1.45, RULER_ROOT.z - 0.1);
+  urgentText = '🔒 公平实验：伸出长度锁定15cm不变！';
+  urgentUntil = performance.now() + 4500;
+  addDiscovery('s2_badlen', null, '<b>单变量警报：</b>比较强弱只能改下压距离，伸出长度必须保持15cm不变！',
+    '哎哎，这样不公平哦！要控制变量：只改变下压距离，尺子伸出桌面的长度必须一直保持15厘米不变！');
+  updateGuide(false);
+}
+
+function pressRuler(cm) {
+  if (!state.pred2) {
+    urgentPos = new THREE.Vector3(-0.95, 1.0, 1.70);
+    urgentText = '🤔 先点木牌预测：下压越深声音怎样？'; urgentUntil = performance.now() + 2600;
+    beep([260, 200], 0.16);
+    speak('先点桌前木牌预测一下下压越深声音会怎样，再开始实验吧！');
+    return;
+  }
+  if (state.pressAnim) return;
+  state.pressAnim = { t0: performance.now(), dur: 1050, cm: cm, fired: false };
+}
+
+function rulerRingFx(cm) {
+  var amp = cm === 1 ? 0.32 : (cm === 3 ? 0.62 : 0.95);
+  var gain = cm === 1 ? 0.035 : (cm === 3 ? 0.07 : 0.12);
+  playRulerHum(gain);
+  state.rulerVib = amp;
+  state.rulerVibT = performance.now();
+  setWave(amp, 140, 0);
+  state.pressed[cm] = true;
+  var wordMap = { 1: '振幅小 · 声音弱', 3: '振幅中 · 声音中', 5: '振幅大 · 声音强' };
+  floatWord(new THREE.Vector3(TAB_X, 1.75, TAB_Z + 0.6), '📏 下压' + cm + 'cm：' + wordMap[cm], cm === 1 ? 'blue' : (cm === 5 ? 'gold' : ''));
+  var done = state.pressed[1] && state.pressed[3] && state.pressed[5];
+  addDiscovery('s2_p' + cm, null, '<b>下压' + cm + 'cm：</b>伸出15cm不变，' + wordMap[cm] + '！', null);
+  if (done && !stamps.s2) {
+    addDiscovery('s2_done', 's2', '<b>钢尺结论：</b>伸出长度相同时，下压距离越大→振幅越大→声音越强！',
+      '三档全部测完啦！钢尺伸出长度保持15厘米不变时，下压距离越大，振动幅度越大，声音就越强！这就是控制变量法！');
+  } else if (cm === 5 && state.pressed[1] && state.pressed[3]) {
+    speak('下压5厘米振幅最大，声音最强！');
+  }
+  updateGuide(false);
+}
+
+/* ===== 站 3 逻辑 ===== */
+function setMeterTarget(db, numTxt) {
+  state.meterDb = db;
+}
+function redrawMeterNum() {
+  var g = meterNumTex.image.getContext('2d');
+  g.fillStyle = '#0b1220'; g.fillRect(0, 0, 160, 72);
+  g.fillStyle = state.meterShown >= 70 ? '#f87171' : (state.meterShown >= 60 ? '#fbbf24' : '#4ade80');
+  g.font = 'bold 40px Consolas,monospace'; g.textAlign = 'center';
+  g.fillText(state.meterShown === null ? '-- dB' : Math.round(state.meterShown) + ' dB', 80, 50);
+  meterNumTex.needsUpdate = true;
+}
+
+function hitTile(id) {
+  var db = parseFloat(id);
+  setMeterTarget(db);
+  playDbSample(db);
+  state.lastTile = id;
+  var names = { '10': '微风吹落叶沙沙声（10dB）', '35': '理想安静环境（35dB）', '50': '正常交谈声（50dB）', '72': '干扰谈话影响效率（72dB）' };
+  var nm = names[String(db)] || ('约' + db + 'dB 声音样本');
+  var tone = db >= 70 ? 'warn' : (db >= 45 ? 'gold' : '');
+  floatWord(new THREE.Vector3(-1.75, 2.35, 0.12), '🔊 ' + nm, tone);
+  addDiscovery('s3_tile_' + id, null, '<b>分贝标尺：</b>' + nm + '，超50dB影响休息，70dB以上干扰谈话！', null);
+  updateGuide(false);
+}
+
+function hitFork(heavy) {
+  playFork(heavy);
+  state.forkAmp = heavy ? 1.0 : 0.4;
+  state.forkT = performance.now();
+  setMeterTarget(heavy ? 78 : 45);
+  setWave(heavy ? 0.88 : 0.35, 370, 0);
+  if (heavy) {
+    state.forkHeavy = true;
+    floatWord(new THREE.Vector3(0.35, 1.85, -0.15), '💢 重敲音叉：振幅大 · 约78dB · 声音强！', '');
+    addDiscovery('s3_fheavey', (state.forkLight ? 's3' : null), '<b>用力敲音叉：</b>振幅大，分贝高，声音强！',
+      '用力敲音叉，振幅变大，声级计读数冲到78分贝，声音明显更强！');
+  } else {
+    state.forkLight = true;
+    floatWord(new THREE.Vector3(0.35, 1.85, -0.15), '💙 轻敲音叉：振幅小 · 约45dB · 声音弱', 'blue');
+    addDiscovery('s3_flight', null, '<b>轻敲音叉：</b>振幅小，分贝低，声音弱！',
+      '轻轻敲音叉，振幅很小，声级计只显示45分贝左右，声音很弱！');
+  }
+  if (state.forkLight && state.forkHeavy && !stamps.s3) {
+    addDiscovery('s3_done', 's3', '<b>音叉小测结论：</b>同一个音叉，振幅越大→分贝越高→声音越强！', null);
+  }
+  updateGuide(false);
+}
+
+/* ===== 3D 拖拽 + 单点双通道 ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+var dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.95);
+var dragPt = new THREE.Vector3();
+var dragState = null;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+
+  if (state.stage === 1) {
+    if (state.pred1 === null) {
+      var gh1 = ray.intersectObjects(s1GuessHits, false);
+      if (gh1.length) { pickPred1(gh1[0].object.userData.guessId); return; }
+    }
+    var dh1 = ray.intersectObjects(s1DragHits, false);
+    if (dh1.length) {
+      dragState = { id: 'mallet', sx: e.clientX, sy: e.clientY, moved: false, maxUp: 0, startY: malletGrp.position.y };
+      cv.classList.add('grabbing'); cv.setPointerCapture(e.pointerId); return;
+    }
+    var ah1 = ray.intersectObjects(s1ActionHits, false);
+    if (ah1.length) {
+      var a1 = ah1[0].object.userData.act;
+      if (a1 === 'hit_light') strikeDrum(false);
+      else if (a1 === 'hit_heavy') strikeDrum(true);
+      else if (a1 === 'tapDrum') strikeDrum(false);
+    }
+  } else if (state.stage === 2) {
+    if (state.pred2 === null) {
+      var gh2 = ray.intersectObjects(s2GuessHits, false);
+      if (gh2.length) { pickPred2(gh2[0].object.userData.guessId); return; }
+    }
+    var ah2 = ray.intersectObjects(s2ActionHits, false);
+    if (ah2.length) {
+      var a2 = ah2[0].object.userData.act;
+      if (a2 === 'press_1') pressRuler(1);
+      else if (a2 === 'press_3') pressRuler(3);
+      else if (a2 === 'press_5') pressRuler(5);
+      else if (a2 === 'badlen_10' || a2 === 'badlen_20') badLenAlarm(a2 === 'badlen_10' ? 10 : 20);
+      else if (a2 === 'pluckRuler') {
+        if (state.pressAnim) return;
+        var last = !state.pressed[1] ? 1 : (!state.pressed[3] ? 3 : 5);
+        urgentPos = new THREE.Vector3(-0.15, 1.0, 1.42);
+        urgentText = '⬇️ 先点 ' + last + 'cm 下压压杆，松手后钢尺会自己振动！';
+        urgentUntil = performance.now() + 2800;
+        beep([300, 240], 0.14);
+        speak('要先点下压距离压杆把钢尺压下去，松手时钢尺才会振动发声哦！');
+      }
+    }
+  } else if (state.stage === 3) {
+    var ah3 = ray.intersectObjects(s3ActionHits, false);
+    if (ah3.length) {
+      // U8 防邻里抢占：分贝参考卡大盒与音叉敲击台命中柱在屏幕上相交时，
+      // 按「谁的命中盒世界中心投影离点击点更近」裁决（对齐 k4a-17 站2 CENTERS2 修法）
+      var bestA3 = null, bestD3 = 1e9;
+      for (var qi3 = 0; qi3 < ah3.length; qi3++) {
+        var wp3 = new THREE.Vector3();
+        ah3[qi3].object.getWorldPosition(wp3);
+        var sc3 = projectToScreen(wp3);
+        var dc3 = Math.hypot(sc3.x - e.clientX, sc3.y - e.clientY);
+        if (dc3 < bestD3) { bestD3 = dc3; bestA3 = ah3[qi3].object.userData.act; }
+      }
+      var a3 = bestA3 || ah3[0].object.userData.act;
+      if (a3 === 'fork_light') hitFork(false);
+      else if (a3 === 'fork_heavy') hitFork(true);
+      else if (a3 === 'tapFork') hitFork(false);
+      else if (a3 === 'meterInfo') {
+        speak('这是声级计，用它计量声音的强弱，单位是分贝！0分贝在最左边，100分贝在最右边，指针偏得越多声音越强！');
+        floatWord(new THREE.Vector3(-1.75, 2.4, 0.12), '🔊 声级计：指针越偏，声音越强（分贝dB）', 'blue');
+      } else if (a3.indexOf('tile_') === 0) hitTile(a3.slice(5));
+    }
+  }
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!dragState) return;
+  if (Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy) > 15) dragState.moved = true;
+  if (!dragState.moved) return;
+  setRay(e);
+  if (dragState.id === 'mallet') {
+    if (ray.ray.intersectPlane(dragPlane, dragPt)) {
+      malletGrp.position.set(Math.max(-3.4, Math.min(2.6, dragPt.x)), 0.04, Math.max(-1.0, Math.min(1.9, dragPt.z)));
+      if (malletGrp.position.y > dragState.maxUp) dragState.maxUp = malletGrp.position.y;
+      malletGoal.copy(malletGrp.position);
+    }
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!dragState) return;
+  var ds = dragState; dragState = null;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+
+  if (!ds.moved) {
+    // 单点鼓槌 = 轻敲（双通道兜底）
+    if (ds.id === 'mallet') strikeDrum(false);
+    return;
+  }
+  if (ds.id === 'mallet') {
+    var p = malletGrp.position;
+    if (Math.hypot(p.x - DRUM_X, p.z - DRUM_Z) < 1.45) {
+      strikeDrum(ds.maxUp > 0.75);
+      safeDelay(function () { malletGoal.copy(MALLET_HOME); }, 800);
+    } else {
+      malletGoal.copy(MALLET_HOME);
+    }
+  }
+});
+
+/* ===== 控件与自动演示 ===== */
+function resetAll() {
+  resetGen++; demo = false; stopVoice();
+  state = {
+    stage: 1,
+    pred1: null,
+    drumLight: false, drumHeavy: false, malletAnim: null, drumVib: 0, drumVibT: 0,
+    pred2: null, pressed: { 1: false, 3: false, 5: false }, pressAnim: null, rulerVib: 0, rulerVibT: 0,
+    triedBadLen: false,
+    forkLight: false, forkHeavy: false, forkAmp: 0, forkT: 0,
+    meterDb: null, meterShown: 0, meterNumTxt: '-- dB', lastTile: null
+  };
+  stamps = { s1: false, s2: false, s3: false }; found = {}; celebrated = false; urgentPos = null;
+  malletGoal.copy(MALLET_HOME); malletGrp.position.copy(MALLET_HOME);
+  beans.forEach(function (b) { b.y = 0; b.vy = 0; });
+  rulerFree.rotation.x = 0; state.rulerVib = 0;
+  needleGrp.rotation.z = 0.95; state.meterShown = 0;
+  redrawMeterNum();
+  setWave(0.10, 140, 0);
+  s1GuessGrpVis(true); s2GuessGrpVis(true);
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  setupStage(1, false);
+}
+
+$('#stageBtn1').addEventListener('click', function () { markInteracted(); setupStage(1, true); });
+$('#stageBtn2').addEventListener('click', function () { markInteracted(); setupStage(2, true); });
+$('#stageBtn3').addEventListener('click', function () { markInteracted(); setupStage(3, true); });
+$('#voiceBtn').addEventListener('click', function () { markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn); if (voiceOn) updateGuide(true); else stopVoice(); });
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () { var c = $('#notes').classList.toggle('collapsed'); this.textContent = c ? '展开' : '收起'; });
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt'); if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok'); $('#qFb').textContent = '🌸 答对啦！获得本课小红花！'; $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true); beep([523, 659, 784], 0.2); speak('答对啦！用力敲振动幅度大，声音就强，这就是声音强弱（响度）的秘密！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad'); var h = b.dataset.hint || '再想想哦！'; $('#qFb').textContent = h; $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18); speak(h, true);
+  }
+});
+
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted(); if (demo) return;
+  resetAll(); demo = true;
+  speak('演示开始：先轻重敲鼓对比振幅，再做钢尺单变量实验，最后用声级计和音叉判强弱！', true);
+  safeDelay(function () { pickPred1('g1_strong'); }, 500);
+  safeDelay(function () { strikeDrum(false); }, 1500);
+  safeDelay(function () { strikeDrum(true); }, 3000);
+  safeDelay(function () { setupStage(2, false); pickPred2('g2_strong'); }, 4500);
+  safeDelay(function () { badLenAlarm(20); }, 5600);
+  safeDelay(function () { pressRuler(1); }, 7000);
+  safeDelay(function () { pressRuler(3); }, 8300);
+  safeDelay(function () { pressRuler(5); }, 9600);
+  safeDelay(function () { setupStage(3, false); hitFork(false); }, 11000);
+  safeDelay(function () { hitFork(true); hitTile('50'); }, 12300);
+  safeDelay(function () { demo = false; resetAll(); speak('演示结束啦，轮到你亲手做声音强弱实验吧！', true); }, 13800);
+});
+
+/* ===== 标签防碰撞 + 帧循环 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit); fit();
+
+function placeTagsSafely(list) {
+  var W = window.innerWidth, H = window.innerHeight;
+  var items = [];
+  list.forEach(function (it) {
+    if (!it.vis) { it.el.style.display = 'none'; return; }
+    it.el.style.display = 'block';
+    var sp = projectToScreen(it.pos);
+    var maxX = sp.y < 320 ? W - 268 : W - 95;
+    var x = Math.max(92, Math.min(maxX, sp.x));
+    var y = Math.max(96, Math.min(H - 86, sp.y));
+    items.push({ el: it.el, x: x, y: y, w: Math.max(120, it.el.offsetWidth || 130) });
+  });
+  for (var pass = 0; pass < 2; pass++) {
+    for (var i = 0; i < items.length; i++) {
+      for (var j = i + 1; j < items.length; j++) {
+        var a = items[i], b = items[j];
+        if (Math.abs(a.x - b.x) < (a.w + b.w) * 0.50 && Math.abs(a.y - b.y) < 38) {
+          var shift = (38 - Math.abs(a.y - b.y)) * 0.55;
+          if (a.y <= b.y) { a.y = Math.max(96, a.y - shift); b.y = Math.min(H - 86, b.y + shift); }
+          else { b.y = Math.max(96, b.y - shift); a.y = Math.min(H - 86, a.y + shift); }
+        }
+      }
+    }
+  }
+  items.forEach(function (it) { it.el.style.left = it.x + 'px'; it.el.style.top = it.y + 'px'; });
+}
+
+function updateLabelsAndCue() {
+  var list = [];
+  if (state.stage === 1) {
+    padLightTag.className = 'item-tag ' + (state.drumLight ? 'ok' : 'blue');
+    padLightTag.innerHTML = state.drumLight ? '✅ 轻敲：振幅小 · 声音弱' : '💙 轻敲台<div class="sub">点此轻轻敲鼓</div>';
+    padHeavyTag.className = 'item-tag ' + (state.drumHeavy ? 'ok' : 'warn');
+    padHeavyTag.innerHTML = state.drumHeavy ? '✅ 用力敲：振幅大 · 声音强' : '❗ 重敲台<div class="sub">点此用力敲鼓</div>';
+    list.push({ el: drumTag, vis: true, pos: new THREE.Vector3(DRUM_X - 0.3, 1.55, DRUM_Z) });
+    list.push({ el: malletTag, vis: !state.drumHeavy, pos: new THREE.Vector3(malletGrp.position.x, malletGrp.position.y + 1.25, malletGrp.position.z) });
+    list.push({ el: padLightTag, vis: true, pos: new THREE.Vector3(0.95, 0.85, 0.95) });
+    list.push({ el: padHeavyTag, vis: true, pos: new THREE.Vector3(2.15, 1.15, 0.95) });
+  } else if (state.stage === 2) {
+    clampTag.className = 'item-tag ' + (state.triedBadLen ? 'warn' : 'ok');
+    clampTag.innerHTML = state.triedBadLen ? '⚠️ 乱改长度=不公平！' : '🔒 15cm锁定卡扣<div class="sub">伸出长度保持不变！</div>';
+    var doneCnt = (state.pressed[1] ? 1 : 0) + (state.pressed[3] ? 1 : 0) + (state.pressed[5] ? 1 : 0);
+    pegTag.className = 'item-tag ' + (doneCnt === 3 ? 'ok' : 'amber');
+    pegTag.innerHTML = doneCnt === 3 ? '✅ 1/3/5cm 全部测完！' : '⬇️ 下压距离档位<div class="sub">点 1 / 3 / 5cm 压杆（已测' + doneCnt + '/3）</div>';
+    list.push({ el: rulerTag, vis: true, pos: new THREE.Vector3(TAB_X, 1.55, TAB_Z + 1.15) });
+    list.push({ el: clampTag, vis: true, pos: new THREE.Vector3(RULER_ROOT.x + 0.62, RULER_ROOT.y + 0.75, RULER_ROOT.z - 0.1) });
+    list.push({ el: pegTag, vis: true, pos: new THREE.Vector3(-0.15, 1.25, 1.42) });
+    list.push({ el: badLenTag, vis: !state.triedBadLen, pos: new THREE.Vector3(2.25, 1.0, 0.75) });
+  } else {
+    forkTag.className = 'item-tag ' + (state.forkLight && state.forkHeavy ? 'ok' : 'blue');
+    forkTag.innerHTML = (state.forkLight && state.forkHeavy) ? '✅ 音叉轻/重敲都测完！' : '🎼 音叉<div class="sub">点音叉=轻敲一下</div>';
+    forkPadTag.className = 'item-tag ' + (state.forkLight && state.forkHeavy ? 'ok' : 'warn');
+    forkPadTag.innerHTML = (state.forkLight && state.forkHeavy) ? '✅ 强弱对比完成！' : '强弱敲击台<div class="sub">轻敲 vs 用力敲音叉</div>';
+    list.push({ el: meterTag, vis: true, pos: new THREE.Vector3(-1.75, 2.3, 0.12) });
+    list.push({ el: tileTag, vis: true, pos: new THREE.Vector3(1.25, 1.0, 1.35) });
+    list.push({ el: forkTag, vis: true, pos: new THREE.Vector3(0.35, 1.6, -0.15) });
+    list.push({ el: forkPadTag, vis: true, pos: new THREE.Vector3(0.4, 0.85, 1.02) });
+  }
+  placeTagsSafely(list);
+
+  if (celebrated || dragState || demo) { cueEl.classList.remove('show'); return; }
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentPos && performance.now() < urgentUntil) {
+    focusPos = urgentPos; focusTxt = urgentText; isUrgent = true;
+  } else if (state.stage === 1) {
+    if (!state.pred1) { focusPos = new THREE.Vector3(-0.9, 1.0, 1.62); focusTxt = '🤔 先点木牌猜：用力敲声音会怎样'; }
+    else if (!state.drumLight) { focusPos = new THREE.Vector3(0.95, 0.9, 0.95); focusTxt = '💙 点蓝色「轻轻敲」台（或点鼓面）'; }
+    else if (!state.drumHeavy) { focusPos = new THREE.Vector3(2.15, 1.2, 0.95); focusTxt = '❗ 再点红色「用力敲」台对比！'; }
+    else if (!stamps.s2) {
+      cueEl.textContent = '👇 点下方「站2：钢尺单变量」继续'; cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5) + 'px'; cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show'); return;
+    }
+  } else if (state.stage === 2) {
+    if (!state.pred2) { focusPos = new THREE.Vector3(-0.95, 1.0, 1.70); focusTxt = '🤔 先点木牌预测：压得越深声音怎样'; }
+    else if (!(state.pressed[1] && state.pressed[3] && state.pressed[5])) {
+      var nxt = !state.pressed[1] ? '1' : (!state.pressed[3] ? '3' : '5');
+      var px = nxt === '1' ? -1.15 : (nxt === '3' ? -0.15 : 0.85);
+      focusPos = new THREE.Vector3(px, 1.0, 1.42);
+      focusTxt = '⬇️ 点 ' + nxt + 'cm 压杆（伸出锁定15cm不变）';
+    }
+    else if (!stamps.s3) {
+      cueEl.textContent = '👇 点下方「站3：分贝仪判强」继续'; cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5) + 'px'; cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show'); return;
+    }
+  } else {
+    if (!state.forkLight) { focusPos = new THREE.Vector3(-0.55, 0.85, 1.02); focusTxt = '💙 点「轻敲音叉」台'; }
+    else if (!state.forkHeavy) { focusPos = new THREE.Vector3(1.35, 0.85, 1.02); focusTxt = '❗ 再点「用力敲音叉」台对比！'; }
+  }
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(150, Math.min(window.innerWidth - 280, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 96, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else cueEl.classList.remove('show');
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  live.scale.setScalar(0.01 + 0.99 * (1 - Math.pow(1 - pop, 3)));
+
+  // 站1：鼓槌敲击动画 + 豆子物理 + 鼓面振动
+  if (state.malletAnim) {
+    var ma = state.malletAnim;
+    var k = (now - ma.t0) / ma.dur;
+    if (k >= 1) { state.malletAnim = null; malletGrp.position.lerp(MALLET_HOME, Math.min(1, dt * 8)); }
+    else {
+      if (!dragState || dragState.id !== 'mallet') {
+        if (k < 0.5) {
+          var kk = k / 0.5;
+          malletGrp.position.lerpVectors(MALLET_HOME, new THREE.Vector3(DRUM_X + 0.45, 0.7 + (ma.heavy ? 0.45 : 0.1), DRUM_Z - 0.15), kk);
+          malletGrp.rotation.z = kk * (ma.heavy ? 0.9 : 0.35);
+        } else {
+          var k2 = (k - 0.5) / 0.5;
+          malletGrp.rotation.z = (ma.heavy ? 0.9 : 0.35) * (1 - k2);
+        }
+      }
+      if (!ma.fired && k >= 0.5) { ma.fired = true; drumHitFx(ma.heavy); }
+    }
+  } else if (stage1Grp.visible) {
+    if (!dragState || dragState.id !== 'mallet') malletGrp.position.lerp(malletGoal, Math.min(1, dt * 8));
+    malletGrp.rotation.z *= (1 - Math.min(1, dt * 6));
+  }
+  beans.forEach(function (b) {
+    if (b.vy !== 0 || b.y > 0) {
+      b.vy -= 9.0 * dt;
+      b.y += b.vy * dt;
+      if (b.y <= 0) { b.y = 0; b.vy = 0; }
+    }
+    b.m.position.y = 0.90 + b.y;
+  });
+  if (state.drumVib > 0.01) {
+    var dv = state.drumVib * Math.exp(-(now - state.drumVibT) / 420);
+    drumHead.position.y = 0.83 + Math.sin(tSec * 46) * 0.035 * dv;
+    state.drumVib = dv;
+    setWave(Math.max(0.06, 0.9 * dv * (state.drumHeavy ? 1 : 0.42)), 140, 0);
+  } else if (state.stage === 1 && !state.malletAnim) {
+    setWave(Math.max(0.08, wave.amp * (1 - dt * 1.6)), 140, 0);
+  }
+
+  // 站2：下压动画 + 钢尺振动
+  if (state.pressAnim) {
+    var pa = state.pressAnim;
+    var pk = (now - pa.t0) / pa.dur;
+    if (pk >= 1) { state.pressAnim = null; rulerFree.rotation.x = 0; }
+    else if (pk < 0.42) rulerFree.rotation.x = (pk / 0.42) * pa.cm * 0.045;
+    else if (pk < 0.58) rulerFree.rotation.x = pa.cm * 0.045;
+    else {
+      if (!pa.fired) { pa.fired = true; rulerRingFx(pa.cm); }
+      rulerFree.rotation.x = pa.cm * 0.045 * (1 - (pk - 0.58) / 0.42);
+    }
+  }
+  if (state.rulerVib > 0.01) {
+    var rv = state.rulerVib * Math.exp(-(now - state.rulerVibT) / 650);
+    rulerFree.rotation.x = Math.sin(tSec * 26) * 0.16 * rv;
+    state.rulerVib = rv;
+    if (!state.pressAnim) setWave(Math.max(0.06, rv), 140, 0);
+  }
+
+  // 站3：音叉振动 + 声级计指针与数字
+  if (state.forkAmp > 0.01) {
+    var fa = state.forkAmp * Math.exp(-(now - state.forkT) / 700);
+    var fx = Math.sin(tSec * 52) * 0.055 * fa;
+    forkL.position.x = -0.11 - Math.abs(fx);
+    forkR.position.x = 0.11 + Math.abs(fx);
+    state.forkAmp = fa;
+    if (state.stage === 3) setWave(Math.max(0.07, fa), 370, 0);
+  } else {
+    forkL.position.x = -0.11; forkR.position.x = 0.11;
+  }
+  if (state.meterDb !== null) {
+    var targetAng = 0.95 - (state.meterDb / 100) * 1.9;
+    needleGrp.rotation.z += (targetAng - needleGrp.rotation.z) * Math.min(1, dt * 4);
+    var prevShown = state.meterShown;
+    state.meterShown += (state.meterDb - state.meterShown) * Math.min(1, dt * 4);
+    if (Math.abs(state.meterShown - prevShown) > 0.4) redrawMeterNum();
+  }
+  if (stage3Grp.visible) {
+    // 波形在站3自然衰减
+    setWave(Math.max(0.09, wave.amp * (1 - dt * 0.9)), wave.freq, 0);
+  }
+
+  drawWave(dt);
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: Object.assign({}, state),
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    if (S1_GUESSES[key]) return projectToScreen(new THREE.Vector3(S1_GUESSES[key].x, 0.45, S1_GUESSES[key].z));
+    if (S2_GUESSES[key]) return projectToScreen(new THREE.Vector3(S2_GUESSES[key].x, 0.45, S2_GUESSES[key].z));
+    if (key === 'drum') return projectToScreen(new THREE.Vector3(DRUM_X, 0.9, DRUM_Z));
+    if (key === 'mallet') return projectToScreen(new THREE.Vector3(malletGrp.position.x, malletGrp.position.y + 0.6, malletGrp.position.z));
+    if (key === 'padLight') return projectToScreen(new THREE.Vector3(0.95, 0.5, 0.95));
+    if (key === 'padHeavy') return projectToScreen(new THREE.Vector3(2.15, 0.7, 0.95));
+    if (key === 'rulerTip') return projectToScreen(new THREE.Vector3(TAB_X, 1.0, TAB_Z + 1.55));
+    if (key === 'press1') return projectToScreen(new THREE.Vector3(-1.15, 0.55, 1.28));
+    if (key === 'press3') return projectToScreen(new THREE.Vector3(-0.15, 0.65, 1.42));
+    if (key === 'press5') return projectToScreen(new THREE.Vector3(0.85, 0.72, 1.28));
+    if (key === 'badLen10') return projectToScreen(new THREE.Vector3(1.95, 0.6, 0.35));
+    if (key === 'badLen20') return projectToScreen(new THREE.Vector3(2.55, 0.6, 0.95));
+    if (key === 'meter') return projectToScreen(new THREE.Vector3(-1.75, 1.5, 0.12));
+    if (key === 'tile10') return projectToScreen(new THREE.Vector3(-0.35, 0.55, 1.35));
+    if (key === 'tile35') return projectToScreen(new THREE.Vector3(0.72, 0.55, 1.35));
+    if (key === 'tile50') return projectToScreen(new THREE.Vector3(1.79, 0.55, 1.35));
+    if (key === 'tile72') return projectToScreen(new THREE.Vector3(2.86, 0.55, 1.35));
+    if (key === 'fork') return projectToScreen(new THREE.Vector3(0.35, 1.1, -0.15));
+    if (key === 'forkLight') return projectToScreen(new THREE.Vector3(-0.55, 0.5, 1.02));
+    if (key === 'forkHeavy') return projectToScreen(new THREE.Vector3(1.35, 0.5, 1.02));
+    return null;
+  }
+};
+
+setupStage(1, false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

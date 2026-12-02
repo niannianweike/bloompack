@@ -1,0 +1,1585 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第1课 推力和拉力 · 超市推拉实测与生活场景分拣台</title>
+<style>
+:root{--accent:#e5532d;--accent-dark:#b83816;--blue:#2563eb;--ink:#231b12;--line:#e4d5ba;--card:rgba(255,253,248,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#4e3420;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#6e5e48;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡片 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(15,23,42,.24)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#5c4b34;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#6b5c48;font-weight:700}
+
+/* 顶部中央动态分步小助手（U2） */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(460px,calc(100vw - 630px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,251,242,.97);
+  border:2px solid var(--accent);box-shadow:0 6px 18px rgba(229,83,45,.24);
+  font-size:13.5px;font-weight:800;color:#7c2d12;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar.flash{transform:translateX(-50%) scale(1.04)}
+#guideBar.done{border-color:#16a34a;background:#f0fdf4;color:#166534}
+
+/* 右上工具条 + 防遮挡入口微标签（U2） */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-size:13.5px;font-weight:800;color:#4a3c28;cursor:pointer;
+  box-shadow:0 3px 0 #c8b698;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid var(--accent);color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(229,83,45,.26);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上可收起窄版发现栏（D3 防遮挡铁律） */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:224px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(15,23,42,.22)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#6c5c45;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:11px;font-weight:800;
+  border:1.5px dashed #d7c5a4;color:#9b8a70;background:#faf4e8;transition:all .2s;line-height:1.4}
+.st.lit{border-style:solid;border-color:var(--accent);background:#ffedd5;color:#9a3412}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #ece0c9;font-size:12px;font-weight:700;line-height:1.4}
+.stk b{color:#c2410c}
+.stk.pull b{color:#1d4ed8}
+
+/* 左上角精简进度徽章 */
+#progBadge{position:fixed;left:14px;top:74px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:5px 12px;border-radius:99px;background:rgba(255,253,248,.95);border:1.5px solid var(--line);
+  font-size:12.5px;font-weight:900;color:#33271a;box-shadow:0 4px 12px rgba(15,23,42,.18)}
+#progBadge span.num{color:var(--accent);font-size:13.5px}
+
+/* 3D 浮标与名称标签（无剧透答案） */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:3}
+.ntag{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:99px;
+  background:rgba(15,23,42,.88);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(148,163,184,.58);box-shadow:0 3px 10px rgba(0,0,0,.28);transition:opacity .16s}
+.ntag.push-tag{background:rgba(185,28,28,.94);border-color:#fca5a5;font-size:12px;padding:3px 11px}
+.ntag.pull-tag{background:rgba(29,78,216,.94);border-color:#93c5fd;font-size:12px;padding:3px 11px}
+.ntag.melon-tag{background:rgba(21,128,61,.94);border-color:#86efac}
+.ntag.sel{background:rgba(217,119,6,.96);border-color:#fde047;box-shadow:0 0 0 2px rgba(253,224,71,.7),0 4px 14px rgba(0,0,0,.3)}
+.ntag.done{background:rgba(21,128,61,.92);border-color:#86efac}
+
+/* 单焦点跳动 3D 指向气泡（U10） */
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 13px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.36);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.40)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.popword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(15,23,42,.95);color:#fff;font-size:13.5px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.3);animation:popFloat 2.1s ease-out forwards;pointer-events:none}
+.popword.push{background:rgba(220,38,38,.96)}
+.popword.pull{background:rgba(37,99,235,.96)}
+.popword.warn{background:rgba(217,119,6,.96)}
+.popword.good{background:rgba(21,128,61,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.75)}16%{opacity:1;transform:translate(-50%,-110%) scale(1.06)}82%{opacity:1;transform:translate(-50%,-148%) scale(1)}100%{opacity:0;transform:translate(-50%,-188%) scale(.95)}}
+
+/* 通关彩带 + 结论与巩固题弹窗（D2 + U1 + U3） */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(15,23,42,.42);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(460px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--accent);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(15,23,42,.38)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#fff7ed;border:1.5px solid #fdba74;
+  text-align:left;font-size:13.5px;line-height:1.6;color:#7c2d12}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #cbd5e1;text-align:left}
+.win-quiz h4{margin:0 0 8px;font-size:13.5px;color:#9a3412}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #cbd5e1;background:#fff;
+  font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:#1e293b}
+.qopt:hover{border-color:var(--accent);background:#fff7ed}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:960px){
+  #guideBar{top:58px;max-width:min(420px,calc(100vw - 260px));font-size:12.5px}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">👆 拖或点购物车向右推一推</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè tuī lì hé lā lì">第1课 推力和拉力</div>
+    <div class="hd-sub">活页 · 课本第 3–4 页「超市购物车推拉 + 6大生活场景分拣」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🛒</span>
+  <span id="guideTxt">第1步：向右拖购物车（或点红色「推 ➡」垫）感受推力！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="progBadge"><span>🎯 推拉分拣：</span><span class="num" id="progNum">0 / 6</span></div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="xiàng qián tuī">向前推</span>
+    <span class="st" id="st2" data-py="xiàng hòu lā">向后拉</span>
+    <span class="st" id="st3" data-py="fēn qīng tuī lā">分清推拉</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:38px">🏆</div>
+    <h3 style="margin:4px 0;color:#9a3412">太棒啦！推力与拉力全部分清啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b><b>推力</b>和<b>拉力</b>是生活中最常见的两种力。用力让物体<b>远离自己</b>是推力，用力让物体<b>靠近自己</b>是拉力；装上大西瓜车变重后，推和拉都需要用更大的力！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">打开书桌抽屉拿铅笔时，抽屉朝自己滑出来，这时手上用的是什么力？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">⬅ 拉力（让抽屉朝自己靠近）</button>
+        <button class="qopt" type="button" data-hint="再想想哦！打开抽屉时抽屉是朝自己靠近滑出来的，靠近自己的是拉力，把抽屉推进去关上才是推力呢！">➡ 推力（让抽屉远离自己）</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k2b'); } catch (e) {}
+
+var LESSON_ID = 'k2b-01';
+var BOOK_PROGRESS_KEY = 'xk_k2b_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音渲染与自检 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+/* ===== 轻量 WebAudio 音效 + 离线豆包语音 ===== */
+var actx = null;
+function beep(freqs, dur, type) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'triangle';
+      o.frequency.setValueAtTime(f, t + idx * 0.075);
+      g.gain.setValueAtTime(0.001, t + idx * 0.075);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.075 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.075 + (dur || 0.18));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.075); o.stop(t + idx * 0.075 + (dur || 0.2));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝粒子 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#ef4444', '#facc15', '#22c55e', '#3b82f6', '#f97316', '#a855f7'];
+  cfParts = [];
+  for (var i = 0; i < 88; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.16 + Math.random() * 0.68),
+      y: cfCv.height * 0.28,
+      vx: (Math.random() - 0.5) * 11,
+      vy: -6 - Math.random() * 8,
+      c: cols[i % cols.length],
+      s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28,
+      vr: (Math.random() - 0.5) * 0.26,
+      life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js r147 去塑料感三光 + 深石板蓝轨道垫（严禁 sRGBEncoding + Toon） ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#4e3420');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 80);
+// 视角略偏右瞄准，使主实验区稳居左中 75%，彻底避开右上 #notes（D3）
+camera.position.set(0.55, 6.75, 9.25);
+camera.lookAt(0.28, 0.28, 0.28);
+
+scene.add(new THREE.HemisphereLight('#fff5e6', '#2e1f14', 0.72));
+var keyL = new THREE.DirectionalLight('#fff8eb', 0.96);
+keyL.position.set(-4.8, 10.6, 6.2);
+keyL.castShadow = true;
+keyL.shadow.mapSize.set(1024, 1024);
+keyL.shadow.camera.left = -7.5; keyL.shadow.camera.right = 7.5;
+keyL.shadow.camera.top = 6.5; keyL.shadow.camera.bottom = -6.5;
+keyL.shadow.near = 1; keyL.shadow.far = 28;
+keyL.shadow.bias = -0.001;
+scene.add(keyL);
+
+var rimL = new THREE.DirectionalLight('#93c5fd', 0.34);
+rimL.position.set(5.8, 5.6, -4.5);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([112,112,112,255, 182,182,182,255, 232,232,232,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mkMesh(geo, mat, noShadow) {
+  var m = new THREE.Mesh(geo, mat);
+  if (!noShadow) { m.castShadow = true; m.receiveShadow = true; }
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+// 温暖木纹课桌地面
+var woodTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#65442a'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 120; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(32,16,6,0.14)' : 'rgba(155,108,68,0.10)';
+    g.fillRect(0, Math.random() * h, w, 2 + Math.random() * 5);
+  }
+});
+woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.repeat.set(3, 3);
+var deskFloor = new THREE.Mesh(new THREE.PlaneGeometry(55, 55), new THREE.MeshLambertMaterial({ map: woodTex }));
+deskFloor.rotation.x = -Math.PI / 2; deskFloor.position.y = -0.14; deskFloor.receiveShadow = true;
+scene.add(deskFloor);
+
+var live = new THREE.Group();
+scene.add(live);
+
+// 高对比深石板蓝实验垫（U11：衬托银色购物车、红蓝力箭头与6大生活道具；左移避让 #notes）
+var matTex = ctex(1024, 640, function (g, w, h) {
+  var grd = g.createLinearGradient(0, 0, 0, h);
+  grd.addColorStop(0, '#1e3a5f');
+  grd.addColorStop(0.5, '#1b3354');
+  grd.addColorStop(1, '#162944');
+  g.fillStyle = grd; g.fillRect(0, 0, w, h);
+
+  // 外框细线
+  g.strokeStyle = 'rgba(148,197,253,0.34)'; g.lineWidth = 6;
+  g.strokeRect(18, 18, w - 36, h - 36);
+
+  // 后半区：超市推拉轨道标尺带
+  g.fillStyle = 'rgba(15,23,42,0.42)';
+  g.fillRect(46, 56, w - 92, 184);
+  g.strokeStyle = 'rgba(125,211,252,0.42)'; g.lineWidth = 3;
+  g.strokeRect(46, 56, w - 92, 184);
+
+  // 轨道中心虚线
+  g.strokeStyle = 'rgba(248,250,252,0.35)'; g.lineWidth = 4; g.setLineDash([18, 14]);
+  g.beginPath(); g.moveTo(96, 148); g.lineTo(w - 96, 148); g.stroke();
+  g.setLineDash([]);
+
+  // 左蓝右红刻度线
+  for (var i = 0; i <= 16; i++) {
+    var tx = 130 + i * ((w - 260) / 16);
+    var mid = i === 8;
+    g.strokeStyle = i < 8 ? 'rgba(96,165,250,0.72)' : (i > 8 ? 'rgba(248,113,113,0.72)' : '#fde047');
+    g.lineWidth = mid ? 5 : 3;
+    g.beginPath(); g.moveTo(tx, 212); g.lineTo(tx, mid ? 236 : 228); g.stroke();
+  }
+
+  // 分区横线
+  g.strokeStyle = 'rgba(148,163,184,0.34)'; g.lineWidth = 2.5;
+  g.beginPath(); g.moveTo(46, 268); g.lineTo(w - 46, 268); g.stroke();
+});
+
+var mainMat = mkMesh(new THREE.BoxGeometry(8.1, 0.08, 5.15), [
+  toon('#14253d'), toon('#14253d'),
+  new THREE.MeshLambertMaterial({ map: matTex }),
+  toon('#14253d'), toon('#14253d'), toon('#14253d')
+]);
+mainMat.position.set(-0.62, 0.02, 0.32);
+live.add(mainMat);
+
+/* ===== 阶段1：轨道 + 左侧小操作员站位 + 3D 推/拉感应垫 + 超市购物车 + 大西瓜 ===== */
+var TRACK_Z = -1.12;
+var CART_MIN_X = -2.25;
+var CART_HOME_X = -0.78;
+var CART_MAX_X = 0.85;
+
+// 金属轨道双滑条
+var railMat = toon('#94a3b8');
+var railBack = mkMesh(new THREE.BoxGeometry(5.1, 0.05, 0.08), railMat);
+railBack.position.set(-0.68, 0.085, TRACK_Z - 0.34);
+var railFront = mkMesh(new THREE.BoxGeometry(5.1, 0.05, 0.08), railMat);
+railFront.position.set(-0.68, 0.085, TRACK_Z + 0.34);
+live.add(railBack, railFront);
+
+// 发光轨道指示灯条（左蓝拉、右红推）
+var trackTicks = [];
+for (var ti = 0; ti < 10; ti++) {
+  var isPull = ti < 5;
+  var tMat = toon(isPull ? '#3b82f6' : '#ef4444', { emissive: new THREE.Color(isPull ? '#1d4ed8' : '#b91c1c'), emissiveIntensity: 0.15 });
+  var tick = mkMesh(new THREE.BoxGeometry(0.32, 0.03, 0.14), tMat, true);
+  tick.position.set(-2.45 + ti * 0.39, 0.075, TRACK_Z);
+  live.add(tick);
+  trackTicks.push({ mesh: tick, mat: tMat, isPull: isPull, x: tick.position.x });
+}
+
+// 左侧「我在这儿」3D 小实验员人偶（明确“远离自己=推力，靠近自己=拉力”）
+var personGrp = new THREE.Group();
+personGrp.position.set(-3.48, 0.06, TRACK_Z);
+var pBase = mkMesh(new THREE.CylinderGeometry(0.32, 0.38, 0.1, 18), toon('#f59e0b'));
+pBase.position.y = 0.05;
+var pBody = mkMesh(new THREE.CylinderGeometry(0.18, 0.24, 0.56, 16), toon('#f97316'));
+pBody.position.y = 0.38;
+var pHead = mkMesh(new THREE.SphereGeometry(0.22, 16, 14), toon('#fde2c4'));
+pHead.position.y = 0.84;
+var pHair = mkMesh(new THREE.SphereGeometry(0.23, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), toon('#3b2414'));
+pHair.position.set(-0.02, 0.87, 0);
+var pEyeL = mkMesh(new THREE.SphereGeometry(0.028, 8, 8), toon('#1e293b'), true);
+pEyeL.position.set(0.19, 0.86, 0.08);
+var pEyeR = pEyeL.clone(); pEyeR.position.z = -0.08;
+// 朝向右方伸出的小手臂
+var pArmL = mkMesh(new THREE.CylinderGeometry(0.055, 0.055, 0.42, 10), toon('#fb923c'));
+pArmL.rotation.z = -Math.PI / 2 + 0.15; pArmL.position.set(0.26, 0.54, 0.18);
+var pArmR = pArmL.clone(); pArmR.position.z = -0.18;
+var pHandL = mkMesh(new THREE.SphereGeometry(0.075, 10, 10), toon('#fde2c4'));
+pHandL.position.set(0.46, 0.58, 0.18);
+var pHandR = pHandL.clone(); pHandR.position.z = -0.18;
+personGrp.add(pBase, pBody, pHead, pHair, pEyeL, pEyeR, pArmL, pArmR, pHandL, pHandR);
+live.add(personGrp);
+
+// 轨道两端 3D 立体实景推/拉感应箭头垫（纯3D实体道具，绝非底栏HTML按钮 U7）
+function makeArrowPad(col, darkCol, label, dirSign) {
+  var grp = new THREE.Group();
+  var base = mkMesh(new THREE.CylinderGeometry(0.34, 0.38, 0.14, 20), toon(darkCol));
+  base.position.y = 0.07;
+  var tex = ctex(160, 160, function (g, w, h) {
+    g.fillStyle = col; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#ffffff'; g.lineWidth = 8;
+    g.beginPath(); g.arc(w / 2, h / 2, 68, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '900 44px "Noto Sans SC",sans-serif';
+    g.fillText(label, w / 2, h / 2 - 12);
+    g.font = '900 34px sans-serif';
+    g.fillText(dirSign > 0 ? '▶▶' : '◀◀', w / 2, h / 2 + 34);
+  });
+  var topCap = mkMesh(new THREE.CylinderGeometry(0.32, 0.32, 0.04, 20), new THREE.MeshLambertMaterial({ map: tex }));
+  topCap.position.y = 0.15;
+  topCap.rotation.y = Math.PI / 2;
+  var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, 0.55, 12), new THREE.MeshBasicMaterial({ visible: false }));
+  hit.position.y = 0.22;
+  grp.add(base, topCap, hit);
+  return { grp: grp, hit: hit, base: base };
+}
+var pullPad = makeArrowPad('#2563eb', '#1d4ed8', '拉', -1);
+pullPad.grp.position.set(-2.78, 0.06, TRACK_Z);
+pullPad.hit.userData = { type: 'pad', dir: -1 };
+live.add(pullPad.grp);
+
+var pushPad = makeArrowPad('#dc2626', '#991b1b', '推', 1);
+pushPad.grp.position.set(1.56, 0.06, TRACK_Z);
+pushPad.hit.userData = { type: 'pad', dir: 1 };
+live.add(pushPad.grp);
+
+// 精细 3D 超市购物车（开放式金属丝篮 + 红推手 + 4滚轮 + 车内蓝白牛奶盒）
+var cartGrp = new THREE.Group();
+cartGrp.position.set(CART_HOME_X, 0.06, TRACK_Z);
+var cartBody = new THREE.Group(); // 装西瓜时可微微下压弹簧减震
+cartGrp.add(cartBody);
+
+var steelMat = toon('#b8c7d9');
+var darkSteelMat = toon('#475569');
+var redHandleMat = toon('#ef4444');
+
+// 4 个带辐条的旋转滚轮（推拉时真实转动！）
+var cartWheels = [];
+[[-0.44, -0.31], [-0.44, 0.31], [0.46, -0.31], [0.46, 0.31]].forEach(function (pos) {
+  var wGrp = new THREE.Group();
+  wGrp.position.set(pos[0], 0.14, pos[1]);
+  var tire = mkMesh(new THREE.CylinderGeometry(0.14, 0.14, 0.08, 16), toon('#1e293b'));
+  tire.rotation.x = Math.PI / 2;
+  var hub = mkMesh(new THREE.CylinderGeometry(0.075, 0.075, 0.095, 12), toon('#e2e8f0'));
+  hub.rotation.x = Math.PI / 2;
+  var spoke = mkMesh(new THREE.BoxGeometry(0.21, 0.032, 0.105), toon('#f59e0b'), true);
+  var spoke2 = mkMesh(new THREE.BoxGeometry(0.032, 0.21, 0.105), toon('#f59e0b'), true);
+  wGrp.add(tire, hub, spoke, spoke2);
+  cartGrp.add(wGrp);
+  cartWheels.push(wGrp);
+
+  var fork = mkMesh(new THREE.BoxGeometry(0.06, 0.16, 0.06), darkSteelMat);
+  fork.position.set(pos[0], 0.25, pos[1]);
+  cartBody.add(fork);
+});
+
+// 底部支架框 + 倾斜支撑立柱
+var chassis = mkMesh(new THREE.BoxGeometry(1.12, 0.05, 0.68), darkSteelMat);
+chassis.position.set(0.02, 0.32, 0);
+cartBody.add(chassis);
+[-0.29, 0.29].forEach(function (z) {
+  var postL = mkMesh(new THREE.CylinderGeometry(0.03, 0.03, 0.78, 8), steelMat);
+  postL.position.set(-0.56, 0.72, z); postL.rotation.z = 0.22;
+  var postR = mkMesh(new THREE.CylinderGeometry(0.028, 0.028, 0.45, 8), steelMat);
+  postR.position.set(0.45, 0.54, z); postR.rotation.z = -0.18;
+  cartBody.add(postL, postR);
+});
+
+// 开放式金属线框篮子（顶部粗框 + 底部托网 + 水平/竖直网格线）
+var basketBottom = mkMesh(new THREE.BoxGeometry(1.06, 0.04, 0.68), toon('#94a3b8'));
+basketBottom.position.set(0.02, 0.50, 0);
+cartBody.add(basketBottom);
+
+// 篮筐上下水平围栏
+[0.64, 0.80, 0.96].forEach(function (y, idx) {
+  var len = 1.06 + idx * 0.08;
+  var wid = 0.68 + idx * 0.04;
+  var barF = mkMesh(new THREE.BoxGeometry(len, 0.028, 0.028), steelMat); barF.position.set(0.04, y, wid / 2);
+  var barB = barF.clone(); barB.position.z = -wid / 2;
+  var barL = mkMesh(new THREE.BoxGeometry(0.028, 0.028, wid), steelMat); barL.position.set(0.04 - len / 2, y, 0);
+  var barR = barL.clone(); barR.position.x = 0.04 + len / 2;
+  cartBody.add(barF, barB, barL, barR);
+});
+// 篮筐竖直钢丝
+for (var sx = -0.42; sx <= 0.50; sx += 0.23) {
+  var vF = mkMesh(new THREE.CylinderGeometry(0.014, 0.014, 0.46, 6), steelMat);
+  vF.position.set(sx, 0.73, 0.36);
+  var vB = vF.clone(); vB.position.z = -0.36;
+  cartBody.add(vF, vB);
+}
+for (var sz = -0.22; sz <= 0.23; sz += 0.22) {
+  var vR = mkMesh(new THREE.CylinderGeometry(0.014, 0.014, 0.46, 6), steelMat);
+  vR.position.set(0.59, 0.73, sz);
+  var vL = vR.clone(); vL.position.x = -0.51;
+  cartBody.add(vR, vL);
+}
+
+// 醒目的红色推拉握把（装在左侧，正对左侧小实验员）
+var handleBar = mkMesh(new THREE.CylinderGeometry(0.048, 0.048, 0.78, 12), redHandleMat);
+handleBar.rotation.x = Math.PI / 2;
+handleBar.position.set(-0.68, 1.08, 0);
+var capF = mkMesh(new THREE.SphereGeometry(0.056, 10, 10), toon('#b91c1c'));
+capF.position.set(-0.68, 1.08, 0.39);
+var capB = capF.clone(); capB.position.z = -0.39;
+cartBody.add(handleBar, capF, capB);
+
+// 车内蓝白 3D 牛奶盒
+var milkTex = ctex(128, 128, function (g, w, h) {
+  g.fillStyle = '#f8fafc'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#2563eb'; g.fillRect(0, 0, w, 34); g.fillRect(0, 96, w, 32);
+  g.fillStyle = '#1e3a8a'; g.font = '900 32px "Noto Sans SC",sans-serif'; g.textAlign = 'center';
+  g.fillText('牛奶', w / 2, 76);
+});
+var milkBox = mkMesh(new THREE.BoxGeometry(0.24, 0.34, 0.22), new THREE.MeshLambertMaterial({ map: milkTex }));
+milkBox.position.set(0.28, 0.69, -0.14);
+var milkRoof = mkMesh(new THREE.ConeGeometry(0.16, 0.12, 4), toon('#3b82f6'));
+milkRoof.rotation.y = Math.PI / 4; milkRoof.position.set(0.28, 0.92, -0.14);
+cartBody.add(milkBox, milkRoof);
+
+// 车头与车尾 3D 发光推力/拉力立体箭头（仅在推或拉时动态亮起！）
+function make3DArrow(col, dirX) {
+  var g = new THREE.Group();
+  var mat = toon(col, { emissive: new THREE.Color(col), emissiveIntensity: 0.45 });
+  var shaft = mkMesh(new THREE.CylinderGeometry(0.065, 0.065, 0.56, 10), mat, true);
+  shaft.rotation.z = Math.PI / 2; shaft.position.x = dirX * 0.28;
+  var head = mkMesh(new THREE.ConeGeometry(0.17, 0.34, 12), mat, true);
+  head.rotation.z = dirX > 0 ? -Math.PI / 2 : Math.PI / 2;
+  head.position.x = dirX * 0.66;
+  g.add(shaft, head);
+  g.visible = false;
+  return g;
+}
+var pushArrow3D = make3DArrow('#ef4444', 1);
+pushArrow3D.position.set(0.68, 0.78, 0);
+cartBody.add(pushArrow3D);
+
+var pullArrow3D = make3DArrow('#3b82f6', -1);
+pullArrow3D.position.set(-0.76, 0.78, 0);
+cartBody.add(pullArrow3D);
+
+// 购物车宽松碰撞盒（纯 Mesh，U8）
+var cartHit = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.35, 1.15), new THREE.MeshBasicMaterial({ visible: false }));
+cartHit.position.set(0, 0.68, 0);
+cartHit.userData = { type: 'cart' };
+cartGrp.add(cartHit);
+live.add(cartGrp);
+
+// 3D 大西瓜（可拖/点放进购物车增重，再点可取出 D5）
+var melonHome = new THREE.Vector3(-3.82, 0.44, -0.04);
+var crate = mkMesh(new THREE.BoxGeometry(0.84, 0.24, 0.84), toon('#9a5f2f'));
+crate.position.set(melonHome.x, 0.16, melonHome.z);
+live.add(crate);
+
+var melonTex = ctex(256, 128, function (g, w, h) {
+  g.fillStyle = '#22a048'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#0f5132';
+  for (var i = 0; i < 10; i++) {
+    var x = i * (w / 10);
+    g.beginPath();
+    for (var y = 0; y <= h; y += 8) {
+      var ox = Math.sin(y * 0.25) * 4;
+      if (y === 0) g.moveTo(x + ox, y); else g.lineTo(x + ox, y);
+    }
+    for (var y2 = h; y2 >= 0; y2 -= 8) {
+      var ox2 = Math.sin(y2 * 0.25) * 4 + 9;
+      g.lineTo(x + ox2, y2);
+    }
+    g.closePath(); g.fill();
+  }
+});
+var melonGrp = new THREE.Group();
+melonGrp.position.copy(melonHome);
+var melonSphere = mkMesh(new THREE.SphereGeometry(0.32, 18, 14), new THREE.MeshLambertMaterial({ map: melonTex }));
+melonSphere.scale.set(1.12, 0.96, 1.0);
+var melonStem = mkMesh(new THREE.CylinderGeometry(0.025, 0.032, 0.14, 8), toon('#15803d'));
+melonStem.position.set(0, 0.32, 0); melonStem.rotation.z = 0.35;
+var melonHit = new THREE.Mesh(new THREE.SphereGeometry(0.44, 10, 10), new THREE.MeshBasicMaterial({ visible: false }));
+melonHit.userData = { type: 'melon' };
+melonGrp.add(melonSphere, melonStem, melonHit);
+live.add(melonGrp);
+
+/* ===== 阶段2：左右分拣托盘（推力盘 / 拉力盘）+ 6大生活场景微缩 3D 道具 ===== */
+function makeSortTray(x, z, mainCol, bedCol, titleLine, subLine) {
+  var grp = new THREE.Group();
+  grp.position.set(x, 0.06, z);
+  // 真实凹槽式托盘（深色绒布底 + 四周立体彩色护栏边）
+  var bed = mkMesh(new THREE.BoxGeometry(2.58, 0.08, 1.18), toon(bedCol));
+  bed.position.y = 0.04;
+  var wallBack = mkMesh(new THREE.BoxGeometry(2.74, 0.20, 0.10), toon(mainCol));
+  wallBack.position.set(0, 0.10, -0.59);
+  var wallFront = mkMesh(new THREE.BoxGeometry(2.74, 0.20, 0.10), toon(mainCol));
+  wallFront.position.set(0, 0.10, 0.59);
+  var wallL = mkMesh(new THREE.BoxGeometry(0.10, 0.20, 1.28), toon(mainCol));
+  wallL.position.set(-1.32, 0.10, 0);
+  var wallR = wallL.clone(); wallR.position.x = 1.32;
+
+  // 托盘前缘微仰斜角醒目标牌（画布纹理，高可读视角）
+  var plateTex = ctex(512, 118, function (g, w, h) {
+    g.fillStyle = mainCol; g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(255,255,255,0.75)'; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12);
+    g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '900 42px "Noto Sans SC",sans-serif';
+    g.fillText(titleLine + ' ' + subLine, w / 2, h / 2);
+  });
+  var plate = mkMesh(new THREE.BoxGeometry(2.60, 0.28, 0.04), new THREE.MeshLambertMaterial({ map: plateTex }), true);
+  plate.position.set(0, 0.16, 0.67);
+  plate.rotation.x = -0.34;
+
+  // 高亮警告/成功光圈框
+  var glowMat = toon('#fde047', { emissive: new THREE.Color('#f59e0b'), emissiveIntensity: 0.7, transparent: true, opacity: 0.0 });
+  var glowRing = new THREE.Mesh(new THREE.BoxGeometry(2.84, 0.05, 1.36), glowMat);
+  glowRing.position.y = 0.21;
+
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(2.82, 0.24, 1.32), new THREE.MeshBasicMaterial({ visible: false }));
+  hit.position.y = 0.12;
+
+  grp.add(bed, wallBack, wallFront, wallL, wallR, plate, glowRing, hit);
+  live.add(grp);
+  return {
+    grp: grp, hit: hit, glowMat: glowMat, flashT: 0, flashCol: '#fde047',
+    x: x, z: z,
+    slots: [
+      new THREE.Vector3(x - 0.80, 0.14, z),
+      new THREE.Vector3(x, 0.14, z),
+      new THREE.Vector3(x + 0.80, 0.14, z)
+    ]
+  };
+}
+
+var pushTray = makeSortTray(-2.12, 1.92, '#dc2626', '#7f1d1d', '➡ 推力盘', '（远离自己）');
+pushTray.hit.userData = { type: 'tray', trayKind: 'push' };
+var pullTray = makeSortTray(0.92, 1.92, '#2563eb', '#1e3a8a', '⬅ 拉力盘', '（靠近自己）');
+pullTray.hit.userData = { type: 'tray', trayKind: 'pull' };
+
+// 6大生活场景微缩 3D 道具（严格忠实课本 P4，底座中性无剧透！）
+var SCENARIO_DEFS = [
+  {
+    id: 'luggage', name: '拉杆行李箱', kind: 'pull',
+    inspectSay: '看！手握着拉杆，行李箱跟着人往前靠近移动，这是推力还是拉力呢？',
+    goodSay: '分对啦！拉行李箱时箱子跟着自己走，用的是拉力！',
+    wrongSay: '再看看动作哦！手拉着拉杆，行李箱被拉着朝自己走来，远离自己才是推力，靠近自己是什么力呀？',
+    noteHtml: '🧳 <b>拉杆行李箱</b>：朝自己方向移动 → 拉力'
+  },
+  {
+    id: 'elevator', name: '按电梯按钮', kind: 'push',
+    inspectSay: '看！小手指用力往前按下电梯按钮，按钮向里面缩进去，这是推力还是拉力呢？',
+    goodSay: '真聪明！按电梯按钮是手把按钮往远处压下去，用的是推力！',
+    wrongSay: '仔细看小手指的方向哦！按电梯是把按钮向前压得远离自己，这属于推力还是拉力呀？',
+    noteHtml: '🔘 <b>按电梯按钮</b>：手指把按钮向前压 → 推力'
+  },
+  {
+    id: 'football', name: '踢足球', kind: 'push',
+    inspectSay: '看！小脚丫用力把足球朝前踢出去，足球滚得越来越远，这是推力还是拉力呢？',
+    goodSay: '答对啦！踢足球把球推离自己飞向前方，用的是推力！',
+    wrongSay: '你看，脚把足球踢得离自己越来越远，远离自己的是推力还是拉力呀？再换个盘子试试吧！',
+    noteHtml: '⚽ <b>踢足球</b>：把足球向前踢远 → 推力'
+  },
+  {
+    id: 'tug', name: '拔河绳', kind: 'pull',
+    inspectSay: '看！两只小手紧紧抓住拔河绳，使劲往自己这边拽，这是推力还是拉力呢？',
+    goodSay: '太棒了！拔河时使劲把绳子往自己身边拽，用的是拉力！',
+    wrongSay: '注意看拔河的小手哦！大家都在把绳子往自己身边使劲拽回来，靠近自己的是什么力呢？',
+    noteHtml: '💪 <b>拔河绳</b>：使劲把绳子拽向自己 → 拉力'
+  },
+  {
+    id: 'bike', name: '推自行车', kind: 'push',
+    inspectSay: '看！双手扶着车把向前用力，自行车往前滚动离开自己，这是推力还是拉力呢？',
+    goodSay: '没错！双手向前用力推着自行车往前走，用的是推力！',
+    wrongSay: '看自行车往前跑的方向！双手从后往前用力让单车向前走，这是推力还是拉力呀？',
+    noteHtml: '🚲 <b>推自行车</b>：双手向前推着车走 → 推力'
+  },
+  {
+    id: 'drawer', name: '拉抽屉把手', kind: 'pull',
+    inspectSay: '看！小手握住金色把手，把抽屉朝自己这边滑出来，这是推力还是拉力呢？',
+    goodSay: '答对了！拉开抽屉让它朝自己滑出来，用的是拉力！',
+    wrongSay: '看清楚抽屉滑出来的方向哦！手把抽屉朝自己拉出来，靠近自己的是推力还是拉力呀？',
+    noteHtml: '📦 <b>拉抽屉把手</b>：把抽屉朝自己滑出 → 拉力'
+  }
+];
+
+// 足球经典黑白花纹纹理
+var ballTex = ctex(128, 64, function (g, w, h) {
+  g.fillStyle = '#f8fafc'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#1e293b';
+  [[20, 18], [64, 14], [106, 20], [42, 44], [86, 46]].forEach(function (pt) {
+    g.beginPath(); g.arc(pt[0], pt[1], 11, 0, Math.PI * 2); g.fill();
+  });
+});
+
+function buildScenarioMesh(def) {
+  var root = new THREE.Group();
+  // 中性原木底座（温润橡木色防过曝，绝不剧透颜色！）
+  var base = mkMesh(new THREE.CylinderGeometry(0.37, 0.41, 0.12, 18), toon('#c69b67'));
+  base.position.y = 0.06;
+  var rimMat = toon('#f59e0b', { emissive: new THREE.Color('#f59e0b'), emissiveIntensity: 0.0 });
+  var rim = mkMesh(new THREE.TorusGeometry(0.39, 0.025, 8, 24), rimMat, true);
+  rim.rotation.x = Math.PI / 2; rim.position.y = 0.12;
+  root.add(base, rim);
+
+  // 中性金色动态运动方向小箭头（展示真实运动方向，让孩子凭方向推理！）
+  var dirArrow = new THREE.Group();
+  var aMat = toon('#fde047', { emissive: new THREE.Color('#eab308'), emissiveIntensity: 0.5 });
+  var aShaft = mkMesh(new THREE.CylinderGeometry(0.026, 0.026, 0.28, 8), aMat, true);
+  aShaft.rotation.z = Math.PI / 2;
+  var aCone = mkMesh(new THREE.ConeGeometry(0.075, 0.16, 10), aMat, true);
+  aCone.rotation.z = -Math.PI / 2; aCone.position.x = 0.2;
+  dirArrow.add(aShaft, aCone);
+  dirArrow.position.set(0, 0.84, 0);
+  if (def.kind === 'pull') dirArrow.rotation.y = Math.PI; // 向左/靠近
+  dirArrow.visible = false;
+  root.add(dirArrow);
+
+  var animPart = new THREE.Group();
+  animPart.position.y = 0.12;
+  root.add(animPart);
+  var parts = {};
+
+  if (def.id === 'luggage') {
+    var box = mkMesh(new THREE.BoxGeometry(0.34, 0.42, 0.20), toon('#eab308'));
+    box.position.set(0.04, 0.25, 0);
+    var stripe = mkMesh(new THREE.BoxGeometry(0.35, 0.06, 0.21), toon('#ca8a04'));
+    stripe.position.set(0.04, 0.26, 0);
+    var w1 = mkMesh(new THREE.CylinderGeometry(0.055, 0.055, 0.05, 10), toon('#1e293b'));
+    w1.rotation.x = Math.PI / 2; w1.position.set(-0.07, 0.055, 0.09);
+    var w2 = w1.clone(); w2.position.set(0.15, 0.055, 0.09);
+    var poleL = mkMesh(new THREE.CylinderGeometry(0.016, 0.016, 0.26, 8), toon('#cbd5e1'));
+    poleL.position.set(-0.08, 0.56, 0.05); poleL.rotation.z = 0.32;
+    var poleR = poleL.clone(); poleR.position.z = -0.05;
+    var grip = mkMesh(new THREE.BoxGeometry(0.05, 0.04, 0.16), toon('#334155'));
+    grip.position.set(-0.13, 0.68, 0);
+    parts.mover = new THREE.Group();
+    parts.mover.add(box, stripe, w1, w2, poleL, poleR, grip);
+    animPart.add(parts.mover);
+  } else if (def.id === 'elevator') {
+    var wall = mkMesh(new THREE.BoxGeometry(0.14, 0.58, 0.42), toon('#94a3b8'));
+    wall.position.set(0.16, 0.29, 0);
+    var plate = mkMesh(new THREE.BoxGeometry(0.03, 0.34, 0.22), toon('#334155'));
+    plate.position.set(0.08, 0.32, 0);
+    parts.btn = mkMesh(new THREE.CylinderGeometry(0.068, 0.068, 0.06, 14), toon('#facc15', { emissive: new THREE.Color('#eab308'), emissiveIntensity: 0.5 }));
+    parts.btn.rotation.z = Math.PI / 2; parts.btn.position.set(0.04, 0.34, 0);
+    parts.finger = mkMesh(new THREE.CylinderGeometry(0.042, 0.052, 0.26, 10), toon('#fde2c4'));
+    parts.finger.rotation.z = Math.PI / 2; parts.finger.position.set(-0.16, 0.34, 0);
+    var cuff = mkMesh(new THREE.CylinderGeometry(0.065, 0.065, 0.1, 10), toon('#ef4444'));
+    cuff.rotation.z = Math.PI / 2; cuff.position.set(-0.28, 0.34, 0);
+    parts.hand = new THREE.Group(); parts.hand.add(parts.finger, cuff);
+    animPart.add(wall, plate, parts.btn, parts.hand);
+    animPart.rotation.y = -0.35;
+  } else if (def.id === 'football') {
+    var turf = mkMesh(new THREE.CylinderGeometry(0.34, 0.35, 0.04, 16), toon('#22c55e'));
+    turf.position.y = 0.02;
+    parts.ball = mkMesh(new THREE.SphereGeometry(0.16, 16, 12), new THREE.MeshLambertMaterial({ map: ballTex }));
+    parts.ball.position.set(0.1, 0.20, 0);
+    parts.shoe = new THREE.Group();
+    parts.shoe.position.set(-0.2, 0.35, 0);
+    var leg = mkMesh(new THREE.CylinderGeometry(0.045, 0.045, 0.24, 10), toon('#3b82f6'));
+    leg.position.y = -0.06;
+    var foot = mkMesh(new THREE.BoxGeometry(0.18, 0.09, 0.11), toon('#ef4444'));
+    foot.position.set(0.05, -0.20, 0);
+    parts.shoe.add(leg, foot);
+    animPart.add(turf, parts.ball, parts.shoe);
+  } else if (def.id === 'tug') {
+    parts.rope = new THREE.Group();
+    var ropeBar = mkMesh(new THREE.CylinderGeometry(0.042, 0.042, 0.68, 10), toon('#d97706'));
+    ropeBar.rotation.z = Math.PI / 2; ropeBar.position.y = 0.28;
+    var ribbon = mkMesh(new THREE.BoxGeometry(0.06, 0.20, 0.09), toon('#ef4444'));
+    ribbon.position.set(0.04, 0.21, 0);
+    var glove1 = mkMesh(new THREE.SphereGeometry(0.085, 10, 10), toon('#fb7185'));
+    glove1.position.set(-0.18, 0.28, 0);
+    var glove2 = mkMesh(new THREE.SphereGeometry(0.085, 10, 10), toon('#60a5fa'));
+    glove2.position.set(0.20, 0.28, 0);
+    parts.rope.add(ropeBar, ribbon, glove1, glove2);
+    var post = mkMesh(new THREE.CylinderGeometry(0.04, 0.05, 0.34, 8), toon('#78350f'));
+    post.position.set(0.30, 0.17, 0);
+    animPart.add(parts.rope, post);
+  } else if (def.id === 'bike') {
+    parts.bike = new THREE.Group();
+    var wheelR = mkMesh(new THREE.TorusGeometry(0.14, 0.03, 8, 16), toon('#1e293b'));
+    wheelR.position.set(0.18, 0.17, 0);
+    var wheelL = wheelR.clone(); wheelL.position.x = -0.18;
+    var frm1 = mkMesh(new THREE.CylinderGeometry(0.022, 0.022, 0.36, 8), toon('#38bdf8'));
+    frm1.rotation.z = Math.PI / 2; frm1.position.set(0, 0.28, 0);
+    var frm2 = mkMesh(new THREE.CylinderGeometry(0.022, 0.022, 0.28, 8), toon('#38bdf8'));
+    frm2.position.set(-0.12, 0.28, 0); frm2.rotation.z = 0.26;
+    var frm3 = mkMesh(new THREE.CylinderGeometry(0.022, 0.022, 0.30, 8), toon('#38bdf8'));
+    frm3.position.set(0.14, 0.30, 0); frm3.rotation.z = 0.18;
+    var seat = mkMesh(new THREE.BoxGeometry(0.14, 0.045, 0.09), toon('#78350f'));
+    seat.position.set(-0.14, 0.42, 0);
+    var hbar = mkMesh(new THREE.CylinderGeometry(0.02, 0.02, 0.24, 8), toon('#334155'));
+    hbar.rotation.x = Math.PI / 2; hbar.position.set(0.12, 0.45, 0);
+    parts.bike.add(wheelR, wheelL, frm1, frm2, frm3, seat, hbar);
+    animPart.add(parts.bike);
+  } else if (def.id === 'drawer') {
+    var cab = mkMesh(new THREE.BoxGeometry(0.42, 0.44, 0.42), toon('#8a5228'));
+    cab.position.set(0.08, 0.22, 0);
+    parts.box = new THREE.Group();
+    var drw = mkMesh(new THREE.BoxGeometry(0.32, 0.22, 0.34), toon('#e2aa6f'));
+    drw.position.set(-0.07, 0.24, 0);
+    var knob = mkMesh(new THREE.TorusGeometry(0.062, 0.022, 8, 12, Math.PI), toon('#facc15'));
+    knob.rotation.y = Math.PI / 2; knob.rotation.z = Math.PI / 2;
+    knob.position.set(-0.26, 0.24, 0);
+    parts.box.add(drw, knob);
+    animPart.add(cab, parts.box);
+    animPart.rotation.y = 0.55;
+  }
+
+  var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.92, 12), new THREE.MeshBasicMaterial({ visible: false }));
+  hit.position.y = 0.42;
+  hit.userData = { type: 'item', itemId: def.id };
+  root.add(hit);
+  return { root: root, hit: hit, rimMat: rimMat, dirArrow: dirArrow, parts: parts };
+}
+
+var items = [];
+var itemMap = {};
+var ITEM_Z = 0.56;
+SCENARIO_DEFS.forEach(function (def, idx) {
+  var homeX = -2.62 + idx * 0.88;
+  var built = buildScenarioMesh(def);
+  var homePos = new THREE.Vector3(homeX, 0.06, ITEM_Z);
+  built.root.position.copy(homePos);
+  live.add(built.root);
+  var obj = {
+    def: def,
+    root: built.root,
+    hit: built.hit,
+    rimMat: built.rimMat,
+    dirArrow: built.dirArrow,
+    parts: built.parts,
+    homePos: homePos,
+    targetPos: homePos.clone(),
+    placed: null, // null | 'push' | 'pull'
+    animTimer: 0,
+    bounceT: 0,
+    tagEl: null
+  };
+  items.push(obj);
+  itemMap[def.id] = obj;
+});
+
+/* ===== 显式纯 Mesh 分级优先级命中表（U8：道具优先，托盘绝不抢道具点击） ===== */
+var propHitList = [cartHit, melonHit, pushPad.hit, pullPad.hit];
+items.forEach(function (it) { propHitList.push(it.hit); });
+var trayHitList = [pushTray.hit, pullTray.hit];
+
+/* ===== 3D 浮标名称标签 ===== */
+var nameTagsEl = $('#nameTags');
+function mkTag(text, cls) {
+  var d = document.createElement('div');
+  d.className = 'ntag' + (cls ? ' ' + cls : '');
+  d.textContent = text;
+  nameTagsEl.appendChild(d);
+  return d;
+}
+var cartTag = mkTag('🛒 购物车（拖/点推拉）', '');
+var melonTag = mkTag('🍉 大西瓜（放入增重）', 'melon-tag');
+var personTag = mkTag('🧒 自己在这里', '');
+items.forEach(function (it) {
+  it.tagEl = mkTag(it.def.name, '');
+});
+
+function spawnPop(worldPos, text, cls) {
+  var p = projectToScreen(worldPos);
+  var d = document.createElement('div');
+  d.className = 'popword' + (cls ? ' ' + cls : '');
+  d.textContent = text;
+  d.style.left = Math.max(90, Math.min(window.innerWidth - 260, p.x)) + 'px';
+  d.style.top = Math.max(82, Math.min(window.innerHeight - 40, p.y)) + 'px';
+  $('#labels').appendChild(d);
+  setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 2150);
+}
+
+/* ===== 核心状态机、严格通关锁（U1）、定时令牌防护（D4） ===== */
+var found = {};
+var stamps = { s1: false, s2: false, s3: false };
+var celebrated = false, demo = false, resetGen = 0;
+var cartX = CART_HOME_X, cartTargetX = CART_HOME_X, cartVel = 0;
+var cartArrowMode = 0; // 1=push red, -1=pull blue, 0=none
+var cartArrowTimer = 0;
+var hasWatermelon = false;
+var selectedItem = null;
+var urgentItemId = null;
+var curGuideSpeech = '';
+var cueEl = $('#targetCue');
+
+function safeDelay(fn, ms) {
+  var gen = resetGen;
+  return setTimeout(function () { if (gen === resetGen) fn(); }, ms);
+}
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function sortedCount() {
+  var c = 0;
+  items.forEach(function (it) { if (it.placed === it.def.kind) c++; });
+  return c;
+}
+function nextUnsortedItem() {
+  if (urgentItemId && itemMap[urgentItemId] && !itemMap[urgentItemId].placed) return itemMap[urgentItemId];
+  for (var i = 0; i < items.length; i++) if (!items[i].placed) return items[i];
+  return null;
+}
+
+function addDiscovery(key, stampKey, html, spoken, extraCls) {
+  if (key && !found[key]) {
+    found[key] = true;
+    var el = document.createElement('div');
+    el.className = 'stk' + (extraCls ? ' ' + extraCls : '');
+    el.innerHTML = html;
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    var sEl = $('#' + stampKey.replace('s', 'st'));
+    if (sEl) sEl.classList.add('lit');
+  }
+  $('#progNum').textContent = sortedCount() + ' / 6';
+
+  if (!demo && !celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, true);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.24);
+    $('#winToast').classList.add('show');
+    updateGuide(false);
+    speak('太棒啦！推力和拉力你全都分清楚了，快来看看科学小结论并答对小问题领小红花吧！', true);
+    return;
+  }
+  updateGuide(false);
+  if (spoken && !demo) speak(spoken);
+}
+
+function updateGuide(speakIt) {
+  var bar = $('#guideBar');
+  bar.classList.remove('done');
+  if (!stamps.s1) {
+    $('#guideIco').textContent = '🛒';
+    curGuideSpeech = '第1步：向右拖购物车（或点红色「推」垫），感受让车远离自己的推力！';
+  } else if (!stamps.s2) {
+    $('#guideIco').textContent = '🛒';
+    curGuideSpeech = '第2步：向左拖购物车（或点蓝色「拉」垫），感受把车拉近自己的拉力！';
+  } else if (!stamps.s3) {
+    $('#guideIco').textContent = '🎯';
+    var rem = 6 - sortedCount();
+    if (selectedItem) {
+      curGuideSpeech = '已选中「' + selectedItem.def.name + '」！仔细看运动方向，点或拖进下方推力盘或拉力盘！';
+    } else {
+      curGuideSpeech = '第3步：还差 ' + rem + ' 个生活场景！点击观察运动方向，拖进「推力盘」或「拉力盘」（还可装大西瓜试试）！';
+    }
+  } else {
+    bar.classList.add('done');
+    $('#guideIco').textContent = '🏆';
+    curGuideSpeech = '全部通关啦！可以装卸大西瓜推拉小车，或把场景拿出来自由探索！';
+  }
+  $('#guideTxt').textContent = curGuideSpeech;
+  bar.classList.remove('flash');
+  void bar.offsetWidth;
+  bar.classList.add('flash');
+  if (speakIt) speak(curGuideSpeech, true);
+}
+
+/* ===== 推拉购物车 & 装卸西瓜逻辑 ===== */
+function triggerCartPush() {
+  cartTargetX = CART_MAX_X;
+  cartArrowMode = 1; cartArrowTimer = 1.6;
+  beep(hasWatermelon ? [240, 320] : [360, 480], 0.16);
+  spawnPop(new THREE.Vector3(cartX + 0.5, 1.45, TRACK_Z), hasWatermelon ? '➡ 推力加大！' : '➡ 推力（远离自己）', 'push');
+  if (!stamps.s1) {
+    addDiscovery('push_cart', 's1', '➡ <b>向前推车</b>：用力让车远离自己，这是推力！', '真棒！向前用力让购物车远离自己，这就是推力！现在试着向后拉回来吧！');
+  } else if (hasWatermelon) {
+    speak('装上大西瓜后车变重了，向前推需要用更大的力！');
+  } else {
+    speak('向前推，让购物车远离自己，这是推力！');
+  }
+}
+
+function triggerCartPull() {
+  cartTargetX = CART_MIN_X;
+  cartArrowMode = -1; cartArrowTimer = 1.6;
+  beep(hasWatermelon ? [290, 210] : [440, 330], 0.16);
+  spawnPop(new THREE.Vector3(cartX - 0.5, 1.45, TRACK_Z), hasWatermelon ? '⬅ 拉力加大！' : '⬅ 拉力（靠近自己）', 'pull');
+  if (!stamps.s2) {
+    addDiscovery('pull_cart', 's2', '⬅ <b>向后拉车</b>：用力让车靠近自己，这是拉力！', '很好！向后用力让购物车靠近自己，这就是拉力！接下来把桌前6个生活场景分进推力盘和拉力盘吧！', 'pull');
+  } else if (hasWatermelon) {
+    speak('装上大西瓜后车变重了，向后拉也要用更大的力！');
+  } else {
+    speak('向后拉，让购物车靠近自己，这是拉力！');
+  }
+}
+
+function toggleWatermelon(forceState) {
+  var next = (typeof forceState === 'boolean') ? forceState : !hasWatermelon;
+  hasWatermelon = next;
+  if (hasWatermelon) {
+    beep([320, 420, 520], 0.15);
+    spawnPop(new THREE.Vector3(cartX, 1.55, TRACK_Z), '🍉 车变重了！推拉需要更大力', 'good');
+    melonTag.textContent = '🍉 车内大西瓜（点取出）';
+    addDiscovery('heavy_melon', null, '🍉 <b>装上大西瓜</b>：车变重了，推拉需要用更大的力！', '装上大西瓜车变重了，推拉需要用更大的力！快拖一拖购物车感受一下吧！');
+  } else {
+    beep([420, 320], 0.14);
+    spawnPop(new THREE.Vector3(melonHome.x, 1.15, melonHome.z), '🍉 大西瓜放回木箱啦', 'good');
+    melonTag.textContent = '🍉 大西瓜（放入增重）';
+    if (!demo) speak('大西瓜取出来放回木箱啦，购物车变轻了！');
+  }
+}
+
+/* ===== 场景分拣与纠错机制（U9 + U10） ===== */
+function layoutTrayItems(kind) {
+  var tray = kind === 'push' ? pushTray : pullTray;
+  var placed = items.filter(function (it) { return it.placed === kind; });
+  placed.forEach(function (it, idx) {
+    var slot = tray.slots[Math.min(idx, tray.slots.length - 1)];
+    it.targetPos.copy(slot);
+  });
+}
+
+function dropItemIntoTray(item, trayKind) {
+  var tray = trayKind === 'push' ? pushTray : pullTray;
+  if (item.def.kind === trayKind) {
+    item.placed = trayKind;
+    item.animTimer = 1.6;
+    if (urgentItemId === item.def.id) urgentItemId = null;
+    if (selectedItem === item) selectedItem = null;
+    layoutTrayItems('push');
+    layoutTrayItems('pull');
+    tray.flashCol = '#22c55e'; tray.flashT = 0.7;
+    beep([523, 659, 784], 0.15);
+    spawnPop(
+      new THREE.Vector3(tray.x, 1.15, tray.z),
+      trayKind === 'push' ? ('✅ ' + item.def.name + ' → 推力！') : ('✅ ' + item.def.name + ' → 拉力！'),
+      trayKind
+    );
+    var cnt = sortedCount();
+    var doneSort = cnt >= 6;
+    addDiscovery(
+      'sort_' + item.def.id,
+      doneSort ? 's3' : null,
+      item.def.noteHtml,
+      doneSort ? item.def.goodSay : item.def.goodSay,
+      trayKind === 'pull' ? 'pull' : ''
+    );
+  } else {
+    // 错误尝试温和诊断 + 弹性弹回底座 + 单焦点纠偏（U10）
+    item.placed = null;
+    item.targetPos.copy(item.homePos);
+    item.bounceT = 0.65;
+    item.animTimer = 2.6;
+    selectedItem = item;
+    urgentItemId = item.def.id;
+    tray.flashCol = '#f59e0b'; tray.flashT = 0.85;
+    beep([260, 210], 0.22, 'sawtooth');
+    spawnPop(new THREE.Vector3(tray.x, 1.2, tray.z), '🤔 再看方向哦！弹回重试', 'warn');
+    if (!demo) speak(item.def.wrongSay, true);
+    updateGuide(false);
+  }
+}
+
+function takeItemOut(item) {
+  var prev = item.placed;
+  item.placed = null;
+  item.targetPos.copy(item.homePos);
+  item.animTimer = 1.8;
+  selectedItem = item;
+  if (prev) layoutTrayItems(prev);
+  $('#progNum').textContent = sortedCount() + ' / 6';
+  beep([380, 460], 0.12);
+  if (!demo) speak(item.def.inspectSay);
+  updateGuide(false);
+}
+
+/* ===== 交互通道：原生 3D 拖拽 + 单点双通道（U8，15px 阈值，通关后不锁死 U10） ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+var dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.35);
+var dragPt = new THREE.Vector3();
+var drag = null;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+  var hits = [];
+  // 西瓜在车篮内时优先检测西瓜，避免被车筐碰撞盒挡住而无法取出（D5 可逆）
+  if (hasWatermelon) hits = ray.intersectObject(melonHit, false);
+  if (!hits.length) hits = ray.intersectObjects(propHitList, false);
+  if (!hits.length) hits = ray.intersectObjects(trayHitList, false);
+  if (!hits.length) {
+    selectedItem = null;
+    updateGuide(false);
+    return;
+  }
+  var ud = hits[0].object.userData;
+  drag = {
+    type: ud.type,
+    ud: ud,
+    sx: e.clientX, sy: e.clientY,
+    moved: false,
+    startCartX: cartX,
+    item: ud.type === 'item' ? itemMap[ud.itemId] : null,
+    prevPlaced: ud.type === 'item' ? itemMap[ud.itemId].placed : null
+  };
+  if (drag.type === 'cart') {
+    dragPlane.set(new THREE.Vector3(0, 1, 0), -0.65);
+    if (ray.ray.intersectPlane(dragPlane, dragPt)) drag.cartOffsetX = cartX - dragPt.x;
+  } else if (drag.type === 'item') {
+    dragPlane.set(new THREE.Vector3(0, 1, 0), -0.24);
+    drag.item.animTimer = 2.4;
+  } else if (drag.type === 'melon') {
+    dragPlane.set(new THREE.Vector3(0, 1, 0), -0.55);
+  }
+  cv.classList.add('grabbing');
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!drag) return;
+  var dist = Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy);
+  if (dist > 15) drag.moved = true;
+  if (!drag.moved) return;
+
+  setRay(e);
+  if (!ray.ray.intersectPlane(dragPlane, dragPt)) return;
+
+  if (drag.type === 'cart') {
+    var desired = Math.max(CART_MIN_X, Math.min(CART_MAX_X, dragPt.x + (drag.cartOffsetX || 0)));
+    var damp = hasWatermelon ? 0.24 : 0.52;
+    var dx = (desired - cartX) * damp;
+    cartX += dx;
+    cartTargetX = cartX;
+    if (Math.abs(dx) > 0.01) {
+      cartArrowMode = dx > 0 ? 1 : -1;
+      cartArrowTimer = 0.65;
+    }
+  } else if (drag.type === 'melon') {
+    melonGrp.position.x = Math.max(-4.1, Math.min(2.2, dragPt.x));
+    melonGrp.position.z = Math.max(-1.9, Math.min(2.3, dragPt.z));
+    melonGrp.position.y = 0.92;
+  } else if (drag.type === 'item' && drag.item) {
+    drag.item.root.position.x = Math.max(-3.9, Math.min(2.3, dragPt.x));
+    drag.item.root.position.z = Math.max(-0.5, Math.min(2.6, dragPt.z));
+    drag.item.root.position.y = 0.42;
+    drag.item.targetPos.copy(drag.item.root.position);
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!drag) return;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+
+  if (drag.type === 'cart') {
+    if (!drag.moved) {
+      // 单点购物车双通道：自动推或拉
+      if (!stamps.s1 || cartX < -0.5) triggerCartPush();
+      else triggerCartPull();
+    } else {
+      var delta = cartX - drag.startCartX;
+      if (delta > 0.42 || cartX > 0.15) triggerCartPush();
+      else if (delta < -0.42 || cartX < -1.25) triggerCartPull();
+    }
+  } else if (drag.type === 'pad') {
+    if (drag.ud.dir > 0) triggerCartPush();
+    else triggerCartPull();
+  } else if (drag.type === 'melon') {
+    if (!drag.moved) {
+      toggleWatermelon();
+    } else {
+      var distCart = Math.hypot(melonGrp.position.x - cartX, melonGrp.position.z - TRACK_Z);
+      toggleWatermelon(distCart < 1.35);
+    }
+  } else if (drag.type === 'item' && drag.item) {
+    var it = drag.item;
+    if (!drag.moved) {
+      if (it.placed) {
+        if (selectedItem && !selectedItem.placed) {
+          dropItemIntoTray(selectedItem, it.placed);
+        } else {
+          takeItemOut(it);
+        }
+      } else {
+        selectedItem = it;
+        it.animTimer = 2.8;
+        beep([480, 560], 0.11);
+        speak(it.def.inspectSay);
+        updateGuide(false);
+      }
+    } else {
+      // 判定拖到了哪个托盘上
+      var px = it.root.position.x, pz = it.root.position.z;
+      var inPush = pz > 1.08 && Math.abs(px - pushTray.x) < 1.52;
+      var inPull = pz > 1.08 && Math.abs(px - pullTray.x) < 1.52;
+      if (inPush) dropItemIntoTray(it, 'push');
+      else if (inPull) dropItemIntoTray(it, 'pull');
+      else {
+        it.placed = null;
+        it.targetPos.copy(it.homePos);
+        if (drag.prevPlaced) layoutTrayItems(drag.prevPlaced);
+        $('#progNum').textContent = sortedCount() + ' / 6';
+      }
+    }
+  } else if (drag.type === 'tray') {
+    // 点选再点托盘（单点双通道 U8！）
+    if (selectedItem) {
+      dropItemIntoTray(selectedItem, drag.ud.trayKind);
+    } else {
+      var nxt = nextUnsortedItem();
+      if (nxt) {
+        speak(drag.ud.trayKind === 'push'
+          ? '这是推力盘！先点击或拖起桌上的生活场景，再放进来吧！'
+          : '这是拉力盘！先点击或拖起桌上的生活场景，再放进来吧！');
+      }
+    }
+  }
+
+  drag = null;
+});
+
+/* ===== 顶部工具条、演示与重来 ===== */
+function resetAll() {
+  resetGen++;
+  demo = false;
+  stopVoice();
+  found = {};
+  stamps = { s1: false, s2: false, s3: false };
+  celebrated = false;
+  cartX = CART_HOME_X; cartTargetX = CART_HOME_X; cartVel = 0;
+  cartArrowMode = 0; cartArrowTimer = 0;
+  hasWatermelon = false;
+  selectedItem = null; urgentItemId = null;
+  melonGrp.position.copy(melonHome);
+  melonTag.textContent = '🍉 大西瓜（放入增重）';
+  items.forEach(function (it) {
+    it.placed = null;
+    it.root.position.copy(it.homePos);
+    it.targetPos.copy(it.homePos);
+    it.animTimer = 0; it.bounceT = 0;
+  });
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $('#progNum').textContent = '0 / 6';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = '';
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  updateGuide(false);
+}
+
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted();
+  voiceOn = !voiceOn;
+  this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted();
+  if (demo) return;
+  resetAll();
+  demo = true;
+  speak('现在自动演示推力和拉力实验，仔细看怎么操作哦！', true);
+  safeDelay(function () { triggerCartPush(); }, 700);
+  safeDelay(function () { triggerCartPull(); }, 2000);
+  safeDelay(function () { toggleWatermelon(true); }, 3200);
+  safeDelay(function () { dropItemIntoTray(itemMap.football, 'push'); }, 4300);
+  safeDelay(function () { dropItemIntoTray(itemMap.luggage, 'pull'); }, 5400);
+  safeDelay(function () {
+    resetAll();
+    speak('演示结束啦，现在轮到你亲自推拉购物车并分拣6个生活场景吧！', true);
+  }, 6900);
+});
+
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt');
+  if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok');
+    $('#qFb').textContent = '🌸 答对啦！打开抽屉是拉力，获得本课小红花！';
+    saveProgress(LESSON_ID, true);
+    beep([523, 659, 784, 1046], 0.22);
+    speak('答对啦！打开抽屉是拉力，获得本课小红花！', true);
+  } else {
+    b.classList.add('bad');
+    var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h;
+    beep([260, 210], 0.18);
+    speak(h, true);
+  }
+});
+
+/* ===== 帧循环（wall-clock 弹出 + dt 钳位 + 动画 + 单焦点 #targetCue 防遮挡钳位） ===== */
+var introT0 = performance.now(), lastT = performance.now();
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+function animateScenario(it, t) {
+  var active = it.animTimer > 0 || selectedItem === it || (!it.placed && drag && drag.item === it);
+  var w = active ? Math.sin(t * 7.5) : Math.sin(t * 2.2 + it.homePos.x) * 0.22;
+  it.dirArrow.visible = active && !it.placed;
+  if (it.dirArrow.visible) {
+    it.dirArrow.position.x = (it.def.kind === 'push' ? 1 : -1) * (Math.sin(t * 7.0) * 0.08);
+  }
+  var p = it.parts;
+  if (it.def.id === 'luggage' && p.mover) {
+    p.mover.position.x = -Math.abs(w) * 0.12;
+    p.mover.rotation.z = Math.abs(w) * 0.16;
+  } else if (it.def.id === 'elevator' && p.hand) {
+    var press = Math.max(0, w);
+    p.hand.position.x = press * 0.11;
+    p.btn.position.x = 0.05 + press * 0.035;
+  } else if (it.def.id === 'football' && p.shoe) {
+    var kick = Math.max(0, w);
+    p.shoe.rotation.z = -0.35 + kick * 0.85;
+    p.ball.position.x = 0.08 + kick * 0.16;
+    p.ball.rotation.z = -kick * 2.2;
+  } else if (it.def.id === 'tug' && p.rope) {
+    p.rope.position.x = -Math.abs(w) * 0.12;
+  } else if (it.def.id === 'bike' && p.bike) {
+    p.bike.position.x = Math.abs(w) * 0.13;
+  } else if (it.def.id === 'drawer' && p.box) {
+    p.box.position.x = -Math.abs(w) * 0.15;
+  }
+}
+
+function positionTag(el, worldPos, dy) {
+  var p = projectToScreen(worldPos);
+  el.style.left = Math.max(70, Math.min(window.innerWidth - 250, p.x)) + 'px';
+  el.style.top = Math.max(76, Math.min(window.innerHeight - 16, p.y + (dy || 0))) + 'px';
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var t = now / 1000;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  live.scale.setScalar(0.01 + 0.99 * (1 - Math.pow(1 - pop, 3)));
+
+  // 购物车平滑移动与滚轮转动
+  var prevX = cartX;
+  if (!drag || drag.type !== 'cart') {
+    var speed = hasWatermelon ? 3.8 : 7.4;
+    cartX += (cartTargetX - cartX) * Math.min(1, dt * speed);
+  }
+  var moveDx = cartX - prevX;
+  cartGrp.position.x = cartX;
+  cartBody.position.y += ((hasWatermelon ? -0.035 : 0) - cartBody.position.y) * Math.min(1, dt * 10);
+  cartWheels.forEach(function (w) { w.rotation.z -= moveDx / 0.14; });
+
+  // 小实验员随推拉动作微微前倾或后仰
+  var leanTarget = cartArrowTimer > 0 ? (cartArrowMode > 0 ? -0.18 : 0.18) : 0;
+  personGrp.rotation.z += (leanTarget - personGrp.rotation.z) * Math.min(1, dt * 8);
+
+  // 3D 推/拉立体箭头显示与脉冲
+  if (cartArrowTimer > 0) {
+    cartArrowTimer = Math.max(0, cartArrowTimer - dt);
+    var arrowScale = (hasWatermelon ? 1.38 : 1.0) * (1 + 0.1 * Math.sin(t * 14));
+    pushArrow3D.visible = cartArrowMode > 0;
+    pullArrow3D.visible = cartArrowMode < 0;
+    pushArrow3D.scale.setScalar(arrowScale);
+    pullArrow3D.scale.setScalar(arrowScale);
+  } else {
+    pushArrow3D.visible = false;
+    pullArrow3D.visible = false;
+  }
+
+  // 轨道灯带反馈
+  trackTicks.forEach(function (tk) {
+    var lit = (cartArrowTimer > 0 && ((cartArrowMode > 0 && !tk.isPull) || (cartArrowMode < 0 && tk.isPull)))
+      || (tk.isPull && cartX < tk.x) || (!tk.isPull && cartX > tk.x);
+    tk.mat.emissiveIntensity = lit ? 0.72 : 0.12;
+  });
+
+  // 大西瓜位置跟随购物车或回木箱
+  if (!drag || drag.type !== 'melon') {
+    var mDest = hasWatermelon
+      ? new THREE.Vector3(cartX - 0.12, 0.80 + cartBody.position.y, TRACK_Z + 0.02)
+      : melonHome;
+    melonGrp.position.lerp(mDest, Math.min(1, dt * 10));
+  }
+
+  // 6大生活场景道具移动、弹回与微缩动作循环
+  items.forEach(function (it) {
+    if (it.animTimer > 0) it.animTimer = Math.max(0, it.animTimer - dt);
+    if (!drag || drag.item !== it) {
+      it.root.position.lerp(it.targetPos, Math.min(1, dt * 11));
+      if (it.bounceT > 0) {
+        it.bounceT = Math.max(0, it.bounceT - dt);
+        it.root.position.y = it.targetPos.y + Math.abs(Math.sin(it.bounceT * 14)) * 0.42 * it.bounceT;
+      }
+    }
+    var isSel = selectedItem === it;
+    it.rimMat.emissiveIntensity = isSel ? (0.55 + 0.35 * Math.sin(t * 8)) : (it.placed ? 0.12 : 0.0);
+    it.rimMat.color.set(it.placed ? '#22c55e' : (isSel ? '#fde047' : '#d6b482'));
+    animateScenario(it, t);
+
+    // 浮标更新
+    it.tagEl.className = 'ntag' + (isSel ? ' sel' : (it.placed ? ' done' : ''));
+    it.tagEl.textContent = (it.placed ? '✓ ' : '') + it.def.name;
+    positionTag(it.tagEl, new THREE.Vector3(it.root.position.x, it.root.position.y + 0.78, it.root.position.z), -2);
+  });
+
+  // 托盘高亮闪烁衰减
+  [pushTray, pullTray].forEach(function (tr) {
+    if (tr.flashT > 0) {
+      tr.flashT = Math.max(0, tr.flashT - dt);
+      tr.glowMat.color.set(tr.flashCol);
+      tr.glowMat.emissive.set(tr.flashCol);
+      tr.glowMat.opacity = Math.min(0.85, tr.flashT * 1.4);
+    } else if (selectedItem && !selectedItem.placed) {
+      tr.glowMat.color.set('#fde047');
+      tr.glowMat.emissive.set('#f59e0b');
+      tr.glowMat.opacity = 0.25 + 0.18 * Math.sin(t * 6);
+    } else {
+      tr.glowMat.opacity = 0;
+    }
+  });
+
+  // 更新常驻 3D 浮标（西瓜装车后自动错开高度防重叠）
+  positionTag(cartTag, new THREE.Vector3(cartX, hasWatermelon ? 1.66 : 1.38, TRACK_Z), -4);
+  positionTag(melonTag, new THREE.Vector3(melonGrp.position.x, hasWatermelon ? 1.22 : (melonGrp.position.y + 0.46), melonGrp.position.z), -2);
+  positionTag(personTag, new THREE.Vector3(personGrp.position.x, 1.32, TRACK_Z), -2);
+
+  // 单焦点 #targetCue（自动避让顶部 #guideBar 与右上 #notes，U10）
+  if (!celebrated && !drag && !demo) {
+    var cuePos = null, cueTxt = '', urgent = false;
+    if (!stamps.s1) {
+      cuePos = new THREE.Vector3(pushPad.grp.position.x, 0.72, TRACK_Z);
+      cueTxt = '👆 点红色「推」或向右拖购物车';
+    } else if (!stamps.s2) {
+      cuePos = new THREE.Vector3(pullPad.grp.position.x, 0.72, TRACK_Z);
+      cueTxt = '👆 点蓝色「拉」或向左拖购物车';
+    } else if (!stamps.s3) {
+      if (selectedItem && !selectedItem.placed) {
+        cuePos = new THREE.Vector3(-0.6, 0.72, 1.92);
+        cueTxt = urgentItemId ? '👉 看清方向！点下方正确托盘' : '👉 点下方「推力盘」或「拉力盘」';
+        urgent = !!urgentItemId;
+      } else {
+        var nextIt = nextUnsortedItem();
+        if (nextIt) {
+          cuePos = new THREE.Vector3(nextIt.root.position.x, 1.05, nextIt.root.position.z);
+          cueTxt = urgentItemId ? ('👉 再观察「' + nextIt.def.name + '」运动方向') : ('👆 点或拖「' + nextIt.def.name + '」分拣');
+          urgent = !!urgentItemId;
+        }
+      }
+    }
+    if (cuePos) {
+      var sp = projectToScreen(cuePos);
+      var safeX = Math.max(130, Math.min(window.innerWidth - 275, sp.x));
+      var safeY = Math.max(96, Math.min(window.innerHeight - 36, sp.y));
+      cueEl.textContent = cueTxt;
+      cueEl.classList.toggle('urgent', urgent);
+      cueEl.style.left = safeX + 'px';
+      cueEl.style.top = safeY + 'px';
+      cueEl.classList.add('show');
+    } else {
+      cueEl.classList.remove('show');
+    }
+  } else {
+    cueEl.classList.remove('show');
+  }
+
+  tickConfetti();
+  renderer.render(scene, camera);
+}
+
+/* ===== 只读调试/投影接口（供 verify_book 与真机鼠标自测投影坐标） ===== */
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      stamps: Object.assign({}, stamps),
+      sortedCount: sortedCount(),
+      hasWatermelon: hasWatermelon,
+      cartX: Number(cartX.toFixed(2))
+    };
+  },
+  screenPos: function (targetId) {
+    if (targetId === 'cart') return projectToScreen(new THREE.Vector3(cartX, 0.68, TRACK_Z));
+    if (targetId === 'pushPad') return projectToScreen(new THREE.Vector3(pushPad.grp.position.x, 0.22, TRACK_Z));
+    if (targetId === 'pullPad') return projectToScreen(new THREE.Vector3(pullPad.grp.position.x, 0.22, TRACK_Z));
+    if (targetId === 'melon') return projectToScreen(new THREE.Vector3(melonGrp.position.x, melonGrp.position.y + 0.05, melonGrp.position.z));
+    if (targetId === 'pushTray') return projectToScreen(new THREE.Vector3(pushTray.x, 0.25, pushTray.z));
+    if (targetId === 'pullTray') return projectToScreen(new THREE.Vector3(pullTray.x, 0.25, pullTray.z));
+    if (itemMap[targetId]) {
+      var p = itemMap[targetId].root.position;
+      return projectToScreen(new THREE.Vector3(p.x, p.y + 0.32, p.z));
+    }
+    return null;
+  }
+};
+
+updateGuide(false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

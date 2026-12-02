@@ -1,0 +1,1580 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第24课 科普剧展演 · 3D 校园舞台与手碟压轴演奏</title>
+<style>
+:root{--accent:#d97706;--accent-dark:#b45309;--green:#15803d;--ink:#2a2218;--line:#e3d3b6;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#463352;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#72614b;font-weight:600}
+body.no-py rt{display:none}
+
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(34,26,14,.20)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#5c4b34;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#6e5e48;font-weight:700}
+
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(460px,calc(100vw - 640px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,250,238,.97);
+  border:2px solid #d97706;box-shadow:0 6px 18px rgba(120,62,12,.20);
+  font-size:13px;font-weight:800;color:#78350f;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#4a3c28;cursor:pointer;
+  box-shadow:0 3px 0 #cdbca0;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid var(--accent);color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(217,119,6,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:232px;padding:9px 10px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(34,26,14,.20)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#6c5c45;cursor:pointer}
+.stamps{display:flex;gap:3px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 1px;border-radius:8px;font-size:10px;font-weight:800;white-space:nowrap;
+  border:1.5px dashed #d7c5a4;color:#9b8a70;background:#faf4e8;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:148px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #ece0c9;font-size:12px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#15803d}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #e3b978;
+  font-size:12.5px;font-weight:900;color:#78350f;box-shadow:0 4px 12px rgba(34,26,14,.16);pointer-events:none}
+
+#dataCard{position:fixed;left:14px;bottom:14px;z-index:5;width:248px;padding:9px 11px;border-radius:15px;
+  background:rgba(26,20,16,.92);border:1.5px solid rgba(251,146,60,.60);
+  box-shadow:0 8px 22px rgba(10,18,30,.34);color:#ffedd5;pointer-events:none}
+.dc-hd{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:900;color:#fed7aa;margin-bottom:6px}
+.dc-tag{font-size:10.5px;color:#fde047;font-weight:800}
+.dc-body{font-size:11.5px;line-height:1.5;color:#f8fafc}
+.dc-row{display:flex;justify-content:space-between;align-items:center;padding:3px 6px;border-radius:7px;background:rgba(255,255,255,.07);margin-bottom:4px}
+.dc-row.hi{background:rgba(22,163,74,.28);border:1px solid rgba(134,239,172,.55);color:#bbf7d0}
+.dc-row.warn{background:rgba(220,38,38,.30);border:1px solid rgba(252,165,165,.60);color:#fecaca}
+.dc-val{font-weight:900;color:#fde68a}
+
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.item-tag{position:absolute;transform:translate(-50%,-100%);padding:4px 9px;border-radius:10px;
+  background:rgba(15,34,46,.92);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(125,211,252,.72);box-shadow:0 3px 10px rgba(0,0,0,.28);text-align:center;line-height:1.28}
+.item-tag .sub{font-size:10px;color:#fde68a}
+.item-tag.ok{background:rgba(21,128,61,.94);border-color:#86efac}
+.item-tag.warn{background:rgba(185,28,28,.95);border-color:#fecaca}
+.item-tag.amber{background:rgba(146,64,14,.94);border-color:#fde68a}
+.item-tag.blue{background:rgba(3,105,161,.94);border-color:#bae6fd}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.42)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13.5px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.4s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+.fword.blue{background:rgba(2,132,199,.96)}
+.fword.like{background:rgba(225,29,72,.95)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}16%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-145%) scale(1)}100%{opacity:0;transform:translate(-50%,-185%) scale(.95)}}
+
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #dfcaa4;box-shadow:0 8px 24px rgba(26,20,10,.26)}
+.sbtn{height:38px;padding:0 13px;border-radius:12px;border:1.5px solid #dcc8a4;background:#fff;
+  font-family:inherit;font-size:13px;font-weight:900;color:#5c4830;cursor:pointer;
+  box-shadow:0 3px 0 #d4c09c;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.active{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.done-s{border-color:#15803d;color:#14532d;background:#ecfdf5}
+.sbtn.active.done-s{background:#15803d;border-color:#166534;color:#fff;box-shadow:0 3px 0 #14532d}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #92400e,0 0 0 0 rgba(217,119,6,.52)}50%{box-shadow:0 3px 0 #92400e,0 0 0 8px rgba(217,119,6,0)}}
+
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(28,20,10,.42);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(480px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(24,20,10,.34);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🤔 点节目牌开演第一幕</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè kē pǔ jù zhǎn yǎn">第24课 科普剧展演</div>
+    <div class="hd-sub">活页 · 课本第 100–103 页「乐器制作材料的发展」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🎭</span>
+  <span id="guideTxt">第1站：校园舞台开演啦！依次点三块节目牌，看「埙、笛、弦」三幕古今演变戏，听真实的古今音色对比，三幕全演完亮印章！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🎭 站 1/3：校园舞台三幕展演</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="sān mù kē pǔ jù">三幕科普剧</span>
+    <span class="st" id="st2" data-py="sì wéi dà guī nà">四维大归纳</span>
+    <span class="st" id="st3" data-py="shǒu dié yā zhóu zòu">手碟压轴奏</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="dataCard">
+  <div class="dc-hd"><span id="dcTitle">🎭 课本P100 · 三幕展演进度</span><span class="dc-tag" id="dcTag">古今音色对照</span></div>
+  <div class="dc-body" id="dcBody"></div>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn active" id="stageBtn1" type="button">🎭 站1：三幕展演</button>
+  <button class="sbtn" id="stageBtn2" type="button">🧠 站2：归纳板</button>
+  <button class="sbtn" id="stageBtn3" type="button">🛸 站3：手碟演奏</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la quán cè zhǎn yǎn yuán mǎn shōu guān">太棒啦！全册展演圆满收官！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>随着科技进步，制作乐器的材料从<b>天然材料</b>更多转变为<b>人造材料</b>：加工更精细、周期更短，乐器<b>音质更稳定、音域更宽</b>，生产效率大大提高。新型乐器「手碟」用金属敲出空灵泛音——四年级上册全册圆满收官！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">归纳埙、笛、弦从古到今的发展，下面哪种说法是对的？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">✅ 材料天然转人造，加工更精细，发声孔更多、音质更稳，生产效率大大提高</button>
+        <button class="qopt" type="button" data-hint="再想想！埙、笛、弦都从天然材料慢慢换成了人造材料，发生了巨大变化哦！">❌ 乐器材料一直是天然材料，从来没有变化</button>
+        <button class="qopt" type="button" data-hint="不对哦！工艺进步让制作更精细、周期更短，乐器的生产效率是大大提高的！">⚠️ 材料发展让乐器越来越难做、成本越来越高</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k4a'); } catch (e) {}
+
+var LESSON_ID = 'k4a-24';
+var BOOK_PROGRESS_KEY = 'xk_k4a_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+$('#backBtn').addEventListener('click', function () { try { sessionStorage.setItem('xk_last_vol', 'k4a'); } catch (e) {} });
+
+/* ===== 音效 + 豆包语音 ===== */
+var actx = null;
+function ensureAudio() {
+  if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function beep(freqs, dur, type) {
+  try {
+    var ctx = ensureAudio(), t = ctx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type || 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.08);
+      g.gain.setValueAtTime(0.001, t + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + (dur || 0.2));
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+/* ===== 三幕古今音色 Web Audio 真实合成（音量克制 0.02–0.10） =====
+   kind: xunOld(沉闷窄) xunNew(清亮宽) bone(骨笛气声) mFlute(竹笛清脆) silk(丝弦软塌走音) steel(钢弦明亮稳) */
+function scheduleNote(f, kind, t0) {
+  var ctx = actx;
+  function osc(type, freq, gainPk, dur, lp) {
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t0);
+    var flt = ctx.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.value = lp;
+    g.gain.setValueAtTime(0.001, t0);
+    g.gain.exponentialRampToValueAtTime(gainPk, t0 + (kind === 'xunOld' || kind === 'xunNew' ? 0.12 : 0.02));
+    if (kind === 'xunOld' || kind === 'xunNew' || kind === 'bone' || kind === 'mFlute') {
+      g.gain.setValueAtTime(gainPk, t0 + dur * 0.55);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    } else {
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    }
+    o.connect(flt); flt.connect(g); g.connect(ctx.destination);
+    o.start(t0); o.stop(t0 + dur + 0.1);
+  }
+  if (kind === 'xunOld') { osc('sine', f, 0.09, 1.0, 700); osc('sine', f / 2, 0.03, 0.9, 500); }
+  else if (kind === 'xunNew') { osc('sine', f, 0.085, 1.0, 2600); osc('sine', f * 2, 0.03, 0.8, 3000); }
+  else if (kind === 'bone') { osc('sine', f, 0.07, 0.85, 1400); breath(f, 0.035, 0.8, 1100, t0); }
+  else if (kind === 'mFlute') { osc('sine', f, 0.08, 0.9, 5000); osc('sine', f * 2, 0.02, 0.7, 5200); breath(f, 0.018, 0.85, 2400, t0); }
+  else if (kind === 'silk') { osc('sine', f, 0.08, 0.85, 900); }
+  else if (kind === 'steel') { osc('triangle', f, 0.09, 1.35, 3400); osc('sine', f * 2, 0.035, 1.0, 3600); osc('sine', f * 3, 0.018, 0.6, 3800); }
+}
+function breath(f, gainPk, dur, bp, t0) {
+  var ctx = actx;
+  var len = Math.floor(ctx.sampleRate * dur);
+  var buf = ctx.createBuffer(1, len, ctx.sampleRate), ch = buf.getChannelData(0);
+  for (var i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.min(1, i / (ctx.sampleRate * 0.05)) * (1 - i / len);
+  var src = ctx.createBufferSource(); src.buffer = buf;
+  var flt = ctx.createBiquadFilter(); flt.type = 'bandpass'; flt.frequency.value = bp; flt.Q.value = 0.9;
+  var g = ctx.createGain(); g.gain.value = gainPk;
+  src.connect(flt); flt.connect(g); g.connect(ctx.destination); src.start(t0);
+}
+function playNotes(list, kind) {
+  try {
+    ensureAudio();
+    var t0 = actx.currentTime + 0.05;
+    list.forEach(function (f, i) {
+      var ff = f;
+      if (kind === 'silk') ff = f * (1 + (Math.random() - 0.5) * 0.07);
+      scheduleNote(ff, kind, t0 + i * 0.55);
+    });
+  } catch (e) {}
+}
+/* 手碟空灵金属长衰减多泛音 */
+function strikeHandpan(f) {
+  try {
+    var ctx = ensureAudio(), t = ctx.currentTime;
+    [[1, 0.075, 3.4], [2.0, 0.028, 2.5], [2.98, 0.016, 1.7]].forEach(function (pa) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(f * pa[0], t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.exponentialRampToValueAtTime(pa[1], t + 0.014);
+      g.gain.exponentialRampToValueAtTime(0.001, t + pa[2]);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t); o.stop(t + pa[2] + 0.1);
+    });
+    var len = Math.floor(ctx.sampleRate * 0.1);
+    var buf = ctx.createBuffer(1, len, ctx.sampleRate), ch = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    var src = ctx.createBufferSource(); src.buffer = buf;
+    var flt = ctx.createBiquadFilter(); flt.type = 'bandpass'; flt.frequency.value = f * 4; flt.Q.value = 1.1;
+    var g2 = ctx.createGain(); g2.gain.value = 0.032;
+    src.connect(flt); flt.connect(g2); g2.connect(ctx.destination); src.start(t);
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#f59e0b', '#22c55e', '#38bdf8', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 82; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 三光去塑料感舞台 ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#463352');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 80);
+camera.position.set(0.2, 4.9, 10.3);
+camera.lookAt(0, 1.15, -0.2);
+
+scene.add(new THREE.HemisphereLight(0xddeeff, 0x332211, 0.62));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.12);
+sunL.position.set(-5.2, 10.6, 5.8);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -8.5; sunL.shadow.camera.right = 8.5;
+sunL.shadow.camera.top = 7.5; sunL.shadow.camera.bottom = -7.5;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(5.6, 5.2, -4.5);
+scene.add(rimL);
+var spotL = new THREE.PointLight(0xfff2c8, 0.25, 14);
+spotL.position.set(0, 3.3, -1.1);
+scene.add(spotL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([112,112,112,255, 182,182,182,255, 234,234,234,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+function plaqueMesh(w, h, tex) {
+  var mats = [toon('#7c4a1e'), toon('#7c4a1e'), toon('#7c4a1e'), toon('#7c4a1e'), new THREE.MeshBasicMaterial({ map: tex }), toon('#7c4a1e')];
+  return mesh(new THREE.BoxGeometry(w, h, 0.1), mats);
+}
+function drawPlaque(c, w, h, title, sub, col, titleSize, subSize) {
+  c.fillStyle = '#fffbeb'; c.fillRect(0, 0, w, h);
+  c.strokeStyle = col; c.lineWidth = 9; c.strokeRect(5, 5, w - 10, h - 10);
+  c.fillStyle = '#3b2c14'; c.textAlign = 'center';
+  c.font = 'bold ' + (titleSize || 40) + 'px "Noto Sans SC","Microsoft YaHei",sans-serif';
+  c.fillText(title, w / 2, h * 0.44);
+  if (sub) {
+    c.fillStyle = col; c.font = 'bold ' + (subSize || 24) + 'px "Noto Sans SC","Microsoft YaHei",sans-serif';
+    c.fillText(sub, w / 2, h * 0.80);
+  }
+}
+
+var wallTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#3a2c4e'); gr.addColorStop(0.55, '#6b5488'); gr.addColorStop(1, '#d7d0c2');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+});
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(26, 12), new THREE.MeshBasicMaterial({ map: wallTex }));
+backWall.position.set(-0.2, 4.2, -3.6); scene.add(backWall);
+
+var woodTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#5a3a22'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 96; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(28,14,5,0.14)' : 'rgba(154,104,60,0.09)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.repeat.set(3, 2);
+var floor = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: woodTex }));
+floor.rotation.x = -Math.PI / 2; floor.position.y = -0.05; floor.receiveShadow = true;
+scene.add(floor);
+
+var live = new THREE.Group();
+scene.add(live);
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+
+function makePulseRing(r1, r2, col) {
+  var m = new THREE.Mesh(new THREE.RingGeometry(r1, r2, 32), new THREE.MeshBasicMaterial({ color: col || '#f59e0b', transparent: true, opacity: 0, side: THREE.DoubleSide }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.045;
+  return m;
+}
+function makeTag(html, cls) {
+  var el = document.createElement('div');
+  el.className = 'item-tag ' + (cls || '');
+  el.innerHTML = html;
+  $('#nameTags').appendChild(el);
+  return el;
+}
+
+/* ========================================================
+   校园舞台常驻布景：台板 + 幕布 + 聚光灯 + 观众席
+   ======================================================== */
+var setGrp = new THREE.Group();
+live.add(setGrp);
+
+var stageFloor = mesh(new THREE.BoxGeometry(6.0, 0.32, 2.6), toon('#8a5a2e'));
+stageFloor.position.set(0, 0.16, -1.4); setGrp.add(stageFloor);
+var stageFace = mesh(new THREE.BoxGeometry(6.0, 0.5, 0.12), toon('#6d431e'));
+stageFace.position.set(0, 0.22, -0.08); setGrp.add(stageFace);
+
+/* 背景板 */
+var bdTex = ctex(1024, 460, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#7f1d1d'); gr.addColorStop(1, '#b45309');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 22; i++) {
+    g.strokeStyle = 'rgba(255,220,160,0.10)'; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(0, i * 22); g.lineTo(w, i * 22 - 12); g.stroke();
+  }
+  g.fillStyle = '#fde68a'; g.textAlign = 'center';
+  g.font = 'bold 64px "Noto Sans SC","Microsoft YaHei",sans-serif';
+  g.fillText('乐器材料发展 · 科普剧', w / 2, h / 2 + 22);
+});
+var backdrop = new THREE.Mesh(new THREE.PlaneGeometry(6.0, 2.7), new THREE.MeshBasicMaterial({ map: bdTex }));
+backdrop.position.set(0, 1.9, -2.62); setGrp.add(backdrop);
+
+/* 幕牌（演出时显示当前幕名） */
+var actBoardTex = ctex(760, 90, function (c, w, h) {});
+var actBoard = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 0.37), new THREE.MeshBasicMaterial({ map: actBoardTex, transparent: true }));
+actBoard.position.set(0, 2.62, -2.5); setGrp.add(actBoard);
+function drawActBoard(txt) {
+  actBoardTex = ctex(760, 90, function (c, w, h) {
+    c.clearRect(0, 0, w, h);
+    c.fillStyle = 'rgba(69,26,3,0.92)'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#fbbf24'; c.lineWidth = 6; c.strokeRect(4, 4, w - 8, h - 8);
+    c.fillStyle = '#fde68a'; c.textAlign = 'center';
+    c.font = 'bold 50px "Noto Sans SC","Microsoft YaHei",sans-serif';
+    c.fillText(txt, w / 2, h * 0.68);
+  });
+  actBoard.material.map = actBoardTex;
+  actBoard.material.needsUpdate = true;
+}
+drawActBoard('即将开演 · 点下方节目牌');
+
+/* 侧幕布 + 沿口幕（可开合） */
+var curtainMat = toon('#b91c1c', { side: THREE.DoubleSide });
+var curL = mesh(new THREE.BoxGeometry(1.3, 2.9, 0.22), curtainMat);
+curL.position.set(-2.75, 1.72, -2.3); setGrp.add(curL);
+var curR = mesh(new THREE.BoxGeometry(1.3, 2.9, 0.22), curtainMat);
+curR.position.set(2.75, 1.72, -2.3); setGrp.add(curR);
+var curTop = mesh(new THREE.BoxGeometry(6.3, 0.55, 0.22), toon('#991b1b'));
+curTop.position.set(0, 3.3, -2.3); setGrp.add(curTop);
+var curtainT = 0, curtainTarget = 0;
+
+/* 聚光灯光锥 */
+var spotCone = new THREE.Mesh(new THREE.ConeGeometry(1.7, 2.6, 26, 1, true), new THREE.MeshBasicMaterial({ color: '#fff3c4', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
+spotCone.position.set(0, 2.35, -1.35); setGrp.add(spotCone);
+
+/* 观众席（两排 5 人小观众，可鼓掌跳动） */
+var audienceFigs = [];
+var AUD_COLS = ['#f43f5e', '#38bdf8', '#fbbf24', '#34d399', '#a78bfa', '#fb923c'];
+for (var row = 0; row < 2; row++) {
+  for (var ai = 0; ai < 5; ai++) {
+    var fig = new THREE.Group();
+    fig.position.set(-2.3 + ai * 1.15 + (row === 0 ? 0.28 : 0), 0.30, 1.75 + row * 0.8);
+    var body = mesh(new THREE.CylinderGeometry(0.17, 0.21, 0.42, 12), toon(AUD_COLS[(ai + row * 2) % AUD_COLS.length]));
+    body.position.y = 0.21; fig.add(body);
+    var head = mesh(new THREE.SphereGeometry(0.14, 12, 10), toon('#f6d7b0'));
+    head.position.y = 0.55; fig.add(head);
+    setGrp.add(fig);
+    audienceFigs.push({ g: fig, baseY: 0.30 });
+  }
+}
+var cheerUntil = 0;
+var audHit = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.6, 2.0), HIT_MAT);
+audHit.position.set(0, 0.7, 2.15); audHit.userData.act = 'cheer'; setGrp.add(audHit);
+
+/* ========================================================
+   三幕道具（舞台左旧右新对照）
+   ======================================================== */
+var propRoot = new THREE.Group();
+propRoot.position.set(0, 0.32, -1.4);
+setGrp.add(propRoot);
+var OLD_X = -1.25, NEW_X = 1.25;
+
+function propLabel(txt, col) {
+  var tex = ctex(360, 96, function (c, w, h) { drawPlaque(c, w, h, txt, '', col, 34, 0); });
+  var pl = plaqueMesh(1.5, 0.40, tex);
+  pl.rotation.x = -0.4;
+  return pl;
+}
+/* 埙 */
+function buildXun(holes, col, nm, nmCol) {
+  var g = new THREE.Group();
+  var b = mesh(new THREE.SphereGeometry(0.36, 18, 14), toon(col));
+  b.scale.set(1.12, 0.94, 1.0); b.position.y = 0.34; g.add(b);
+  var mouth = mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.10, 10), toon('#5d3a20'));
+  mouth.position.set(0, 0.62, 0.14); mouth.rotation.x = 0.5; g.add(mouth);
+  var pts = holes === 2
+    ? [[-0.11, 0.40, 0.28], [0.12, 0.36, 0.30]]
+    : [[-0.15, 0.44, 0.26], [0, 0.47, 0.25], [0.15, 0.44, 0.26], [-0.10, 0.28, 0.32], [0.05, 0.26, 0.33], [0.17, 0.26, 0.31]];
+  pts.forEach(function (p) {
+    var hole = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.03, 10), toon('#3a2414'));
+    hole.position.set(p[0], p[1], p[2]);
+    hole.rotation.x = Math.PI / 2 - 0.5;
+    g.add(hole);
+  });
+  var pl = propLabel(nm, nmCol); pl.position.set(0, 0.02, 0.66); g.add(pl);
+  g.position.set(0, 0, 0);
+  return g;
+}
+/* 笛 */
+function buildFlute(col, shin, holes, nm, nmCol) {
+  var g = new THREE.Group();
+  var mat = shin ? new THREE.MeshPhongMaterial({ color: col, shininess: 110, specular: '#e2e8f0' }) : toon(col);
+  var body = mesh(new THREE.CylinderGeometry(0.075, 0.082, 1.5, 14), mat);
+  body.rotation.z = Math.PI / 2;
+  body.position.y = 0.5; g.add(body);
+  for (var i = 0; i < holes; i++) {
+    var hole = mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.03, 10), toon('#241408'));
+    hole.rotation.z = Math.PI / 2;
+    hole.position.set(-0.52 + i * (1.04 / Math.max(1, holes - 1)), 0.575, 0.028);
+    g.add(hole);
+  }
+  if (shin) {
+    [0.62, -0.62].forEach(function (rx) {
+      var ring = mesh(new THREE.TorusGeometry(0.085, 0.02, 8, 14), new THREE.MeshPhongMaterial({ color: '#d9c07a', shininess: 90 }));
+      ring.position.set(rx, 0.5, 0); ring.rotation.y = Math.PI / 2; g.add(ring);
+    });
+  }
+  var pl = propLabel(nm, nmCol); pl.position.set(0, 0.02, 0.6); g.add(pl);
+  return g;
+}
+/* 小古筝（弦对照） */
+function buildZither(strCol, shin, sag, nm, nmCol) {
+  var g = new THREE.Group();
+  var body = mesh(new THREE.BoxGeometry(1.85, 0.14, 0.62), toon('#a16207'));
+  body.position.y = 0.42; g.add(body);
+  [-0.7, 0.7].forEach(function (lx) {
+    var leg = mesh(new THREE.BoxGeometry(0.1, 0.34, 0.5), toon('#6b3a17'));
+    leg.position.set(lx, 0.17, 0); g.add(leg);
+  });
+  var strs = [];
+  for (var i = 0; i < 4; i++) {
+    var smat = shin ? new THREE.MeshPhongMaterial({ color: strCol, shininess: 130, specular: '#eef2f7' }) : toon(strCol);
+    var sm = mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.7, 8), smat);
+    sm.rotation.z = Math.PI / 2;
+    sm.position.set(0, 0.52, -0.20 + i * 0.13);
+    if (sag && i === 2) sm.rotation.x = 0.10;
+    g.add(sm); strs.push(sm);
+  }
+  var pl = propLabel(nm, nmCol); pl.position.set(0, 0.02, 0.72); pl.scale.setScalar(0.9); g.add(pl);
+  g.userData.strings = strs;
+  return g;
+}
+var ACTS = {
+  1: {
+    name: '第一幕 · 埙的演变', btn: '第一幕 · 埙的演变', sub: '陶埙 → 多孔埙',
+    old: buildXun(2, '#a05a2c', '旧式陶埙 · 孔少音窄', '#9a3412'),
+    neu: buildXun(6, '#c88a52', '现代多孔埙 · 孔多音宽', '#15803d'),
+    oldNotes: [233.1, 261.6, 233.1], oldKind: 'xunOld',
+    newNotes: [293.7, 349.2, 392.0, 440.0], newKind: 'xunNew',
+    vOld: '第一幕开演！旧式陶埙只有两个吹孔，音域窄、声音沉闷！',
+    vNew: '看！现代多孔埙开了更多孔，音域更宽、音色更悦耳啦！',
+    disc: '<b>第一幕 · 埙：</b>旧式陶埙孔少音窄、声音沉闷；现代多孔埙孔更多、音域更宽！'
+  },
+  2: {
+    name: '第二幕 · 笛的演变', btn: '第二幕 · 笛的演变', sub: '骨笛 → 竹笛树脂笛',
+    old: buildFlute('#d9cfb4', false, 3, '古代骨笛 · 受兽骨限制', '#9a3412'),
+    neu: buildFlute('#7f9e3c', true, 6, '现代竹笛 · 清脆稳定', '#15803d'),
+    oldNotes: [392, 440], oldKind: 'bone',
+    newNotes: [523.3, 587.3, 659.3, 784], newKind: 'mFlute',
+    vOld: '第二幕开演！古代骨笛受兽骨材料限制，气声重、音不够稳！',
+    vNew: '听！现代竹笛和合成树脂笛音色清脆、又稳又亮！',
+    disc: '<b>第二幕 · 笛：</b>古代骨笛受兽骨限制气声重；现代竹笛与树脂笛清脆稳定！'
+  },
+  3: {
+    name: '第三幕 · 弦的演变', btn: '第三幕 · 弦的演变', sub: '丝弦 → 尼龙钢弦',
+    old: buildZither('#e7e0cf', false, true, '天然蚕丝弦 · 易走音', '#9a3412'),
+    neu: buildZither('#cbd5e1', true, false, '现代尼龙钢弦 · 结实稳', '#15803d'),
+    oldNotes: [220, 220, 196], oldKind: 'silk',
+    newNotes: [220, 277.2, 329.6, 440], newKind: 'steel',
+    vOld: '第三幕开演！天然蚕丝弦一受潮就容易走音、断裂！',
+    vNew: '听！现代尼龙钢弦结实稳定，还能大批量生产！',
+    disc: '<b>第三幕 · 弦：</b>天然蚕丝弦易断走音；现代尼龙钢弦结实稳定、可批量生产！'
+  }
+};
+var propOldPlaques = {}, propNewPlaques = {};
+[1, 2, 3].forEach(function (i) {
+  var a = ACTS[i];
+  a.old.position.set(OLD_X, 0, 0.1); a.old.visible = false; propRoot.add(a.old);
+  a.neu.position.set(NEW_X, 0, 0.1); a.neu.visible = false; propRoot.add(a.neu);
+});
+function hideAllProps() {
+  [1, 2, 3].forEach(function (i) { ACTS[i].old.visible = false; ACTS[i].neu.visible = false; });
+}
+
+/* 三块节目牌 */
+var ACT_X = [-2.1, 0, 2.1];
+var ACT_Z = 0.75;
+var actBtnHits = [];
+var actBtnItems = {};
+[1, 2, 3].forEach(function (i) {
+  var a = ACTS[i];
+  var g = new THREE.Group(); g.position.set(ACT_X[i - 1], 0.05, ACT_Z);
+  live.add(g);
+  var tex = ctex(360, 150, function (c, w, h) { drawPlaque(c, w, h, a.name, a.sub, '#b45309', 36, 26); });
+  var pl = plaqueMesh(1.85, 0.76, tex);
+  pl.position.y = 0.62; pl.rotation.x = -0.16; g.add(pl);
+  var post = mesh(new THREE.BoxGeometry(0.14, 0.42, 0.14), toon('#6b3a17'));
+  post.position.y = 0.21; g.add(post);
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.3, 0.7), HIT_MAT);
+  hit.position.y = 0.65; hit.userData.actId = i; g.add(hit);
+  actBtnHits.push(hit);
+  actBtnItems[i] = { g: g, pl: pl };
+});
+
+/* ========================================================
+   站 2：课本 P102 四维归纳板
+   ======================================================== */
+var stage2Grp = new THREE.Group();
+stage2Grp.visible = false;
+live.add(stage2Grp);
+var s2Hits = [];
+
+var boardGrp = new THREE.Group(); boardGrp.position.set(0, 0.05, 0);
+stage2Grp.add(boardGrp);
+var board = mesh(new THREE.BoxGeometry(5.0, 2.75, 0.12), toon('#1e4d44'));
+board.position.set(0, 1.85, -1.3); boardGrp.add(board);
+var boardFrame = mesh(new THREE.BoxGeometry(5.3, 3.0, 0.08), toon('#7c5a34'));
+boardFrame.position.set(0, 1.85, -1.38); boardGrp.add(boardFrame);
+var btTex = ctex(720, 84, function (c, w, h) { drawPlaque(c, w, h, '归纳 · 乐器发展的共同规律', '', '#15803d', 42, 0); });
+var boardTitle = plaqueMesh(2.6, 0.42, btTex);
+boardTitle.position.set(0, 3.5, -1.24); boardTitle.rotation.x = -0.12; boardGrp.add(boardTitle);
+
+var SLOTS = [
+  { id: 'mat',   name: '材料种类',  x: -1.22, y: 2.32 },
+  { id: 'shape', name: '形状加工',  x: 1.22,  y: 2.32 },
+  { id: 'sound', name: '发声孔·音质', x: -1.22, y: 1.15 },
+  { id: 'eff',   name: '生产效率',  x: 1.22,  y: 1.15 }
+];
+var slotItems = {};
+SLOTS.forEach(function (sl) {
+  var titleTex = ctex(300, 64, function (c, w, h) {
+    c.fillStyle = '#fde68a'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#b45309'; c.lineWidth = 6; c.strokeRect(3, 3, w - 6, h - 6);
+    c.fillStyle = '#78350f'; c.font = 'bold 38px "Noto Sans SC","Microsoft YaHei",sans-serif';
+    c.textAlign = 'center'; c.fillText(sl.name, w / 2, h * 0.7);
+  });
+  var t = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 0.30), new THREE.MeshBasicMaterial({ map: titleTex }));
+  t.position.set(sl.x, sl.y + 0.56, -1.23); boardGrp.add(t);
+  var emptyTex = ctex(420, 150, function (c, w, h) {
+    c.fillStyle = 'rgba(255,251,235,0.55)'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#d9b45a'; c.lineWidth = 8; c.setLineDash([22, 14]);
+    c.strokeRect(8, 8, w - 16, h - 16);
+    c.setLineDash([]);
+    c.fillStyle = 'rgba(180,83,9,0.5)';
+    c.font = 'bold 64px "Noto Sans SC","Microsoft YaHei",sans-serif';
+    c.textAlign = 'center'; c.fillText('？', w / 2, h * 0.68);
+  });
+  var face = new THREE.Mesh(new THREE.PlaneGeometry(1.85, 0.66), new THREE.MeshBasicMaterial({ map: emptyTex, transparent: true }));
+  face.position.set(sl.x, sl.y, -1.23); boardGrp.add(face);
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.0, 0.5), HIT_MAT);
+  hit.position.set(sl.x, sl.y, -1.05); hit.userData.slotId = sl.id;
+  boardGrp.add(hit); s2Hits.push(hit);
+  slotItems[sl.id] = { def: sl, face: face, emptyTex: emptyTex, filled: false };
+});
+function slotContentTex(sl) {
+  var lines = {
+    mat: ['天然材料 → 人造材料'],
+    shape: ['加工更精细、更规整'],
+    sound: ['孔更多 · 音质更稳', '音域更宽'],
+    eff: ['手工 → 批量生产', '制作周期更短']
+  }[sl.id];
+  return ctex(420, 150, function (c, w, h) {
+    c.fillStyle = '#ecfdf5'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#15803d'; c.lineWidth = 10; c.strokeRect(6, 6, w - 12, h - 12);
+    c.fillStyle = '#14532d'; c.textAlign = 'center';
+    c.font = 'bold 37px "Noto Sans SC","Microsoft YaHei",sans-serif';
+    lines.forEach(function (ln, i) {
+      c.fillText(ln, w / 2, h * (lines.length === 1 ? 0.62 : 0.42 + i * 0.30));
+    });
+  });
+}
+
+/* 规律卡片架（顺序打乱防按序乱贴） */
+var CARDS = [
+  { id: 'sound', slot: 'sound', t1: '孔更多 · 音质更稳', t2: '音域更宽' },
+  { id: 'eff',   slot: 'eff',   t1: '手工 → 批量生产', t2: '制作周期更短' },
+  { id: 'mat',   slot: 'mat',   t1: '天然材料 → 人造材料', t2: '不再依赖蚕茧兽骨' },
+  { id: 'shape', slot: 'shape', t1: '加工更精细、更规整', t2: '形状更科学' }
+];
+var CARD_X = [-2.55, -0.85, 0.85, 2.55];
+var CARD_Z = 1.35;
+var cardItems = {};
+function drawCardContent(cd) {
+  return ctex(360, 170, function (c, w, h) {
+    c.fillStyle = '#fffdf4'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#b45309'; c.lineWidth = 10; c.strokeRect(6, 6, w - 12, h - 12);
+    c.fillStyle = '#3b2c14'; c.textAlign = 'center';
+    c.font = 'bold 31px "Noto Sans SC","Microsoft YaHei",sans-serif';
+    c.fillText(cd.t1, w / 2, h * 0.40);
+    c.font = 'bold 26px "Noto Sans SC","Microsoft YaHei",sans-serif';
+    c.fillStyle = '#92400e';
+    c.fillText(cd.t2, w / 2, h * 0.72);
+  });
+}
+CARDS.forEach(function (cd, i) {
+  var g = new THREE.Group(); g.position.set(CARD_X[i], 0.05, CARD_Z);
+  stage2Grp.add(g);
+  var post = mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.5, 10), toon('#6b3a17'));
+  post.position.y = 0.25; g.add(post);
+  var base = mesh(new THREE.BoxGeometry(0.5, 0.08, 0.34), toon('#54331a'));
+  base.position.y = 0.04; g.add(base);
+  var card = mesh(new THREE.BoxGeometry(1.62, 0.78, 0.07), [toon('#b45309'), toon('#b45309'), toon('#b45309'), toon('#b45309'), new THREE.MeshBasicMaterial({ map: drawCardContent(cd) }), toon('#b45309')]);
+  card.position.y = 0.86; card.rotation.x = -0.14; g.add(card);
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.15, 0.7), HIT_MAT);
+  hit.position.y = 0.82; hit.userData.cardId = cd.id; g.add(hit);
+  s2Hits.push(hit);
+  cardItems[cd.id] = { def: cd, g: g, card: card, home: new THREE.Vector3(CARD_X[i], 0.05, CARD_Z), target: null, docked: false, sel: false, shakeT: 0 };
+});
+
+var slotTag = makeTag('🧠 四维归纳板<div class="sub">点卡片再点空格归类</div>', 'amber');
+var cardTag = makeTag('👉 已选卡片<div class="sub">再点黑板上匹配的空格</div>', 'blue');
+
+/* ========================================================
+   站 3：手碟 3D 压轴演奏
+   ======================================================== */
+var stage3Grp = new THREE.Group();
+stage3Grp.visible = false;
+live.add(stage3Grp);
+var s3Hits = [];
+
+var panMat = new THREE.MeshPhongMaterial({ color: '#454f5e', shininess: 115, specular: '#aab6c4' });
+var panGrp = new THREE.Group(); panGrp.position.set(0, 0.05, 0.55);
+stage3Grp.add(panGrp);
+var panStand = mesh(new THREE.CylinderGeometry(0.42, 0.55, 0.5, 18), toon('#2b3340'));
+panStand.position.y = 0.25; panGrp.add(panStand);
+var SEAM_Y = 1.0;
+var shellUp = new THREE.Mesh(new THREE.SphereGeometry(0.85, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2), panMat);
+shellUp.scale.set(1, 0.55, 1); shellUp.position.y = SEAM_Y; shellUp.castShadow = true;
+panGrp.add(shellUp);
+var shellDn = new THREE.Mesh(new THREE.SphereGeometry(0.85, 28, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), panMat);
+shellDn.scale.set(1, 0.6, 1); shellDn.position.y = SEAM_Y; shellDn.castShadow = true;
+panGrp.add(shellDn);
+var seamRing = mesh(new THREE.TorusGeometry(0.845, 0.032, 10, 40), new THREE.MeshPhongMaterial({ color: '#5f6b7c', shininess: 100 }));
+seamRing.rotation.x = Math.PI / 2; seamRing.position.y = SEAM_Y; panGrp.add(seamRing);
+
+var ding = mesh(new THREE.SphereGeometry(0.21, 16, 12), new THREE.MeshPhongMaterial({ color: '#576274', shininess: 120, specular: '#c3cedd' }));
+ding.scale.set(1, 0.5, 1); ding.position.y = SEAM_Y + 0.4675;
+panGrp.add(ding);
+var dingHit = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 10), HIT_MAT);
+dingHit.position.copy(ding.position); dingHit.userData.tone = 'D3';
+panGrp.add(dingHit); s3Hits.push(dingHit);
+
+var TONES = [
+  { id: 'A3', f: 220.00 }, { id: 'C4', f: 261.63 }, { id: 'D4', f: 293.66 }, { id: 'E4', f: 329.63 },
+  { id: 'F4', f: 349.23 }, { id: 'G4', f: 392.00 }, { id: 'A4', f: 440.00 }, { id: 'C5', f: 523.25 }
+];
+var toneItems = {};
+function ellipNormal(x, z) {
+  var a = 0.85, b = 0.4675;
+  var y = b * Math.sqrt(Math.max(0.001, 1 - (x * x + z * z) / (a * a)));
+  var n = new THREE.Vector3(x / (a * a), y / (b * b), z / (a * a));
+  return { n: n.normalize(), y: y };
+}
+TONES.forEach(function (tn, i) {
+  var ang = (i / TONES.length) * Math.PI * 2 + Math.PI / TONES.length;
+  var x = Math.cos(ang) * 0.50, z = Math.sin(ang) * 0.50;
+  var en = ellipNormal(x, z);
+  var p = new THREE.Vector3(x, SEAM_Y + en.y, z);
+  var g = new THREE.Group();
+  g.position.copy(p).addScaledVector(en.n, 0.015);
+  var q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), en.n);
+  g.quaternion.copy(q);
+  var disc = mesh(new THREE.CylinderGeometry(0.21, 0.215, 0.035, 20), new THREE.MeshPhongMaterial({ color: '#5b6675', shininess: 110, specular: '#b9c4d4' }));
+  g.add(disc);
+  var lblTex = ctex(128, 128, function (c, w, h) {
+    c.beginPath(); c.arc(w / 2, h / 2, w / 2 - 4, 0, Math.PI * 2);
+    c.fillStyle = '#394353'; c.fill();
+    c.strokeStyle = '#8f9db3'; c.lineWidth = 5; c.stroke();
+    c.fillStyle = '#fde68a'; c.textAlign = 'center';
+    c.font = 'bold 44px Consolas,monospace';
+    c.fillText(tn.id, w / 2, h * 0.66);
+  });
+  var lbl = new THREE.Mesh(new THREE.CircleGeometry(0.165, 20), new THREE.MeshBasicMaterial({ map: lblTex }));
+  lbl.rotation.x = -Math.PI / 2;
+  lbl.position.y = 0.024;
+  g.add(lbl);
+  panGrp.add(g);
+  var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.5, 12), HIT_MAT);
+  hit.position.copy(p).addScaledVector(en.n, 0.20);
+  hit.quaternion.copy(q);
+  hit.userData.tone = tn.id;
+  panGrp.add(hit); s3Hits.push(hit);
+  toneItems[tn.id] = { def: tn, g: g, disc: disc, pop: 0 };
+});
+var panBaseY = 1.0;
+var panShine = mesh(new THREE.TorusGeometry(0.84, 0.012, 8, 40), new THREE.MeshBasicMaterial({ color: '#ffe9a8', transparent: true, opacity: 0 }));
+panShine.rotation.x = Math.PI / 2; panShine.position.y = SEAM_Y; panGrp.add(panShine);
+
+var panTag = makeTag('🛸 手碟 · 新型乐器<div class="sub">敲音舌连奏空灵泛音</div>', 'amber');
+var dingTag = makeTag('🎵 中央 D3 音舌<div class="sub">点它开始压轴演奏</div>', 'blue');
+
+/* ===== 状态与进度 ===== */
+var resetGen = 0, demo = false, celebrated = false;
+var state = {
+  stage: 1,
+  actPlaying: null,
+  actDone: { 1: false, 2: false, 3: false },
+  selCard: null,
+  filledCount: 0,
+  triedWrongSlot: false,
+  struckCount: 0,
+  struck: {}
+};
+var stamps = { s1: false, s2: false, s3: false };
+var found = {};
+var urgentPos = null, urgentText = '', urgentUntil = 0;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v) {
+  var p = v.clone().project(camera);
+  return { x: (p.x * 0.5 + 0.5) * window.innerWidth, y: (-p.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(v3, text, cls) {
+  var p = projectToScreen(v3);
+  var el = document.createElement('div');
+  el.className = 'fword ' + (cls || '');
+  el.textContent = text;
+  el.style.left = Math.max(120, Math.min(window.innerWidth - 260, p.x)) + 'px';
+  el.style.top = Math.max(90, Math.min(window.innerHeight - 95, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2450);
+}
+function addDiscovery(key, stampId, html, speech) {
+  if (!found[key]) {
+    found[key] = true;
+    var el = document.createElement('div'); el.className = 'stk'; el.innerHTML = html;
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampId && !stamps[stampId]) {
+    stamps[stampId] = true;
+    $('#' + (stampId === 's1' ? 'st1' : (stampId === 's2' ? 'st2' : 'st3'))).classList.add('lit');
+    updateStageButtons();
+    beep([523, 659, 784], 0.18);
+  }
+  if (speech) speak(speech);
+  checkWin();
+}
+function checkWin() {
+  if (!celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, false);
+    updateStageButtons();
+    updateGuide(false);
+    safeDelay(function () {
+      burstConfetti();
+      beep([523, 659, 784, 1046], 0.26);
+      $('#winToast').classList.add('show');
+      speak('太棒啦！三幕展演、四维归纳、手碟压轴全部完成，四年级上册圆满收官！快答对小测领小红花吧！', true);
+    }, 800);
+  }
+}
+
+function updateDataCard() {
+  var t = $('#dcTitle'), tag = $('#dcTag'), b = $('#dcBody');
+  if (state.stage === 1) {
+    t.textContent = '🎭 课本P100 · 三幕展演进度';
+    tag.textContent = '古今音色对照';
+    var done = 0; [1, 2, 3].forEach(function (i) { if (state.actDone[i]) done++; });
+    var cur = state.actPlaying ? ACTS[state.actPlaying].name : '待开演';
+    b.innerHTML =
+      '<div class="dc-row ' + (state.actDone[1] ? 'hi' : '') + '"><span>第一幕 · 埙（陶埙→多孔埙）</span><span class="dc-val">' + (state.actDone[1] ? '已演 ✓' : (state.actPlaying === 1 ? '演出中…' : '待演')) + '</span></div>' +
+      '<div class="dc-row ' + (state.actDone[2] ? 'hi' : '') + '"><span>第二幕 · 笛（骨笛→竹笛）</span><span class="dc-val">' + (state.actDone[2] ? '已演 ✓' : (state.actPlaying === 2 ? '演出中…' : '待演')) + '</span></div>' +
+      '<div class="dc-row ' + (state.actDone[3] ? 'hi' : '') + '"><span>第三幕 · 弦（丝弦→钢弦）</span><span class="dc-val">' + (state.actDone[3] ? '已演 ✓' : (state.actPlaying === 3 ? '演出中…' : '待演')) + '</span></div>' +
+      '<div class="dc-row"><span>当前剧目</span><span class="dc-val">' + cur + '</span></div>';
+  } else if (state.stage === 2) {
+    t.textContent = '🧠 课本P102 · 四维归纳板';
+    tag.textContent = '规律归类';
+    b.innerHTML =
+      '<div class="dc-row ' + (state.filledCount === 4 ? 'hi' : '') + '"><span>已贴入规律卡</span><span class="dc-val">' + state.filledCount + ' / 4</span></div>' +
+      '<div class="dc-row"><span>材料种类 · 形状加工</span><span class="dc-val">' + (slotItems.mat.filled ? '✓' : '空') + ' · ' + (slotItems.shape.filled ? '✓' : '空') + '</span></div>' +
+      '<div class="dc-row"><span>发声孔音质 · 生产效率</span><span class="dc-val">' + (slotItems.sound.filled ? '✓' : '空') + ' · ' + (slotItems.eff.filled ? '✓' : '空') + '</span></div>' +
+      '<div class="dc-row ' + (state.triedWrongSlot ? 'hi' : '') + '"><span>贴错提示</span><span class="dc-val">' + (state.triedWrongSlot ? '已学会分辨 ✓' : '贴错会提示') + '</span></div>';
+  } else {
+    t.textContent = '🛸 课本P103 · 手碟压轴演奏';
+    tag.textContent = '空灵金属泛音';
+    b.innerHTML =
+      '<div class="dc-row ' + (state.struckCount >= 6 ? 'hi' : '') + '"><span>已敲响不同音舌</span><span class="dc-val">' + state.struckCount + ' / 6（压轴目标）</span></div>' +
+      '<div class="dc-row"><span>手碟材料</span><span class="dc-val">人造金属 · UFO 造型</span></div>' +
+      '<div class="dc-row"><span>音色特点</span><span class="dc-val">空灵长衰减多泛音</span></div>';
+  }
+}
+
+function updateStageButtons() {
+  [1, 2, 3].forEach(function (idx) {
+    var btn = $('#stageBtn' + idx);
+    var done = stamps['s' + idx];
+    btn.classList.toggle('active', state.stage === idx);
+    btn.classList.toggle('done-s', done);
+    var pulse = false;
+    if (!celebrated) {
+      if (idx === 2 && stamps.s1 && !stamps.s2 && state.stage === 1) pulse = true;
+      if (idx === 3 && stamps.s2 && !stamps.s3 && state.stage === 2) pulse = true;
+    }
+    btn.classList.toggle('pulse', pulse);
+  });
+}
+
+function updateGuide(doSpeak) {
+  var ico = $('#guideIco'), txt = $('#guideTxt'), gb = $('#guideBar'), pb = $('#phaseBadge');
+  gb.classList.remove('done', 'warn');
+  var msg = '';
+  if (celebrated) {
+    ico.textContent = '🏆'; gb.classList.add('done');
+    pb.textContent = '🎉 自由探索模式 · 全册 3 站已完成';
+    msg = '全册展演圆满收官！你可以继续重演三幕、重贴归纳卡、自由敲奏手碟！';
+  } else if (state.stage === 1) {
+    ico.textContent = '🎭'; pb.textContent = '🎭 站 1/3：校园舞台三幕展演';
+    var miss = [];
+    [1, 2, 3].forEach(function (i) { if (!state.actDone[i]) miss.push(ACTS[i].name); });
+    if (state.actPlaying) {
+      msg = '演出中：' + ACTS[state.actPlaying].name + '！注意听古今音色的真实对比，看完点赞再演下一幕！';
+    } else if (miss.length) {
+      msg = '依次点节目牌开演：' + miss[0] + '（每幕都有旧乐器与现代乐器的真实音色对照，可重播）！';
+    } else {
+      gb.classList.add('done');
+      msg = '三幕全部演完！观众为古今乐器的进步热烈点赞！点下方「站2：归纳板」归纳共同规律！';
+    }
+  } else if (state.stage === 2) {
+    ico.textContent = '🧠'; pb.textContent = '🧠 站 2/3：四维大归纳板';
+    if (state.filledCount < 4) {
+      msg = !state.selCard
+        ? '把三幕剧本的共同规律亲手贴进归纳板：先点一张规律卡片，再点黑板上匹配的四格空位！贴错会温和提示。'
+        : '已选「' + cardItems[state.selCard].def.t1 + '」，想想它讲的是材料种类、形状加工、发声孔音质还是生产效率？点对应空格贴入！';
+    } else {
+      gb.classList.add('done');
+      msg = '四维归纳完成！材料天然转人造、加工更精细、音质更稳音域更宽、生产效率大大提高！点下方「站3：手碟演奏」压轴收官！';
+    }
+  } else {
+    ico.textContent = '🛸'; pb.textContent = '🛸 站 3/3：手碟压轴演奏';
+    if (state.struckCount < 6) {
+      msg = '压轴登场：新型乐器「手碟」！敲响不同音舌（D3 中央音 + 周围 8 片），敲出空灵泛音音阶，连奏 6 个不同音完成压轴演出！';
+    } else {
+      gb.classList.add('done');
+      msg = '手碟压轴演出成功，全册圆满收官！继续自由连奏，创作你的空灵旋律吧！';
+    }
+  }
+  txt.textContent = msg;
+  updateDataCard();
+  if (doSpeak) speak(msg, true);
+}
+
+function setupStage(num, doSpeak) {
+  state.stage = num;
+  stage2Grp.visible = (num === 2);
+  stage3Grp.visible = (num === 3);
+  var stage1Visible = (num === 1);
+  actBtnItems[1].g.visible = stage1Visible;
+  actBtnItems[2].g.visible = stage1Visible;
+  actBtnItems[3].g.visible = stage1Visible;
+  audienceFigs.forEach(function (f) { f.g.visible = stage1Visible; });
+  audHit.visible = stage1Visible;
+  [slotTag, cardTag].forEach(function (el) { el.style.display = (num === 2) ? 'block' : 'none'; });
+  [panTag, dingTag].forEach(function (el) { el.style.display = (num === 3) ? 'block' : 'none'; });
+  urgentPos = null;
+  updateStageButtons();
+  updateGuide(doSpeak);
+}
+
+/* ===== 站 1 逻辑：三幕展演 ===== */
+function spawnLikes() {
+  var likeTexts = ['❤️ 好听！', '👍 精彩！', '👏 再来一个！', '🎉 涨知识！', '❤️ 点赞！', '👍 古今对比真明显！'];
+  cheerUntil = performance.now() + 2600;
+  beep([523, 659, 784, 880], 0.2);
+  likeTexts.forEach(function (tx, i) {
+    safeDelay(function () {
+      var fig = audienceFigs[Math.floor(Math.random() * audienceFigs.length)];
+      var wp = new THREE.Vector3(fig.g.position.x + (Math.random() - 0.5) * 0.5, 1.15 + Math.random() * 0.3, fig.g.position.z);
+      floatWord(wp, tx, 'like');
+    }, i * 210);
+  });
+}
+function playAct(i) {
+  if (state.actPlaying) {
+    floatWord(new THREE.Vector3(0, 2.2, 0.4), '⏱️ 这一幕正在上演，稍等哦！', 'warn');
+    speak('这一幕正在上演，等幕布拉开再点下一幕哦！');
+    return;
+  }
+  var a = ACTS[i];
+  state.actPlaying = i;
+  curtainTarget = 1;
+  drawActBoard(a.name + ' · 开演！');
+  hideAllProps();
+  updateGuide(false);
+  safeDelay(function () {
+    a.old.visible = true;
+    spotCone.material.opacity = 0.15;
+    speak(a.vOld);
+  }, 950);
+  safeDelay(function () { playNotes(a.oldNotes, a.oldKind); }, 1500);
+  safeDelay(function () {
+    a.neu.visible = true;
+    a.neu.scale.setScalar(0.01);
+    speak(a.vNew);
+  }, 3400);
+  safeDelay(function () { playNotes(a.newNotes, a.newKind); }, 3900);
+  safeDelay(function () { spawnLikes(); }, 5400);
+  safeDelay(function () {
+    curtainTarget = 0;
+    spotCone.material.opacity = 0;
+    state.actPlaying = null;
+    state.actDone[i] = true;
+    var allDone = state.actDone[1] && state.actDone[2] && state.actDone[3];
+    addDiscovery('act' + i + '_done', allDone ? 's1' : null, a.disc, null);
+    if (allDone) {
+      addDiscovery('acts_all', null, '<b>三幕观演结论：</b>埙孔变多、笛从骨到竹与树脂、弦从丝到钢——材料与工艺让乐器全面进步！',
+        '三幕全部演完！埙孔变多、笛从兽骨变成竹子和树脂、弦从蚕丝变成尼龙钢弦，材料的发展让乐器越来越好！');
+      drawActBoard('三幕谢幕 · 观众热烈点赞！');
+    } else {
+      drawActBoard(a.name + ' · 演出成功！');
+    }
+    updateGuide(false);
+  }, 6300);
+}
+
+/* ===== 站 2 逻辑：四维归纳 ===== */
+function selectCard(cardId) {
+  var ci = cardItems[cardId];
+  if (ci.docked) {
+    var sl = slotItems[ci.def.slot];
+    sl.filled = false;
+    sl.face.material.map = sl.emptyTex;
+    sl.face.material.needsUpdate = true;
+    ci.docked = false;
+    ci.g.visible = true;
+    ci.target = ci.home;
+    state.filledCount--;
+    if (state.selCard === cardId) state.selCard = null;
+    beep([360, 300], 0.12);
+    floatWord(new THREE.Vector3(ci.home.x, 1.35, ci.home.z), '卡片回到卡架，可重新归类', 'blue');
+    updateGuide(false);
+    return;
+  }
+  state.selCard = (state.selCard === cardId) ? null : cardId;
+  for (var k in cardItems) cardItems[k].sel = (k === state.selCard);
+  beep([440, 587], 0.14);
+  if (state.selCard) {
+    floatWord(new THREE.Vector3(ci.g.position.x, 1.55, ci.g.position.z), '👉 已选「' + ci.def.t1 + '」', 'gold');
+    speak('已选这张卡片！想想它讲的是哪个方面的规律，点黑板上对应的空格贴入！');
+  }
+  updateGuide(false);
+}
+function fillSlot(slotId) {
+  var sl = slotItems[slotId];
+  if (sl.filled) {
+    speak('这一格已经贴好了！点贴入的卡片可以取下来重新归类。');
+    return;
+  }
+  if (!state.selCard) {
+    floatWord(new THREE.Vector3(sl.x, sl.y + 0.7, -1.0), '🤔 先点下方一张规律卡片！', 'warn');
+    speak('先点一张规律卡片，再点空格贴入！');
+    return;
+  }
+  var ci = cardItems[state.selCard];
+  if (ci.def.slot === slotId) {
+    sl.filled = true;
+    sl.face.material.map = slotContentTex(sl.def);
+    sl.face.material.needsUpdate = true;
+    ci.docked = true;
+    ci.g.visible = false;
+    state.selCard = null;
+    ci.sel = false;
+    state.filledCount++;
+    beep([523, 659, 784], 0.2);
+    floatWord(new THREE.Vector3(sl.x, sl.y + 0.75, -1.0), '✅ 贴对啦：' + sl.def.name, '');
+    var praises = {
+      mat: '材料种类：天然材料转为人造材料，不再依赖蚕茧和兽骨！',
+      shape: '形状加工：加工更精细、更规整！',
+      sound: '发声孔与音质：孔更多、音质更稳、音域更宽！',
+      eff: '生产效率：手工变批量生产，周期更短、效率大大提高！'
+    };
+    addDiscovery('slot_' + slotId, null, '<b>' + sl.def.name + '：</b>' + ci.def.t1 + (ci.def.t2 ? '，' + ci.def.t2 : ''), praises[slotId]);
+    if (state.filledCount === 4) {
+      addDiscovery('slots_all', 's2', '<b>四维归纳完成：</b>材料天然转人造、加工更精细、孔多音稳音域宽、批量生产效率高！',
+        '四维归纳全部完成！这就是不同乐器制作材料发展历程的共同规律！点下方站3敲手碟压轴收官！');
+    }
+  } else {
+    ci.shakeT = 0.9;
+    state.triedWrongSlot = true;
+    var dimNames = { mat: '材料种类', shape: '形状加工', sound: '发声孔·音质', eff: '生产效率' };
+    floatWord(new THREE.Vector3(sl.x, sl.y + 0.75, -1.0), '💡 这张讲的是「' + dimNames[ci.def.slot] + '」，再看看四格标题！', 'warn');
+    speak('贴错啦！这张卡片讲的是' + dimNames[ci.def.slot] + '方面的规律，看看四格标题再选一次！');
+  }
+  updateGuide(false);
+}
+
+/* ===== 站 3 逻辑：手碟 ===== */
+function strikeTone(toneId) {
+  var f = toneId === 'D3' ? 146.83 : toneItems[toneId].def.f;
+  strikeHandpan(f);
+  if (toneId !== 'D3') toneItems[toneId].pop = 1;
+  else ding.pop = (ding.pop || 0) + 1;
+  panShine.material.opacity = 0.5;
+  var wp = toneId === 'D3'
+    ? new THREE.Vector3(0, SEAM_Y + 0.75, 0.55)
+    : (function () { var w = new THREE.Vector3(); toneItems[toneId].g.getWorldPosition(w); w.y += 0.3; return w; })();
+  floatWord(wp, '🎵 ' + toneId, 'blue');
+  if (!state.struck[toneId]) {
+    state.struck[toneId] = true;
+    state.struckCount++;
+    if (state.struckCount === 6 && !stamps.s3) {
+      addDiscovery('pan_done', 's3', '<b>手碟压轴奏：</b>敲响 6 个不同音舌，空灵泛音完成全册压轴演出！',
+        '压轴演出成功！手碟是人造金属打造的新型乐器，敲出的空灵泛音余音缭绕——四年级上册全册圆满收官！');
+    } else if (!stamps.s3) {
+      speak('空灵的泛音！已经敲响 ' + state.struckCount + ' 个不同音舌，再凑齐 6 个完成压轴演出！');
+    }
+  }
+  updateGuide(false);
+}
+ding.pop = 0;
+
+/* ===== 3D 点击（三幕道具与节目牌、归纳卡与空格、手碟音舌） ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+  if (state.stage === 1) {
+    var h1 = ray.intersectObjects(actBtnHits, false);
+    if (h1.length) { playAct(h1[0].object.userData.actId); return; }
+    var h1b = ray.intersectObjects([audHit], false);
+    if (h1b.length) {
+      cheerUntil = performance.now() + 1600;
+      beep([523, 659], 0.16);
+      speak(state.actDone[1] || state.actDone[2] || state.actDone[3]
+        ? '小观众们为科普剧热烈鼓掌！继续点节目牌开演下一幕！'
+        : '小观众们已经就座！点前方三块节目牌开演科普剧！');
+      return;
+    }
+  } else if (state.stage === 2) {
+    var h2 = ray.intersectObjects(s2Hits, false);
+    if (h2.length) {
+      var u2 = h2[0].object.userData;
+      if (u2.cardId) { selectCard(u2.cardId); return; }
+      else if (u2.slotId) { fillSlot(u2.slotId); return; }
+    }
+  } else if (state.stage === 3) {
+    var h3 = ray.intersectObjects(s3Hits, false);
+    if (h3.length) {
+      /* 防音舌命中盒互相叠压抢点击：多盒相交时选「投影中心离点击点最近」的音舌 */
+      var bestU3 = null, bestD3 = 1e9;
+      for (var ti3 = 0; ti3 < h3.length; ti3++) {
+        var tu3 = h3[ti3].object.userData.tone;
+        if (!tu3) continue;
+        var wp3 = new THREE.Vector3();
+        if (tu3 === 'D3') ding.getWorldPosition(wp3);
+        else if (toneItems[tu3]) toneItems[tu3].g.getWorldPosition(wp3);
+        else continue;
+        var sp3 = projectToScreen(wp3);
+        var dd3 = Math.hypot(sp3.x - e.clientX, sp3.y - e.clientY);
+        if (dd3 < bestD3) { bestD3 = dd3; bestU3 = tu3; }
+      }
+      strikeTone(bestU3 || h3[0].object.userData.tone);
+      return;
+    }
+  }
+});
+
+/* ===== 控件与自动演示 ===== */
+function resetAll() {
+  resetGen++; demo = false; stopVoice();
+  state = {
+    stage: 1, actPlaying: null, actDone: { 1: false, 2: false, 3: false },
+    selCard: null, filledCount: 0, triedWrongSlot: false,
+    struckCount: 0, struck: {}
+  };
+  stamps = { s1: false, s2: false, s3: false }; found = {}; celebrated = false; urgentPos = null;
+  curtainTarget = 0;
+  spotCone.material.opacity = 0;
+  hideAllProps();
+  drawActBoard('即将开演 · 点下方节目牌');
+  SLOTS.forEach(function (sl) {
+    var si = slotItems[sl.id];
+    si.filled = false;
+    si.face.material.map = si.emptyTex;
+    si.face.material.needsUpdate = true;
+  });
+  CARDS.forEach(function (cd) {
+    var ci = cardItems[cd.id];
+    ci.docked = false; ci.sel = false; ci.shakeT = 0; ci.target = null;
+    ci.g.visible = true;
+    ci.g.position.copy(ci.home);
+  });
+  TONES.forEach(function (tn) { toneItems[tn.id].pop = 0; });
+  ding.pop = 0;
+  panShine.material.opacity = 0;
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  setupStage(1, false);
+}
+
+$('#stageBtn1').addEventListener('click', function () { markInteracted(); setupStage(1, true); });
+$('#stageBtn2').addEventListener('click', function () { markInteracted(); setupStage(2, true); });
+$('#stageBtn3').addEventListener('click', function () { markInteracted(); setupStage(3, true); });
+$('#voiceBtn').addEventListener('click', function () { markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn); if (voiceOn) updateGuide(true); else stopVoice(); });
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () { var c = $('#notes').classList.toggle('collapsed'); this.textContent = c ? '展开' : '收起'; });
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt'); if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok'); $('#qFb').textContent = '🌸 答对啦！获得本课小红花！'; $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true); beep([523, 659, 784], 0.2); speak('答对啦！材料天然转人造、加工更精细、音质更稳音域更宽、生产效率大大提高！获得本课小红花，全册收官！', true);
+  } else {
+    b.classList.add('bad'); var h = b.dataset.hint || '再想想哦！'; $('#qFb').textContent = h; $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18); speak(h, true);
+  }
+});
+
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted(); if (demo) return;
+  resetAll(); demo = true;
+  speak('演示开始：开演科普剧听古今音色对比，再把共同规律贴进四维归纳板，最后敲响手碟完成压轴！', true);
+  safeDelay(function () { playAct(1); }, 400);
+  safeDelay(function () { setupStage(2, false); }, 7200);
+  safeDelay(function () { selectCard('sound'); }, 7800);
+  safeDelay(function () { fillSlot('mat'); }, 8400);
+  safeDelay(function () { fillSlot('sound'); }, 9000);
+  safeDelay(function () { selectCard('mat'); }, 9600);
+  safeDelay(function () { fillSlot('mat'); }, 10100);
+  safeDelay(function () { setupStage(3, false); }, 10800);
+  safeDelay(function () { strikeTone('D3'); }, 11300);
+  safeDelay(function () { strikeTone('A3'); }, 11800);
+  safeDelay(function () { strikeTone('C4'); }, 12300);
+  safeDelay(function () { strikeTone('D4'); }, 12800);
+  safeDelay(function () { demo = false; resetAll(); speak('演示结束啦，轮到你亲手展演科普剧、敲响手碟啦！', true); }, 13600);
+});
+
+/* ===== 标签防碰撞 + 帧循环 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit); fit();
+
+function placeTagsSafely(list) {
+  var W = window.innerWidth, H = window.innerHeight;
+  var items = [];
+  list.forEach(function (it) {
+    if (!it.vis) { it.el.style.display = 'none'; return; }
+    it.el.style.display = 'block';
+    var sp = projectToScreen(it.pos);
+    var maxX = sp.y < 320 ? W - 268 : W - 95;
+    var x = Math.max(92, Math.min(maxX, sp.x));
+    var y = Math.max(96, Math.min(H - 86, sp.y));
+    items.push({ el: it.el, x: x, y: y, w: Math.max(120, it.el.offsetWidth || 130) });
+  });
+  for (var pass = 0; pass < 2; pass++) {
+    for (var i = 0; i < items.length; i++) {
+      for (var j = i + 1; j < items.length; j++) {
+        var a = items[i], b = items[j];
+        if (Math.abs(a.x - b.x) < (a.w + b.w) * 0.50 && Math.abs(a.y - b.y) < 38) {
+          var shift = (38 - Math.abs(a.y - b.y)) * 0.55;
+          if (a.y <= b.y) { a.y = Math.max(96, a.y - shift); b.y = Math.min(H - 86, b.y + shift); }
+          else { b.y = Math.max(96, b.y - shift); a.y = Math.min(H - 86, a.y + shift); }
+        }
+      }
+    }
+  }
+  items.forEach(function (it) { it.el.style.left = it.x + 'px'; it.el.style.top = it.y + 'px'; });
+}
+
+function updateLabelsAndCue() {
+  var list = [];
+  if (state.stage === 1) {
+    actTag1.className = 'item-tag ' + (state.actDone[1] ? 'ok' : 'amber');
+    actTag1.innerHTML = state.actDone[1] ? '✅ 第一幕已演 · 可重播' : '🎭 第一幕 · 埙的演变<div class="sub">点节目牌开演</div>';
+    actTag2.className = 'item-tag ' + (state.actDone[2] ? 'ok' : 'amber');
+    actTag2.innerHTML = state.actDone[2] ? '✅ 第二幕已演 · 可重播' : '🎭 第二幕 · 笛的演变<div class="sub">点节目牌开演</div>';
+    actTag3.className = 'item-tag ' + (state.actDone[3] ? 'ok' : 'amber');
+    actTag3.innerHTML = state.actDone[3] ? '✅ 第三幕已演 · 可重播' : '🎭 第三幕 · 弦的演变<div class="sub">点节目牌开演</div>';
+    list.push({ el: actTag1, vis: true, pos: new THREE.Vector3(ACT_X[0], 1.35, ACT_Z) });
+    list.push({ el: actTag2, vis: true, pos: new THREE.Vector3(ACT_X[1], 1.35, ACT_Z) });
+    list.push({ el: actTag3, vis: true, pos: new THREE.Vector3(ACT_X[2], 1.35, ACT_Z) });
+  } else if (state.stage === 2) {
+    cardTag.className = 'item-tag ' + (state.selCard ? 'amber' : 'blue');
+    cardTag.innerHTML = state.selCard
+      ? '👉 已选「' + cardItems[state.selCard].def.t1 + '」<div class="sub">点黑板匹配空格贴入</div>'
+      : '👉 点一张规律卡片<div class="sub">再点黑板空格归类</div>';
+    slotTag.className = 'item-tag ' + (state.filledCount === 4 ? 'ok' : 'amber');
+    slotTag.innerHTML = '🧠 四维归纳板<div class="sub">已贴入 ' + state.filledCount + ' / 4</div>';
+    list.push({ el: cardTag, vis: true, pos: state.selCard ? new THREE.Vector3(cardItems[state.selCard].g.position.x, 1.55, CARD_Z) : new THREE.Vector3(0, 1.55, CARD_Z) });
+    list.push({ el: slotTag, vis: true, pos: new THREE.Vector3(0, 3.72, -1.24) });
+  } else {
+    panTag.className = 'item-tag amber';
+    panTag.innerHTML = '🛸 手碟 · ' + state.struckCount + ' / 6 音舌<div class="sub">敲不同音舌连奏空灵泛音</div>';
+    dingTag.className = 'item-tag blue';
+    dingTag.innerHTML = '🎵 中央 D3<div class="sub">点音舌开奏</div>';
+    list.push({ el: panTag, vis: true, pos: new THREE.Vector3(0, 2.5, 0.55) });
+    list.push({ el: dingTag, vis: true, pos: new THREE.Vector3(0, SEAM_Y + 0.85, 0.55) });
+  }
+  placeTagsSafely(list);
+
+  if (celebrated || demo) { cueEl.classList.remove('show'); return; }
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentPos && performance.now() < urgentUntil) {
+    focusPos = urgentPos; focusTxt = urgentText; isUrgent = true;
+  } else if (state.stage === 1) {
+    var next = [1, 2, 3].filter(function (i) { return !state.actDone[i]; })[0];
+    if (next) {
+      focusPos = new THREE.Vector3(ACT_X[next - 1], 1.25, ACT_Z);
+      focusTxt = '👆 点节目牌开演' + ACTS[next].name.replace(' · ', '：');
+    } else if (!stamps.s2) {
+      cueEl.textContent = '👇 点下方「站2：归纳板」继续'; cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5 + 135) + 'px'; cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show'); return;
+    }
+  } else if (state.stage === 2) {
+    if (state.filledCount < 4) {
+      if (!state.selCard) {
+        var nc = CARDS.filter(function (cd) { return !cardItems[cd.id].docked; })[0];
+        if (nc) { focusPos = new THREE.Vector3(cardItems[nc.id].g.position.x, 1.45, CARD_Z); focusTxt = '👆 点一张规律卡片'; }
+      } else {
+        focusPos = new THREE.Vector3(0, 3.3, -1.2);
+        focusTxt = '👇 点黑板上匹配的空格贴入';
+      }
+    } else if (!stamps.s3) {
+      cueEl.textContent = '👇 点下方「站3：手碟演奏」压轴收官'; cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5 - 135) + 'px'; cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show'); return;
+    }
+  } else {
+    if (state.struckCount < 6) {
+      focusPos = new THREE.Vector3(0, SEAM_Y + 0.75, 0.55);
+      focusTxt = '👆 敲手碟音舌（还差 ' + (6 - state.struckCount) + ' 个不同音）';
+    }
+  }
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(150, Math.min(window.innerWidth - 280, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 96, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else cueEl.classList.remove('show');
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  live.scale.setScalar(0.01 + 0.99 * (1 - Math.pow(1 - pop, 3)));
+
+  /* 幕布开合 + 聚光灯 */
+  curtainT += (curtainTarget - curtainT) * Math.min(1, dt * 3.2);
+  curL.position.x = -2.75 + curtainT * 1.95;
+  curR.position.x = 2.75 - curtainT * 1.95;
+  var playing = !!state.actPlaying;
+  spotCone.material.opacity += ((playing ? 0.15 + Math.sin(tSec * 5) * 0.04 : 0) - spotCone.material.opacity) * Math.min(1, dt * 4);
+  spotL.intensity += ((playing ? 0.95 : 0.25) - spotL.intensity) * Math.min(1, dt * 4);
+
+  /* 观众鼓掌跳动 */
+  var cheering = performance.now() < cheerUntil;
+  audienceFigs.forEach(function (f, i) {
+    f.g.position.y = f.baseY + (cheering ? Math.abs(Math.sin(tSec * 9 + i * 1.7)) * 0.09 : 0);
+  });
+
+  /* 节目牌待演呼吸 */
+  [1, 2, 3].forEach(function (i) {
+    var it = actBtnItems[i];
+    var ready = !celebrated && !state.actDone[i] && !state.actPlaying && state.stage === 1;
+    it.pl.position.y = 0.62 + (ready ? Math.sin(tSec * 3 + i) * 0.02 : 0);
+  });
+
+  /* 新道具弹出 */
+  [1, 2, 3].forEach(function (i) {
+    var neu = ACTS[i].neu;
+    if (neu.visible && neu.scale.x < 1) neu.scale.setScalar(Math.min(1, neu.scale.x + dt * 3.2));
+  });
+
+  /* 归纳卡片 */
+  for (var ck in cardItems) {
+    var ci = cardItems[ck];
+    if (ci.target && ci.g.visible) ci.g.position.lerp(ci.target, Math.min(1, dt * 6));
+    if (ci.shakeT > 0) {
+      ci.shakeT -= dt;
+      ci.g.position.x += Math.sin(ci.shakeT * 40) * 0.035 * ci.shakeT;
+    }
+    var ts = ci.sel ? 1.07 : 1;
+    var cur = ci.card.scale.x + (ts - ci.card.scale.x) * Math.min(1, dt * 8);
+    ci.card.scale.setScalar(cur);
+  }
+
+  /* 手碟音舌脉冲 + 光环 */
+  var maxPop = 0;
+  for (var tk in toneItems) {
+    var ti = toneItems[tk];
+    if (ti.pop > 0) ti.pop = Math.max(0, ti.pop - dt * 1.6);
+    ti.disc.scale.setScalar(1 + ti.pop * 0.18);
+    maxPop = Math.max(maxPop, ti.pop);
+  }
+  if (ding.pop > 0) ding.pop = Math.max(0, ding.pop - dt * 1.6);
+  ding.scale.set(1 + ding.pop * 0.14, 0.5 + ding.pop * 0.06, 1 + ding.pop * 0.14);
+  panShine.material.opacity = Math.max(0, panShine.material.opacity - dt * 0.8) * (0.9 + maxPop * 0.1);
+  panShine.rotation.z += dt * 0.5;
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+var actTag1 = makeTag('🎭 第一幕 · 埙的演变<div class="sub">点节目牌开演</div>', 'amber');
+var actTag2 = makeTag('🎭 第二幕 · 笛的演变<div class="sub">点节目牌开演</div>', 'amber');
+var actTag3 = makeTag('🎭 第三幕 · 弦的演变<div class="sub">点节目牌开演</div>', 'amber');
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: Object.assign({}, state),
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    if (key === 'act1') return projectToScreen(new THREE.Vector3(ACT_X[0], 0.7, ACT_Z));
+    if (key === 'act2') return projectToScreen(new THREE.Vector3(ACT_X[1], 0.7, ACT_Z));
+    if (key === 'act3') return projectToScreen(new THREE.Vector3(ACT_X[2], 0.7, ACT_Z));
+    if (key === 'audience') return projectToScreen(new THREE.Vector3(0, 0.7, 2.15));
+    if (key === 'slotMat') return projectToScreen(new THREE.Vector3(slotItems.mat.def.x, slotItems.mat.def.y, -1.05));
+    if (key === 'slotShape') return projectToScreen(new THREE.Vector3(slotItems.shape.def.x, slotItems.shape.def.y, -1.05));
+    if (key === 'slotSound') return projectToScreen(new THREE.Vector3(slotItems.sound.def.x, slotItems.sound.def.y, -1.05));
+    if (key === 'slotEff') return projectToScreen(new THREE.Vector3(slotItems.eff.def.x, slotItems.eff.def.y, -1.05));
+    if (key.indexOf('card_') === 0) {
+      var cid = key.slice(5), ci = cardItems[cid];
+      if (!ci) return null;
+      return projectToScreen(new THREE.Vector3(ci.g.position.x, 0.95, ci.g.position.z));
+    }
+    if (key === 'ding') return projectToScreen(new THREE.Vector3(0, SEAM_Y + 0.52, 0.55));
+    if (key.indexOf('tone') === 0) {
+      var tid = key.slice(4), ti = toneItems[tid];
+      if (!ti) return null;
+      var wp = new THREE.Vector3();
+      ti.g.getWorldPosition(wp);
+      return projectToScreen(wp);
+    }
+    return null;
+  }
+};
+
+setupStage(1, false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

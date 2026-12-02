@@ -1,0 +1,1736 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第2课 弯弯的拱桥 · 拱圈传力与拱座防塌实验台</title>
+<style>
+:root{--accent:#0284c7;--accent-dark:#0369a1;--green:#15803d;--amber:#d97706;--ink:#1e293b;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#1a364c;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#475569;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid #93c5fd;
+  box-shadow:0 4px 16px rgba(15,23,42,.28)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid #cbd5e1;color:#334155;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#475569;font-weight:700}
+
+/* 顶中步进引导条 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(460px,calc(100vw - 650px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(240,249,255,.97);
+  border:2px solid #0284c7;box-shadow:0 6px 18px rgba(3,105,161,.26);
+  font-size:13px;font-weight:800;color:#0c4a6e;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid #cbd5e1;
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#334155;cursor:pointer;
+  box-shadow:0 3px 0 #94a3b8;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#e0f2fe;border:1.5px solid var(--accent);color:#075985;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(2,132,199,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上窄版可收起发现栏 + 原型I点击回放 */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:234px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid #93c5fd;box-shadow:0 6px 18px rgba(15,23,42,.28)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-size:11px;font-weight:800;color:#475569;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:11px;font-weight:800;
+  border:1.5px dashed #93c5fd;color:#64748b;background:#f0f9ff;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #dbeafe;border-left:3.5px solid #0284c7;
+  font-size:11.8px;font-weight:700;line-height:1.38;cursor:pointer;transition:all .15s;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk:hover{background:#eff6ff;border-color:#38bdf8}
+.stk.playing{background:#fef3c7;border-left-color:#d97706}
+.stk b{color:#0369a1}
+.stk .replay-hint{display:inline-block;margin-top:2px;font-size:10px;color:#0284c7;font-weight:800}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上状态徽章 */
+#phaseBadge{position:fixed;left:14px;top:78px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #93c5fd;
+  font-size:12.5px;font-weight:900;color:#0c4a6e;box-shadow:0 4px 12px rgba(15,23,42,.22);pointer-events:none}
+
+/* 左下 2D 受力分解矢量窗 + 承重量化对比柱图 */
+#dataPanel{position:fixed;left:14px;bottom:14px;z-index:5;width:258px;padding:9px 10px;border-radius:16px;
+  background:rgba(15,23,42,.93);border:1.5px solid rgba(125,211,252,.55);color:#f8fafc;
+  box-shadow:0 8px 24px rgba(15,23,42,.42);pointer-events:none}
+.dp-hdr{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;font-weight:900;color:#7dd3fc;margin-bottom:5px}
+.dp-tag{padding:1px 7px;border-radius:99px;font-size:10.5px;font-weight:900;background:#0369a1;color:#e0f2fe}
+.dp-tag.ok{background:#15803d;color:#dcfce7}
+.dp-tag.bad{background:#dc2626;color:#fff}
+#vecCv,#chartCv{display:block;width:100%;border-radius:10px;background:#0a1628;border:1px solid rgba(148,163,184,.28)}
+#vecCv{height:98px;margin-bottom:7px}
+#chartCv{height:114px}
+
+/* 3D 浮标与标签 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.tag3d{position:absolute;transform:translate(-50%,-100%);padding:3.5px 9px;border-radius:11px;
+  background:rgba(15,23,42,.90);color:#f8fafc;font-size:11px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(125,211,252,.72);box-shadow:0 3px 10px rgba(0,0,0,.30);text-align:center;line-height:1.3}
+.tag3d.active{background:rgba(2,132,199,.96);border-color:#fde047;box-shadow:0 0 0 2px rgba(250,204,21,.55)}
+.tag3d.done{background:rgba(21,128,61,.95);border-color:#86efac}
+.tag3d.gold{background:rgba(180,83,9,.95);border-color:#fde68a}
+.tag3d.warn{background:rgba(185,28,28,.95);border-color:#fca5a5}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 13px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:12.5px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.36);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.44)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-5px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.30);animation:popFloat 2.3s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+.fword.blue{background:rgba(3,105,161,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-60%) scale(.80)}15%{opacity:1;transform:translate(-50%,-105%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-145%) scale(1)}100%{opacity:0;transform:translate(-50%,-185%) scale(.95)}}
+
+/* 底部精简胶囊（U7：严格仅 3 个按钮） */
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #93c5fd;box-shadow:0 8px 24px rgba(15,23,42,.28)}
+.sbtn{height:38px;padding:0 14px;border-radius:12px;border:1.5px solid #cbd5e1;
+  background:#fff;color:#334155;font-family:inherit;font-size:13px;font-weight:900;cursor:pointer;
+  box-shadow:0 3px 0 #cbd5e1;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.warn{background:#dc2626;border-color:#991b1b;color:#fff;box-shadow:0 3px 0 #991b1b}
+
+/* 通关彩带与巩固弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(15,23,42,.48);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(476px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(15,23,42,.38);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🤔 先点猜想牌：平纸桥与纸拱桥谁承重更强？</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè wān wān de gǒng qiáo">第2课 弯弯的拱桥</div>
+    <div class="hd-sub">活页 · 课本第 5 页「拱圈传力 × 移开拱座塌陷验证」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🌉</span>
+  <span id="guideTxt">第1步：同样一张卡纸，做成平纸桥还是弯弯的拱桥承重更强？先点前方猜想牌！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🌉 阶段 1/3：平纸桥 vs 弯弯拱桥对比</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="píng gǒng duì bǐ">平拱对比</span>
+    <span class="st" id="st2" data-py="yí zuò tā xiàn">移座塌陷</span>
+    <span class="st" id="st3" data-py="dǐ zuò chuán lì">抵座传力</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="dataPanel">
+  <div class="dp-hdr"><span>📐 拱桥受力分解矢量图</span><span class="dp-tag" id="vecBadge">平纸对照</span></div>
+  <canvas id="vecCv" width="238" height="98"></canvas>
+  <div class="dp-hdr"><span>📊 不同状态承重对比(g)</span><span class="dp-tag" id="chartBadge">已测 0/4</span></div>
+  <canvas id="chartCv" width="238" height="114"></canvas>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn" id="modeBtn" type="button">🌉 切换平桥/拱桥</button>
+  <button class="sbtn" id="abutBtn" type="button">🧱 移开/推回拱座</button>
+  <button class="sbtn on" id="forceBtn" type="button">📐 传力箭头透视</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la jiē kāi gǒng qiáo chuán lì yǔ gǒng zuò ào mì la">太棒啦！揭开拱桥传力与拱座奥秘啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>拱桥受压时，能把向下的压力沿着弯曲的<b>拱圈</b>斜向分解并传递给两侧的<b>拱脚</b>，从而产生向外的水平推力；必须用坚固厚重的<b>拱座</b>紧紧抵住外推力，拱桥才能稳稳承受巨大重量！如果失去拱座抵挡，拱脚向外劈叉滑开，拱顶就会瞬间塌平！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">把纸拱桥两侧抵着拱脚的重木块「拱座」移走后再放砝码，会发生什么现象？为什么？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">💥 拱脚向左右滑开、拱顶瞬间塌平，因为没人抵住拱桥受压产生的向外推力</button>
+        <button class="qopt" type="button" data-hint="不对哦！纸拱自身非常柔软，全靠拱座抵住外推力才能保持拱形，移走拱座一压就会劈叉塌平！">🌉 纸拱一样能稳稳撑住200克砝码，拱座只是用来装饰的</button>
+        <button class="qopt" type="button" data-hint="反啦！拱桥受压时会把压力向外推，所以拱脚是向左右外侧滑开，不会向中间缩拢哦！">🧲 两只拱脚会向中间越挤越紧，拱顶变得更高</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k5b'); } catch (e) {}
+
+var LESSON_ID = 'k5b-02';
+var BOOK_PROGRESS_KEY = 'xk_k5b_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k5b'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线语音 ===== */
+var actx = null;
+function beep(freqs, dur) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.075);
+      g.gain.setValueAtTime(0.001, t + idx * 0.075);
+      g.gain.exponentialRampToValueAtTime(0.10, t + idx * 0.075 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.075 + (dur || 0.19));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.075); o.stop(t + idx * 0.075 + (dur || 0.21));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#38bdf8', '#22c55e', '#f59e0b', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 86; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 山谷河道拱桥力学实验台（三光去塑料感，严禁 sRGBEncoding + Toon） ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#1a364c');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 80);
+camera.position.set(0.05, 5.45, 10.55);
+camera.lookAt(-0.48, 0.92, -0.05);
+
+scene.add(new THREE.HemisphereLight(0xddeeff, 0x332211, 0.62));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.12);
+sunL.position.set(-5.6, 11.4, 5.6);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -9; sunL.shadow.camera.right = 9;
+sunL.shadow.camera.top = 7.5; sunL.shadow.camera.bottom = -7.5;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(6.5, 5.2, -4.5);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([102,102,102,255, 178,178,178,255, 232,232,232,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+// 远山实验壁画 + 深胡桃木桌 + 河谷实验台盘
+var wallTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#12293e'); gr.addColorStop(0.65, '#1d405c'); gr.addColorStop(1, '#29577a');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  // 淡雅远山轮廓
+  g.fillStyle = 'rgba(125,211,252,0.08)';
+  g.beginPath(); g.moveTo(0, h); g.lineTo(90, 120); g.lineTo(195, 175); g.lineTo(310, 98); g.lineTo(430, 165); g.lineTo(w, 115); g.lineTo(w, h); g.closePath(); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,0.06)'; g.lineWidth = 1.5;
+  for (var x = 0; x < w; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+});
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(30, 12), new THREE.MeshBasicMaterial({ map: wallTex }));
+backWall.position.set(0, 4.4, -4.5); scene.add(backWall);
+
+var walnutTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#4c301c'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 88; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(20,9,3,0.18)' : 'rgba(134,90,54,0.10)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+walnutTex.wrapS = walnutTex.wrapT = THREE.RepeatWrapping; walnutTex.repeat.set(3, 2);
+var deskFloor = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: walnutTex }));
+deskFloor.rotation.x = -Math.PI / 2; deskFloor.position.y = -0.10; deskFloor.receiveShadow = true;
+scene.add(deskFloor);
+
+// 山谷河道微缩实验盘（高对比深青蓝河谷 + 两侧青石防滑实验岸台）
+var BX = -0.52, BZ = 0.05;
+var BASE_Y = 0.42;
+
+var boardTex = ctex(1024, 600, function (g, w, h) {
+  g.fillStyle = '#132d46'; g.fillRect(0, 0, w, h);
+  // 中间河道水域
+  var rw = w * 0.34, rx = (w - rw) / 2;
+  var rgr = g.createLinearGradient(rx, 0, rx + rw, 0);
+  rgr.addColorStop(0, '#075985'); rgr.addColorStop(0.5, '#0284c7'); rgr.addColorStop(1, '#075985');
+  g.fillStyle = rgr; g.fillRect(rx, 24, rw, h - 48);
+  // 水波纹
+  g.strokeStyle = 'rgba(186,230,253,0.34)'; g.lineWidth = 3;
+  for (var y = 60; y < h - 40; y += 54) {
+    g.beginPath(); g.moveTo(rx + 28, y); g.quadraticCurveTo(w / 2, y - 14, rx + rw - 28, y); g.stroke();
+  }
+  // 岸台滑轨标尺刻度
+  g.strokeStyle = 'rgba(253,224,71,0.48)'; g.lineWidth = 2;
+  for (var gx = 60; gx < w - 60; gx += 32) {
+    g.beginPath(); g.moveTo(gx, h * 0.44); g.lineTo(gx, h * 0.56); g.stroke();
+  }
+  g.strokeStyle = '#38bdf8'; g.lineWidth = 5; g.strokeRect(12, 12, w - 24, h - 24);
+});
+var trayBoard = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.14, 6.2), new THREE.MeshLambertMaterial({ map: boardTex }));
+trayBoard.position.set(BX, -0.02, -0.10); trayBoard.receiveShadow = true;
+scene.add(trayBoard);
+
+var live = new THREE.Group();
+scene.add(live);
+
+// 左右两岸石质平台（平桥支撑 & 拱座滑轨基座）
+var bankTex = ctex(256, 256, function (g, w, h) {
+  g.fillStyle = '#334155'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#1e293b'; g.lineWidth = 4;
+  for (var y = 0; y < h; y += 32) {
+    g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke();
+    var off = (y / 32) % 2 === 0 ? 0 : 32;
+    for (var x = off; x < w; x += 64) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 32); g.stroke(); }
+  }
+});
+var bankMat = new THREE.MeshToonMaterial({ map: bankTex, gradientMap: ramp });
+var BANK_GAP = 3.20;
+var leftBank = mesh(new THREE.BoxGeometry(3.2, BASE_Y, 2.35), bankMat);
+leftBank.position.set(BX - BANK_GAP / 2 - 1.6, BASE_Y / 2, BZ);
+var rightBank = mesh(new THREE.BoxGeometry(3.2, BASE_Y, 2.35), bankMat);
+rightBank.position.set(BX + BANK_GAP / 2 + 1.6, BASE_Y / 2, BZ);
+live.add(leftBank, rightBank);
+
+// 拱脚滑轨槽标线（清晰展示拱座移动轨道）
+var railMat = toon('#64748b');
+[-0.78, 0.78].forEach(function (rz) {
+  var rL = mesh(new THREE.BoxGeometry(2.9, 0.04, 0.08), railMat); rL.position.set(BX - BANK_GAP / 2 - 1.45, BASE_Y + 0.02, BZ + rz);
+  var rR = mesh(new THREE.BoxGeometry(2.9, 0.04, 0.08), railMat); rR.position.set(BX + BANK_GAP / 2 + 1.45, BASE_Y + 0.02, BZ + rz);
+  live.add(rL, rR);
+});
+
+/* ===== 1) 平纸桥对照组 ===== */
+var flatGrp = new THREE.Group();
+flatGrp.position.set(BX, BASE_Y + 0.06, BZ);
+live.add(flatGrp);
+
+var flatHalfLen = BANK_GAP / 2 + 0.35;
+var flatL = new THREE.Group(); flatL.position.set(-flatHalfLen, 0, 0);
+var flatR = new THREE.Group(); flatR.position.set(flatHalfLen, 0, 0);
+var flatMat = toon('#f3e3b4', { side: THREE.DoubleSide });
+var fpL = mesh(new THREE.BoxGeometry(flatHalfLen, 0.042, 1.38), flatMat); fpL.position.set(flatHalfLen / 2, 0.02, 0);
+var fpR = mesh(new THREE.BoxGeometry(flatHalfLen, 0.042, 1.38), flatMat); fpR.position.set(-flatHalfLen / 2, 0.02, 0);
+flatL.add(fpL); flatR.add(fpR);
+flatGrp.add(flatL, flatR);
+
+/* ===== 2) 动态弹性 3D 纸拱桥模型（16 段拱圈 + 高亮左右拱脚） ===== */
+var archGrp = new THREE.Group();
+archGrp.position.set(BX, BASE_Y + 0.04, BZ);
+live.add(archGrp);
+
+var ARCH_SEGS = 16;
+var archSegs = [];
+var archPaperMat = toon('#f6dc9c');
+var archStripeMat = toon('#d97706');
+for (var si = 0; si < ARCH_SEGS; si++) {
+  var seg = mesh(new THREE.BoxGeometry(0.32, 0.065, 1.38), (si === 0 || si === ARCH_SEGS - 1) ? archStripeMat : archPaperMat);
+  archGrp.add(seg);
+  archSegs.push(seg);
+}
+// 左右高亮「拱脚」标记柱
+var footMat = toon('#ef4444');
+var footL = mesh(new THREE.CylinderGeometry(0.085, 0.085, 1.46, 12), footMat); footL.rotation.x = Math.PI / 2;
+var footR = mesh(new THREE.CylinderGeometry(0.085, 0.085, 1.46, 12), footMat); footR.rotation.x = Math.PI / 2;
+archGrp.add(footL, footR);
+
+// 桥顶承载平板（放砝码的微弧顶托，随拱顶高度同步起伏）
+var crownPad = mesh(new THREE.BoxGeometry(1.42, 0.045, 1.34), toon('#fef08a'));
+archGrp.add(crownPad);
+
+// 桥体中央点击/拖放碰撞盒
+var bridgeHit = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.75, 1.85), new THREE.MeshBasicMaterial({ visible: false }));
+bridgeHit.position.set(BX, BASE_Y + 0.85, BZ);
+bridgeHit.userData = { act: 'bridge' };
+live.add(bridgeHit);
+
+/* ===== 3) 左右重木块「拱座」（直接 3D 拖拽移开/推回，也支持单击一键切换！） ===== */
+var abutHits = [], abutVis = [];
+var ABUT_CLOSE_DX = BANK_GAP / 2 + 0.56; // 抵紧拱脚的位置
+var ABUT_OPEN_DX = BANK_GAP / 2 + 2.02;  // 移开拱座失去抵挡的位置
+
+var abutTex = ctex(256, 160, function (g, w, h) {
+  g.fillStyle = '#9a4f25'; g.fillRect(0, 0, w, h);
+  for (var y = 0; y < h; y += 14) {
+    g.fillStyle = y % 28 === 0 ? 'rgba(45,18,5,0.22)' : 'rgba(255,220,180,0.10)';
+    g.fillRect(0, y, w, 7);
+  }
+  g.strokeStyle = '#fef3c7'; g.lineWidth = 6; g.strokeRect(8, 8, w - 16, h - 16);
+  g.fillStyle = '#fef3c7'; g.font = 'bold 48px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText('拱 座', w / 2, h / 2 + 18);
+});
+var abutMat = new THREE.MeshToonMaterial({ map: abutTex, gradientMap: ramp });
+var abutDarkMat = toon('#78350f');
+var heavyStoneMat = toon('#475569');
+
+function buildAbutment(side) {
+  var g = new THREE.Group();
+  var main = mesh(new THREE.BoxGeometry(0.86, 0.92, 1.56), abutMat);
+  main.position.y = 0.46; g.add(main);
+  // 底部金属抓地条
+  var grip = mesh(new THREE.BoxGeometry(0.90, 0.12, 1.60), abutDarkMat);
+  grip.position.y = 0.06; g.add(grip);
+  // 加厚配重扩展块（默认隐藏，加厚拱座后显现！）
+  var extra = new THREE.Group();
+  var ex1 = mesh(new THREE.BoxGeometry(0.76, 1.12, 1.52), heavyStoneMat);
+  ex1.position.set(side * 0.78, 0.56, 0); extra.add(ex1);
+  var exTop = mesh(new THREE.BoxGeometry(1.58, 0.14, 1.54), toon('#15803d'));
+  exTop.position.set(side * 0.36, 1.04, 0); extra.add(exTop);
+  extra.visible = false;
+  g.add(extra);
+
+  var pulse = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.90, 24), new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0, side: THREE.DoubleSide }));
+  pulse.rotation.x = -Math.PI / 2; pulse.position.y = 0.03; g.add(pulse);
+
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.35, 1.85), new THREE.MeshBasicMaterial({ visible: false }));
+  hit.position.y = 0.55; hit.userData = { dragKind: 'abut', side: side };
+  g.add(hit);
+  main.userData = { dragKind: 'abut', side: side };
+  abutHits.push(hit);
+  abutVis.push(main);
+
+  g.position.set(BX + side * ABUT_CLOSE_DX, BASE_Y, BZ);
+  live.add(g);
+  return { side: side, g: g, extra: extra, pulse: pulse };
+}
+var abutL = buildAbutment(-1);
+var abutR = buildAbutment(1);
+
+/* ===== 4) 3D 发光力学传力箭头组（原型 H：重力→拱圈斜向传力→红色外推力 vs 绿色拱座抵挡力） ===== */
+var forceGrp = new THREE.Group();
+live.add(forceGrp);
+
+function makeArrow(len, col, r) {
+  var g = new THREE.Group();
+  var mat = new THREE.MeshBasicMaterial({ color: col });
+  var sh = new THREE.Mesh(new THREE.CylinderGeometry(r || 0.048, r || 0.048, len, 10), mat);
+  sh.position.y = len / 2; g.add(sh);
+  var hd = new THREE.Mesh(new THREE.ConeGeometry((r || 0.048) * 2.4, 0.25, 12), mat);
+  hd.position.y = len + 0.10; g.add(hd);
+  return g;
+}
+// 拱顶向下压力（金黄）
+var fDown = makeArrow(0.72, 0xfbbf24, 0.056);
+fDown.rotation.z = Math.PI;
+fDown.position.set(BX, BASE_Y + 2.65, BZ + 0.78);
+forceGrp.add(fDown);
+
+// 沿拱圈斜向下传力箭头（左右各2支，发光橙金）
+var slopeArrs = [];
+[-1, 1].forEach(function (side) {
+  [0.28, 0.64].forEach(function (u) {
+    var a = makeArrow(0.55, 0xf97316, 0.048);
+    forceGrp.add(a);
+    slopeArrs.push({ side: side, u: u, m: a });
+  });
+});
+
+// 拱脚向外水平推力（醒目红）
+var pushL = makeArrow(0.72, 0xef4444, 0.056); pushL.rotation.z = Math.PI / 2;
+var pushR = makeArrow(0.72, 0xef4444, 0.056); pushR.rotation.z = -Math.PI / 2;
+forceGrp.add(pushL, pushR);
+
+// 拱座向内反作用抵挡力（翠绿）
+var resistL = makeArrow(0.68, 0x22c55e, 0.056); resistL.rotation.z = -Math.PI / 2;
+var resistR = makeArrow(0.68, 0x22c55e, 0.056); resistR.rotation.z = Math.PI / 2;
+forceGrp.add(resistL, resistR);
+
+/* ===== 5) 22 个 10g 金属黄铜砝码（桥顶码放组 + 左前托盘） ===== */
+var brassMat = new THREE.MeshStandardMaterial({ color: 0xf5b942, roughness: 0.36, metalness: 0.36 });
+var brassTopMat = new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.30, metalness: 0.32 });
+
+function createWeight10g() {
+  var g = new THREE.Group();
+  var cyl = mesh(new THREE.CylinderGeometry(0.13, 0.14, 0.21, 14), brassMat);
+  cyl.position.y = 0.105; g.add(cyl);
+  var neck = mesh(new THREE.CylinderGeometry(0.045, 0.052, 0.055, 10), brassTopMat);
+  neck.position.y = 0.23; g.add(neck);
+  var knob = mesh(new THREE.SphereGeometry(0.05, 10, 8), brassTopMat);
+  knob.position.y = 0.28; g.add(knob);
+  return g;
+}
+
+var loadedWeightsGrp = new THREE.Group();
+loadedWeightsGrp.position.set(BX, BASE_Y + 1.48, BZ);
+live.add(loadedWeightsGrp);
+
+var bridgeWeights = [];
+for (var wi = 0; wi < 22; wi++) {
+  var wm = createWeight10g();
+  var layer = Math.floor(wi / 8);
+  var idx = wi % 8;
+  var col = idx % 4;
+  var row = Math.floor(idx / 4);
+  wm.position.set((col - 1.5) * 0.31, layer * 0.25, (row - 0.5) * 0.34);
+  wm.visible = false;
+  loadedWeightsGrp.add(wm);
+  bridgeWeights.push(wm);
+}
+
+var toolHits = [], toolVis = [];
+var weightTray = {
+  id: 'weight',
+  home: new THREE.Vector3(-1.82, 0.06, 2.02),
+  goal: new THREE.Vector3(-1.82, 0.06, 2.02),
+  g: new THREE.Group()
+};
+weightTray.g.position.copy(weightTray.home);
+var tBase = mesh(new THREE.CylinderGeometry(0.66, 0.72, 0.12, 20), toon('#334155'));
+tBase.position.y = 0.06; weightTray.g.add(tBase);
+var tRim = mesh(new THREE.TorusGeometry(0.66, 0.04, 8, 24), toon('#fbbf24'));
+tRim.rotation.x = Math.PI / 2; tRim.position.y = 0.12; weightTray.g.add(tRim);
+[[-0.22, -0.14], [0.22, -0.14], [0, 0.16], [-0.22, 0.20], [0.22, 0.20]].forEach(function (p) {
+  var w = createWeight10g(); w.position.set(p[0], 0.12, p[1]); weightTray.g.add(w);
+});
+weightTray.pulse = new THREE.Mesh(new THREE.RingGeometry(0.70, 0.86, 24), new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0, side: THREE.DoubleSide }));
+weightTray.pulse.rotation.x = -Math.PI / 2; weightTray.pulse.position.y = 0.03; weightTray.g.add(weightTray.pulse);
+var wHit = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.95, 1.62), new THREE.MeshBasicMaterial({ visible: false }));
+wHit.position.y = 0.40; wHit.userData = { dragKind: 'weight', ref: weightTray };
+weightTray.g.add(wHit);
+weightTray.g.traverse(function (o) {
+  if (o.isMesh && o !== wHit && o !== weightTray.pulse) { o.userData = { dragKind: 'weight', ref: weightTray }; toolVis.push(o); }
+});
+toolHits.push(wHit);
+live.add(weightTray.g);
+
+/* ===== 6) 3D 加厚拱座配重块（右前方，点/拖即可给两侧拱座加固！） ===== */
+var heavyPack = {
+  id: 'heavyPack',
+  home: new THREE.Vector3(2.35, 0.06, 1.92),
+  goal: new THREE.Vector3(2.35, 0.06, 1.92),
+  g: new THREE.Group()
+};
+heavyPack.g.position.copy(heavyPack.home);
+var hpTex = ctex(256, 140, function (g, w, h) {
+  g.fillStyle = '#334155'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#4ade80'; g.lineWidth = 8; g.strokeRect(5, 5, w - 10, h - 10);
+  g.fillStyle = '#dcfce7'; g.font = 'bold 30px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText('加厚拱座配重', w / 2, 62);
+  g.fillStyle = '#86efac'; g.font = 'bold 20px "Microsoft YaHei",sans-serif';
+  g.fillText('抵紧外推力 ×2', w / 2, 108);
+});
+var hpBox = mesh(new THREE.BoxGeometry(1.66, 0.44, 0.92), new THREE.MeshToonMaterial({ map: hpTex, gradientMap: ramp }));
+hpBox.position.y = 0.22; heavyPack.g.add(hpBox);
+heavyPack.pulse = new THREE.Mesh(new THREE.RingGeometry(0.86, 1.02, 24), new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0, side: THREE.DoubleSide }));
+heavyPack.pulse.rotation.x = -Math.PI / 2; heavyPack.pulse.position.y = 0.03; heavyPack.g.add(heavyPack.pulse);
+var hpHit = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.85, 1.25), new THREE.MeshBasicMaterial({ visible: false }));
+hpHit.position.y = 0.36; hpHit.userData = { dragKind: 'heavyPack', ref: heavyPack };
+heavyPack.g.add(hpHit);
+hpBox.userData = { dragKind: 'heavyPack', ref: heavyPack };
+toolVis.push(hpBox); toolHits.push(hpHit);
+live.add(heavyPack.g);
+
+/* ===== 7) 后排高台双桥切换卡（平纸桥对照 vs 弯弯拱桥，直观 3D 点击！） ===== */
+var modeHits = [];
+var MODES = {};
+[
+  { id: 'flat', x: -1.75, title: '平纸桥对照', col: '#f59e0b' },
+  { id: 'arch', x: 0.75,  title: '弯弯纸拱桥', col: '#0284c7' }
+].forEach(function (md) {
+  var g = new THREE.Group();
+  g.position.set(md.x, 0.88, -2.28);
+  var stand = mesh(new THREE.BoxGeometry(2.10, 0.88, 0.92), toon('#1b3350'));
+  stand.position.y = -0.44; g.add(stand);
+  var top = mesh(new THREE.BoxGeometry(2.04, 0.08, 0.86), toon('#0f233c'));
+  top.position.y = 0.04; g.add(top);
+
+  if (md.id === 'flat') {
+    var mF = mesh(new THREE.BoxGeometry(1.45, 0.04, 0.46), toon('#f3e3b4'));
+    mF.position.y = 0.24; g.add(mF);
+    var p1 = mesh(new THREE.BoxGeometry(0.22, 0.20, 0.50), toon('#64748b')); p1.position.set(-0.68, 0.14, 0);
+    var p2 = mesh(new THREE.BoxGeometry(0.22, 0.20, 0.50), toon('#64748b')); p2.position.set(0.68, 0.14, 0);
+    g.add(p1, p2);
+  } else {
+    for (var k = 0; k < 9; k++) {
+      var th = Math.PI * (0.1 + 0.8 * (k / 8));
+      var seg = mesh(new THREE.BoxGeometry(0.20, 0.04, 0.46), toon('#f6dc9c'));
+      seg.position.set(-Math.cos(th) * 0.62, 0.08 + Math.sin(th) * 0.44, 0);
+      seg.rotation.z = th - Math.PI / 2;
+      g.add(seg);
+    }
+    var a1 = mesh(new THREE.BoxGeometry(0.24, 0.26, 0.50), toon('#9a4f25')); a1.position.set(-0.74, 0.18, 0);
+    var a2 = mesh(new THREE.BoxGeometry(0.24, 0.26, 0.50), toon('#9a4f25')); a2.position.set(0.74, 0.18, 0);
+    g.add(a1, a2);
+  }
+  var ring = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.88, 24), new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.09; g.add(ring);
+
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.95, 1.08), new THREE.MeshBasicMaterial({ visible: false }));
+  hit.position.y = 0.35; hit.userData = { modeId: md.id };
+  g.add(hit);
+  modeHits.push(hit);
+
+  var tagEl = document.createElement('div');
+  tagEl.className = 'tag3d';
+  tagEl.textContent = md.title;
+  $('#nameTags').appendChild(tagEl);
+
+  MODES[md.id] = { id: md.id, x: md.x, title: md.title, g: g, ring: ring, tagEl: tagEl };
+  live.add(g);
+});
+
+/* ===== 8) 3D 猜想牌（悬浮桥前中央，做完隐藏） ===== */
+var guessGrp = new THREE.Group();
+var guessHits = [];
+live.add(guessGrp);
+
+function makeGuessCard(id, x, title, sub, bg, border) {
+  var tex = ctex(320, 150, function (g, w, h) {
+    g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    g.strokeStyle = border; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
+    g.fillStyle = '#0f172a'; g.font = 'bold 30px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText(title, w / 2, 62);
+    g.fillStyle = '#475569'; g.font = 'bold 20px "Microsoft YaHei",sans-serif';
+    g.fillText(sub, w / 2, 110);
+  });
+  var card = mesh(new THREE.BoxGeometry(1.70, 0.80, 0.08), new THREE.MeshBasicMaterial({ map: tex }));
+  card.position.set(x, 0.72, 1.72);
+  card.rotation.x = -0.32;
+  card.userData = { guessId: id };
+  guessGrp.add(card);
+  guessHits.push(card);
+  return card;
+}
+var guessArch = makeGuessCard('arch', -1.02, '猜：拱桥承重更强', '弯弧能分散向下压力', '#e0f2fe', '#0284c7');
+var guessFlat = makeGuessCard('flat',  0.98, '猜：平纸桥更稳', '拉平铺直最不容易塌', '#fef3c7', '#d97706');
+
+/* ===== 3D 静态标签 ===== */
+function makeTag(txt, cls) {
+  var el = document.createElement('div');
+  el.className = 'tag3d' + (cls ? ' ' + cls : '');
+  el.textContent = txt;
+  $('#nameTags').appendChild(el);
+  return el;
+}
+var bridgeTagEl = makeTag('平纸桥对照 · 0g', 'active');
+var abutLTag = makeTag('🧱 左拱座（点/拖移开）', 'gold');
+var abutRTag = makeTag('🧱 右拱座（点/拖移开）', 'gold');
+var trayTagEl = makeTag('⚖️ 10g砝码（点/拖加载）', 'gold');
+var heavyTagEl = makeTag('🛡️ 加厚拱座配重（点/拖加固）', 'done');
+
+/* ===== 投影与浮字 ===== */
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(v3, text, cls) {
+  var sp = projectToScreen(v3);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(175, Math.min(window.innerWidth - 275, sp.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 108, sp.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { el.remove(); }, 2350);
+}
+
+/* ===== 状态与安全延时 ===== */
+var resetGen = 0, demo = false;
+function safeDelay(fn, ms) {
+  var gen = resetGen;
+  return setTimeout(function () { if (gen === resetGen) fn(); }, ms);
+}
+
+var state = {
+  prediction: null,
+  mode: 'flat',         // 'flat' | 'arch'
+  abutPresent: true,    // 拱座是否抵紧拱脚
+  abutHeavy: false,     // 是否加厚配重拱座
+  forceView: true,      // 原型H：3D发光力学传力箭头
+  loadG: 0,
+  collapsed: false,     // 平纸压塌 或 无拱座劈叉塌平
+  testedFlat: false,
+  testedArchBasic: false,
+  wrongNoAbut: 0,
+  records: { flat: null, noAbut: null, basicAbut: null, heavyAbut: null }
+};
+var found = {}, stamps = { s1: false, s2: false, s3: false }, celebrated = false;
+var urgentTarget = null, urgentText = '', urgentUntil = 0;
+function setUrgent(t, txt, ms) { urgentTarget = t; urgentText = txt; urgentUntil = performance.now() + (ms || 6000); }
+
+/* ===== 2D 量化画布：受力分解矢量图 + 4 组承重柱图 ===== */
+var vecCv = $('#vecCv'), vecCtx = vecCv.getContext('2d');
+var chartCv = $('#chartCv'), chartCtx = chartCv.getContext('2d');
+
+function drawVecCanvas() {
+  var w = vecCv.width, h = vecCv.height, g = vecCtx;
+  g.clearRect(0, 0, w, h);
+  g.fillStyle = '#0a1628'; g.fillRect(0, 0, w, h);
+
+  var badge = $('#vecBadge');
+  if (state.mode === 'flat') {
+    badge.textContent = '平纸对照';
+    badge.className = 'dp-tag ' + (state.collapsed ? 'bad' : '');
+    // 画平纸下弯图
+    g.strokeStyle = '#f3e3b4'; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(32, 56); g.quadraticCurveTo(w / 2, state.collapsed ? 92 : (56 + state.loadG * 0.4), w - 32, 56); g.stroke();
+    g.fillStyle = '#fbbf24'; g.font = 'bold 11px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('↓ 压力集中跨中 · 易弯折塌陷', w / 2, 24);
+    g.fillStyle = state.collapsed ? '#f87171' : '#94a3b8';
+    g.fillText(state.collapsed ? '💥 20g 即弯折塌陷！' : '已载：' + state.loadG + 'g', w / 2, 42);
+  } else {
+    badge.textContent = !state.abutPresent ? '无拱座 ⚠️' : (state.abutHeavy ? '加厚拱座 ✅' : '有拱座');
+    badge.className = 'dp-tag ' + (!state.abutPresent ? 'bad' : (state.abutHeavy ? 'ok' : ''));
+    // 画拱圈与受力分解箭头
+    var flatRatio = state.collapsed ? 0.14 : 1.0;
+    var spanHalf = state.collapsed ? 94 : 62;
+    var rise = 44 * flatRatio;
+    g.strokeStyle = '#f6dc9c'; g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(w / 2 - spanHalf, 76);
+    g.quadraticCurveTo(w / 2, 76 - rise * 1.9, w / 2 + spanHalf, 76);
+    g.stroke();
+    // 拱座方块
+    if (state.abutPresent) {
+      g.fillStyle = state.abutHeavy ? '#22c55e' : '#b45309';
+      var aw = state.abutHeavy ? 26 : 16;
+      g.fillRect(w / 2 - spanHalf - aw - 2, 52, aw, 28);
+      g.fillRect(w / 2 + spanHalf + 2, 52, aw, 28);
+    }
+    // 红色水平外推力箭头
+    g.strokeStyle = '#ef4444'; g.lineWidth = 2.5;
+    g.beginPath();
+    g.moveTo(w / 2 - spanHalf + 4, 76); g.lineTo(w / 2 - spanHalf - 22, 76);
+    g.moveTo(w / 2 + spanHalf - 4, 76); g.lineTo(w / 2 + spanHalf + 22, 76);
+    g.stroke();
+    g.fillStyle = '#fde047'; g.font = 'bold 10.5px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    var thrust = Math.round(state.loadG * 0.65);
+    if (state.collapsed) {
+      g.fillStyle = '#f87171';
+      g.fillText('💥 失去拱座抵挡 → 拱脚劈叉塌平！', w / 2, 22);
+    } else {
+      g.fillText('压力沿拱圈斜分 → 外推力约 ' + thrust + 'g力', w / 2, 18);
+      g.fillStyle = state.abutPresent ? '#4ade80' : '#fca5a5';
+      g.fillText(state.abutPresent ? (state.abutHeavy ? '🛡️ 加厚拱座牢牢抵住！已载 ' + state.loadG + 'g' : '🧱 拱座抵住外推力 · 已载 ' + state.loadG + 'g') : '⚠️ 拱座已移开！一加压就会劈叉！', w / 2, 92);
+    }
+  }
+}
+
+function drawBarChart() {
+  var w = chartCv.width, h = chartCv.height, g = chartCtx;
+  g.clearRect(0, 0, w, h);
+  g.fillStyle = '#0a1628'; g.fillRect(0, 0, w, h);
+
+  var items = [
+    { k: 'flat', label: '平纸桥', col: '#f59e0b' },
+    { k: 'noAbut', label: '无拱座', col: '#ef4444' },
+    { k: 'basicAbut', label: '基础拱座', col: '#38bdf8' },
+    { k: 'heavyAbut', label: '加厚拱座', col: '#22c55e' }
+  ];
+  var maxVal = 220, padL = 12, padR = 10, topY = 16, botY = 88;
+  var slotW = (w - padL - padR) / items.length;
+  var cnt = 0;
+
+  items.forEach(function (it, idx) {
+    var val = state.records[it.k];
+    var cx = padL + idx * slotW + slotW / 2;
+    var bw = 30;
+    g.fillStyle = 'rgba(148,163,184,0.14)';
+    g.fillRect(cx - bw / 2, topY, bw, botY - topY);
+    if (val !== null) {
+      cnt++;
+      var bh = Math.max(4, (val / maxVal) * (botY - topY));
+      g.fillStyle = it.col;
+      g.fillRect(cx - bw / 2, botY - bh, bw, bh);
+      g.fillStyle = '#f8fafc'; g.font = 'bold 10px sans-serif'; g.textAlign = 'center';
+      g.fillText(val + 'g', cx, botY - bh - 4);
+    } else {
+      g.fillStyle = '#94a3b8'; g.font = '10px sans-serif'; g.textAlign = 'center';
+      g.fillText('待测', cx, botY - 5);
+    }
+    g.fillStyle = '#cbd5e1'; g.font = '10px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText(it.label, cx, h - 8);
+  });
+  $('#chartBadge').textContent = '已测 ' + cnt + '/4';
+}
+
+/* ===== 发现记录 + 原型 I 点击一键回放 ===== */
+var snapReg = {};
+function addDiscovery(id, stampKey, html, spoken, snap) {
+  if (!found[id]) {
+    found[id] = true;
+    var item = document.createElement('div');
+    item.className = 'stk';
+    item.dataset.snap = id;
+    item.innerHTML = html + '<br><span class="replay-hint">↺ 点击回放受力状态</span>';
+    if (snap) snapReg[id] = snap;
+    item.addEventListener('click', function () {
+      markInteracted();
+      replaySnap(id, item);
+    });
+    $('#ntList').appendChild(item);
+    $('#ntList').scrollTop = $('#ntList').scrollHeight;
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    $('#st' + stampKey.slice(1)).classList.add('lit');
+  }
+  if (spoken) speak(spoken);
+  updateGuide(false);
+  checkWin();
+}
+
+function replaySnap(id, el) {
+  var sn = snapReg[id];
+  if (!sn) return;
+  $$('.stk').forEach(function (n) { n.classList.remove('playing'); });
+  if (el) el.classList.add('playing');
+  state.mode = sn.mode;
+  state.abutPresent = sn.abutPresent;
+  state.abutHeavy = sn.abutHeavy;
+  state.loadG = sn.loadG;
+  state.collapsed = sn.collapsed;
+  state.forceView = true;
+  syncScene(); drawVecCanvas(); drawBarChart();
+  beep([520, 680], 0.14);
+  floatWord(new THREE.Vector3(BX, BASE_Y + 2.0, BZ), '↺ 回放：' + sn.label, 'blue');
+  if (sn.replaySpeech) speak(sn.replaySpeech);
+}
+
+function checkWin() {
+  if (celebrated || demo) return;
+  if (stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, false);
+    beep([523, 659, 784, 1046], 0.24);
+    burstConfetti();
+    updateGuide(false);
+    safeDelay(function () {
+      $('#winToast').classList.add('show');
+      speak('太棒啦！三枚拱桥力学印章全部点亮！拱桥能把压力沿拱圈斜传给两侧拱座，拱座抵紧外推力就稳如泰山！快答下面小问题领小红花吧！', true);
+    }, 680);
+  }
+}
+
+/* ===== 顶部引导与状态同步 ===== */
+var curGuideSpeech = '';
+function updateGuide(alsoSpeak) {
+  var bar = $('#guideBar'), ico = $('#guideIco'), txt = $('#guideTxt'), ph = $('#phaseBadge');
+  bar.classList.remove('done', 'warn');
+
+  if (celebrated) {
+    bar.classList.add('done'); ico.textContent = '🏆';
+    txt.textContent = '通关啦！可自由拖移拱座、切换平桥/拱桥、加减砝码或点右侧记录回放！';
+    ph.textContent = '🏆 全部达标 · 拱桥力学自由实验室';
+    curGuideSpeech = '通关啦！你可以继续自由拖动拱座、切换桥型、增减砝码自由探索！';
+  } else if (!state.prediction) {
+    ico.textContent = '🤔';
+    txt.textContent = '第1步：同样一张卡纸，平纸桥和弯弯拱桥谁更能承重？先点前方猜想牌！';
+    ph.textContent = '🌉 阶段 1/3：平拱承重猜想';
+    curGuideSpeech = '第一步，同样一张卡纸，做成平纸桥还是弯弯的拱桥承重更强？先点击前方的猜想牌吧！';
+  } else if (!stamps.s1) {
+    if (!state.testedFlat) {
+      ico.textContent = '⚖️';
+      txt.textContent = '第2步：先测对照组！点击或拖动左前「10g砝码」放上平纸桥测承重！';
+      ph.textContent = '🌉 阶段 1/3：实测平纸桥对照组';
+      curGuideSpeech = '先测对照组！点击或拖动左前方的砝码放上平纸桥，看看它能撑住多少克！';
+    } else if (state.mode !== 'arch') {
+      ico.textContent = '🌉';
+      txt.textContent = '平纸桥一压就塌！点后排「弯弯纸拱桥」或下方按钮换上拱桥对比！';
+      ph.textContent = '🌉 阶段 1/3：切换纸拱桥对比';
+      curGuideSpeech = '平纸桥20克就塌了！点击后排的弯弯纸拱桥切换模型，对比看看拱桥能撑多重！';
+    } else {
+      ico.textContent = '⚖️';
+      txt.textContent = '已换纸拱桥！连续加砝码到 100g，观察3D发光箭头沿拱圈斜向传力！';
+      ph.textContent = '📐 阶段 1/3：实测纸拱桥与传力箭头';
+      curGuideSpeech = '已换上弯弯纸拱桥！连续点击或拖动砝码到100克，观察发光箭头怎样把压力斜向传给拱座！';
+    }
+  } else if (!stamps.s2) {
+    if (state.mode !== 'arch') {
+      ico.textContent = '🌉';
+      txt.textContent = '请切回「弯弯纸拱桥」做课本第5页的移开拱座实验！';
+      ph.textContent = '⚠️ 阶段 2/3：移开拱座安全试错';
+      curGuideSpeech = '请先切换回弯弯纸拱桥，再移开两侧拱座试一试！';
+    } else if (state.abutPresent) {
+      bar.classList.add('warn'); ico.textContent = '🧱';
+      txt.textContent = '第3步（课本P5关键实验）：拖开或点击两侧木块「拱座」，看看没了拱座会怎样！';
+      ph.textContent = '⚠️ 阶段 2/3：亲自移开两侧拱座';
+      curGuideSpeech = '现在来做课本第5页的关键实验！用鼠标向外拖开或点击两侧木块拱座，看看没有拱座抵住会发生什么！';
+    } else {
+      bar.classList.add('warn'); ico.textContent = '⚖️';
+      txt.textContent = '两侧拱座已移开！现在点击或拖「10g砝码」放上无拱座纸拱，睁大眼睛看！';
+      ph.textContent = '⚠️ 阶段 2/3：无拱座加载实测';
+      curGuideSpeech = '两侧拱座已经移开啦！现在放上砝码试试看，纸拱的两只拱脚会发生什么惊人变化！';
+    }
+  } else if (!stamps.s3) {
+    if (!state.abutPresent) {
+      ico.textContent = '🧱';
+      txt.textContent = '第4步：拱脚劈叉塌平啦！快把两侧「拱座」推回抵紧拱脚！';
+      ph.textContent = '🛡️ 阶段 3/3：推回拱座抵住外推力';
+      curGuideSpeech = '没有拱座抵住，拱脚一滑就塌平啦！快点击或拖回两侧拱座抵紧拱脚吧！';
+    } else if (!state.abutHeavy) {
+      ico.textContent = '🛡️';
+      txt.textContent = '拱座已归位！点击或拖动右前方「加厚拱座配重」加固两侧拱座，让抵挡力翻倍！';
+      ph.textContent = '🛡️ 阶段 3/3：加厚拱座抵紧外推力';
+      curGuideSpeech = '拱座推回来了！点击或拖动右前方的加厚拱座配重块加固两侧拱座，再看看能承重多少克！';
+    } else {
+      ico.textContent = '⚖️';
+      txt.textContent = '加厚拱座就位！连续放砝码挑战 200g 稳载（当前 ' + state.loadG + 'g）！';
+      ph.textContent = '⚖️ 阶段 3/3：挑战加厚拱座 200g 稳载';
+      curGuideSpeech = '加厚拱座牢牢抵住拱脚啦！快连续放砝码冲刺200克，看看绿色反作用力怎样稳住整座拱桥！';
+    }
+  }
+  if (alsoSpeak) speak(curGuideSpeech);
+}
+
+function syncScene() {
+  var isArch = (state.mode === 'arch');
+  flatGrp.visible = !isArch;
+  archGrp.visible = isArch;
+  abutL.g.visible = isArch;
+  abutR.g.visible = isArch;
+  abutL.extra.visible = state.abutHeavy;
+  abutR.extra.visible = state.abutHeavy;
+  forceGrp.visible = isArch && state.forceView;
+
+  var cnt = Math.min(22, Math.round(state.loadG / 10));
+  for (var i = 0; i < 22; i++) bridgeWeights[i].visible = (i < cnt);
+
+  $('#modeBtn').textContent = isArch ? '🌉 切至平纸桥对照' : '🌉 切至弯弯纸拱桥';
+  $('#abutBtn').textContent = state.abutPresent ? '🧱 移开两侧拱座' : '🧱 推回抵紧拱座';
+  $('#abutBtn').classList.toggle('warn', isArch && !state.abutPresent);
+  $('#forceBtn').classList.toggle('on', state.forceView);
+}
+
+/* ===== 核心操作逻辑 ===== */
+function pickGuess(gid) {
+  if (state.prediction) return;
+  state.prediction = gid;
+  urgentTarget = null;
+  beep([480, 620, 760], 0.16);
+  if (gid === 'arch') {
+    floatWord(new THREE.Vector3(BX, 2.0, BZ), '🤔 猜想已记录：弯弯拱桥承重更强！先测平纸桥对照！', 'blue');
+    speak('猜想已记录！你猜弯弯的拱桥承重更强，咱们先给平纸桥放砝码做对照组吧！');
+  } else {
+    floatWord(new THREE.Vector3(BX, 2.0, BZ), '🤔 猜想已记录：平纸桥更稳！马上放砝码实测验证！', 'gold');
+    speak('猜想已记录！你猜平纸桥更稳，咱们马上给平纸桥放砝码实测验证吧！');
+  }
+  updateGuide(false);
+}
+
+function setMode(mid) {
+  if (!state.prediction) {
+    beep([260, 200], 0.16);
+    setUrgent('guess', '👆 先点猜想牌再切换桥型！');
+    speak('先点击前方的猜想牌猜一猜谁承重更强吧！');
+    return;
+  }
+  urgentTarget = null;
+  state.mode = mid;
+  state.loadG = 0;
+  state.collapsed = false;
+  syncScene(); drawVecCanvas(); drawBarChart();
+  beep([500, 660], 0.14);
+  if (mid === 'arch') {
+    floatWord(new THREE.Vector3(BX, BASE_Y + 2.1, BZ), '🌉 已切换：弯弯纸拱桥（含两侧木拱座）', 'blue');
+    speak('已切换为弯弯纸拱桥！左右两块重木块就是拱座，紧抵着纸拱的拱脚，放砝码测测它能承重多少吧！');
+  } else {
+    floatWord(new THREE.Vector3(BX, BASE_Y + 1.4, BZ), '📏 已切换：同跨度平纸桥对照组', 'gold');
+    speak('已切换回平纸桥对照组！放砝码试试吧！');
+  }
+  updateGuide(false);
+}
+
+function setAbutment(present) {
+  if (!state.prediction) {
+    beep([260, 200], 0.16);
+    setUrgent('guess', '👆 先点猜想牌做完平拱对比！');
+    speak('先点击前方的猜想牌开始实验吧！');
+    return;
+  }
+  if (state.mode !== 'arch') {
+    state.mode = 'arch';
+  }
+  urgentTarget = null;
+  state.abutPresent = present;
+  if (!present) {
+    state.abutHeavy = false;
+    state.loadG = 0;
+    state.collapsed = false;
+    beep([380, 290], 0.18);
+    floatWord(new THREE.Vector3(BX, BASE_Y + 2.1, BZ), '⚠️ 两侧拱座已移开！现在加砝码看看会怎样！', 'warn');
+    setUrgent('weight', '⚖️ 点或拖砝码压向无拱座纸拱！', 6500);
+    speak('两侧木块拱座已经移开啦！现在点击或拖动砝码放到无拱座的纸拱顶上，睁大眼睛观察拱脚！');
+  } else {
+    state.loadG = 0;
+    state.collapsed = false;
+    beep([520, 680], 0.16);
+    floatWord(new THREE.Vector3(BX, BASE_Y + 2.1, BZ), '🧱 两侧拱座已推回抵紧拱脚！', '');
+    if (stamps.s2 && !state.abutHeavy) {
+      setUrgent('heavyPack', '🛡️ 再拖/点「加厚拱座配重」加固拱座！', 6500);
+      speak('两侧拱座已经推回抵紧拱脚啦！再点击或拖动右前方的加厚配重块，把拱座加固得更厚重吧！');
+    } else {
+      speak('两侧拱座已推回抵紧拱脚，纸拱恢复挺拔弧形啦！');
+    }
+  }
+  syncScene(); drawVecCanvas(); drawBarChart(); updateGuide(false);
+}
+
+function applyHeavyAbut() {
+  if (!state.prediction) {
+    beep([260, 200], 0.16);
+    setUrgent('guess', '👆 先点猜想牌开始实验！');
+    speak('先点猜想牌开始平拱对比实验吧！');
+    return;
+  }
+  if (state.mode !== 'arch') state.mode = 'arch';
+  if (!state.abutPresent) state.abutPresent = true;
+  urgentTarget = null;
+  state.abutHeavy = true;
+  state.collapsed = false;
+  if (state.loadG > 0 && state.collapsed) state.loadG = 0;
+  syncScene(); drawVecCanvas(); drawBarChart();
+  beep([523, 659, 880], 0.18);
+  floatWord(new THREE.Vector3(BX, BASE_Y + 2.2, BZ), '🛡️ 两侧拱座已加厚加固！抗外推力翻倍！', '');
+  setUrgent('weight', '⚖️ 连续加砝码挑战 200g 稳载！', 6500);
+  speak('太稳啦！两侧拱座加上厚重配重块，牢牢抵住外推力！快连续放砝码测试它的超强承重吧！');
+  updateGuide(false);
+}
+
+function addWeight() {
+  if (!state.prediction) {
+    beep([260, 200], 0.18);
+    setUrgent('guess', '👆 先点桥前猜想牌！');
+    speak('先点击前方的猜想牌猜一猜吧！');
+    return;
+  }
+  if (state.collapsed) {
+    beep([250, 190], 0.18);
+    if (state.mode === 'flat') {
+      floatWord(new THREE.Vector3(BX, BASE_Y + 1.5, BZ), '⚠️ 平纸桥已塌！点后排「弯弯纸拱桥」对比！', 'warn');
+      setUrgent('archMode', '🌉 切换「弯弯纸拱桥」实测对比！');
+      speak('平纸桥已经塌陷啦！快点击后排的弯弯纸拱桥做对比实验吧！');
+    } else {
+      floatWord(new THREE.Vector3(BX, BASE_Y + 1.5, BZ), '⚠️ 纸拱已劈叉塌平！快把两侧「拱座」推回来！', 'warn');
+      setUrgent('abut', '🧱 点或拖回两侧「拱座」抵住拱脚！');
+      speak('没有拱座抵住，纸拱已经劈叉塌平啦！快点击或拖回两侧木块拱座吧！');
+    }
+    return;
+  }
+
+  urgentTarget = null;
+  // 1) 平纸桥对照组：20g 立即塌陷
+  if (state.mode === 'flat') {
+    state.loadG += 10;
+    if (state.loadG >= 20) {
+      state.collapsed = true;
+      state.testedFlat = true;
+      state.records.flat = 10;
+      syncScene(); drawVecCanvas(); drawBarChart();
+      beep([240, 175, 130], 0.24);
+      floatWord(new THREE.Vector3(BX, BASE_Y + 1.55, BZ), '💥 平纸桥在 20g 处弯折塌陷！极限仅 10g！', 'warn');
+      setUrgent('archMode', '🌉 点后排「弯弯纸拱桥」对比承重！', 7000);
+      addDiscovery(
+        'flat_ref', null,
+        '<b>平纸对照：</b>平纸桥仅撑10g，放到20g立即跨中弯折塌陷。',
+        '看！同跨度的平纸桥非常脆弱，刚放到20克就在跨中弯折塌陷了！现在点击后排的弯弯纸拱桥，对比看看做成拱形承重能变多强！',
+        { mode: 'flat', abutPresent: true, abutHeavy: false, loadG: 20, collapsed: true, label: '平纸桥对照 (20g塌陷)', replaySpeech: '回放平纸桥对照：压力集中在跨中，仅20克就弯折塌陷！' }
+      );
+    } else {
+      syncScene(); drawVecCanvas(); drawBarChart();
+      beep([480, 620], 0.14);
+      floatWord(new THREE.Vector3(BX, BASE_Y + 1.55, BZ), '⚖️ 平纸桥放 10g 已经明显下弯！再加 10g 试试！', 'gold');
+    }
+    return;
+  }
+
+  // 2) 无拱座纸拱（课本 P5 核心安全试错！）：一加砝码立即劈叉塌平！
+  if (!state.abutPresent) {
+    state.loadG = 20;
+    state.collapsed = true;
+    state.wrongNoAbut++;
+    state.records.noAbut = 0;
+    syncScene(); drawVecCanvas(); drawBarChart();
+    beep([220, 160, 120], 0.26);
+    floatWord(new THREE.Vector3(BX, BASE_Y + 1.75, BZ), '💥 失控劈叉！失去拱座抵挡，拱脚向左右滑开轰然塌平！', 'warn');
+    setUrgent('abut', '🧱 快点或拖回两侧「拱座」抵住拱脚！', 7500);
+    addDiscovery(
+      'no_abut_fail', 's2',
+      '<b>移座塌陷试错：</b>移开拱座后一放砝码，两只拱脚向外劈叉滑开、拱顶瞬间塌平！',
+      '哇！亲眼看见了吗？移开拱座后，纸拱受压产生巨大的向外水平推力，两只拱脚失去抵挡瞬间向左右劈叉滑开，拱顶轰然塌平！快把两侧拱座推回来抵紧拱脚吧！',
+      { mode: 'arch', abutPresent: false, abutHeavy: false, loadG: 20, collapsed: true, label: '移走拱座劈叉塌平', replaySpeech: '回放移走拱座试错：缺少拱座抵挡水平外推力，拱脚向外滑开、拱桥瞬间塌平！' }
+    );
+    return;
+  }
+
+  // 3) 基础拱座（未加厚）：每次加 40g，稳载至 120g 点亮平拱对比！
+  if (!state.abutHeavy) {
+    var nextG = Math.min(120, state.loadG + 40);
+    state.loadG = nextG;
+    state.records.basicAbut = Math.max(state.records.basicAbut || 0, nextG);
+    syncScene(); drawVecCanvas(); drawBarChart();
+    beep([520, 680], 0.14);
+    floatWord(new THREE.Vector3(BX, BASE_Y + 2.35, BZ), '🌉 有拱座纸拱稳载 ' + nextG + 'g！压力沿拱圈斜传拱座！', '');
+
+    if (nextG >= 120 && !stamps.s1) {
+      state.testedArchBasic = true;
+      setUrgent('abut', '🧱 下一步：拖开或点击两侧木块「拱座」试错！', 7500);
+      addDiscovery(
+        'arch_basic', 's1',
+        '<b>平拱对比：</b>有拱座纸拱轻松承重120g（平纸桥的12倍！），力沿拱圈斜传两侧。',
+        '太惊人啦！同样一张纸弯成拱桥并有拱座抵住，轻松承重120克，是平纸桥的12倍！看3D发光箭头，压力被拱圈斜向传给了两侧拱座！接下来做课本第5页的关键实验：拖开或点击移走两侧拱座试试看！',
+        { mode: 'arch', abutPresent: true, abutHeavy: false, loadG: 120, collapsed: false, label: '基础拱座稳载120g', replaySpeech: '回放基础拱座纸拱：压力沿拱圈斜向传向拱座，稳稳承重120克！' }
+      );
+    } else if (nextG >= 120) {
+      if (!stamps.s2) setUrgent('abut', '🧱 快移开两侧「拱座」做无拱座实验！', 6000);
+      else setUrgent('heavyPack', '🛡️ 点/拖「加厚拱座配重」冲刺200g！', 6000);
+    }
+    return;
+  }
+
+  // 4) 加厚拱座：每次加 50g，稳载至 200g+ 点亮抵座传力！
+  var nextHG = Math.min(220, state.loadG + 50);
+  state.loadG = nextHG;
+  state.records.heavyAbut = Math.max(state.records.heavyAbut || 0, nextHG);
+  syncScene(); drawVecCanvas(); drawBarChart();
+  beep([523, 659, 784], 0.16);
+  floatWord(new THREE.Vector3(BX, BASE_Y + 2.45, BZ), '🛡️ 加厚拱座稳载 ' + nextHG + 'g！翠绿反力牢牢平衡外推力！', '');
+
+  if (nextHG >= 200 && !stamps.s3) {
+    addDiscovery(
+      'arch_heavy', 's3',
+      '<b>抵座传力：</b>加厚拱座牢牢抵住水平外推力，纸拱承重飙升至' + nextHG + 'g稳如泰山！',
+      '震撼达标！把拱座推回并加厚抵紧后，绿色反作用力牢牢抵消了拱脚的红色水平外推力，薄薄纸拱稳稳扛起' + nextHG + '克重物！',
+      { mode: 'arch', abutPresent: true, abutHeavy: true, loadG: nextHG, collapsed: false, label: '加厚拱座稳载' + nextHG + 'g', replaySpeech: '回放加厚拱座：拱座越厚重抵得越紧，纸拱承重飙升至200克以上！' }
+    );
+  }
+}
+
+/* ===== 3D 拖拽 + 单点双通道（U8 · 纯 Mesh 命中表 + 15px 防抖） ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+var dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.85);
+var dragPt = new THREE.Vector3();
+var dragState = null;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+
+  if (!state.prediction) {
+    var gh = ray.intersectObjects(guessHits, false);
+    if (gh.length) { pickGuess(gh[0].object.userData.guessId); return; }
+  }
+  // 1. 道具（砝码托盘 & 加厚配重）
+  var th = ray.intersectObjects(toolVis, false);
+  if (!th.length) th = ray.intersectObjects(toolHits, false);
+  if (th.length) {
+    var ud = th[0].object.userData;
+    if (ud && ud.ref) {
+      dragState = { kind: ud.dragKind, ref: ud.ref, sx: e.clientX, sy: e.clientY, moved: false };
+      cv.classList.add('grabbing'); cv.setPointerCapture(e.pointerId);
+      return;
+    }
+  }
+  // 2. 两侧拱座（可左右拖动移开/推回，或单击切换！）
+  if (state.mode === 'arch') {
+    var ah = ray.intersectObjects(abutVis, false);
+    if (!ah.length) ah = ray.intersectObjects(abutHits, false);
+    if (ah.length) {
+      dragState = { kind: 'abut', side: ah[0].object.userData.side, sx: e.clientX, sy: e.clientY, moved: false };
+      cv.classList.add('grabbing'); cv.setPointerCapture(e.pointerId);
+      return;
+    }
+  }
+  // 3. 后排桥型切换卡
+  var mh = ray.intersectObjects(modeHits, false);
+  if (mh.length) { setMode(mh[0].object.userData.modeId); return; }
+  // 4. 点桥身快捷加砝码
+  var bh = ray.intersectObjects([bridgeHit], false);
+  if (bh.length) { addWeight(); return; }
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!dragState) return;
+  if (Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy) > 15) dragState.moved = true;
+  if (dragState.moved) {
+    setRay(e);
+    if (ray.ray.intersectPlane(dragPlane, dragPt)) {
+      if (dragState.kind === 'abut') {
+        var rawDx = (dragPt.x - BX) * dragState.side;
+        var clamped = Math.max(ABUT_CLOSE_DX, Math.min(ABUT_OPEN_DX, rawDx));
+        abutL.g.position.x = BX - clamped;
+        abutR.g.position.x = BX + clamped;
+      } else {
+        dragState.ref.goal.set(Math.max(-4.2, Math.min(3.6, dragPt.x)), 0.95, Math.max(-2.0, Math.min(2.6, dragPt.z)));
+        dragState.ref.g.position.copy(dragState.ref.goal);
+      }
+    }
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!dragState) return;
+  var ds = dragState; dragState = null;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+
+  if (ds.kind === 'abut') {
+    if (!ds.moved) {
+      setAbutment(!state.abutPresent);
+    } else {
+      var curDx = Math.abs(abutR.g.position.x - BX);
+      var mid = (ABUT_CLOSE_DX + ABUT_OPEN_DX) / 2;
+      setAbutment(curDx < mid);
+    }
+    return;
+  }
+
+  if (!ds.moved) {
+    if (ds.kind === 'weight') addWeight();
+    else if (ds.kind === 'heavyPack') applyHeavyAbut();
+  } else {
+    var dist = Math.hypot(ds.ref.g.position.x - BX, ds.ref.g.position.z - BZ);
+    if (dist < 3.2) {
+      if (ds.kind === 'weight') addWeight();
+      else if (ds.kind === 'heavyPack') applyHeavyAbut();
+    }
+  }
+  ds.ref.goal.copy(ds.ref.home);
+});
+
+/* ===== 顶部与底部控件 ===== */
+function resetAll() {
+  resetGen++; demo = false; stopVoice();
+  state = {
+    prediction: null, mode: 'flat', abutPresent: true, abutHeavy: false, forceView: true,
+    loadG: 0, collapsed: false, testedFlat: false, testedArchBasic: false, wrongNoAbut: 0,
+    records: { flat: null, noAbut: null, basicAbut: null, heavyAbut: null }
+  };
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false; urgentTarget = null;
+  snapReg = {};
+  weightTray.goal.copy(weightTray.home); weightTray.g.position.copy(weightTray.home);
+  heavyPack.goal.copy(heavyPack.home); heavyPack.g.position.copy(heavyPack.home);
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  syncScene(); drawVecCanvas(); drawBarChart(); updateGuide(false);
+}
+
+$('#modeBtn').addEventListener('click', function () {
+  markInteracted();
+  setMode(state.mode === 'arch' ? 'flat' : 'arch');
+});
+$('#abutBtn').addEventListener('click', function () {
+  markInteracted();
+  setAbutment(!state.abutPresent);
+});
+$('#forceBtn').addEventListener('click', function () {
+  markInteracted();
+  state.forceView = !state.forceView;
+  syncScene(); beep([520, 660], 0.13);
+  if (state.forceView) speak('已开启3D发光传力箭头！橙色箭头显示压力沿拱圈斜向传递，红色是拱脚向外推力，绿色是拱座的抵挡力！');
+});
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt'); if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok'); $('#qFb').textContent = '🌸 答对啦！获得本课小红花！'; $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true); beep([523, 659, 784], 0.2); speak('答对啦！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad'); var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h; $('#qFb').classList.remove('ok'); beep([260, 210], 0.18); speak(h, true);
+  }
+});
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted(); if (demo) return;
+  resetAll(); demo = true;
+  speak('演示第2课弯弯的拱桥：先对比平纸桥和拱桥承重，再移开两侧拱座亲眼看拱脚劈叉塌平，最后推回加厚拱座稳载200克！', true);
+  safeDelay(function () { pickGuess('arch'); }, 450);
+  safeDelay(function () { addWeight(); }, 1150);
+  safeDelay(function () { addWeight(); }, 1850);
+  safeDelay(function () { setMode('arch'); }, 2850);
+  safeDelay(function () { addWeight(); }, 3550);
+  safeDelay(function () { addWeight(); }, 4150);
+  safeDelay(function () { addWeight(); }, 4750);
+  safeDelay(function () { setAbutment(false); }, 5900);
+  safeDelay(function () { addWeight(); }, 6800);
+  safeDelay(function () { setAbutment(true); }, 8100);
+  safeDelay(function () { applyHeavyAbut(); }, 8800);
+  safeDelay(function () { state.loadG = 200; syncScene(); drawVecCanvas(); drawBarChart(); }, 9500);
+  safeDelay(function () { demo = false; resetAll(); speak('演示结束啦，轮到你亲手移动拱座揭秘拱桥力学吧！', true); }, 11200);
+});
+
+/* ===== 帧循环：弹性拱圈形变 + 劈叉塌平 + 3D发光传力箭头 + 避障标签 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+var curFlatBend = 0, curSpread = 0; // curSpread: 0 = 挺拔拱形, 1 = 劈叉塌平
+
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+function clampCuePos(sx, sy) {
+  var W = window.innerWidth, H = window.innerHeight;
+  var x = Math.max(150, Math.min(W - 285, sx));
+  var y = Math.max(102, Math.min(H - 92, sy));
+  if (x < 292 && y > H - 265) y = H - 270;
+  return { x: x, y: y };
+}
+
+function updateArchGeometry(spread, tSec) {
+  // spread=0: 半跨 1.62, 拱高 1.44; spread=1 (劈叉塌平): 半跨扩至 2.75, 拱高跌至 0.14!
+  var halfSpan = 1.62 + spread * 1.15;
+  var rise = Math.max(0.12, 1.44 * (1 - spread * 0.90));
+  var sag = (!state.collapsed && state.abutPresent) ? (state.loadG / 260) * (state.abutHeavy ? 0.04 : 0.09) : 0;
+  rise = Math.max(0.12, rise - sag);
+
+  for (var i = 0; i < ARCH_SEGS; i++) {
+    var u0 = i / ARCH_SEGS;
+    var u1 = (i + 1) / ARCH_SEGS;
+    var um = (u0 + u1) / 2;
+    var x0 = -halfSpan + u0 * halfSpan * 2;
+    var x1 = -halfSpan + u1 * halfSpan * 2;
+    var y0 = Math.sin(u0 * Math.PI) * rise;
+    var y1 = Math.sin(u1 * Math.PI) * rise;
+    var seg = archSegs[i];
+    seg.position.set((x0 + x1) / 2, (y0 + y1) / 2, 0);
+    seg.rotation.z = Math.atan2(y1 - y0, x1 - x0);
+    var segLen = Math.hypot(x1 - x0, y1 - y0);
+    seg.scale.set(segLen / 0.30, 1, 1);
+  }
+  footL.position.set(-halfSpan, 0.06, 0);
+  footR.position.set(halfSpan, 0.06, 0);
+  crownPad.position.set(0, rise + 0.05, 0);
+
+  // 更新桥顶砝码组高度
+  if (state.mode === 'arch') {
+    loadedWeightsGrp.position.y = BASE_Y + 0.10 + rise;
+    loadedWeightsGrp.rotation.z = state.collapsed ? 0.16 : 0;
+  }
+
+  // 更新 3D 发光力学箭头位置与缩放
+  if (forceGrp.visible) {
+    var loadFactor = 0.72 + Math.min(1.0, state.loadG / 200) * 0.65;
+    fDown.position.set(BX, BASE_Y + rise + 1.18 + Math.sin(tSec * 4.5) * 0.07, BZ + 0.80);
+    fDown.scale.set(1, loadFactor, 1);
+
+    slopeArrs.forEach(function (sa) {
+      var u = sa.side < 0 ? (0.5 - sa.u * 0.44) : (0.5 + sa.u * 0.44);
+      var x = BX + (-halfSpan + u * halfSpan * 2);
+      var y = BASE_Y + 0.04 + Math.sin(u * Math.PI) * rise;
+      // 切线指向两侧拱脚下方
+      var dx = sa.side * 0.05;
+      var uNext = u + (sa.side * 0.05) / (halfSpan * 2);
+      var dy = (Math.sin(Math.max(0.02, Math.min(0.98, uNext)) * Math.PI) - Math.sin(u * Math.PI)) * rise;
+      sa.m.position.set(x, y + 0.08, BZ + 0.80);
+      sa.m.rotation.z = Math.atan2(dy, dx) - Math.PI / 2;
+      sa.m.scale.set(1, 0.68 + Math.sin(tSec * 5 - sa.u * 4) * 0.12, 1);
+    });
+
+    // 红色水平外推力
+    var pushScale = state.collapsed ? (1.28 + Math.sin(tSec * 12) * 0.18) : (0.72 + (state.loadG / 200) * 0.52);
+    pushL.position.set(BX - halfSpan + 0.08, BASE_Y + 0.28, BZ + 0.82);
+    pushR.position.set(BX + halfSpan - 0.08, BASE_Y + 0.28, BZ + 0.82);
+    pushL.scale.set(1, pushScale, 1);
+    pushR.scale.set(1, pushScale, 1);
+
+    // 绿色拱座抵挡反力（仅拱座抵紧时显示！）
+    resistL.visible = state.abutPresent;
+    resistR.visible = state.abutPresent;
+    if (state.abutPresent) {
+      var resScale = state.abutHeavy ? 1.25 : 0.88;
+      resistL.position.set(abutL.g.position.x - 0.18, BASE_Y + 0.56, BZ + 0.84);
+      resistR.position.set(abutR.g.position.x + 0.18, BASE_Y + 0.56, BZ + 0.84);
+      resistL.scale.set(1, resScale, 1);
+      resistR.scale.set(1, resScale, 1);
+    }
+  }
+}
+
+function updateLabelsAndCue() {
+  var showOps = !!state.prediction;
+  var isArch = (state.mode === 'arch');
+
+  ['flat', 'arch'].forEach(function (k) {
+    var m = MODES[k];
+    var sp = projectToScreen(new THREE.Vector3(m.x, 1.62, -2.28));
+    m.tagEl.style.left = sp.x + 'px'; m.tagEl.style.top = sp.y + 'px';
+    m.tagEl.className = 'tag3d' + (state.mode === k ? ' active' : '');
+  });
+
+  var bTopY = isArch ? (BASE_Y + (state.collapsed ? 1.05 : 2.38)) : (BASE_Y + 1.08);
+  var bp = projectToScreen(new THREE.Vector3(BX, bTopY, BZ));
+  bridgeTagEl.style.left = bp.x + 'px'; bridgeTagEl.style.top = bp.y + 'px';
+  bridgeTagEl.className = 'tag3d ' + (state.collapsed ? 'warn' : (isArch && state.abutHeavy && state.loadG >= 200 ? 'done' : 'active'));
+  bridgeTagEl.textContent = isArch
+    ? ('纸拱桥(' + (!state.abutPresent ? '无拱座' : (state.abutHeavy ? '加厚拱座' : '有拱座')) + ') · ' + state.loadG + 'g' + (state.collapsed ? '（劈叉塌平）' : ''))
+    : ('平纸桥对照 · ' + state.loadG + 'g' + (state.collapsed ? '（已塌陷）' : ''));
+
+  var showAbutTags = showOps && isArch;
+  abutLTag.style.display = showAbutTags ? 'block' : 'none';
+  abutRTag.style.display = showAbutTags ? 'block' : 'none';
+  if (showAbutTags) {
+    var lp = projectToScreen(new THREE.Vector3(abutL.g.position.x, BASE_Y + 1.28, BZ));
+    var rp = projectToScreen(new THREE.Vector3(abutR.g.position.x, BASE_Y + 1.28, BZ));
+    abutLTag.style.left = lp.x + 'px'; abutLTag.style.top = lp.y + 'px';
+    abutRTag.style.left = rp.x + 'px'; abutRTag.style.top = rp.y + 'px';
+    abutLTag.className = 'tag3d ' + (!state.abutPresent ? 'warn' : (state.abutHeavy ? 'done' : 'gold'));
+    abutRTag.className = 'tag3d ' + (!state.abutPresent ? 'warn' : (state.abutHeavy ? 'done' : 'gold'));
+    abutLTag.textContent = state.abutPresent ? (state.abutHeavy ? '🧱 加厚左拱座 ✅' : '🧱 左拱座（点/拖移开）') : '🧱 左拱座已移开（点推回）';
+    abutRTag.textContent = state.abutPresent ? (state.abutHeavy ? '🧱 加厚右拱座 ✅' : '🧱 右拱座（点/拖移开）') : '🧱 右拱座已移开（点推回）';
+  }
+
+  trayTagEl.style.display = showOps ? 'block' : 'none';
+  if (showOps) {
+    var tp = projectToScreen(new THREE.Vector3(weightTray.g.position.x, weightTray.g.position.y + 0.68, weightTray.g.position.z));
+    trayTagEl.style.left = tp.x + 'px'; trayTagEl.style.top = tp.y + 'px';
+  }
+  heavyTagEl.style.display = showOps ? 'block' : 'none';
+  if (showOps) {
+    var hp = projectToScreen(new THREE.Vector3(heavyPack.g.position.x, heavyPack.g.position.y + 0.72, heavyPack.g.position.z));
+    heavyTagEl.style.left = hp.x + 'px'; heavyTagEl.style.top = hp.y + 'px';
+    heavyTagEl.textContent = state.abutHeavy ? '🛡️ 已加厚拱座 ✅' : '🛡️ 加厚拱座配重（点/拖）';
+  }
+
+  if (celebrated || dragState || demo) { cueEl.classList.remove('show'); return; }
+  var focusPos = null, focusTxt = '', isUrgent = false;
+
+  if (urgentTarget && performance.now() < urgentUntil) {
+    isUrgent = true; focusTxt = urgentText;
+    if (urgentTarget === 'guess') focusPos = new THREE.Vector3(0.0, 1.42, 1.72);
+    else if (urgentTarget === 'weight') focusPos = new THREE.Vector3(weightTray.home.x, 1.05, weightTray.home.z);
+    else if (urgentTarget === 'archMode') focusPos = new THREE.Vector3(MODES.arch.x, 1.92, -2.28);
+    else if (urgentTarget === 'abut') focusPos = new THREE.Vector3(abutR.g.position.x, BASE_Y + 1.56, BZ);
+    else if (urgentTarget === 'heavyPack') focusPos = new THREE.Vector3(heavyPack.home.x, 1.08, heavyPack.home.z);
+  } else if (!state.prediction) {
+    focusPos = new THREE.Vector3(0.0, 1.42, 1.72);
+    focusTxt = '🤔 先点猜想牌：平纸桥与拱桥谁承重更强？';
+  } else if (!stamps.s1) {
+    if (!state.testedFlat) {
+      focusPos = new THREE.Vector3(weightTray.home.x, 1.05, weightTray.home.z);
+      focusTxt = '⚖️ 点或拖砝码先测平纸桥对照！';
+    } else if (state.mode !== 'arch') {
+      focusPos = new THREE.Vector3(MODES.arch.x, 1.92, -2.28);
+      focusTxt = '🌉 点「弯弯纸拱桥」做对比实测！';
+    } else {
+      focusPos = new THREE.Vector3(weightTray.home.x, 1.05, weightTray.home.z);
+      focusTxt = '⚖️ 连续放砝码至120g看拱圈传力！';
+    }
+  } else if (!stamps.s2) {
+    if (state.mode !== 'arch') {
+      focusPos = new THREE.Vector3(MODES.arch.x, 1.92, -2.28);
+      focusTxt = '🌉 先切回「弯弯纸拱桥」！';
+    } else if (state.abutPresent) {
+      focusPos = new THREE.Vector3(abutR.g.position.x, BASE_Y + 1.56, BZ);
+      focusTxt = '🧱 拖开或点击木块「拱座」移走试试！';
+    } else {
+      focusPos = new THREE.Vector3(weightTray.home.x, 1.05, weightTray.home.z);
+      focusTxt = '⚖️ 往无拱座纸拱加砝码看拱脚变化！';
+    }
+  } else if (!stamps.s3) {
+    if (!state.abutPresent) {
+      focusPos = new THREE.Vector3(abutR.g.position.x, BASE_Y + 1.56, BZ);
+      focusTxt = '🧱 点击或拖回两侧「拱座」抵紧拱脚！';
+    } else if (!state.abutHeavy) {
+      focusPos = new THREE.Vector3(heavyPack.home.x, 1.08, heavyPack.home.z);
+      focusTxt = '🛡️ 拖或点「加厚拱座配重」加固拱座！';
+    } else {
+      focusPos = new THREE.Vector3(weightTray.home.x, 1.05, weightTray.home.z);
+      focusTxt = '⚖️ 连续加砝码冲刺 200g 稳载！';
+    }
+  }
+
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    var cl = clampCuePos(sc.x, sc.y);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = cl.x + 'px';
+    cueEl.style.top = cl.y + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  guessGrp.visible = !state.prediction;
+  if (guessGrp.visible) {
+    guessArch.position.y = 0.72 + Math.sin(tSec * 3.4) * 0.04;
+    guessFlat.position.y = 0.72 + Math.sin(tSec * 3.4 + 1.4) * 0.04;
+  }
+
+  // 平纸桥形变
+  var tFlatBend = (state.mode === 'flat') ? (state.collapsed ? 0.36 : (state.loadG / 25) * 0.10) : 0;
+  curFlatBend += (tFlatBend - curFlatBend) * Math.min(1, dt * 10);
+  flatL.rotation.z = -curFlatBend;
+  flatR.rotation.z = curFlatBend;
+  if (state.mode === 'flat') {
+    loadedWeightsGrp.position.y = BASE_Y + 0.11 - Math.sin(curFlatBend) * flatHalfLen;
+    loadedWeightsGrp.rotation.z = 0;
+  }
+
+  // 拱座平滑滑动
+  if (!dragState || dragState.kind !== 'abut') {
+    var targetDx = state.abutPresent ? ABUT_CLOSE_DX : ABUT_OPEN_DX;
+    abutL.g.position.x += ((BX - targetDx) - abutL.g.position.x) * Math.min(1, dt * 10);
+    abutR.g.position.x += ((BX + targetDx) - abutR.g.position.x) * Math.min(1, dt * 10);
+  }
+
+  // 拱桥弹性形变 & 无拱座劈叉塌平插值
+  var targetSpread = (state.mode === 'arch' && !state.abutPresent && state.collapsed) ? 1.0 : 0.0;
+  curSpread += (targetSpread - curSpread) * Math.min(1, dt * 9);
+  updateArchGeometry(curSpread, tSec);
+
+  // 拖放物件平滑归位
+  if (!dragState || dragState.ref !== weightTray) weightTray.g.position.lerp(weightTray.goal, Math.min(1, dt * 10));
+  if (!dragState || dragState.ref !== heavyPack) heavyPack.g.position.lerp(heavyPack.goal, Math.min(1, dt * 10));
+
+  // 脉冲高亮引导
+  var pAlpha = 0.38 + Math.sin(tSec * 5.6) * 0.25;
+  var needAbut = state.prediction && state.mode === 'arch' && ((stamps.s1 && !stamps.s2 && state.abutPresent) || (stamps.s2 && !stamps.s3 && !state.abutPresent));
+  var needHeavy = state.prediction && stamps.s2 && !stamps.s3 && state.abutPresent && !state.abutHeavy;
+  var needWeight = state.prediction && !needAbut && !needHeavy && !(state.testedFlat && state.mode === 'flat' && !stamps.s1);
+  abutL.pulse.material.opacity = (!celebrated && !demo && needAbut) ? pAlpha : 0;
+  abutR.pulse.material.opacity = (!celebrated && !demo && needAbut) ? pAlpha : 0;
+  heavyPack.pulse.material.opacity = (!celebrated && !demo && needHeavy) ? pAlpha : 0;
+  weightTray.pulse.material.opacity = (!celebrated && !demo && needWeight) ? pAlpha : 0;
+  MODES.arch.ring.material.opacity = (!celebrated && !demo && state.prediction && state.testedFlat && state.mode === 'flat') ? pAlpha : (state.mode === 'arch' ? 0.35 : 0);
+  MODES.flat.ring.material.opacity = (state.mode === 'flat' ? 0.35 : 0);
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: {
+        prediction: state.prediction,
+        mode: state.mode,
+        abutPresent: state.abutPresent,
+        abutHeavy: state.abutHeavy,
+        forceView: state.forceView,
+        loadG: state.loadG,
+        collapsed: state.collapsed,
+        wrongNoAbut: state.wrongNoAbut,
+        records: Object.assign({}, state.records)
+      },
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    if (key === 'guess_arch') return projectToScreen(new THREE.Vector3(-1.02, 0.72, 1.72));
+    if (key === 'guess_flat') return projectToScreen(new THREE.Vector3(0.98, 0.72, 1.72));
+    if (key === 'weight') return projectToScreen(new THREE.Vector3(weightTray.g.position.x, 0.35, weightTray.g.position.z));
+    if (key === 'heavyPack') return projectToScreen(new THREE.Vector3(heavyPack.g.position.x, 0.28, heavyPack.g.position.z));
+    if (key === 'abutL') return projectToScreen(new THREE.Vector3(abutL.g.position.x, BASE_Y + 0.45, BZ));
+    if (key === 'abutR') return projectToScreen(new THREE.Vector3(abutR.g.position.x, BASE_Y + 0.45, BZ));
+    if (key === 'bridge') return projectToScreen(new THREE.Vector3(BX, BASE_Y + 1.05, BZ));
+    if (MODES[key]) return projectToScreen(new THREE.Vector3(MODES[key].x, 1.15, -2.28));
+    return null;
+  }
+};
+
+syncScene();
+drawVecCanvas();
+drawBarChart();
+updateGuide(false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

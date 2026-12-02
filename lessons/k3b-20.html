@@ -1,0 +1,1590 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第20课 天气预报 · 3D 校园气象台演播室</title>
+<style>
+:root{--accent:#d97706;--accent-dark:#b45309;--green:#15803d;--ink:#2a2218;--line:#e3d3b6;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#3a6a96;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center;margin:0 1px}
+rt{font-size:.44em;color:#72614b;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(34,26,14,.22)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#5c4b34;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#6e5e48;font-weight:700}
+
+/* 顶中分步小助手 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(470px,calc(100vw - 635px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,250,238,.97);
+  border:2px solid #d97706;box-shadow:0 6px 18px rgba(120,62,12,.22);
+  font-size:13px;font-weight:800;color:#78350f;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#4a3c28;cursor:pointer;
+  box-shadow:0 3px 0 #cdbca0;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid var(--accent);color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(217,119,6,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上可收起窄版发现栏 */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:228px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(34,26,14,.22)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#6c5c45;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:11px;font-weight:800;
+  border:1.5px dashed #d7c5a4;color:#9b8a70;background:#faf4e8;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:148px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #ece0c9;font-size:12px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#15803d}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上阶段徽标 */
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #e3b978;
+  font-size:12.5px;font-weight:900;color:#78350f;box-shadow:0 4px 12px rgba(34,26,14,.16);pointer-events:none}
+
+/* 左下纯读数气象信息卡（无按钮，绝不占 U7 配额） */
+#infoPanel{position:fixed;left:14px;bottom:14px;z-index:5;width:274px;padding:10px 12px;border-radius:16px;
+  background:rgba(15,31,48,.93);border:1.5px solid rgba(125,211,252,.56);
+  box-shadow:0 8px 22px rgba(10,18,30,.36);color:#e0f2fe;pointer-events:none}
+.ip-hd{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:900;color:#fde68a;margin-bottom:6px}
+.ip-body{font-size:12px;line-height:1.5;color:#f1f5f9;font-weight:700}
+.ip-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:6px}
+.ip-pill{padding:3px 7px;border-radius:8px;background:rgba(30,58,92,.85);border:1px solid rgba(147,197,253,.35);font-size:11px;font-weight:800;color:#bae6fd}
+.ip-pill.ok{background:rgba(21,128,61,.55);border-color:#86efac;color:#dcfce7}
+
+/* 3D 浮标与名称标签 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.st-tag{position:absolute;transform:translate(-50%,-100%);padding:4px 10px;border-radius:12px;
+  background:rgba(18,36,54,.92);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(253,230,138,.66);box-shadow:0 3px 10px rgba(0,0,0,.28);text-align:center;line-height:1.32}
+.st-tag .sub{font-size:10px;color:#fde68a}
+.st-tag.done{background:rgba(21,128,61,.94);border-color:#86efac}
+.st-tag.next{border-color:#fbbf24;box-shadow:0 0 0 2px rgba(251,191,36,.52),0 4px 12px rgba(0,0,0,.30)}
+.st-tag.diary{background:rgba(146,64,14,.94);border-color:#fde68a}
+.st-tag.mic{background:rgba(185,28,28,.94);border-color:#fecaca}
+.st-tag.mic.ready{background:rgba(220,38,38,.96);border-color:#fde047;box-shadow:0 0 0 2px rgba(253,224,71,.65)}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.42)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.35s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}14%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-148%) scale(1)}100%{opacity:0;transform:translate(-50%,-188%) scale(.95)}}
+
+/* 底部极简 2 阶段切换胶囊（U7 严格仅 2 按钮 <= 4） */
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 11px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #dfcaa4;box-shadow:0 8px 24px rgba(26,20,10,.28)}
+.sbtn{height:38px;padding:0 15px;border-radius:12px;border:1.5px solid #dcc8a4;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:900;color:#5c4830;cursor:pointer;
+  box-shadow:0 3px 0 #d4c09e;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #b45309,0 0 0 0 rgba(217,119,6,.55)}50%{box-shadow:0 3px 0 #b45309,0 0 0 8px rgba(217,119,6,0)}}
+
+/* 通关彩带 + 结论巩固弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(28,20,10,.44);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(474px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(24,20,10,.34);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">👆 按顺序点 1 号气象观测站采集数据</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè tiān qì yù bào">第20课 天气预报</div>
+    <div class="hd-sub">活页 · 课本第 84 页「3D 校园气象台与天气符号演播室」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">📡</span>
+  <span id="guideTxt">第1步：按顺序点击 1→2→3→4 号工作台，走通天气预报诞生的 4 个步骤！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">📡 阶段 1/2：天气预报 4 步诞生流</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="sì bù liú chéng">四步流程</span>
+    <span class="st" id="st2" data-py="rèn quán fú hào">认全符号</span>
+    <span class="st" id="st3" data-py="zhǔ bō bō bào">主播播报</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="infoPanel">
+  <div class="ip-hd"><span id="ipTitle">📋 气象观测 5 项基础数据</span><span id="ipTag">步骤 0/4</span></div>
+  <div class="ip-body" id="ipBody">气象观测得到的气温、云量、风向、风力、降水量，是制作天气预报的基础！还可点左下角翻看竺可桢气象日记。</div>
+  <div class="ip-grid" id="ipGrid"></div>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn on" id="stageBtn1" type="button">📡 1. 预报4步流</button>
+  <button class="sbtn" id="stageBtn2" type="button">📺 2. 符号演播室</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la chéng wéi jīn pái qì xiàng xiǎo zhǔ bō">太棒啦！成为金牌气象小主播！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>气象站先观测<b>气温、云量、风向、风力、降水量</b>，再经过<b>数据收集分析 → 预报会商 → 预报发布</b>变成天气预报；天气图形符号能让公众一眼看懂各地天气！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">把气象仪器测到的原始数据变成电视上的天气预报，正确顺序是哪一项？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">📡 仪器观测 → 数据收集分析 → 预报会商 → 发布预报</button>
+        <button class="qopt" type="button" data-hint="不对哦！还没有观测和收集气象数据，直接发布天气预报是没有科学依据的！">📺 先发布预报 → 再去观测和会商</button>
+        <button class="qopt" type="button" data-hint="再想想哦！天气预报不仅看气温，还要综合云量、风向、风力和降水量一起分析会商！">🌡️ 只要量出气温，不用分析直接播报</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k3b'); } catch (e) {}
+
+var LESSON_ID = 'k3b-20';
+var BOOK_PROGRESS_KEY = 'xk_k3b_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k3b'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线豆包语音 ===== */
+var actx = null;
+function beep(freqs, dur) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.08);
+      g.gain.setValueAtTime(0.001, t + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + (dur || 0.2));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#f59e0b', '#22c55e', '#38bdf8', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 84; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js r147 校园气象台与演播室（严禁 sRGBEncoding + Toon） ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#274c72');
+var camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.1, 80);
+camera.position.set(0.15, 5.55, 9.75);
+camera.lookAt(-0.45, 0.92, 0.15);
+
+// 去塑料感三光配方
+scene.add(new THREE.HemisphereLight(0xe4f1ff, 0x35251a, 0.64));
+var sunL = new THREE.DirectionalLight(0xfffaf0, 1.08);
+sunL.position.set(-5.2, 10.6, 5.8);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -8.5; sunL.shadow.camera.right = 8.5;
+sunL.shadow.camera.top = 7.5; sunL.shadow.camera.bottom = -7.5;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x88aadd, 0.32);
+rimL.position.set(6.0, 5.0, -4.5);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([108,108,108,255, 178,178,178,255, 232,232,232,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+// 演播室深蓝气象雷达背景墙
+var studioBgTex = ctex(768, 384, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#122943');
+  gr.addColorStop(0.55, '#1e4268');
+  gr.addColorStop(1, '#2b5984');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  // 经纬网格与气象等压线
+  g.strokeStyle = 'rgba(125,211,252,0.12)'; g.lineWidth = 1.5;
+  for (var x = 48; x < w; x += 48) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 48; y < h; y += 48) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  g.strokeStyle = 'rgba(253,224,71,0.14)'; g.lineWidth = 2;
+  [110, 175, 240].forEach(function (r) {
+    g.beginPath(); g.ellipse(w * 0.44, h * 0.48, r * 1.4, r * 0.72, -0.15, 0, 6.28); g.stroke();
+  });
+  // 顶部演播室灯带
+  g.fillStyle = 'rgba(56,189,248,0.32)'; g.fillRect(0, 16, w, 6);
+  g.fillStyle = 'rgba(251,191,36,0.38)'; g.fillRect(0, 26, w, 4);
+});
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(24, 11.5), new THREE.MeshBasicMaterial({ map: studioBgTex }));
+backWall.position.set(-0.3, 4.2, -3.5);
+scene.add(backWall);
+
+// 暖木色主控演播桌面
+var deskWoodTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#5c3c24'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 95; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(30,16,6,0.15)' : 'rgba(155,108,64,0.10)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+deskWoodTex.wrapS = deskWoodTex.wrapT = THREE.RepeatWrapping; deskWoodTex.repeat.set(3, 2);
+var deskFloor = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: deskWoodTex }));
+deskFloor.rotation.x = -Math.PI / 2; deskFloor.position.y = -0.10; deskFloor.receiveShadow = true;
+scene.add(deskFloor);
+
+var live = new THREE.Group();
+scene.add(live);
+
+// 演播台深蓝工作垫（偏左居中，右侧留给 #notes 零遮挡）
+var padTex = ctex(760, 460, function (g, w, h) {
+  g.fillStyle = '#15344f'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(125,211,252,0.10)'; g.lineWidth = 1.5;
+  for (var x = 38; x < w; x += 38) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 38; y < h; y += 38) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  g.strokeStyle = 'rgba(251,191,36,0.62)'; g.lineWidth = 5; g.strokeRect(10, 10, w - 20, h - 20);
+  g.fillStyle = 'rgba(186,230,253,0.65)'; g.font = 'bold 17px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText('校园气象台 · 气象观测 → 数据分析 → 预报会商 → 电视演播发布', w / 2, h - 18);
+});
+var studioPad = new THREE.Mesh(
+  new THREE.BoxGeometry(9.2, 0.08, 5.4),
+  [toon('#0d2236'), toon('#0d2236'), new THREE.MeshLambertMaterial({ map: padTex }), toon('#0d2236'), toon('#0d2236'), toon('#0d2236')]
+);
+studioPad.position.set(-0.62, -0.04, 0.30); studioPad.receiveShadow = true;
+live.add(studioPad);
+
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+
+/* ===== 阶段 1 场景组：天气预报 4 步诞生流 + 竺可桢气象日记 ===== */
+var stage1Grp = new THREE.Group();
+live.add(stage1Grp);
+
+var STEPS = {};
+var STEP_DEFS = [
+  { id: 'step1', idx: 1, name: '1. 仪器观测', sub: '气温/云/风/雨', x: -3.05, z: -0.25, col: '#0284c7',
+    speech: '第1步仪器观测完成！百叶箱、风向标和雨量筒测出了气温、云量、风向、风力、降水量5项气象数据！下一步点击2号数据收集分析台！' },
+  { id: 'step2', idx: 2, name: '2. 收集分析', sub: '计算机汇总建模', x: -1.42, z: -0.78, col: '#2563eb',
+    speech: '第2步数据收集与分析完成！计算机汇总各地观测数据，画出气象曲线和卫星云图！下一步点击3号预报会商桌！' },
+  { id: 'step3', idx: 3, name: '3. 预报会商', sub: '专家研判天气', x: 0.22, z: -0.78, col: '#7c3aed',
+    speech: '第3步预报会商完成！气象专家们集体讨论分析气压和云团移动，确定未来天气变化！最后一步点击4号预报发布塔！' },
+  { id: 'step4', idx: 4, name: '4. 发布预报', sub: '电视广播传播', x: 1.78, z: -0.25, col: '#d97706',
+    speech: '第4步预报发布完成！天气预报通过电视、广播和手机及时送到千家万户！现在可以切到「2. 符号演播室」认全天气符号并当小主播啦！' }
+];
+
+var stepHitMeshes = [];
+var flowPipes = [];
+var vaneSpinners = [];
+var radarSpinner = null;
+var towerPulseRing = null;
+
+// 连接 4 步的 3D 数据导流管
+for (var pi = 0; pi < 3; pi++) {
+  var a = STEP_DEFS[pi], b = STEP_DEFS[pi + 1];
+  var dist = Math.hypot(b.x - a.x, b.z - a.z);
+  var pMat = toon('#475569');
+  var pipe = mesh(new THREE.CylinderGeometry(0.065, 0.065, dist, 10), pMat);
+  pipe.rotation.z = Math.PI / 2;
+  pipe.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x);
+  pipe.position.set((a.x + b.x) / 2, 0.10, (a.z + b.z) / 2);
+  stage1Grp.add(pipe);
+  flowPipes.push({ mesh: pipe, mat: pMat });
+}
+
+STEP_DEFS.forEach(function (def) {
+  var g = new THREE.Group();
+  g.position.set(def.x, 0, def.z);
+  stage1Grp.add(g);
+
+  // 底座圆台
+  var base = mesh(new THREE.CylinderGeometry(0.76, 0.84, 0.16, 24), toon('#e2e8f0'));
+  base.position.y = 0.08; g.add(base);
+  var trimMat = toon(def.col);
+  var trim = mesh(new THREE.CylinderGeometry(0.79, 0.79, 0.05, 24), trimMat);
+  trim.position.y = 0.17; g.add(trim);
+
+  // 发光引导环
+  var ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.84, 0.98, 32),
+    new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })
+  );
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; g.add(ring);
+
+  // 编号灯牌
+  var badgeTex = ctex(128, 128, function (ctx) {
+    ctx.fillStyle = def.col; ctx.beginPath(); ctx.arc(64, 64, 54, 0, 6.28); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 8; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 64px "Microsoft YaHei",sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(String(def.idx), 64, 86);
+  });
+  var badge = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), new THREE.MeshBasicMaterial({ map: badgeTex, transparent: true }));
+  badge.position.set(0, 0.34, 0.72); badge.rotation.x = -0.35; g.add(badge);
+
+  // 各站独特精细 3D 装置
+  if (def.idx === 1) {
+    // 百叶箱 + 风向标 + 雨量筒
+    var leg = mesh(new THREE.BoxGeometry(0.14, 0.48, 0.14), toon('#94a3b8')); leg.position.set(-0.22, 0.42, -0.05); g.add(leg);
+    var louv = mesh(new THREE.BoxGeometry(0.56, 0.50, 0.44), toon('#f8fafc')); louv.position.set(-0.22, 0.88, -0.05); g.add(louv);
+    var roof = mesh(new THREE.BoxGeometry(0.66, 0.08, 0.54), toon('#38bdf8')); roof.position.set(-0.22, 1.16, -0.05); g.add(roof);
+    // 风向标立杆
+    var pole = mesh(new THREE.CylinderGeometry(0.03, 0.035, 1.25, 10), toon('#64748b')); pole.position.set(0.32, 0.80, -0.15); g.add(pole);
+    var vane = new THREE.Group(); vane.position.set(0.32, 1.42, -0.15); g.add(vane);
+    var bar = mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.55, 8), toon('#ef4444')); bar.rotation.z = Math.PI / 2; vane.add(bar);
+    var tip = mesh(new THREE.ConeGeometry(0.07, 0.16, 8), toon('#ef4444')); tip.rotation.z = -Math.PI / 2; tip.position.x = 0.28; vane.add(tip);
+    var tail = mesh(new THREE.BoxGeometry(0.14, 0.14, 0.02), toon('#f59e0b')); tail.position.x = -0.26; vane.add(tail);
+    vaneSpinners.push(vane);
+    // 简易雨量筒
+    var rainCyl = mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.42, 14), toon('#60a5fa', { transparent: true, opacity: 0.78 }));
+    rainCyl.position.set(0.28, 0.39, 0.30); g.add(rainCyl);
+  } else if (def.idx === 2) {
+    // 气象计算机数据中心
+    var desk = mesh(new THREE.BoxGeometry(1.06, 0.44, 0.62), toon('#334155')); desk.position.set(0, 0.40, 0); g.add(desk);
+    var scrTex = ctex(256, 160, function (ctx, w, h) {
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (var x = 14; x < w - 14; x += 14) {
+        var y = 85 + Math.sin(x * 0.06) * 28;
+        if (x === 14) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.fillStyle = '#fbbf24'; ctx.fillRect(26, 20, 34, 24);
+      ctx.fillStyle = '#22c55e'; ctx.fillRect(72, 26, 34, 18);
+      ctx.fillStyle = '#f43f5e'; ctx.fillRect(118, 16, 34, 28);
+      ctx.fillStyle = '#e0f2fe'; ctx.font = 'bold 20px "Microsoft YaHei",sans-serif';
+      ctx.fillText('数据分析建模', 124, 142);
+    });
+    var mon = mesh(new THREE.BoxGeometry(0.88, 0.58, 0.09), toon('#1e293b')); mon.position.set(0, 0.94, -0.06); g.add(mon);
+    var scr = new THREE.Mesh(new THREE.PlaneGeometry(0.80, 0.50), new THREE.MeshBasicMaterial({ map: scrTex }));
+    scr.position.set(0, 0.94, -0.01); g.add(scr);
+    var kb = mesh(new THREE.BoxGeometry(0.62, 0.04, 0.22), toon('#cbd5e1')); kb.position.set(0, 0.64, 0.16); g.add(kb);
+  } else if (def.idx === 3) {
+    // 气象专家预报会商圆桌 + 立体雷达
+    var tbl = mesh(new THREE.CylinderGeometry(0.56, 0.46, 0.48, 20), toon('#6d28d9')); tbl.position.y = 0.42; g.add(tbl);
+    var holo = new THREE.Group(); holo.position.y = 0.88; g.add(holo);
+    var globe = mesh(new THREE.SphereGeometry(0.24, 16, 12), toon('#38bdf8', { transparent: true, opacity: 0.78 })); holo.add(globe);
+    var orbit = mesh(new THREE.TorusGeometry(0.34, 0.025, 8, 24), toon('#fde047')); orbit.rotation.x = 1.1; holo.add(orbit);
+    radarSpinner = holo;
+    // 3 位气象专家小人偶
+    [0, 2.1, 4.2].forEach(function (ang, ei) {
+      var ex = Math.cos(ang) * 0.58, ez = Math.sin(ang) * 0.58;
+      var body = mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.36, 12), toon(ei === 0 ? '#0ea5e9' : (ei === 1 ? '#f59e0b' : '#10b981')));
+      body.position.set(ex, 0.46, ez); g.add(body);
+      var head = mesh(new THREE.SphereGeometry(0.11, 12, 10), toon('#fde68a'));
+      head.position.set(ex, 0.74, ez); g.add(head);
+    });
+  } else if (def.idx === 4) {
+    // 电视广播发布塔 + 屏幕
+    var twr = mesh(new THREE.CylinderGeometry(0.06, 0.24, 1.32, 6), toon('#f59e0b')); twr.position.set(0.24, 0.84, -0.10); g.add(twr);
+    var tipOrb = mesh(new THREE.SphereGeometry(0.11, 12, 10), toon('#ef4444')); tipOrb.position.set(0.24, 1.54, -0.10); g.add(tipOrb);
+    towerPulseRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.26, 0.026, 8, 24),
+      new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.7 })
+    );
+    towerPulseRing.position.set(0.24, 1.54, -0.10); towerPulseRing.rotation.x = Math.PI / 2; g.add(towerPulseRing);
+    var miniTv = mesh(new THREE.BoxGeometry(0.62, 0.46, 0.16), toon('#1e293b')); miniTv.position.set(-0.24, 0.52, 0.14); g.add(miniTv);
+    var tvFace = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.36), new THREE.MeshBasicMaterial({ color: '#38bdf8' }));
+    tvFace.position.set(-0.24, 0.52, 0.23); g.add(tvFace);
+  }
+
+  var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.88, 1.95, 14), HIT_MAT);
+  hit.position.y = 0.96; hit.userData.stepId = def.id;
+  g.add(hit);
+  stepHitMeshes.push(hit);
+
+  var tag = document.createElement('div');
+  tag.className = 'st-tag';
+  tag.innerHTML = '<div>' + def.name + '</div><div class="sub">' + def.sub + '</div>';
+  $('#nameTags').appendChild(tag);
+
+  STEPS[def.id] = { id: def.id, idx: def.idx, def: def, g: g, ring: ring, trimMat: trimMat, tagEl: tag, done: false, shakeT: 0 };
+});
+
+// 竺可桢气象日记 3D 翻页彩蛋本（左前桌面，不挡四步流程）
+var diaryGrp = new THREE.Group();
+diaryGrp.position.set(-3.35, 0.06, 1.55);
+diaryGrp.rotation.y = 0.24;
+stage1Grp.add(diaryGrp);
+var diaryCover = mesh(new THREE.BoxGeometry(1.18, 0.10, 0.86), toon('#92400e'));
+diaryCover.position.y = 0.05; diaryGrp.add(diaryCover);
+var diaryPageTex = ctex(256, 180, function (ctx, w, h) {
+  ctx.fillStyle = '#fef3c7'; ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = '#d97706'; ctx.lineWidth = 4; ctx.strokeRect(6, 6, w - 12, h - 12);
+  ctx.strokeStyle = '#b45309'; ctx.beginPath(); ctx.moveTo(w / 2, 10); ctx.lineTo(w / 2, h - 10); ctx.stroke();
+  ctx.fillStyle = '#78350f'; ctx.font = 'bold 20px "Microsoft YaHei",sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('竺可桢', w * 0.25, 58);
+  ctx.fillText('气象日记', w * 0.25, 92);
+  ctx.font = 'bold 15px "Microsoft YaHei",sans-serif';
+  ctx.fillText('坚持数十年', w * 0.75, 62);
+  ctx.fillText('每日记气象', w * 0.75, 94);
+  ctx.fillStyle = '#b45309'; ctx.fillText('点击翻看故事', w * 0.75, 134);
+});
+var diaryPages = mesh(new THREE.BoxGeometry(1.08, 0.06, 0.78), [
+  toon('#fde68a'), toon('#fde68a'), new THREE.MeshLambertMaterial({ map: diaryPageTex }), toon('#fde68a'), toon('#fde68a'), toon('#fde68a')
+]);
+diaryPages.position.y = 0.12; diaryGrp.add(diaryPages);
+var diaryHit = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.85, 1.15), HIT_MAT);
+diaryHit.position.y = 0.36; diaryHit.userData.isDiary = true;
+diaryGrp.add(diaryHit);
+var diaryTag = document.createElement('div');
+diaryTag.className = 'st-tag diary';
+diaryTag.innerHTML = '<div>📖 竺可桢气象日记</div><div class="sub">科学大师小彩蛋</div>';
+$('#nameTags').appendChild(diaryTag);
+
+/* ===== 阶段 2 场景组：电视演播室大屏 + 11 个课本 P84 3D 天气符号块 + 主播话筒 ===== */
+var stage2Grp = new THREE.Group();
+stage2Grp.visible = false;
+live.add(stage2Grp);
+
+// 课本 P84 全部 11 种常见天气图形符号
+var SYM_DEFS = [
+  { id: 'sunny',   name: '晴',   desc: '天空晴朗，云量 0~2 份，阳光充足',     x: -2.85, z: 0.42 },
+  { id: 'cloudy',  name: '多云', desc: '太阳时隐时现，云量约 6~8 份',         x: -1.95, z: 0.42 },
+  { id: 'overcast',name: '阴',   desc: '厚云布满天空，云量 9~10 份',          x: -1.05, z: 0.42 },
+  { id: 'l_rain',  name: '小雨', desc: '24 小时降水量 0.1~9.9 毫米',          x: -0.15, z: 0.42 },
+  { id: 'h_rain',  name: '暴雨', desc: '24 小时降水量 50.0~99.9 毫米强降雨',  x: 0.75,  z: 0.42 },
+  { id: 'thunder', name: '雷电', desc: '雷阵雨并伴随闪电打雷，防雷避雨',       x: 1.65,  z: 0.42 },
+  { id: 'snow',    name: '小雪', desc: '冬季低温降雪，注意防寒保暖',           x: -2.40, z: 1.48 },
+  { id: 'fog',     name: '雾',   desc: '近地面细小水滴悬浮，能见度较低',       x: -1.50, z: 1.48 },
+  { id: 'hail',    name: '冰雹', desc: '强对流降落坚硬冰粒，快进室内躲避',     x: -0.60, z: 1.48 },
+  { id: 'typhoon', name: '台风', desc: '热带气旋带来狂风暴雨，做好防风',       x: 0.30,  z: 1.48 },
+  { id: 'wind',    name: '风级', desc: '风向杆+风羽，标示风向与风力等级',      x: 1.20,  z: 1.48 }
+];
+
+// 绘制标准课本 P84 气象图形符号
+function drawWeatherGlyph(ctx, id, cx, cy, r) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  function drawCloud(ox, oy, s, col) {
+    ctx.fillStyle = col || '#e2e8f0';
+    ctx.strokeStyle = '#334155'; ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.arc(ox - 16 * s, oy + 4 * s, 13 * s, 0, 6.28);
+    ctx.arc(ox, oy - 6 * s, 16 * s, 0, 6.28);
+    ctx.arc(ox + 17 * s, oy + 4 * s, 12 * s, 0, 6.28);
+    ctx.rect(ox - 16 * s, oy + 4 * s, 33 * s, 13 * s);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(ox - 16 * s, oy + 4 * s, 13 * s, Math.PI * 0.5, Math.PI * 1.48);
+    ctx.arc(ox, oy - 6 * s, 16 * s, Math.PI * 1.05, Math.PI * 1.92);
+    ctx.arc(ox + 17 * s, oy + 4 * s, 12 * s, Math.PI * 1.5, Math.PI * 0.5);
+    ctx.lineTo(ox - 16 * s, oy + 17 * s);
+    ctx.stroke();
+  }
+  function drawSun(ox, oy, sr) {
+    ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 4.2;
+    for (var i = 0; i < 8; i++) {
+      var a = (i / 8) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(ox + Math.cos(a) * (sr + 5), oy + Math.sin(a) * (sr + 5));
+      ctx.lineTo(ox + Math.cos(a) * (sr + 13), oy + Math.sin(a) * (sr + 13));
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#fbbf24'; ctx.strokeStyle = '#d97706'; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.arc(ox, oy, sr, 0, 6.28); ctx.fill(); ctx.stroke();
+  }
+  if (id === 'sunny') {
+    drawSun(0, 0, r * 0.44);
+  } else if (id === 'cloudy') {
+    drawSun(-12, -12, r * 0.28);
+    drawCloud(5, 6, 0.92, '#ffffff');
+  } else if (id === 'overcast') {
+    drawCloud(-6, -6, 0.85, '#94a3b8');
+    drawCloud(7, 8, 0.88, '#cbd5e1');
+  } else if (id === 'l_rain') {
+    drawCloud(0, -10, 0.86, '#e2e8f0');
+    ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(0, 14); ctx.lineTo(-4, 28); ctx.stroke();
+  } else if (id === 'h_rain') {
+    drawCloud(0, -12, 0.86, '#64748b');
+    ctx.strokeStyle = '#0369a1'; ctx.lineWidth = 4.2;
+    [-18, -6, 6, 18].forEach(function (rx) {
+      ctx.beginPath(); ctx.moveTo(rx, 12); ctx.lineTo(rx - 6, 30); ctx.stroke();
+    });
+  } else if (id === 'thunder') {
+    drawCloud(0, -12, 0.86, '#475569');
+    ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#ca8a04'; ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(2, 8); ctx.lineTo(-10, 22); ctx.lineTo(-1, 22); ctx.lineTo(-7, 36); ctx.lineTo(12, 18); ctx.lineTo(2, 18); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+  } else if (id === 'snow') {
+    ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 4.2;
+    for (var k = 0; k < 3; k++) {
+      var a = (k * Math.PI) / 3;
+      ctx.beginPath(); ctx.moveTo(-Math.cos(a) * 24, -Math.sin(a) * 24); ctx.lineTo(Math.cos(a) * 24, Math.sin(a) * 24); ctx.stroke();
+    }
+    ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(0, 0, 6, 0, 6.28); ctx.fill();
+  } else if (id === 'fog') {
+    ctx.strokeStyle = '#64748b'; ctx.lineWidth = 6.5;
+    [-16, 0, 16].forEach(function (fy) {
+      ctx.beginPath(); ctx.moveTo(-26, fy); ctx.lineTo(26, fy); ctx.stroke();
+    });
+  } else if (id === 'hail') {
+    drawCloud(0, -12, 0.86, '#64748b');
+    ctx.fillStyle = '#bae6fd'; ctx.strokeStyle = '#0369a1'; ctx.lineWidth = 2.5;
+    [-14, 0, 14].forEach(function (hx, hi) {
+      var hy = hi === 1 ? 26 : 18;
+      ctx.beginPath(); ctx.moveTo(hx, hy - 8); ctx.lineTo(hx - 6, hy + 5); ctx.lineTo(hx + 6, hy + 5); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    });
+  } else if (id === 'typhoon') {
+    ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(0, 0, 12, 0, 6.28); ctx.stroke();
+    ctx.beginPath(); ctx.arc(10, -8, 22, Math.PI * 0.62, Math.PI * 1.42); ctx.stroke();
+    ctx.beginPath(); ctx.arc(-10, 8, 22, -Math.PI * 0.38, Math.PI * 0.42); ctx.stroke();
+  } else if (id === 'wind') {
+    // 东南风 1 级 / 标准风向风级风羽符号
+    ctx.strokeStyle = '#0f766e'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(-18, -18); ctx.lineTo(18, 18); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(18, 18); ctx.lineTo(28, 8); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(10, 10); ctx.lineTo(22, -2); ctx.stroke();
+    ctx.fillStyle = '#0f766e'; ctx.beginPath(); ctx.arc(-18, -18, 5, 0, 6.28); ctx.fill();
+  }
+  ctx.restore();
+}
+
+// 2 轮演播室拼装与播报任务（第1轮直用课本 P84 广州原题！）
+var ROUNDS = [
+  {
+    id: 'r1',
+    city: '广州',
+    date: '4月15日',
+    temp: '20～29℃',
+    desc: '天空晴朗无云 · 东南风 1 级',
+    slotLabels: ['天气符号', '风级符号'],
+    need: ['sunny', 'wind'],
+    broadcast: '大家好！这里是校园气象台！4月15日广州晴，气温20到29摄氏度，东南风1级，天气温暖舒适，非常适合户外科学观测！'
+  },
+  {
+    id: 'r2',
+    city: '海滨城',
+    date: '7月20日',
+    temp: '25～29℃',
+    desc: '热带气旋逼近 · 24小时降水85毫米',
+    slotLabels: ['灾害符号', '降水符号'],
+    need: ['typhoon', 'h_rain'],
+    broadcast: '重要天气预报！7月20日海滨城受台风影响伴有暴雨，气温25到29摄氏度，请同学们关好门窗，尽量待在室内注意安全！'
+  }
+];
+
+// 3D 电视演播大屏（宽 5.4, 高 2.55）
+var tvGrp = new THREE.Group();
+tvGrp.position.set(-0.55, 0, -1.55);
+stage2Grp.add(tvGrp);
+
+var tvStand = mesh(new THREE.BoxGeometry(1.9, 0.24, 0.65), toon('#1e293b'));
+tvStand.position.y = 0.12; tvGrp.add(tvStand);
+var tvFrame = mesh(new THREE.BoxGeometry(5.65, 2.75, 0.24), toon('#0f172a'));
+tvFrame.position.y = 1.58; tvGrp.add(tvFrame);
+var tvLightBar = mesh(new THREE.BoxGeometry(5.55, 0.08, 0.26), toon('#38bdf8'));
+tvLightBar.position.y = 2.98; tvGrp.add(tvLightBar);
+
+var tvCanvas = document.createElement('canvas');
+tvCanvas.width = 1024; tvCanvas.height = 480;
+var tvCtx = tvCanvas.getContext('2d');
+var tvTex = new THREE.CanvasTexture(tvCanvas);
+tvTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+var tvScreen = new THREE.Mesh(new THREE.PlaneGeometry(5.38, 2.50), new THREE.MeshBasicMaterial({ map: tvTex }));
+tvScreen.position.set(0, 1.58, 0.13);
+tvGrp.add(tvScreen);
+
+// 两个磁吸槽位在世界坐标里的位置（右侧大屏两槽）
+var SLOT_WORLD = [
+  new THREE.Vector3(0.16, 1.48, -1.38),
+  new THREE.Vector3(1.38, 1.48, -1.38)
+];
+var tvSlotHits = [];
+SLOT_WORLD.forEach(function (pos, si) {
+  var sh = new THREE.Mesh(new THREE.BoxGeometry(1.18, 1.42, 0.55), HIT_MAT);
+  sh.position.copy(pos);
+  sh.userData.slotIdx = si;
+  stage2Grp.add(sh);
+  tvSlotHits.push(sh);
+});
+
+// 3D 演播室主播话筒（左前播报位，完全避让右上 #notes）
+var micGrp = new THREE.Group();
+micGrp.position.set(-3.45, 0.02, 0.92);
+stage2Grp.add(micGrp);
+var micBase = mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.14, 20), toon('#1e293b')); micBase.position.y = 0.07; micGrp.add(micBase);
+var micPole = mesh(new THREE.CylinderGeometry(0.055, 0.065, 1.05, 12), toon('#94a3b8')); micPole.position.y = 0.62; micGrp.add(micPole);
+var micHeadMat = toon('#ef4444');
+var micHead = mesh(new THREE.SphereGeometry(0.24, 16, 14), micHeadMat); micHead.scale.set(1, 1.28, 1); micHead.position.y = 1.26; micGrp.add(micHead);
+var micRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.50, 0.64, 28),
+  new THREE.MeshBasicMaterial({ color: '#ef4444', transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false })
+);
+micRing.rotation.x = -Math.PI / 2; micRing.position.y = 0.02; micGrp.add(micRing);
+var micHit = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 1.75, 14), HIT_MAT);
+micHit.position.y = 0.85; micHit.userData.isMic = true;
+micGrp.add(micHit);
+var micTag = document.createElement('div');
+micTag.className = 'st-tag mic';
+micTag.innerHTML = '<div>🎙️ 主播话筒</div><div class="sub">拼好符号点我播报</div>';
+$('#nameTags').appendChild(micTag);
+
+// 11 个 3D 磁性天气符号立体块（两排整齐摆在演播桌面，拖拽 + 单点双通道！）
+var TILES = {};
+var tileVisMeshes = [], tileHitMeshes = [];
+
+SYM_DEFS.forEach(function (def) {
+  var g = new THREE.Group();
+  var faceTex = ctex(180, 180, function (ctx, w, h) {
+    ctx.fillStyle = '#fffdf7'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 9; ctx.strokeRect(5, 5, w - 10, h - 10);
+    drawWeatherGlyph(ctx, def.id, w / 2, 72, 46);
+    ctx.fillStyle = '#0f172a'; ctx.font = 'bold 34px "Microsoft YaHei",sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(def.name, w / 2, 158);
+  });
+  var sideMat = toon('#0369a1');
+  var mats = [sideMat, sideMat, new THREE.MeshLambertMaterial({ map: faceTex }), sideMat, sideMat, sideMat];
+  var block = mesh(new THREE.BoxGeometry(0.78, 0.16, 0.78), mats);
+  block.position.y = 0.08;
+  g.add(block);
+
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.56, 0.86), HIT_MAT);
+  hit.position.y = 0.22; hit.userData.isHit = true;
+  g.add(hit);
+
+  var home = new THREE.Vector3(def.x, 0.02, def.z);
+  g.position.copy(home);
+  stage2Grp.add(g);
+
+  var rec = { id: def.id, def: def, g: g, home: home, goal: home.clone(), placedSlot: -1, shakeT: 0 };
+  g.traverse(function (ch) {
+    if (ch.isMesh) {
+      ch.userData.tileRef = rec;
+      if (ch.userData.isHit) tileHitMeshes.push(ch);
+      else tileVisMeshes.push(ch);
+    }
+  });
+  TILES[def.id] = rec;
+});
+
+/* ===== 状态机 ===== */
+var state = {
+  stage: 1, // 1 = 四步流程, 2 = 符号演播室
+  stepsDone: 0,
+  wrongOrderCount: 0,
+  diaryOpened: false,
+  roundIdx: 0,
+  slots: [null, null], // 已拼对的 symbol id
+  broadcasted: [false, false],
+  wrongSymCount: 0,
+  exploredSyms: {},
+  onAirTimer: 0
+};
+var found = {}, stamps = { s1: false, s2: false, s3: false };
+var celebrated = false, demo = false, resetGen = 0;
+var curGuideSpeech = '';
+var urgentTarget = null, urgentText = '', urgentUntil = 0;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(worldPos, text, cls) {
+  var p = projectToScreen(worldPos);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(135, Math.min(window.innerWidth - 265, p.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 105, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2380);
+}
+function setUrgent(targetKey, txt) {
+  urgentTarget = targetKey;
+  urgentText = txt;
+  urgentUntil = performance.now() + 4500;
+  $('#guideBar').classList.add('warn');
+  safeDelay(function () { $('#guideBar').classList.remove('warn'); }, 3200);
+}
+
+function addDiscovery(key, stampKey, html, spoken) {
+  if (!found[key]) {
+    found[key] = true;
+    var el = document.createElement('div');
+    el.className = 'stk';
+    el.innerHTML = html;
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    var sEl = $('#' + stampKey.replace('s', 'st'));
+    if (sEl) sEl.classList.add('lit');
+  }
+  if (!demo && !celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, true);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.24);
+    $('#winToast').classList.add('show');
+    speak('太棒啦！你走通了天气预报四步流程，认全天气符号并成功播报两场天气预报！快来领小红花吧！', true);
+    updateGuide(false);
+    return;
+  }
+  updateGuide(false);
+  if (spoken && !demo) speak(spoken);
+}
+
+/* ===== 刷新电视演播大屏 Canvas ===== */
+function redrawTV(tSec) {
+  var rd = ROUNDS[state.roundIdx];
+  var g = tvCtx, w = tvCanvas.width, h = tvCanvas.height;
+  var bg = g.createLinearGradient(0, 0, w, h);
+  bg.addColorStop(0, '#0c2340');
+  bg.addColorStop(1, '#164e63');
+  g.fillStyle = bg; g.fillRect(0, 0, w, h);
+
+  // 顶部栏
+  g.fillStyle = state.onAirTimer > 0 ? '#dc2626' : '#0284c7';
+  g.fillRect(0, 0, w, 68);
+  g.fillStyle = '#fff'; g.font = 'bold 30px "Microsoft YaHei",sans-serif'; g.textAlign = 'left';
+  g.fillText('📺 校园气象台 · 天气预报大屏（第 ' + (state.roundIdx + 1) + '/2 场）', 26, 45);
+  if (state.onAirTimer > 0) {
+    g.fillStyle = '#fde047'; g.textAlign = 'right';
+    g.fillText('● ON AIR 正在播报', w - 28, 45);
+  } else {
+    g.fillStyle = '#bae6fd'; g.textAlign = 'right'; g.font = 'bold 24px "Microsoft YaHei",sans-serif';
+    g.fillText(state.slots[0] && state.slots[1] ? '✅ 已拼好，请点话筒播报' : '请拖或点符号块填入右槽', w - 28, 44);
+  }
+
+  // 左侧气象数据单
+  g.fillStyle = 'rgba(255,253,247,0.96)';
+  g.fillRect(28, 92, 460, 356);
+  g.strokeStyle = '#f59e0b'; g.lineWidth = 6; g.strokeRect(28, 92, 460, 356);
+
+  g.fillStyle = '#0c4a6e'; g.textAlign = 'left'; g.font = 'bold 42px "Microsoft YaHei",sans-serif';
+  g.fillText(rd.city + '  ' + rd.date, 52, 160);
+  g.fillStyle = '#b45309'; g.font = 'bold 48px "Microsoft YaHei",sans-serif';
+  g.fillText('🌡️ ' + rd.temp, 52, 232);
+  g.fillStyle = '#1e293b'; g.font = 'bold 26px "Microsoft YaHei",sans-serif';
+  g.fillText(rd.desc, 52, 294);
+
+  // 播报声波条
+  if (state.onAirTimer > 0) {
+    g.fillStyle = '#dcfce7'; g.fillRect(48, 336, 420, 88);
+    g.strokeStyle = '#16a34a'; g.lineWidth = 3; g.strokeRect(48, 336, 420, 88);
+    for (var bi = 0; bi < 18; bi++) {
+      var bh = 14 + Math.abs(Math.sin((tSec || 0) * 9 + bi * 0.7)) * 52;
+      g.fillStyle = bi % 2 === 0 ? '#16a34a' : '#0284c7';
+      g.fillRect(66 + bi * 21, 380 - bh / 2, 13, bh);
+    }
+  } else {
+    g.fillStyle = '#eff6ff'; g.fillRect(48, 336, 420, 88);
+    g.fillStyle = '#1e40af'; g.font = 'bold 22px "Microsoft YaHei",sans-serif';
+    g.fillText('提示：根据上方气象数据单', 64, 372);
+    g.fillText('从桌面拖或点对应 2 个符号块！', 64, 406);
+  }
+
+  // 右侧 2 个磁吸拼装槽
+  [0, 1].forEach(function (si) {
+    var sx = 524 + si * 238, sy = 104, sw = 216, sh = 332;
+    var filledId = state.slots[si];
+    g.fillStyle = filledId ? '#f0fdf4' : 'rgba(255,255,255,0.12)';
+    g.fillRect(sx, sy, sw, sh);
+    g.strokeStyle = filledId ? '#22c55e' : '#fbbf24';
+    g.lineWidth = filledId ? 7 : 5;
+    if (!filledId) g.setLineDash([12, 8]);
+    g.strokeRect(sx, sy, sw, sh);
+    g.setLineDash([]);
+
+    g.fillStyle = filledId ? '#15803d' : '#fde68a';
+    g.font = 'bold 26px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText(rd.slotLabels[si], sx + sw / 2, sy + 42);
+
+    if (filledId) {
+      var sdef = SYM_DEFS.find(function (d) { return d.id === filledId; });
+      drawWeatherGlyph(g, filledId, sx + sw / 2, sy + 168, 62);
+      g.fillStyle = '#0f172a'; g.font = 'bold 38px "Microsoft YaHei",sans-serif';
+      g.fillText(sdef ? sdef.name : '', sx + sw / 2, sy + 286);
+      g.fillStyle = '#16a34a'; g.font = 'bold 22px "Microsoft YaHei",sans-serif';
+      g.fillText('✅ 已匹配', sx + sw / 2, sy + 318);
+    } else {
+      g.fillStyle = 'rgba(253,224,71,0.85)'; g.font = 'bold 84px "Microsoft YaHei",sans-serif';
+      g.fillText('?', sx + sw / 2, sy + 205);
+      g.font = 'bold 21px "Microsoft YaHei",sans-serif';
+      g.fillText('拖或点符号放入', sx + sw / 2, sy + 292);
+    }
+  });
+
+  tvTex.needsUpdate = true;
+}
+
+/* ===== 刷新左下信息面板 ===== */
+function updateInfoPanel(extraTitle, extraBody) {
+  if (state.stage === 1) {
+    $('#ipTitle').textContent = extraTitle || '📋 气象观测 5 项基础数据';
+    $('#ipTag').textContent = '流程 ' + state.stepsDone + '/4';
+    $('#ipBody').textContent = extraBody || (state.stepsDone < 4
+      ? '按 1→2→3→4 顺序启动 3D 工作台，看原始气象数据怎样变成天气预报！'
+      : '4 步预报流程全部打通！快点击底部「2. 符号演播室」认全符号并播报！');
+    var items = ['🌡️ 气温', '☁️ 云量', '🧭 风向', '💨 风力', '🌧️ 降水量', '📖 竺可桢日记'];
+    $('#ipGrid').innerHTML = items.map(function (it, idx) {
+      var ok = idx < 5 ? state.stepsDone >= 1 : state.diaryOpened;
+      return '<div class="ip-pill' + (ok ? ' ok' : '') + '">' + it + (ok ? ' ✓' : '') + '</div>';
+    }).join('');
+  } else {
+    var rd = ROUNDS[state.roundIdx];
+    $('#ipTitle').textContent = extraTitle || ('📺 当前播报单：' + rd.city + ' ' + rd.date);
+    $('#ipTag').textContent = '第 ' + (state.roundIdx + 1) + '/2 场';
+    $('#ipBody').textContent = extraBody || ('气温 ' + rd.temp + '，' + rd.desc + '。点或拖桌面 3D 符号块到大屏，再点红头话筒播报！');
+    $('#ipGrid').innerHTML =
+      '<div class="ip-pill' + (state.slots[0] ? ' ok' : '') + '">槽1：' + (state.slots[0] ? '已拼好 ✓' : '待填') + '</div>' +
+      '<div class="ip-pill' + (state.slots[1] ? ' ok' : '') + '">槽2：' + (state.slots[1] ? '已拼好 ✓' : '待填') + '</div>' +
+      '<div class="ip-pill' + (state.broadcasted[0] ? ' ok' : '') + '">广州播报' + (state.broadcasted[0] ? ' ✓' : '') + '</div>' +
+      '<div class="ip-pill' + (state.broadcasted[1] ? ' ok' : '') + '">台风播报' + (state.broadcasted[1] ? ' ✓' : '') + '</div>';
+  }
+}
+
+/* ===== 切换阶段 ===== */
+function switchStage(n, speakIt) {
+  state.stage = n;
+  stage1Grp.visible = (n === 1);
+  stage2Grp.visible = (n === 2);
+  $('#stageBtn1').classList.toggle('on', n === 1);
+  $('#stageBtn2').classList.toggle('on', n === 2);
+  $('#stageBtn2').classList.remove('pulse');
+  urgentTarget = null;
+  if (n === 2) redrawTV(performance.now() * 0.001);
+  updateInfoPanel();
+  updateGuide(!!speakIt);
+}
+
+function updateGuide(speakIt) {
+  var bar = $('#guideBar');
+  var pb = $('#phaseBadge');
+  $('#stageBtn2').classList.remove('pulse');
+  if (celebrated) {
+    pb.textContent = '🏆 全部通关 · 自由演播探索';
+    curGuideSpeech = '太棒啦！你已成为金牌气象小主播！可以自由切换两阶段、点击11个天气符号继续探索！';
+    $('#guideIco').textContent = '🏆';
+  } else if (state.stage === 1) {
+    pb.textContent = '📡 阶段 1/2：天气预报 4 步诞生流';
+    if (state.stepsDone < 4) {
+      var nextDef = STEP_DEFS[state.stepsDone];
+      curGuideSpeech = '第' + nextDef.idx + '步：点击「' + nextDef.name + '」工作台（跳步会触发纠偏哦）！';
+      $('#guideIco').textContent = '📡';
+    } else {
+      curGuideSpeech = '4 步流程全部走通啦！点击下方「2. 符号演播室」去拼天气符号、当小主播！';
+      $('#guideIco').textContent = '📺';
+      $('#stageBtn2').classList.add('pulse');
+    }
+  } else {
+    var rd = ROUNDS[state.roundIdx];
+    pb.textContent = '📺 阶段 2/2：演播室拼符号与播报（' + (state.roundIdx + 1) + '/2）';
+    if (!state.slots[0] || !state.slots[1]) {
+      curGuideSpeech = '看大屏数据单（' + rd.city + ' ' + rd.desc + '），把对应的 2 个 3D 符号块拖或点到大屏里！';
+      $('#guideIco').textContent = '☀️';
+    } else if (!state.broadcasted[state.roundIdx]) {
+      curGuideSpeech = '符号拼对啦！快点击左侧 3D 红色「主播话筒」播报' + rd.city + '天气预报！';
+      $('#guideIco').textContent = '🎙️';
+    } else if (state.roundIdx === 0) {
+      curGuideSpeech = '🎙️ 正在 ON AIR 播报广州天气预报！即将切换第 2 场海滨城预报！';
+      $('#guideIco').textContent = '🎙️';
+    } else {
+      curGuideSpeech = '太棒啦！切回「1. 预报4步流」补齐四步流程印章即可通关！';
+      $('#guideIco').textContent = '✨';
+    }
+  }
+  bar.classList.toggle('done', celebrated);
+  $('#guideTxt').textContent = curGuideSpeech;
+  if (speakIt) speak(curGuideSpeech, true);
+}
+
+/* ===== 阶段 1 交互：按序启动 4 步工作台 + 竺可桢彩蛋 ===== */
+function activateStep(stepId) {
+  var st = STEPS[stepId];
+  if (!st) return;
+  if (st.done) {
+    beep([520, 660], 0.14);
+    floatWord(new THREE.Vector3(st.def.x, 1.9, st.def.z), '✅ ' + st.def.name + '已完成！', '');
+    speak(st.def.name + '已经运行正常啦！');
+    return;
+  }
+  var expectedIdx = state.stepsDone + 1;
+  if (st.idx !== expectedIdx) {
+    // 跳序安全试错纠偏！
+    state.wrongOrderCount++;
+    st.shakeT = 0.65;
+    beep([250, 190], 0.22);
+    var expDef = STEP_DEFS[expectedIdx - 1];
+    floatWord(new THREE.Vector3(st.def.x, 2.0, st.def.z), '⚠️ 不能跳步哦！要先做「' + expDef.name + '」！', 'warn');
+    setUrgent(expDef.id, '👆 先点 ' + expDef.name + '！');
+    speak('不能跳过前面步骤哦！还没有完成' + expDef.name + '，先点击' + expDef.name + '吧！');
+    return;
+  }
+  urgentTarget = null;
+  $('#guideBar').classList.remove('warn');
+  st.done = true;
+  state.stepsDone++;
+  st.trimMat.color.set('#16a34a');
+  if (st.idx > 1 && flowPipes[st.idx - 2]) {
+    flowPipes[st.idx - 2].mat.color.set('#38bdf8');
+  }
+  beep([480 + st.idx * 80, 620 + st.idx * 90], 0.16);
+  floatWord(new THREE.Vector3(st.def.x, 2.05, st.def.z), '✅ ' + st.def.name + '启动成功！', '');
+  updateInfoPanel();
+  if (state.stepsDone === 4) {
+    addDiscovery('flow4', 's1', '<b>四步流程：</b>仪器观测 → 数据收集分析 → 预报会商 → 发布预报', st.def.speech);
+  } else {
+    updateGuide(false);
+    if (!demo) speak(st.def.speech);
+  }
+}
+
+function openDiary() {
+  state.diaryOpened = true;
+  beep([523, 659, 784], 0.16);
+  floatWord(new THREE.Vector3(-2.45, 1.15, 1.62), '📖 竺可桢坚持数十年每天记气象日记！', 'gold');
+  updateInfoPanel('📖 历史中的科学 · 竺可桢（1890—1974）', '我国气象学奠基人，创建我国最早的气象研究所与观测网，坚持数十年每天记气象日记从不间断！');
+  addDiscovery('zkz', null, '<b>竺可桢日记：</b>数十年坚持每日观测记录，奠基我国气象科学', '我国著名气象学家竺可桢爷爷坚持数十年每天做气象日记，从未间断，发现了我国近五千年的气候变化规律！');
+}
+
+/* ===== 阶段 2 交互：符号块拖放/单点拼装大屏 + 话筒播报 ===== */
+function tryPlaceTile(rec, preferredSlot) {
+  var rd = ROUNDS[state.roundIdx];
+  state.exploredSyms[rec.id] = true;
+  // 通关后自由探索模式：点击任意符号显示科普说明
+  if (celebrated || (state.slots[0] && state.slots[1])) {
+    beep([540, 680], 0.12);
+    floatWord(new THREE.Vector3(rec.g.position.x, 1.25, rec.g.position.z), '✨ 【' + rec.def.name + '】' + rec.def.desc, 'gold');
+    updateInfoPanel('🔎 天气图形符号 · ' + rec.def.name, rec.def.desc);
+    if (!celebrated && state.slots[0] && state.slots[1] && !state.broadcasted[state.roundIdx]) {
+      setUrgent('mic', '🎙️ 大屏已拼好！快点红头话筒播报！');
+      speak('这是' + rec.def.name + '符号，' + rec.def.desc + '。大屏已经拼好啦，快点击左侧红头主播话筒播报天气预报吧！');
+    } else {
+      speak('这是' + rec.def.name + '符号：' + rec.def.desc);
+    }
+    rec.goal.copy(rec.home);
+    return;
+  }
+
+  // 检查是否匹配当前回合需要的任一空槽
+  var matchedSlot = -1;
+  if (preferredSlot !== undefined && preferredSlot >= 0 && !state.slots[preferredSlot] && rd.need[preferredSlot] === rec.id) {
+    matchedSlot = preferredSlot;
+  } else {
+    for (var i = 0; i < 2; i++) {
+      if (!state.slots[i] && rd.need[i] === rec.id) { matchedSlot = i; break; }
+    }
+  }
+
+  if (matchedSlot === -1) {
+    // 安全试错：符号与数据单不匹配 -> 温和纠偏并顺便讲解该符号含义！
+    state.wrongSymCount++;
+    rec.shakeT = 0.65;
+    rec.goal.copy(rec.home);
+    beep([250, 195], 0.22);
+    var needIds = rd.need.filter(function (nid, idx) { return !state.slots[idx]; });
+    var hintSym = SYM_DEFS.find(function (d) { return d.id === needIds[0]; });
+    floatWord(new THREE.Vector3(rec.home.x, 1.35, rec.home.z), '⚠️ 【' + rec.def.name + '】不匹配！试试【' + hintSym.name + '】', 'warn');
+    updateInfoPanel('⚠️ 符号纠偏 · 【' + rec.def.name + '】', rec.def.desc + '。当前' + rd.city + '数据是「' + rd.desc + '」，再找找【' + hintSym.name + '】符号块吧！');
+    setUrgent('tile_' + hintSym.id, '👆 选【' + hintSym.name + '】符号块放入大屏！');
+    speak('那是' + rec.def.name + '符号，代表' + rec.def.desc + '。和今天' + rd.city + '的天气数据不符哦，找找' + hintSym.name + '符号块吧！');
+    return;
+  }
+
+  // 匹配成功！飞向大屏槽位并锁定
+  urgentTarget = null;
+  $('#guideBar').classList.remove('warn');
+  state.slots[matchedSlot] = rec.id;
+  rec.placedSlot = matchedSlot;
+  rec.goal.copy(rec.home); // 磁吸在大屏上以高清矢量呈现，桌面块微亮归位方便继续查看
+  beep([523, 659, 880], 0.16);
+  redrawTV(performance.now() * 0.001);
+  floatWord(SLOT_WORLD[matchedSlot], '✅ 放入【' + rec.def.name + '】成功！', '');
+  updateInfoPanel('✨ 匹配成功 · 【' + rec.def.name + '】', rec.def.desc);
+
+  if (state.slots[0] && state.slots[1]) {
+    if (state.roundIdx === 1) {
+      addDiscovery('syms', 's2', '<b>认全符号：</b>掌握晴、多云、阴、雨、暴雨、雷电、雪、雾、冰雹、台风与风级符号', '太棒啦！海滨城台风和暴雨符号也都拼对啦！快点左侧红头主播话筒完成第二场播报！');
+    } else {
+      updateGuide(false);
+      if (!demo) speak('太棒啦！广州4月15日的晴天和风级符号全都拼对啦！现在快点左侧红头主播话筒，向大家播报天气预报吧！');
+    }
+  } else {
+    var remId = !state.slots[0] ? rd.need[0] : rd.need[1];
+    var remDef = SYM_DEFS.find(function (d) { return d.id === remId; });
+    updateGuide(false);
+    if (!demo) speak('真准！' + rec.def.name + '符号拼上啦！再把' + remDef.name + '符号块也放到大屏里吧！');
+  }
+}
+
+function triggerBroadcast() {
+  var rd = ROUNDS[state.roundIdx];
+  if (!state.slots[0] || !state.slots[1]) {
+    beep([260, 200], 0.2);
+    floatWord(new THREE.Vector3(-3.45, 1.85, 0.92), '⚠️ 请先把大屏 2 个天气符号拼好再播报！', 'warn');
+    speak('大屏上的天气符号还没拼齐呢，先从桌面把对应的符号块放到大屏上再点话筒播报吧！');
+    return;
+  }
+  state.onAirTimer = 3.2;
+  state.broadcasted[state.roundIdx] = true;
+  beep([523, 659, 784, 1046], 0.18);
+  redrawTV(performance.now() * 0.001);
+  updateInfoPanel();
+  floatWord(new THREE.Vector3(-0.55, 2.75, -1.2), '🎙️ ON AIR：正在播报' + rd.city + '天气预报！', 'gold');
+
+  if (state.roundIdx === 0) {
+    addDiscovery('bc1', null, '<b>广州播报：</b>4月15日 晴 20~29℃ 东南风1级', rd.broadcast);
+    safeDelay(function () {
+      if (state.roundIdx === 0 && !celebrated) {
+        state.roundIdx = 1;
+        state.slots = [null, null];
+        state.onAirTimer = 0;
+        redrawTV(performance.now() * 0.001);
+        updateInfoPanel();
+        updateGuide(false);
+        floatWord(new THREE.Vector3(-0.55, 2.55, -1.2), '📺 第2场：请拼装海滨城【台风+暴雨】预报！', 'gold');
+        if (!demo) speak('第一场播报太专业啦！接下来是第二场海滨城预报：热带气旋逼近伴强降雨，快找到台风和暴雨两个符号块放到大屏里！');
+      }
+    }, 1500);
+  } else {
+    addDiscovery('bc2', 's3', '<b>主播播报：</b>成功用图形符号播报广州与海滨城天气预报', rd.broadcast);
+  }
+}
+
+/* ===== 3D 拖拽 + 单点双通道（U8） ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+var dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.85);
+var dragPt = new THREE.Vector3();
+var dragState = null;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+  if (state.stage === 1) {
+    var dHits = ray.intersectObjects([diaryHit], false);
+    if (dHits.length) { openDiary(); return; }
+    var sHits = ray.intersectObjects(stepHitMeshes, false);
+    if (sHits.length) { activateStep(sHits[0].object.userData.stepId); }
+    return;
+  }
+  // 阶段 2：优先检测话筒与 3D 符号块
+  var mHits = ray.intersectObjects([micHit], false);
+  if (mHits.length) { triggerBroadcast(); return; }
+
+  var tHits = ray.intersectObjects(tileVisMeshes, false);
+  if (!tHits.length) tHits = ray.intersectObjects(tileHitMeshes, false);
+  if (tHits.length) {
+    var rec = tHits[0].object.userData.tileRef;
+    if (rec) {
+      dragState = { rec: rec, sx: e.clientX, sy: e.clientY, moved: false };
+      cv.classList.add('grabbing');
+      cv.setPointerCapture(e.pointerId);
+    }
+  }
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!dragState) return;
+  if (Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy) > 15) dragState.moved = true;
+  if (dragState.moved) {
+    setRay(e);
+    if (ray.ray.intersectPlane(dragPlane, dragPt)) {
+      dragState.rec.goal.set(
+        Math.max(-3.5, Math.min(2.3, dragPt.x)),
+        0.95,
+        Math.max(-1.6, Math.min(2.2, dragPt.z))
+      );
+      dragState.rec.g.position.copy(dragState.rec.goal);
+    }
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!dragState) return;
+  var rec = dragState.rec, moved = dragState.moved;
+  dragState = null;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+
+  if (!moved) {
+    // 单点双通道：自动尝试拼入当前大屏槽位！
+    tryPlaceTile(rec);
+    return;
+  }
+  // 拖拽释放：检测是否拖向大屏区域（z < -0.15 或命中槽位射线）
+  setRay(e);
+  var slotHits = ray.intersectObjects(tvSlotHits, false);
+  if (slotHits.length) {
+    tryPlaceTile(rec, slotHits[0].object.userData.slotIdx);
+  } else if (rec.g.position.z < -0.10) {
+    var nearIdx = Math.abs(rec.g.position.x - SLOT_WORLD[0].x) < Math.abs(rec.g.position.x - SLOT_WORLD[1].x) ? 0 : 1;
+    tryPlaceTile(rec, nearIdx);
+  } else {
+    rec.goal.copy(rec.home);
+  }
+});
+
+/* ===== 顶部控件与自动演示 ===== */
+function resetAll() {
+  resetGen++;
+  demo = false;
+  stopVoice();
+  state = {
+    stage: 1, stepsDone: 0, wrongOrderCount: 0, diaryOpened: false,
+    roundIdx: 0, slots: [null, null], broadcasted: [false, false],
+    wrongSymCount: 0, exploredSyms: {}, onAirTimer: 0
+  };
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false;
+  urgentTarget = null;
+  STEP_DEFS.forEach(function (d) {
+    STEPS[d.id].done = false;
+    STEPS[d.id].shakeT = 0;
+    STEPS[d.id].trimMat.color.set(d.col);
+  });
+  flowPipes.forEach(function (fp) { fp.mat.color.set('#475569'); });
+  Object.keys(TILES).forEach(function (k) {
+    TILES[k].placedSlot = -1; TILES[k].shakeT = 0;
+    TILES[k].goal.copy(TILES[k].home); TILES[k].g.position.copy(TILES[k].home);
+  });
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  switchStage(1, false);
+}
+
+$('#stageBtn1').addEventListener('click', function () { markInteracted(); switchStage(1, false); });
+$('#stageBtn2').addEventListener('click', function () { markInteracted(); switchStage(2, false); });
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted();
+  voiceOn = !voiceOn;
+  this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted();
+  if (demo) return;
+  resetAll();
+  demo = true;
+  speak('演示开始：先按1到4顺序走通天气预报诞生流程，再进演播室拼好广州晴天与风级符号并播报！', true);
+  safeDelay(function () { activateStep('step1'); }, 450);
+  safeDelay(function () { activateStep('step2'); }, 1350);
+  safeDelay(function () { activateStep('step3'); }, 2250);
+  safeDelay(function () { activateStep('step4'); }, 3150);
+  safeDelay(function () { switchStage(2, false); }, 4200);
+  safeDelay(function () { tryPlaceTile(TILES.sunny, 0); }, 5100);
+  safeDelay(function () { tryPlaceTile(TILES.wind, 1); }, 6100);
+  safeDelay(function () { triggerBroadcast(); }, 7100);
+  safeDelay(function () {
+    demo = false;
+    resetAll();
+    speak('演示结束啦，轮到你亲手体验当小小天气预报员吧！', true);
+  }, 9400);
+});
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt');
+  if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok');
+    $('#qFb').textContent = '🌸 答对啦！获得本课小红花！';
+    $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true);
+    beep([523, 659, 784], 0.2);
+    speak('答对啦！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad');
+    var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h;
+    $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18);
+    speak(h, true);
+  }
+});
+
+/* ===== 帧循环与标签定位 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+function updateLabelsAndCue() {
+  var inS1 = state.stage === 1;
+  STEP_DEFS.forEach(function (d) {
+    var st = STEPS[d.id];
+    st.tagEl.style.display = inS1 ? 'block' : 'none';
+    if (inS1) {
+      var sp = projectToScreen(new THREE.Vector3(d.x, 1.72, d.z));
+      st.tagEl.style.left = sp.x + 'px';
+      st.tagEl.style.top = sp.y + 'px';
+      st.tagEl.classList.toggle('done', st.done);
+      st.tagEl.classList.toggle('next', !st.done && d.idx === state.stepsDone + 1);
+    }
+  });
+  diaryTag.style.display = inS1 ? 'block' : 'none';
+  if (inS1) {
+    var dp = projectToScreen(new THREE.Vector3(-3.35, 0.56, 1.55));
+    diaryTag.style.left = dp.x + 'px';
+    diaryTag.style.top = dp.y + 'px';
+  }
+  micTag.style.display = !inS1 ? 'block' : 'none';
+  if (!inS1) {
+    var mp = projectToScreen(new THREE.Vector3(-3.45, 1.78, 0.92));
+    micTag.style.left = mp.x + 'px';
+    micTag.style.top = mp.y + 'px';
+    micTag.classList.toggle('ready', !!(state.slots[0] && state.slots[1] && !state.broadcasted[state.roundIdx]));
+  }
+
+  if (celebrated || dragState || demo) {
+    cueEl.classList.remove('show');
+    return;
+  }
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentTarget && performance.now() < urgentUntil) {
+    isUrgent = true;
+    focusTxt = urgentText;
+    if (STEPS[urgentTarget] && inS1) {
+      var udef = STEPS[urgentTarget].def;
+      focusPos = new THREE.Vector3(udef.x, 2.25, udef.z);
+    } else if (urgentTarget === 'mic' && !inS1) {
+      focusPos = new THREE.Vector3(-3.45, 2.15, 0.92);
+    } else if (urgentTarget.indexOf('tile_') === 0 && !inS1) {
+      var ut = TILES[urgentTarget.slice(5)];
+      if (ut) focusPos = new THREE.Vector3(ut.home.x, 0.85, ut.home.z);
+    }
+  } else if (inS1) {
+    if (state.stepsDone < 4) {
+      var nd = STEP_DEFS[state.stepsDone];
+      focusPos = new THREE.Vector3(nd.x, 2.18, nd.z);
+      focusTxt = '👆 点 ' + nd.name;
+    } else {
+      cueEl.textContent = '👇 点下方「2. 符号演播室」去拼符号播报！';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5 + 85) + 'px';
+      cueEl.style.top = (window.innerHeight - 74) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  } else {
+    var rd = ROUNDS[state.roundIdx];
+    if (!state.slots[0] || !state.slots[1]) {
+      var nextNeed = !state.slots[0] ? rd.need[0] : rd.need[1];
+      var nt = TILES[nextNeed];
+      focusPos = new THREE.Vector3(nt.home.x, 0.82, nt.home.z);
+      focusTxt = '👆 拖或点【' + nt.def.name + '】到大屏';
+    } else if (!state.broadcasted[state.roundIdx]) {
+      focusPos = new THREE.Vector3(-3.45, 2.15, 0.92);
+      focusTxt = '🎙️ 点红头话筒播报天气预报！';
+    }
+  }
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(145, Math.min(window.innerWidth - 280, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 95, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  // 阶段 1 动画
+  vaneSpinners.forEach(function (v) { v.rotation.y += dt * (STEPS.step1.done ? 3.2 : 0.6); });
+  if (radarSpinner) radarSpinner.rotation.y += dt * (STEPS.step3.done ? 2.4 : 0.5);
+  if (towerPulseRing) {
+    var s = 0.8 + ((tSec * (STEPS.step4.done ? 2.2 : 0.6)) % 1.0) * 1.4;
+    towerPulseRing.scale.setScalar(s);
+    towerPulseRing.material.opacity = STEPS.step4.done ? (1.0 - (s - 0.8) / 1.4) * 0.8 : 0.2;
+  }
+  STEP_DEFS.forEach(function (d) {
+    var st = STEPS[d.id];
+    var hl = (state.stage === 1 && !st.done && d.idx === state.stepsDone + 1 && !celebrated);
+    st.ring.material.opacity = hl ? (0.45 + Math.sin(tSec * 6) * 0.25) : 0;
+    if (st.shakeT > 0) {
+      st.shakeT = Math.max(0, st.shakeT - dt);
+      st.g.position.x = d.x + Math.sin(st.shakeT * 42) * 0.12;
+    } else {
+      st.g.position.x = d.x;
+    }
+  });
+
+  // 阶段 2 动画
+  if (state.stage === 2) {
+    if (state.onAirTimer > 0) {
+      state.onAirTimer = Math.max(0, state.onAirTimer - dt);
+      redrawTV(tSec);
+    }
+    var micReady = !!(state.slots[0] && state.slots[1] && !state.broadcasted[state.roundIdx]);
+    micRing.material.opacity = micReady ? (0.48 + Math.sin(tSec * 7) * 0.30) : (state.onAirTimer > 0 ? 0.8 : 0.18);
+    micHeadMat.color.set(state.onAirTimer > 0 ? '#facc15' : '#ef4444');
+    Object.keys(TILES).forEach(function (k) {
+      var rec = TILES[k];
+      if (!dragState || dragState.rec !== rec) {
+        rec.g.position.lerp(rec.goal, Math.min(1, dt * 9.0));
+      }
+      if (rec.shakeT > 0) {
+        rec.shakeT = Math.max(0, rec.shakeT - dt);
+        rec.g.rotation.z = Math.sin(rec.shakeT * 38) * 0.24;
+      } else {
+        rec.g.rotation.z *= 0.85;
+      }
+    });
+  }
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: {
+        stage: state.stage,
+        stepsDone: state.stepsDone,
+        wrongOrderCount: state.wrongOrderCount,
+        diaryOpened: state.diaryOpened,
+        roundIdx: state.roundIdx,
+        slots: state.slots.slice(),
+        broadcasted: state.broadcasted.slice(),
+        wrongSymCount: state.wrongSymCount
+      },
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    if (STEPS[key]) return projectToScreen(new THREE.Vector3(STEPS[key].def.x, 0.85, STEPS[key].def.z));
+    if (key === 'diary') return projectToScreen(new THREE.Vector3(-3.35, 0.25, 1.55));
+    if (key === 'mic') return projectToScreen(new THREE.Vector3(-3.45, 0.95, 0.92));
+    if (key === 'slot0') return projectToScreen(SLOT_WORLD[0]);
+    if (key === 'slot1') return projectToScreen(SLOT_WORLD[1]);
+    if (key.indexOf('tile_') === 0) {
+      var rec = TILES[key.slice(5)];
+      if (rec) return projectToScreen(new THREE.Vector3(rec.g.position.x, rec.g.position.y + 0.16, rec.g.position.z));
+    }
+    return null;
+  }
+};
+
+redrawTV(0);
+updateInfoPanel();
+updateGuide(false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

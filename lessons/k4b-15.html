@@ -1,0 +1,1596 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第15课 物体的运动方式 · 3D 乒乓球百变台</title>
+<style>
+:root{--accent:#15803d;--accent-dark:#166534;--gold:#d97706;--ink:#23281e;--line:#d6dfc8;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#6fa3c7;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#5d6c54;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:9px;
+  padding:7px 13px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(24,38,20,.18)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#3f5236;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.48}
+.hd-sub{font-size:11.5px;color:#5b6b52;font-weight:700}
+
+/* 顶中分步小助手 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(440px,calc(100vw - 650px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,252,240,.97);
+  border:2px solid #d97706;box-shadow:0 6px 18px rgba(105,58,12,.18);
+  font-size:13px;font-weight:800;color:#78350f;cursor:pointer;line-height:1.36;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 11px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13px;font-weight:800;color:#394a31;cursor:pointer;
+  box-shadow:0 3px 0 #c0ccb0;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid #ea580c;color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(234,88,12,.22);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上可收起窄版发现栏 */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:226px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(24,38,20,.18)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--gold)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#55664c;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:10.5px;font-weight:800;
+  border:1.5px dashed #c8d4b8;color:#7c8c72;background:#f4f8ee;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:148px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #dfe8d4;font-size:11.8px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#15803d}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上阶段徽章 */
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:7px;
+  padding:6px 12px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #b8cfa8;
+  font-size:12.2px;font-weight:900;color:#14532d;box-shadow:0 4px 12px rgba(24,38,20,.14);pointer-events:none}
+
+/* 左下 280x280 2D 高清特写观察镜（纯视觉教具，不占按钮配额） */
+#loupeBox{position:fixed;left:14px;bottom:14px;z-index:5;width:236px;padding:7px 10px 8px;border-radius:16px;
+  background:rgba(16,32,26,.93);border:2px solid rgba(134,239,172,.58);
+  box-shadow:0 8px 24px rgba(10,24,18,.36);color:#ecfdf5;pointer-events:none;transition:border-color .2s}
+#loupeBox.warn{border-color:#f87171;background:rgba(52,16,18,.94)}
+.lp-hd{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:900;margin-bottom:5px;color:#bbf7d0}
+.lp-sub{font-size:10px;color:#fde68a;font-weight:800}
+#loupeCv{width:204px;height:204px;display:block;margin:0 auto;border-radius:11px;background:#0e211b;border:1px solid rgba(167,243,208,.28)}
+.lp-ft{font-size:10.8px;font-weight:800;margin-top:5px;color:#e2f5ea;line-height:1.35;min-height:28px}
+
+/* 3D 浮标与名称标签 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.plant-tag{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:11px;
+  background:rgba(20,38,26,.92);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(187,247,208,.65);box-shadow:0 3px 10px rgba(0,0,0,.26);text-align:center;line-height:1.3}
+.plant-tag .sub{font-size:10px;color:#fde68a}
+.plant-tag.done{background:rgba(21,128,61,.95);border-color:#86efac}
+.plant-tag.warn{background:rgba(153,27,27,.95);border-color:#fca5a5}
+.tool-tag{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:99px;
+  background:rgba(21,128,61,.94);color:#fff;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid #bbf7d0;box-shadow:0 3px 10px rgba(0,0,0,.24)}
+.tool-tag.warm{background:rgba(180,83,9,.94);border-color:#fde68a}
+.tool-tag.blue{background:rgba(29,78,216,.94);border-color:#bfdbfe}
+.tool-tag.sel{background:rgba(234,88,12,.96);border-color:#fef08a;box-shadow:0 0 0 2px #fde047,0 4px 12px rgba(0,0,0,.32)}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:12.8px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.42)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.4s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}14%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-148%) scale(1)}100%{opacity:0;transform:translate(-50%,-188%) scale(.95)}}
+
+/* 底部 3 阶段切换胶囊（U7：主舞台仅 3 个按钮 <= 4） */
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #cbd9bc;box-shadow:0 8px 24px rgba(20,34,16,.24)}
+.sbtn{height:38px;padding:0 13px;border-radius:12px;border:1.5px solid #cbd9bc;background:#fff;
+  font-family:inherit;font-size:13px;font-weight:900;color:#3d4e34;cursor:pointer;
+  box-shadow:0 3px 0 #becdb0;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.active{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.done-s{border-color:#15803d;color:#14532d;background:#ecfdf5}
+.sbtn.active.done-s{background:#15803d;border-color:#166534;color:#fff;box-shadow:0 3px 0 #14532d}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #166534,0 0 0 0 rgba(21,128,61,.50)}50%{box-shadow:0 3px 0 #166534,0 0 0 8px rgba(21,128,61,0)}}
+
+/* 通关彩带 + 结论巩固弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(16,28,18,.44);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(468px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--accent);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(16,28,18,.34);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--accent);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🏓 点一个操作牌，让乒乓球做出不同的运动！</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè wù tǐ de yùn dòng fāng shì">第15课 物体的运动方式</div>
+    <div class="hd-sub">活页 · 课本第 38–39 页「乒乓球百变台」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🏓</span>
+  <span id="guideTxt">活动1：点 5 块操作牌，让乒乓球做出滚动、振动、摆动、滑动、转动五种运动！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🏓 阶段 1/3：玩转乒乓球</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="wán zhuǎn pīng pāng qiú">玩转乒乓球</span>
+    <span class="st" id="st2" data-py="biàn wǔ zhǒng guǐ jì">辨五种轨迹</span>
+    <span class="st" id="st3" data-py="shēng huó yùn dòng guī">生活运动归</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="loupeBox">
+  <div class="lp-hd"><span id="lpTitle">🔍 轨迹特写观察镜</span><span class="lp-sub" id="lpSub">运动方式</span></div>
+  <canvas id="loupeCv" width="280" height="280"></canvas>
+  <div class="lp-ft" id="lpFoot">点操作牌或乐园实物，红点轨迹会在这里放大分析！</div>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn active" id="stageBtn1" type="button">🏓 1. 玩转乒乓球</button>
+  <button class="sbtn" id="stageBtn2" type="button">🎡 2. 辨五种轨迹</button>
+  <button class="sbtn" id="stageBtn3" type="button">🏠 3. 生活运动归</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la nǐ wán zhuǎn le wǔ zhǒng yùn dòng fāng shì">太棒啦！你玩转了五种运动方式！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>物体的运动方式多种多样：<b>滚动</b>是边转边前进（车轮、铁环），<b>滑动</b>是沿面平移不转（滑梯、抽屉），<b>摆动</b>是左右往返的弧线运动（秋千），<b>振动</b>是快速来回往复（琴弦、鼓面），<b>转动</b>是绕轴原地旋转（风车、风扇）。看红点轨迹就能分辨它们！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">下面哪种搭配的运动方式是正确的？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">🎯 乒乓球挂在绳架上左右往返——摆动</button>
+        <button class="qopt" type="button" data-hint="再想想哦！不自转、只沿着面平移是滑动；滚动要边转边前进！">🎯 乒乓球在桌上平推不转——滚动</button>
+        <button class="qopt" type="button" data-hint="不对哦！搓一下让球原地打转是转动，不是滑动！">🌀 乒乓球被搓得原地打转——滑动</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k4b'); } catch (e) {}
+
+var LESSON_ID = 'k4b-15';
+var BOOK_PROGRESS_KEY = 'xk_k4b_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k4b'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线豆包语音 ===== */
+var actx = null;
+function beep(freqs, dur, type) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.08);
+      g.gain.setValueAtTime(0.001, t + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + (dur || 0.2));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#22c55e', '#eab308', '#38bdf8', '#f43f5e', '#a855f7', '#fb923c'];
+  cfParts = [];
+  for (var i = 0; i < 84; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 场景 ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#74a8cd');
+var camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.1, 90);
+camera.position.set(0.20, 4.95, 10.60);
+camera.lookAt(-0.62, 1.35, -0.05);
+
+scene.add(new THREE.HemisphereLight(0xeef7ff, 0x352b1c, 0.64));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.12);
+sunL.position.set(-5.8, 11.5, 6.2);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -9.2; sunL.shadow.camera.right = 9.2;
+sunL.shadow.camera.top = 8.4; sunL.shadow.camera.bottom = -8.4;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(6.5, 5.5, -5.2);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([108,108,108,255, 178,178,178,255, 232,232,232,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+
+var skyTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#5a94be'); gr.addColorStop(0.55, '#a2cde8'); gr.addColorStop(0.84, '#d9efe4'); gr.addColorStop(1, '#507d57');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(255,255,255,0.45)';
+  [[88,52,38,14],[118,48,26,11],[345,42,46,16],[386,46,28,12]].forEach(function (c) {
+    g.beginPath(); g.ellipse(c[0], c[1], c[2], c[3], 0, 0, 6.28); g.fill();
+  });
+  g.fillStyle = '#5c8c62';
+  for (var x = 0; x < w; x += 28) {
+    g.beginPath(); g.arc(x, h - 16, 22 + (x % 15), Math.PI, 0); g.fill();
+  }
+});
+var backSky = new THREE.Mesh(new THREE.PlaneGeometry(34, 15), new THREE.MeshBasicMaterial({ map: skyTex }));
+backSky.position.set(-0.4, 5.2, -5.6);
+scene.add(backSky);
+
+var grassTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#2d5738'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 420; i++) {
+    g.fillStyle = i % 3 === 0 ? 'rgba(65,118,68,0.28)' : 'rgba(22,48,30,0.22)';
+    g.fillRect(Math.random() * w, Math.random() * h, 4 + Math.random() * 8, 2 + Math.random() * 4);
+  }
+});
+grassTex.wrapS = grassTex.wrapT = THREE.RepeatWrapping; grassTex.repeat.set(4, 3);
+var ground = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: grassTex }));
+ground.rotation.x = -Math.PI / 2; ground.position.y = -0.10; ground.receiveShadow = true;
+scene.add(ground);
+
+var live = new THREE.Group();
+scene.add(live);
+
+/* ===== 通用：红蓝条纹乒乓球 ===== */
+var ballTex = ctex(256, 128, function (g, w, h) {
+  g.fillStyle = '#fffdf5'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 8; i++) {
+    g.fillStyle = i % 2 === 0 ? '#e11d48' : '#2563eb';
+    g.fillRect(i * (w / 8), 0, w / 16, h);
+  }
+  g.strokeStyle = 'rgba(30,41,59,0.3)'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
+});
+var R = 0.22;
+var ball = mesh(new THREE.SphereGeometry(R, 20, 16), new THREE.MeshLambertMaterial({ map: ballTex }));
+ball.castShadow = true;
+live.add(ball);
+
+// 轨迹线（预分配缓冲，动态填点）
+var TRACE_MAX = 72;
+var traceGeo = new THREE.BufferGeometry();
+var tracePos = new Float32Array(TRACE_MAX * 3);
+traceGeo.setAttribute('position', new THREE.BufferAttribute(tracePos, 3));
+traceGeo.setDrawRange(0, 0);
+var traceMat = new THREE.LineBasicMaterial({ color: '#4ade80', transparent: true, opacity: 0.95 });
+var traceLine = new THREE.Line(traceGeo, traceMat);
+traceLine.frustumCulled = false;
+live.add(traceLine);
+var traceCount = 0;
+var traceFade = 0;
+function traceReset(col) {
+  traceCount = 0; traceFade = 1;
+  traceGeo.setDrawRange(0, 0);
+  traceMat.color.set(col || '#4ade80');
+  traceMat.opacity = 0.95;
+}
+function tracePush(p) {
+  if (traceCount >= TRACE_MAX) return;
+  tracePos[traceCount * 3] = p.x; tracePos[traceCount * 3 + 1] = p.y; tracePos[traceCount * 3 + 2] = p.z;
+  traceCount++;
+  traceGeo.attributes.position.needsUpdate = true;
+  traceGeo.setDrawRange(0, traceCount);
+}
+// 红点轨迹标记球
+var redDot = mesh(new THREE.SphereGeometry(0.055, 10, 10), new THREE.MeshBasicMaterial({ color: '#ef4444' }));
+redDot.visible = false;
+live.add(redDot);
+
+/* ===== 阶段1：乒乓球百变台 ===== */
+var stage1Grp = new THREE.Group();
+live.add(stage1Grp);
+
+var tableGrp = new THREE.Group();
+var tableTop = mesh(new THREE.BoxGeometry(5.8, 0.16, 2.6), toon('#1d5c8f'));
+tableTop.position.set(-0.5, 0.9, -0.6); tableGrp.add(tableTop);
+var tableEdge = mesh(new THREE.BoxGeometry(5.9, 0.1, 2.7), toon('#f8fafc'));
+tableEdge.position.set(-0.5, 0.8, -0.6); tableGrp.add(tableEdge);
+var net = mesh(new THREE.BoxGeometry(0.04, 0.28, 2.6), toon('#facc15'));
+net.position.set(-0.5, 1.1, -0.6); tableGrp.add(net);
+[[-3.2, -1.7], [2.2, -1.7], [-3.2, 0.5], [2.2, 0.5]].forEach(function (p) {
+  var leg = mesh(new THREE.BoxGeometry(0.14, 0.76, 0.14), toon('#334155'));
+  leg.position.set(p[0], 0.38, p[1]); tableGrp.add(leg);
+});
+stage1Grp.add(tableGrp);
+var TABLE_TOP = 0.98;
+
+// 滑轨（滑动演示用，玻璃质感长条）
+var slideRail = mesh(new THREE.BoxGeometry(4.6, 0.06, 0.4), new THREE.MeshPhongMaterial({ color: '#bae6fd', transparent: true, opacity: 0.5, shininess: 120 }));
+slideRail.position.set(-0.4, 1.06, 1.35); slideRail.rotation.z = 0.015;
+stage1Grp.add(slideRail);
+
+// 绳架（摆动演示）
+var swingPivot = new THREE.Vector3(-0.5, 3.15, 1.35);
+var swingArm = mesh(new THREE.BoxGeometry(0.12, 0.14, 0.12), toon('#475569'));
+swingArm.position.copy(swingPivot); stage1Grp.add(swingArm);
+var swingPost = mesh(new THREE.CylinderGeometry(0.05, 0.07, 2.6, 10), toon('#475569'));
+swingPost.position.set(-0.5, 1.6, 1.35); stage1Grp.add(swingPost);
+var ropeGeo = new THREE.BufferGeometry();
+ropeGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+var ropeLine = new THREE.Line(ropeGeo, new THREE.LineBasicMaterial({ color: '#e2e8f0' }));
+ropeLine.frustumCulled = false;
+stage1Grp.add(ropeLine);
+function updateRope(bp) {
+  var arr = ropeGeo.attributes.position.array;
+  arr[0] = swingPivot.x; arr[1] = swingPivot.y; arr[2] = swingPivot.z;
+  arr[3] = bp.x; arr[4] = bp.y; arr[5] = bp.z;
+  ropeGeo.attributes.position.needsUpdate = true;
+}
+
+/* ===== 立牌通用 ===== */
+function makeSign(title, sub, col, w, h) {
+  var tex = ctex(240, 240, function (g, sw, sh) {
+    g.fillStyle = '#fffdf5'; g.fillRect(0, 0, sw, sh);
+    g.strokeStyle = col; g.lineWidth = 10; g.strokeRect(5, 5, sw - 10, sh - 10);
+    g.fillStyle = '#1e293b'; g.font = 'bold 40px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    var lines = String(title).split('\n');
+    lines.forEach(function (ln, i) { g.fillText(ln, sw / 2, 96 + i * 46); });
+    if (sub) {
+      g.fillStyle = '#64748b'; g.font = 'bold 21px "Microsoft YaHei",sans-serif';
+      g.fillText(sub, sw / 2, 214);
+    }
+  });
+  var grp = new THREE.Group();
+  var board = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.09), [
+    toon('#854d0e'), toon('#854d0e'), toon('#854d0e'), toon('#854d0e'),
+    new THREE.MeshLambertMaterial({ map: tex }), toon('#854d0e')
+  ]);
+  board.position.y = h * 0.55 + 0.28; board.rotation.x = -0.16; grp.add(board);
+  var leg = mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.56, 8), toon('#6b4423'));
+  leg.position.y = 0.28; grp.add(leg);
+  grp.userData.boardMat = board.material;
+  return grp;
+}
+
+// 5 块操作牌
+var MODE_INFO = {
+  rolling:  { name: '滚动', col: '#16a34a', say: '推一下，球边转边向前滚——这是滚动！轨迹是一条直线，球身上的红蓝条纹在翻滚！' },
+  vibrating:{ name: '振动', col: '#ea580c', say: '从高处落下，球在桌面上快速上下弹跳往复——这是振动！轨迹像一串波浪！' },
+  swinging: { name: '摆动', col: '#7c3aed', say: '挂在绳架上，球左右来回荡弧线——这是摆动！轨迹是一段圆弧！' },
+  sliding:  { name: '滑动', col: '#0284c7', say: '在光滑滑轨上平移，球不翻滚只平移——这是滑动！看，条纹纹丝不动！' },
+  rotating: { name: '转动', col: '#dc2626', say: '搓一下，球原地绕着轴心打转——这是转动！球在原地转圈，位置不移动！' }
+};
+var propSigns = {};
+[['rolling', -3.2], ['vibrating', -1.6], ['swinging', 0], ['sliding', 1.6], ['rotating', 3.2]].forEach(function (p) {
+  var info = MODE_INFO[p[0]];
+  var s = makeSign(info.name, '点我演示', info.col, 1.15, 0.95);
+  s.position.set(p[1], 0, 2.35);
+  stage1Grp.add(s);
+  propSigns[p[0]] = s;
+});
+
+/* ===== 阶段2：迷你乐园 5 实物 ===== */
+var stage2Grp = new THREE.Group();
+stage2Grp.visible = false;
+live.add(stage2Grp);
+
+var PARK_INFO = {
+  wheel:  { name: '自行车轮', ans: 'rolling', say: '车轮滚滚向前，红点轨迹是直线加自转——滚动！' },
+  slide:  { name: '滑梯滑块', ans: 'sliding', say: '滑块沿滑梯面下滑，红点不转只平移——滑动！' },
+  fan:    { name: '大风车', ans: 'rotating', say: '风车绕轴原地转圈，红点画圆圈——转动！' },
+  string: { name: '吉他弦', ans: 'vibrating', say: '琴弦快速左右往复，红点抖动——振动！' },
+  swing:  { name: '小秋千', ans: 'swinging', say: '秋千前后荡弧线，红点走弧线——摆动！' }
+};
+
+function parkBase(x) {
+  var g = new THREE.Group();
+  var base = mesh(new THREE.CylinderGeometry(0.72, 0.82, 0.16, 18), toon('#334155'));
+  base.position.y = 0.08; g.add(base);
+  g.position.set(x, 0, 0.7);
+  stage2Grp.add(g);
+  return g;
+}
+var parkWheel = parkBase(-3.3);
+var wheelSpin = mesh(new THREE.TorusGeometry(0.42, 0.06, 10, 24), toon('#f97316'));
+wheelSpin.position.y = 0.72; parkWheel.add(wheelSpin);
+var wheelHub = mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.1, 10), toon('#475569'));
+wheelHub.rotation.x = Math.PI / 2; wheelHub.position.y = 0.72; parkWheel.add(wheelHub);
+for (var sp = 0; sp < 4; sp++) {
+  var spoke = mesh(new THREE.BoxGeometry(0.8, 0.035, 0.035), toon('#94a3b8'));
+  spoke.position.y = 0.72; spoke.rotation.z = sp * Math.PI / 4; parkWheel.add(spoke);
+}
+var parkSlide = parkBase(-1.65);
+var slideBase = mesh(new THREE.BoxGeometry(0.5, 1.1, 0.3), toon('#e2e8f0'));
+slideBase.position.set(-0.25, 0.7, 0); parkSlide.add(slideBase);
+var slideFace = mesh(new THREE.BoxGeometry(1.15, 0.07, 0.34), toon('#38bdf8'));
+slideFace.rotation.z = -0.5; slideFace.position.set(0.42, 0.62, 0); parkSlide.add(slideFace);
+var sliderCube = mesh(new THREE.BoxGeometry(0.2, 0.16, 0.2), toon('#dc2626'));
+sliderCube.position.set(-0.02, 1.0, 0); parkSlide.add(sliderCube);
+parkSlide.userData.cube = sliderCube;
+var parkFan = parkBase(0);
+var fanPole = mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.9, 8), toon('#475569'));
+fanPole.position.y = 0.6; parkFan.add(fanPole);
+var fanHead = new THREE.Group();
+for (var fb = 0; fb < 4; fb++) {
+  var blade = mesh(new THREE.SphereGeometry(0.3, 8, 6), toon('#38bdf8'));
+  blade.scale.set(0.28, 1, 0.08);
+  var holder = new THREE.Group();
+  holder.rotation.z = fb * Math.PI / 2;
+  blade.position.y = 0.3;
+  holder.add(blade);
+  fanHead.add(holder);
+}
+fanHead.position.y = 1.2; parkFan.add(fanHead);
+parkFan.userData.head = fanHead;
+var parkString = parkBase(1.65);
+var sPost1 = mesh(new THREE.BoxGeometry(0.1, 1.2, 0.1), toon('#475569'));
+sPost1.position.set(-0.5, 0.68, 0); parkString.add(sPost1);
+var sPost2 = sPost1.clone(); sPost2.position.x = 0.5; parkString.add(sPost2);
+var stringGeo = new THREE.BufferGeometry();
+stringGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(21 * 3), 3));
+var guitarString = new THREE.Line(stringGeo, new THREE.LineBasicMaterial({ color: '#facc15' }));
+guitarString.frustumCulled = false;
+parkString.add(guitarString);
+parkString.userData.string = stringGeo;
+var parkSwing = parkBase(3.3);
+var swFrame1 = mesh(new THREE.BoxGeometry(0.08, 1.6, 0.08), toon('#f97316'));
+swFrame1.position.set(-0.5, 0.88, 0); swFrame1.rotation.z = 0.16; parkSwing.add(swFrame1);
+var swFrame2 = swFrame1.clone(); swFrame2.position.x = 0.5; swFrame2.rotation.z = -0.16; parkSwing.add(swFrame2);
+var swBar = mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.1, 8), toon('#f97316'));
+swBar.rotation.z = Math.PI / 2; swBar.position.y = 1.6; parkSwing.add(swBar);
+var swSeat = mesh(new THREE.BoxGeometry(0.3, 0.06, 0.24), toon('#7c3aed'));
+swSeat.position.y = 0.62; parkSwing.add(swSeat);
+var swRope1 = mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.92, 5), toon('#e2e8f0'));
+swRope1.position.set(-0.1, 1.12, 0); parkSwing.add(swRope1);
+var swRope2 = swRope1.clone(); swRope2.position.x = 0.1; parkSwing.add(swRope2);
+parkSwing.userData.seat = swSeat;
+parkSwing.userData.ropes = [swRope1, swRope2];
+
+// 徽章牌 5 枚
+var badgeSigns = {};
+[['rolling', -3.2], ['sliding', -1.6], ['swinging', 0], ['vibrating', 1.6], ['rotating', 3.2]].forEach(function (p) {
+  var info = MODE_INFO[p[0]];
+  var s = makeSign('「' + info.name + '」', '点我贴徽章', info.col, 1.3, 0.95);
+  s.position.set(p[1], 0, 2.6);
+  stage2Grp.add(s);
+  badgeSigns[p[0]] = s;
+});
+var parkQ = makeSign('它是什么\n运动？', '先点实物看红点轨迹', '#92400e', 2.0, 1.0);
+parkQ.position.set(0, 0, 2.6);
+stage2Grp.add(parkQ);
+
+/* ===== 阶段3：生活物品分类架 ===== */
+var stage3Grp = new THREE.Group();
+stage3Grp.visible = false;
+live.add(stage3Grp);
+
+var LIFE_INFO = {
+  fan:    { name: '电风扇', ans: 'rotating', say: '风扇叶绕轴原地转——转动！' },
+  drawer: { name: '拉抽屉', ans: 'sliding', say: '抽屉沿轨道平移不翻滚——滑动！' },
+  swing:  { name: '荡秋千', ans: 'swinging', say: '秋千前后荡弧线——摆动！' },
+  drum:   { name: '敲鼓面', ans: 'vibrating', say: '鼓面快速上下往复抖动——振动！' },
+  hoop:   { name: '滚铁环', ans: 'rolling', say: '铁环边转边向前滚——滚动！' },
+  lift:   { name: '升降电梯', ans: 'sliding', say: '电梯沿直线上下平移——滑动（平移）！' }
+};
+
+// 分类架（5 格子带名字）
+var rackGrp = new THREE.Group();
+(function () {
+  var frame = mesh(new THREE.BoxGeometry(8.2, 0.2, 1.6), toon('#4a331f'));
+  frame.position.set(-0.3, 0.1, 2.55); rackGrp.add(frame);
+  var backBoard = mesh(new THREE.BoxGeometry(8.2, 1.7, 0.12), toon('#5a4028'));
+  backBoard.position.set(-0.3, 1.0, 3.2); rackGrp.add(backBoard);
+})();
+stage3Grp.add(rackGrp);
+var rackCells = {};
+['rolling', 'sliding', 'swinging', 'vibrating', 'rotating'].forEach(function (k, i) {
+  var info = MODE_INFO[k];
+  var cell = new THREE.Group();
+  var slot = mesh(new THREE.BoxGeometry(1.35, 1.5, 0.1), toon(k === 'rolling' ? '#16a34a' : '#64748b'));
+  slot.position.y = 1.0; slot.material.transparent = true; slot.material.opacity = 0.35;
+  cell.add(slot);
+  var label = makeSign('「' + info.name + '」', '点格子放入', info.col, 1.3, 0.55);
+  label.position.y = 0; cell.add(label);
+  cell.position.set(-3.5 + i * 1.62, 0, 2.35);
+  rackGrp.add(cell);
+  rackCells[k] = cell;
+});
+
+// 生活物品（6 件迷你场景，排在分类架前 z≈0.4）
+function lifeBase(x) {
+  var g = new THREE.Group();
+  var base = mesh(new THREE.CylinderGeometry(0.55, 0.64, 0.14, 16), toon('#1e293b'));
+  base.position.y = 0.07; g.add(base);
+  g.position.set(x, 0, 0.35);
+  stage3Grp.add(g);
+  return g;
+}
+var lifeFan = lifeBase(-4.2);
+(function () {
+  var pole = mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.8, 8), toon('#94a3b8'));
+  pole.position.y = 0.48; lifeFan.add(pole);
+  var head = new THREE.Group();
+  for (var i = 0; i < 4; i++) {
+    var bl = mesh(new THREE.SphereGeometry(0.24, 8, 6), toon('#60a5fa'));
+    bl.scale.set(0.24, 1, 0.07);
+    var hd = new THREE.Group(); hd.rotation.z = i * Math.PI / 2;
+    bl.position.y = 0.24; hd.add(bl); head.add(hd);
+  }
+  head.position.y = 1.0; lifeFan.add(head);
+  lifeFan.userData.head = head;
+})();
+var lifeDrawer = lifeBase(-2.5);
+(function () {
+  var cab = mesh(new THREE.BoxGeometry(0.9, 0.7, 0.5), toon('#a16207'));
+  cab.position.y = 0.43; lifeDrawer.add(cab);
+  var dr = mesh(new THREE.BoxGeometry(0.5, 0.3, 0.2), toon('#eab308'));
+  dr.position.set(-0.1, 0.5, 0.3); lifeDrawer.add(dr);
+  var knob = mesh(new THREE.SphereGeometry(0.045, 8, 8), toon('#f8fafc'));
+  knob.position.set(-0.1, 0.5, 0.42); lifeDrawer.add(knob);
+  lifeDrawer.userData.drawer = dr;
+})();
+var lifeSwing = lifeBase(-0.8);
+(function () {
+  var f1 = mesh(new THREE.BoxGeometry(0.07, 1.3, 0.07), toon('#f97316'));
+  f1.position.set(-0.42, 0.7, 0); f1.rotation.z = 0.18; lifeSwing.add(f1);
+  var f2 = f1.clone(); f2.position.x = 0.42; f2.rotation.z = -0.18; lifeSwing.add(f2);
+  var bar = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.95, 8), toon('#f97316'));
+  bar.rotation.z = Math.PI / 2; bar.position.y = 1.3; lifeSwing.add(bar);
+  var seat = mesh(new THREE.BoxGeometry(0.26, 0.05, 0.2), toon('#7c3aed'));
+  seat.position.y = 0.5; lifeSwing.add(seat);
+  lifeSwing.userData.seat = seat;
+})();
+var lifeDrum = lifeBase(0.9);
+(function () {
+  var body = mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.34, 18), toon('#dc2626'));
+  body.position.y = 0.24; lifeDrum.add(body);
+  var skin = mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.04, 18), toon('#fde68a'));
+  skin.position.y = 0.42; lifeDrum.add(skin);
+  lifeDrum.userData.skin = skin;
+})();
+var lifeHoop = lifeBase(2.6);
+(function () {
+  var hoop = mesh(new THREE.TorusGeometry(0.3, 0.05, 10, 22), toon('#16a34a'));
+  hoop.position.y = 0.36; lifeHoop.add(hoop);
+  var stick = mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 6), toon('#8a5a2b'));
+  stick.rotation.z = 0.5; stick.position.set(-0.42, 0.5, 0); lifeHoop.add(stick);
+  lifeHoop.userData.hoop = hoop;
+})();
+var lifeLift = lifeBase(4.3);
+(function () {
+  var shaft = mesh(new THREE.BoxGeometry(0.7, 1.7, 0.4), toon('#e2e8f0'));
+  shaft.position.y = 0.9; lifeLift.add(shaft);
+  var doorTex = ctex(64, 128, function (g, w, h) {
+    g.fillStyle = '#93c5fd'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#dbeafe'; g.fillRect(w / 2 - 2, 0, 4, h);
+  });
+  var car = mesh(new THREE.BoxGeometry(0.5, 0.4, 0.14), new THREE.MeshLambertMaterial({ map: doorTex }));
+  car.position.set(0, 0.5, 0.22); lifeLift.add(car);
+  lifeLift.userData.car = car;
+})();
+
+/* ===== 280x280 2D 轨迹特写观察镜 ===== */
+var loupeCv = $('#loupeCv'), loupeCtx = loupeCv.getContext('2d');
+function drawLoupe(mode, title, sub, foot, isWarn) {
+  var g = loupeCtx, W = 280, H = 280;
+  $('#loupeBox').classList.toggle('warn', !!isWarn);
+  $('#lpTitle').textContent = title || '🔍 轨迹特写观察镜';
+  $('#lpSub').textContent = sub || '';
+  $('#lpFoot').textContent = foot || '';
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = isWarn ? '#240f12' : '#0f251d';
+  g.fillRect(0, 0, W, H);
+
+  if (mode === 'trace' && state.traceKind) {
+    var k = state.traceKind;
+    var colMap = { rolling: '#4ade80', vibrating: '#fb923c', swinging: '#c084fc', sliding: '#38bdf8', rotating: '#f87171' };
+    g.strokeStyle = 'rgba(255,255,255,0.16)'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(30, 208); g.lineTo(250, 208); g.stroke();
+    g.fillStyle = '#bbf7d0'; g.font = 'bold 19px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('红点轨迹放大 · ' + MODE_INFO[k].name, 140, 40);
+    g.strokeStyle = colMap[k]; g.lineWidth = 4.4; g.beginPath();
+    if (k === 'rolling') {
+      g.moveTo(36, 186); g.lineTo(246, 186);
+      g.stroke();
+      g.fillStyle = colMap[k];
+      for (var rx = 36; rx <= 246; rx += 30) { g.beginPath(); g.arc(rx, 186, 5, 0, 6.28); g.fill(); }
+      g.font = 'bold 15px "Microsoft YaHei",sans-serif';
+      g.fillText('直线轨迹 + 球身自转 → 滚动', 140, 240);
+    } else if (k === 'vibrating') {
+      for (var vx = 36; vx <= 246; vx += 4) {
+        var vy = 186 - Math.abs(Math.sin((vx - 36) * 0.11)) * 66 * Math.max(0.25, 1 - (vx - 36) / 260);
+        if (vx === 36) g.moveTo(vx, vy); else g.lineTo(vx, vy);
+      }
+      g.stroke();
+      g.font = 'bold 15px "Microsoft YaHei",sans-serif';
+      g.fillText('上下快速往复 → 振动', 140, 240);
+    } else if (k === 'swinging') {
+      g.beginPath(); g.arc(140, 258, 108, Math.PI * 1.28, Math.PI * 1.72);
+      g.stroke();
+      g.font = 'bold 15px "Microsoft YaHei",sans-serif';
+      g.fillText('左右往返弧线 → 摆动', 140, 240);
+    } else if (k === 'sliding') {
+      g.moveTo(36, 186); g.lineTo(246, 186);
+      g.stroke();
+      g.fillStyle = colMap[k];
+      [40, 140, 240].forEach(function (sx) { g.beginPath(); g.arc(sx, 186, 5, 0, 6.28); g.fill(); });
+      g.font = 'bold 15px "Microsoft YaHei",sans-serif';
+      g.fillText('直线轨迹 + 不自转 → 滑动', 140, 240);
+    } else {
+      g.beginPath(); g.arc(140, 160, 56, 0, 6.28);
+      g.stroke();
+      g.fillStyle = colMap[k]; g.beginPath(); g.arc(140, 104, 6, 0, 6.28); g.fill();
+      g.font = 'bold 15px "Microsoft YaHei",sans-serif';
+      g.fillText('原地绕轴画圆 → 转动', 140, 240);
+    }
+  } else if (mode === 'welcome1') {
+    g.fillStyle = '#bbf7d0'; g.font = 'bold 18px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('五种运动方式', 140, 60);
+    var names = ['滚动', '振动', '摆动', '滑动', '转动'];
+    names.forEach(function (n, i) {
+      var x = 140 + Math.cos((i / 5) * 6.28 - 1.57) * 74;
+      var y = 128 + Math.sin((i / 5) * 6.28 - 1.57) * 62;
+      g.fillStyle = { '滚动': '#4ade80', '振动': '#fb923c', '摆动': '#c084fc', '滑动': '#38bdf8', '转动': '#f87171' }[n];
+      g.beginPath(); g.arc(x, y, 26, 0, 6.28); g.fill();
+      g.fillStyle = '#0f251d'; g.font = 'bold 20px "Microsoft YaHei",sans-serif';
+      g.fillText(n, x, y + 7);
+    });
+    g.fillStyle = '#94a3b8'; g.font = 'bold 14px "Microsoft YaHei",sans-serif';
+    g.fillText('点操作牌逐个体验！', 140, 248);
+  } else if (mode === 'badge') {
+    g.fillStyle = '#bbf7d0'; g.font = 'bold 18px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('乐园实物 · 对号入座', 140, 36);
+    var done = 0;
+    Object.keys(PARK_INFO).forEach(function (k, i) {
+      var y = 78 + i * 36;
+      var matched = state.parkMatched[k];
+      if (matched) done++;
+      g.textAlign = 'left'; g.font = 'bold 16px "Microsoft YaHei",sans-serif';
+      g.fillStyle = matched ? '#4ade80' : '#e2f5ea';
+      g.fillText((matched ? '✅ ' : '⬜ ') + PARK_INFO[k].name, 20, y);
+      g.textAlign = 'right';
+      g.fillStyle = matched ? '#4ade80' : '#64748b';
+      g.fillText(matched ? MODE_INFO[PARK_INFO[k].ans].name : '？', 262, y);
+    });
+    g.textAlign = 'center'; g.fillStyle = '#fde68a'; g.font = 'bold 15px "Microsoft YaHei",sans-serif';
+    g.fillText('已配对 ' + done + '/5', 140, 258);
+  } else if (mode === 'life') {
+    g.fillStyle = '#bbf7d0'; g.font = 'bold 18px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('生活物品归类', 140, 36);
+    var done2 = 0;
+    Object.keys(LIFE_INFO).forEach(function (k, i) {
+      var y = 74 + Math.floor(i / 2) * 56;
+      var x = i % 2 === 0 ? 20 : 146;
+      var sorted = state.lifeSorted[k];
+      if (sorted) done2++;
+      g.textAlign = 'left'; g.font = 'bold 15px "Microsoft YaHei",sans-serif';
+      g.fillStyle = sorted ? '#4ade80' : '#e2f5ea';
+      g.fillText((sorted ? '✅' : '⬜') + LIFE_INFO[k].name, x, y);
+      g.fillStyle = sorted ? '#4ade80' : '#64748b';
+      g.font = 'bold 13px "Microsoft YaHei",sans-serif';
+      g.fillText(sorted ? MODE_INFO[LIFE_INFO[k].ans].name : '？', x + 62, y);
+    });
+    g.textAlign = 'center'; g.fillStyle = '#fde68a'; g.font = 'bold 15px "Microsoft YaHei",sans-serif';
+    g.fillText('已归类 ' + done2 + '/6', 140, 258);
+  } else {
+    g.strokeStyle = 'rgba(134,239,172,0.22)'; g.lineWidth = 2;
+    g.beginPath(); g.arc(140, 128, 92, 0, 6.28); g.stroke();
+    g.fillStyle = '#bbf7d0'; g.font = 'bold 17px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('运动方式记录板', 140, 138);
+    g.font = 'bold 14px "Microsoft YaHei",sans-serif'; g.fillStyle = '#94a3b8';
+    g.fillText('滚动 · 振动 · 摆动 · 滑动 · 转动', 140, 240);
+  }
+}
+
+/* ===== 核心状态机 ===== */
+var state = {
+  stage: 1,
+  played: { rolling: false, vibrating: false, swinging: false, sliding: false, rotating: false },
+  anim: null,       // 当前演示：{kind, t, data}
+  parkSel: null,    // 阶段2 选中的实物
+  parkMatched: { wheel: false, slide: false, fan: false, string: false, swing: false },
+  lifeSel: null,    // 阶段3 选中的物品
+  lifeSorted: { fan: false, drawer: false, swing: false, drum: false, hoop: false, lift: false },
+  wrongFlash: 0,
+  traceKind: null,
+  busy: false
+};
+var found = {}, stamps = { s1: false, s2: false, s3: false };
+var celebrated = false, demo = false, resetGen = 0;
+var curGuideSpeech = '';
+var urgentTarget = null, urgentText = '', urgentUntil = 0;
+
+var BALL_HOME = new THREE.Vector3(0.6, 1.2, 0.35);
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(worldPos, text, cls) {
+  var p = projectToScreen(worldPos);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(150, Math.min(window.innerWidth - 265, p.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 105, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2420);
+}
+function setUrgent(targetKey, txt) {
+  urgentTarget = targetKey;
+  urgentText = txt;
+  urgentUntil = performance.now() + 4500;
+  $('#guideBar').classList.add('warn');
+  safeDelay(function () { $('#guideBar').classList.remove('warn'); }, 3400);
+}
+
+function addDiscovery(key, stampKey, html, spoken) {
+  if (!found[key]) {
+    found[key] = true;
+    var el = document.createElement('div');
+    el.className = 'stk';
+    el.innerHTML = html;
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    var sEl = $('#' + stampKey.replace('s', 'st'));
+    if (sEl) sEl.classList.add('lit');
+  }
+  updateStageButtons();
+  if (!demo && !celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, false);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.24);
+    $('#winToast').classList.add('show');
+    speak('太棒啦！你用乒乓球玩转了五种运动，给乐园实物贴对了徽章，还把生活物品全部归类成功！快来答一题领小红花吧！', true);
+    updateGuide(false);
+    return;
+  }
+  updateGuide(false);
+  if (spoken && !demo) speak(spoken);
+}
+
+function updateStageButtons() {
+  [1, 2, 3].forEach(function (n) {
+    var b = $('#stageBtn' + n);
+    b.classList.toggle('active', state.stage === n);
+    b.classList.toggle('done-s', !!stamps['s' + n]);
+    b.classList.remove('pulse');
+  });
+  if (!celebrated) {
+    if (state.stage === 1 && stamps.s1 && !stamps.s2) $('#stageBtn2').classList.add('pulse');
+    if (state.stage === 2 && stamps.s2 && !stamps.s3) $('#stageBtn3').classList.add('pulse');
+  }
+}
+
+/* ===== 演示动画驱动 ===== */
+function playMode(kind) {
+  if (state.busy || state.anim) return;
+  var info = MODE_INFO[kind];
+  state.busy = true;
+  state.traceKind = kind;
+  redDot.visible = true;
+  beep([520, 660, 760], 0.15);
+  var firstTime = !state.played[kind];
+  var done = function () {
+    state.anim = null;
+    state.busy = false;
+    traceFade = 1;
+    if (firstTime) {
+      state.played[kind] = true;
+      addDiscovery('mode_' + kind, null, '<b>' + info.name + '：</b>' + info.say, null);
+      speak(info.say);
+      var all = Object.keys(state.played).every(function (k2) { return state.played[k2]; });
+      if (all && !stamps.s1) {
+        addDiscovery('s1_done', 's1', '<b>五种运动：</b>滚动边转边走、振动上下往复、摆动荡弧线、滑动平移不转、转动原地画圆！', '五种运动方式全部体验！滚动是边转边前进，滑动只平移不转，摆动荡弧线，振动快速往复，转动原地画圆！点击下方第2关去乐园辨轨迹！');
+      }
+    } else {
+      speak('再看一次：' + info.say);
+    }
+    updateGuide(false);
+  };
+  if (kind === 'rolling') {
+    ball.rotation.set(0, 0, 0);
+    traceReset('#4ade80');
+    state.anim = { kind: 'rolling', t: 0 };
+    ball.position.set(-2.6, TABLE_TOP + R, -0.6);
+  } else if (kind === 'vibrating') {
+    ball.rotation.set(0, 0, 0);
+    traceReset('#fb923c');
+    state.anim = { kind: 'vibrating', t: 0, vy: 0, bounces: 0, y: 3.0, x0: 0.5 };
+    ball.position.set(0.5, 3.0, -0.6);
+  } else if (kind === 'swinging') {
+    traceReset('#c084fc');
+    ropeLine.visible = true;
+    state.anim = { kind: 'swinging', t: 0 };
+  } else if (kind === 'sliding') {
+    ball.rotation.set(0, 0, 0);
+    traceReset('#38bdf8');
+    state.anim = { kind: 'sliding', t: 0 };
+    ball.position.set(-2.5, 1.32, 1.35);
+  } else if (kind === 'rotating') {
+    traceReset('#f87171');
+    state.anim = { kind: 'rotating', t: 0 };
+    ball.position.set(1.7, TABLE_TOP + R, 0.35);
+    ball.rotation.set(0, 0, 0);
+  }
+  safeDelay(done, kind === 'swinging' ? 2600 : (kind === 'rotating' ? 2000 : 2100));
+}
+
+function stepAnim(dt) {
+  var a = state.anim;
+  if (!a) return;
+  a.t += dt;
+  if (a.kind === 'rolling') {
+    var k = Math.min(1, a.t / 1.9);
+    ball.position.set(-2.6 + k * 4.4, TABLE_TOP + R, -0.6);
+    ball.rotation.z = -(k * 4.4) / R;
+    tracePush(ball.position);
+    redDot.position.set(ball.position.x, ball.position.y + R * 0.86, ball.position.z);
+  } else if (a.kind === 'vibrating') {
+    a.vy -= 9.8 * dt;
+    a.y += a.vy * dt;
+    var floor = TABLE_TOP + R;
+    if (a.y < floor) {
+      a.y = floor;
+      a.vy = -a.vy * 0.52;
+      a.bounces++;
+      if (a.bounces >= 4 || Math.abs(a.vy) < 0.7) a.vy = 0;
+    }
+    ball.position.set(a.x0, a.y, -0.6);
+    tracePush(ball.position);
+    redDot.position.set(ball.position.x, ball.position.y + R * 0.9, ball.position.z);
+  } else if (a.kind === 'swinging') {
+    var theta = 0.95 * Math.cos(a.t * 2.7) * Math.exp(-0.30 * a.t);
+    var len = 2.16;
+    ball.position.set(swingPivot.x + Math.sin(theta) * len, swingPivot.y - Math.cos(theta) * len, swingPivot.z);
+    updateRope(ball.position);
+    tracePush(ball.position);
+    redDot.position.set(ball.position.x, ball.position.y, ball.position.z + R * 0.9);
+  } else if (a.kind === 'sliding') {
+    var k2 = Math.min(1, a.t / 1.8);
+    var e2 = 1 - Math.pow(1 - k2, 2);
+    ball.position.set(-2.5 + e2 * 4.2, 1.32, 1.35);
+    tracePush(ball.position);
+    redDot.position.set(ball.position.x, ball.position.y + R * 0.86, ball.position.z);
+  } else if (a.kind === 'rotating') {
+    ball.rotation.y += dt * 14;
+    ball.rotation.x += dt * 4;
+    tracePush(ball.position);
+    redDot.position.set(ball.position.x + Math.cos(a.t * 14) * R, ball.position.y + Math.sin(a.t * 14) * R, ball.position.z);
+  }
+}
+
+/* ===== 阶段2 演示与徽章 ===== */
+var parkAnim = null;
+function playPark(kind) {
+  if (state.busy || parkAnim) return;
+  state.parkSel = kind;
+  state.busy = true;
+  state.traceKind = null;
+  beep([540, 680], 0.14);
+  var info = PARK_INFO[kind];
+  drawLoupe('tracePark', '🔍 红点轨迹', info.name, '红点怎么动？点下方徽章牌配对！', false);
+  floatWord(new THREE.Vector3(({ wheel: -3.3, slide: -1.65, fan: 0, string: 1.65, swing: 3.3 })[kind], 2.0, 0.7), '🔍 演示：' + info.name, 'gold');
+  speak('看' + info.name + '的红点轨迹！它属于哪种运动方式？点下方对应的徽章牌配对！');
+  parkAnim = { kind: kind, t: 0 };
+  if (kind === 'wheel') parkWheel.position.x = -3.3;
+  safeDelay(function () {
+    parkAnim = null;
+    state.busy = false;
+    drawLoupe('badge', '乐园实物 · 对号入座', '已演示 ' + info.name, '点下方徽章牌配对运动方式！', false);
+    updateGuide(false);
+  }, 2400);
+  updateGuide(false);
+}
+
+function pickBadge(bk) {
+  if (state.busy) return;
+  if (!state.parkSel) {
+    speak('先点一个乐园实物看红点轨迹，再来点徽章配对！');
+    setUrgent('parkWheel', '🎡 先点一个实物！');
+    return;
+  }
+  var objKind = state.parkSel;
+  var info = PARK_INFO[objKind];
+  if (info.ans === bk) {
+    state.parkMatched[objKind] = true;
+    state.parkSel = null;
+    beep([523, 659, 784, 988], 0.2);
+    drawLoupe('badge', '乐园实物 · 对号入座', '配对成功', info.say, false);
+    floatWord(new THREE.Vector3(({ wheel: -3.3, slide: -1.65, fan: 0, string: 1.65, swing: 3.3 })[objKind], 2.0, 0.7), '✅ ' + info.name + '是「' + MODE_INFO[bk].name + '」', '');
+    var all = Object.keys(state.parkMatched).every(function (k) { return state.parkMatched[k]; });
+    if (all && !stamps.s2) {
+      addDiscovery('s2_done', 's2', '<b>乐园辨轨迹：</b>车轮滚动、滑梯滑块滑动、风车转动、琴弦振动、秋千摆动——全部贴对徽章！', '五件实物全部贴对徽章！车轮滚动、滑梯滑块滑动、风车转动、琴弦振动、秋千摆动！点击下方第3关去生活里归类吧！');
+    } else {
+      addDiscovery('park_' + objKind, null, '<b>' + info.name + '：</b>' + info.say, info.say);
+    }
+  } else {
+    state.wrongFlash = 1.4;
+    beep([260, 200, 160], 0.2, 'sawtooth');
+    drawLoupe('badge', '⚠️ 重播红点轨迹再想想', info.name, '再点' + info.name + '看轨迹！' + MODE_INFO[bk].name + '不对哦！', true);
+    floatWord(new THREE.Vector3(({ wheel: -3.3, slide: -1.65, fan: 0, string: 1.65, swing: 3.3 })[objKind], 2.0, 0.7), '⚠️ 不是「' + MODE_INFO[bk].name + '」！重播轨迹！', 'warn');
+    speak('再想想！' + info.name + '刚演示的红点轨迹不是' + MODE_INFO[bk].name + '。点' + info.name + '再演示一次，仔细观察红点怎么动！');
+    setUrgent('park' + objKind.charAt(0).toUpperCase() + objKind.slice(1), '🔍 再点' + info.name + '看轨迹！');
+  }
+  updateGuide(false);
+}
+
+/* ===== 阶段3 归类 ===== */
+var lifeAnim = null;
+function playLife(kind) {
+  if (state.busy || lifeAnim) return;
+  if (state.lifeSorted[kind]) {
+    speak(LIFE_INFO[kind].name + '已经归类好啦！挑还没归类的物品试试！');
+    return;
+  }
+  state.lifeSel = kind;
+  state.busy = true;
+  beep([540, 680], 0.14);
+  lifeAnim = { kind: kind, t: 0 };
+  drawLoupe('life', '🏠 生活物品归类', '演示中：' + LIFE_INFO[kind].name, '看它的运动方式，点下方分类架格子！', false);
+  safeDelay(function () {
+    lifeAnim = null;
+    state.busy = false;
+    drawLoupe('life', '🏠 生活物品归类', '已演示 ' + LIFE_INFO[kind].name, '点下方分类架的格子放进去！', false);
+    updateGuide(false);
+  }, 2200);
+  speak('看' + LIFE_INFO[kind].name + '是怎么运动的！点下方分类架对应的格子放进去！');
+  updateGuide(false);
+}
+
+function sortLife(rk) {
+  if (state.busy) return;
+  if (!state.lifeSel) {
+    speak('先点一件生活物品看它怎么运动，再点分类架格子归类！');
+    setUrgent('lifeFan', '🌀 先点一件物品！');
+    return;
+  }
+  var ik = state.lifeSel;
+  var info = LIFE_INFO[ik];
+  if (info.ans === rk) {
+    state.lifeSorted[ik] = true;
+    state.lifeSel = null;
+    beep([523, 659, 784, 988], 0.2);
+    drawLoupe('life', '🏠 生活物品归类', '归类成功', info.say, false);
+    var anchorX = ({ fan: -4.2, drawer: -2.5, swing: -0.8, drum: 0.9, hoop: 2.6, lift: 4.3 })[ik];
+    floatWord(new THREE.Vector3(anchorX, 1.8, 0.35), '✅ ' + info.name + ' →「' + MODE_INFO[rk].name + '」', '');
+    addDiscovery('life_' + ik, null, '<b>' + info.name + '：</b>' + info.say, null);
+    var all = Object.keys(state.lifeSorted).every(function (k) { return state.lifeSorted[k]; });
+    if (all && !stamps.s3) {
+      addDiscovery('s3_done', 's3', '<b>生活归类：</b>风扇转动、抽屉滑动、秋千摆动、鼓面振动、铁环滚动、电梯滑动——六件全对！', '生活物品全部归类成功！生活中处处有这五种运动方式：转动、滑动、摆动、振动、滚动！');
+    } else {
+      speak(info.say);
+    }
+  } else {
+    state.wrongFlash = 1.4;
+    beep([260, 200, 160], 0.2, 'sawtooth');
+    drawLoupe('life', '⚠️ 分类不对，再看演示', info.name, '它的运动是「' + MODE_INFO[info.ans].name + '」！再点它演示一次！', true);
+    floatWord(new THREE.Vector3(({ fan: -4.2, drawer: -2.5, swing: -0.8, drum: 0.9, hoop: 2.6, lift: 4.3 })[ik], 1.8, 0.35), '⚠️ 不是「' + MODE_INFO[rk].name + '」！', 'warn');
+    speak('再看看！' + info.name + '的运动方式不是' + MODE_INFO[rk].name + '。' + info.say + ' 点它再演示一次，然后放对格子！');
+    setUrgent('life' + ik.charAt(0).toUpperCase() + ik.slice(1), '🔍 再点' + info.name + '演示！');
+  }
+  updateGuide(false);
+}
+
+/* ===== 引导与标签 ===== */
+var TAG_ELS = {};
+function makeTag(cls, text) {
+  var el = document.createElement('div');
+  el.className = cls;
+  el.textContent = text;
+  $('#nameTags').appendChild(el);
+  return el;
+}
+
+function setupStage(stageNum, announce) {
+  resetGen++;
+  state.stage = stageNum;
+  state.busy = false;
+  state.anim = null;
+  parkAnim = null; lifeAnim = null;
+  urgentTarget = null;
+  redDot.visible = false;
+  ropeLine.visible = false;
+  traceCount = 0; traceGeo.setDrawRange(0, 0);
+
+  stage1Grp.visible = (stageNum === 1);
+  stage2Grp.visible = (stageNum === 2);
+  stage3Grp.visible = (stageNum === 3);
+  ball.visible = (stageNum === 1);
+  ball.position.copy(BALL_HOME);
+  ball.rotation.set(0, 0, 0);
+
+  if (stageNum === 1) {
+    drawLoupe('welcome1', '🔍 轨迹特写观察镜', '五种运动', '点操作牌让球动起来，红蓝条纹看得清！', false);
+  } else if (stageNum === 2) {
+    drawLoupe('badge', '乐园实物 · 对号入座', '先演示再配对', '点实物看红点轨迹，再点徽章牌配对！', false);
+  } else {
+    drawLoupe('life', '🏠 生活物品归类', '先演示再归类', '点物品看运动，点分类架格子放进去！', false);
+  }
+  updateStageButtons();
+  updateGuide(!!announce);
+}
+
+function updateGuide(speakIt) {
+  var bar = $('#guideBar'), pb = $('#phaseBadge');
+  if (state.stage === 1) {
+    pb.textContent = '🏓 阶段 1/3：玩转乒乓球';
+    var cnt = Object.keys(state.played).filter(function (k) { return state.played[k]; }).length;
+    if (cnt < 5) {
+      $('#guideIco').textContent = '🏓';
+      curGuideSpeech = '点 5 块操作牌让球动起来（已体验 ' + cnt + '/5）：滚动、振动、摆动、滑动、转动！';
+    } else {
+      $('#guideIco').textContent = '✅';
+      curGuideSpeech = '五种运动全玩过啦！点击下方「2. 辨五种轨迹」去乐园挑战！';
+    }
+  } else if (state.stage === 2) {
+    pb.textContent = '🎡 阶段 2/3：辨五种轨迹';
+    var mc = Object.keys(state.parkMatched).filter(function (k) { return state.parkMatched[k]; }).length;
+    if (mc < 5) {
+      $('#guideIco').textContent = '🎡';
+      curGuideSpeech = state.parkSel
+        ? '看红点轨迹！点下方对应的「徽章牌」配对！'
+        : '点乐园实物看红点轨迹（已配对 ' + mc + '/5），再点徽章牌配对！';
+    } else {
+      $('#guideIco').textContent = '✅';
+      curGuideSpeech = '五件实物全配对成功！点击下方「3. 生活运动归」！';
+    }
+  } else {
+    pb.textContent = '🏠 阶段 3/3：生活运动归类';
+    var sc = Object.keys(state.lifeSorted).filter(function (k) { return state.lifeSorted[k]; }).length;
+    if (sc < 6) {
+      $('#guideIco').textContent = '🏠';
+      curGuideSpeech = state.lifeSel
+        ? '看它的运动方式！点下方分类架对应的格子放进去！'
+        : '点生活物品看运动（已归类 ' + sc + '/6），再点分类架格子归类！';
+    } else {
+      $('#guideIco').textContent = '🏆';
+      curGuideSpeech = '六件物品全部归类成功！你已经是运动方式小专家啦！';
+    }
+  }
+  bar.classList.toggle('done', celebrated);
+  $('#guideTxt').textContent = curGuideSpeech;
+  if (speakIt) speak(curGuideSpeech, true);
+}
+
+/* ===== 点击命中（显式阶段过滤命中盒，U8） ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+var HITBOXES = [];
+function addHit(grp, radius, act, stages, hitY) {
+  var h = new THREE.Mesh(new THREE.SphereGeometry(radius, 8, 8), HIT_MAT);
+  h.position.copy(grp.position);
+  h.position.y = grp.position.y + (hitY !== undefined ? hitY : 0.95);
+  h.userData = { act: act, stages: stages };
+  grp.parent.add(h);
+  HITBOXES.push(h);
+  return h;
+}
+Object.keys(propSigns).forEach(function (k) { addHit(propSigns[k], 0.9, 'prop_' + k, [1]); });
+addHit(parkWheel, 0.85, 'parkWheel', [2]);
+addHit(parkSlide, 0.85, 'parkSlide', [2]);
+addHit(parkFan, 0.85, 'parkFan', [2]);
+addHit(parkString, 0.85, 'parkString', [2]);
+addHit(parkSwing, 0.85, 'parkSwing', [2]);
+Object.keys(badgeSigns).forEach(function (k) { addHit(badgeSigns[k], 0.9, 'badge_' + k, [2]); });
+addHit(lifeFan, 0.8, 'lifeFan', [3]);
+addHit(lifeDrawer, 0.8, 'lifeDrawer', [3]);
+addHit(lifeSwing, 0.8, 'lifeSwing', [3]);
+addHit(lifeDrum, 0.8, 'lifeDrum', [3]);
+addHit(lifeHoop, 0.8, 'lifeHoop', [3]);
+addHit(lifeLift, 0.8, 'lifeLift', [3]);
+Object.keys(rackCells).forEach(function (k) { addHit(rackCells[k], 0.75, 'rack_' + k, [3], 0.85); });
+
+function handleAct(act) {
+  if (act.indexOf('prop_') === 0) { playMode(act.slice(5)); return; }
+  if (act.indexOf('badge_') === 0) { pickBadge(act.slice(6)); return; }
+  if (act.indexOf('rack_') === 0) { sortLife(act.slice(5)); return; }
+  switch (act) {
+    case 'parkWheel': playPark('wheel'); break;
+    case 'parkSlide': playPark('slide'); break;
+    case 'parkFan': playPark('fan'); break;
+    case 'parkString': playPark('string'); break;
+    case 'parkSwing': playPark('swing'); break;
+    case 'lifeFan': playLife('fan'); break;
+    case 'lifeDrawer': playLife('drawer'); break;
+    case 'lifeSwing': playLife('swing'); break;
+    case 'lifeDrum': playLife('drum'); break;
+    case 'lifeHoop': playLife('hoop'); break;
+    case 'lifeLift': playLife('lift'); break;
+  }
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo || state.busy) return;
+  markInteracted();
+  setRay(e);
+  var activeBoxes = HITBOXES.filter(function (h) { return h.userData.stages.indexOf(state.stage) !== -1; });
+  var hits = ray.intersectObjects(activeBoxes, false);
+  if (hits.length) handleAct(hits[0].object.userData.act);
+});
+
+/* ===== 顶部控件、重置与演示 ===== */
+function resetAll() {
+  resetGen++;
+  demo = false;
+  stopVoice();
+  state = {
+    stage: 1,
+    played: { rolling: false, vibrating: false, swinging: false, sliding: false, rotating: false },
+    anim: null,
+    parkSel: null,
+    parkMatched: { wheel: false, slide: false, fan: false, string: false, swing: false },
+    lifeSel: null,
+    lifeSorted: { fan: false, drawer: false, swing: false, drum: false, hoop: false, lift: false },
+    wrongFlash: 0,
+    traceKind: null,
+    busy: false
+  };
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false;
+  parkAnim = null; lifeAnim = null;
+  ball.position.copy(BALL_HOME); ball.rotation.set(0, 0, 0); ball.visible = true;
+  redDot.visible = false;
+  traceCount = 0; traceGeo.setDrawRange(0, 0);
+  sliderCube.position.set(-0.02, 1.0, 0);
+  swSeat.position.set(0, 0.62, 0); swRope1.rotation.z = 0; swRope2.rotation.z = 0;
+  urgentTarget = null;
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  setupStage(1, false);
+}
+
+$('#stageBtn1').addEventListener('click', function () { markInteracted(); setupStage(1, true); });
+$('#stageBtn2').addEventListener('click', function () { markInteracted(); setupStage(2, true); });
+$('#stageBtn3').addEventListener('click', function () { markInteracted(); setupStage(3, true); });
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted();
+  if (demo) return;
+  resetAll();
+  demo = true;
+  speak('演示开始：先用操作牌让乒乓球做五种运动，再给乐园实物贴徽章，最后把生活物品归类！', true);
+  safeDelay(function () { playMode('rolling'); }, 500);
+  safeDelay(function () { playMode('swinging'); }, 2900);
+  safeDelay(function () { playMode('rotating'); }, 5700);
+  safeDelay(function () { setupStage(2, false); }, 8000);
+  safeDelay(function () { playPark('fan'); }, 8500);
+  safeDelay(function () { pickBadge('rotating'); }, 11100);
+  safeDelay(function () {
+    demo = false; resetAll();
+    speak('演示结束啦，轮到你亲手玩转五种运动方式啦！', true);
+  }, 12000);
+});
+
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt');
+  if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok');
+    $('#qFb').textContent = '🌸 答对啦！获得本课小红花！';
+    $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true);
+    beep([523, 659, 784], 0.2);
+    speak('答对啦！挂在绳架上左右往返荡弧线是摆动！平移不转是滑动，原地打转是转动！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad');
+    var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h;
+    $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18);
+    speak(h, true);
+  }
+});
+
+/* ===== 帧循环与浮标定位 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+var SIGN_ANCHORS = {
+  propRolling: [-3.2, 1.55, 2.35], propVibrating: [-1.6, 1.55, 2.35], propSwinging: [0, 1.55, 2.35], propSliding: [1.6, 1.55, 2.35], propRotating: [3.2, 1.55, 2.35],
+  parkWheel: [-3.3, 1.75, 0.7], parkSlide: [-1.65, 1.75, 0.7], parkFan: [0, 1.75, 0.7], parkString: [1.65, 1.75, 0.7], parkSwing: [3.3, 1.75, 0.7],
+  badgeRolling: [-3.2, 1.55, 2.6], badgeSliding: [-1.6, 1.55, 2.6], badgeSwinging: [0, 1.55, 2.6], badgeVibrating: [1.6, 1.55, 2.6], badgeRotating: [3.2, 1.55, 2.6],
+  lifeFan: [-4.2, 1.6, 0.35], lifeDrawer: [-2.5, 1.6, 0.35], lifeSwing: [-0.8, 1.6, 0.35], lifeDrum: [0.9, 1.6, 0.35], lifeHoop: [2.6, 1.6, 0.35], lifeLift: [4.3, 1.6, 0.35],
+  rackRolling: [-3.5, 1.85, 2.35], rackSliding: [-1.88, 1.85, 2.35], rackSwinging: [-0.26, 1.85, 2.35], rackVibrating: [1.36, 1.85, 2.35], rackRotating: [2.98, 1.85, 2.35]
+};
+
+function updateLabelsAndCue() {
+  if (celebrated || demo || state.busy) {
+    cueEl.classList.remove('show');
+    return;
+  }
+
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentTarget && performance.now() < urgentUntil && SIGN_ANCHORS[urgentTarget]) {
+    var ua = SIGN_ANCHORS[urgentTarget];
+    focusPos = new THREE.Vector3(ua[0], ua[1], ua[2]);
+    focusTxt = urgentText; isUrgent = true;
+  } else if (state.stage === 1) {
+    var nextMode = ['rolling', 'vibrating', 'swinging', 'sliding', 'rotating'].find(function (k) { return !state.played[k]; });
+    if (nextMode) {
+      var na = SIGN_ANCHORS['prop' + nextMode.charAt(0).toUpperCase() + nextMode.slice(1)];
+      focusPos = new THREE.Vector3(na[0], na[1], na[2]);
+      focusTxt = '🏓 点操作牌演示「' + MODE_INFO[nextMode].name + '」';
+    } else if (!stamps.s2) {
+      cueEl.textContent = '👇 点下方「2. 辨五种轨迹」继续';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5) + 'px';
+      cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  } else if (state.stage === 2) {
+    if (state.parkSel) {
+      var ba = SIGN_ANCHORS.badgeRolling;
+      focusPos = new THREE.Vector3(0, 1.6, 2.6);
+      focusTxt = '🏅 点对应「徽章牌」配对';
+    } else {
+      var nextPark = ['wheel', 'slide', 'fan', 'string', 'swing'].find(function (k) { return !state.parkMatched[k]; });
+      if (nextPark) {
+        var pa = SIGN_ANCHORS['park' + nextPark.charAt(0).toUpperCase() + nextPark.slice(1)];
+        focusPos = new THREE.Vector3(pa[0], pa[1], pa[2]);
+        focusTxt = '🎡 点实物看红点轨迹';
+      } else if (!stamps.s3) {
+        cueEl.textContent = '👇 点下方「3. 生活运动归」继续';
+        cueEl.classList.remove('urgent');
+        cueEl.style.left = (window.innerWidth * 0.5 + 145) + 'px';
+        cueEl.style.top = (window.innerHeight - 76) + 'px';
+        cueEl.classList.add('show');
+        return;
+      }
+    }
+  } else {
+    if (state.lifeSel) {
+      focusPos = new THREE.Vector3(-0.3, 1.9, 2.35);
+      focusTxt = '🗂️ 点分类架格子放进去';
+    } else {
+      var nextLife = ['fan', 'drawer', 'swing', 'drum', 'hoop', 'lift'].find(function (k) { return !state.lifeSorted[k]; });
+      if (nextLife) {
+        var la = SIGN_ANCHORS['life' + nextLife.charAt(0).toUpperCase() + nextLife.slice(1)];
+        focusPos = new THREE.Vector3(la[0], la[1], la[2]);
+        focusTxt = '🏠 点物品看它怎么运动';
+      }
+    }
+  }
+
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(155, Math.min(window.innerWidth - 275, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 96, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  // 主演示动画
+  stepAnim(dt);
+  // 轨迹淡出
+  if (traceCount > 0 && !state.anim) {
+    traceFade = Math.max(0, traceFade - dt * 0.4);
+    traceMat.opacity = traceFade * 0.95;
+    if (traceFade <= 0) { traceCount = 0; traceGeo.setDrawRange(0, 0); redDot.visible = false; }
+  }
+  // 阶段2 实物动画
+  if (parkAnim) {
+    parkAnim.t += dt;
+    var t2 = parkAnim.t;
+    if (parkAnim.kind === 'wheel') {
+      wheelSpin.rotation.y = -t2 * 5;
+      parkWheel.position.x = -3.3 + Math.min(0.5, t2 * 0.3);
+    } else if (parkAnim.kind === 'slide') {
+      var k3 = Math.min(1, t2 / 1.4);
+      sliderCube.position.set(-0.02 + k3 * 0.95, 1.0 - k3 * 0.72, 0);
+    } else if (parkAnim.kind === 'fan') {
+      parkFan.userData.head.rotation.y = t2 * 9;
+    } else if (parkAnim.kind === 'string') {
+      var arr = parkString.userData.string.attributes.position.array;
+      for (var i2 = 0; i2 <= 20; i2++) {
+        var fx = i2 / 20;
+        arr[i2 * 3] = -0.5 + fx * 1.0;
+        arr[i2 * 3 + 1] = 0.7 + Math.sin(fx * Math.PI) * Math.sin(t2 * 22) * 0.16;
+        arr[i2 * 3 + 2] = 0;
+      }
+      parkString.userData.string.attributes.position.needsUpdate = true;
+    } else if (parkAnim.kind === 'swing') {
+      var th = 0.7 * Math.sin(t2 * 3.2);
+      parkSwing.userData.seat.position.set(Math.sin(th) * 0.95, 1.6 - Math.cos(th) * 0.98, 0);
+      parkSwing.userData.ropes.forEach(function (rp, idx) {
+        rp.rotation.z = th * (idx === 0 ? 1 : 1);
+        rp.position.set(Math.sin(th) * 0.95 * 0.5 * (idx === 0 ? 1 : 1) * 0.2, 0, 0);
+      });
+    }
+  } else if (state.stage === 2) {
+    // 空闲微动
+    parkFan.userData.head.rotation.y += dt * 0.6;
+  }
+  // 阶段3 物品动画
+  if (lifeAnim) {
+    lifeAnim.t += dt;
+    var t3 = lifeAnim.t;
+    if (lifeAnim.kind === 'fan') {
+      lifeFan.userData.head.rotation.y = t3 * 10;
+    } else if (lifeAnim.kind === 'drawer') {
+      var k4 = Math.abs(Math.sin(t3 * 3.4));
+      lifeDrawer.userData.drawer.position.x = -0.1 - k4 * 0.4;
+    } else if (lifeAnim.kind === 'swing') {
+      var th2 = 0.6 * Math.sin(t3 * 3.4);
+      lifeSwing.userData.seat.position.set(Math.sin(th2) * 0.85, 1.3 - Math.cos(th2) * 0.8, 0);
+    } else if (lifeAnim.kind === 'drum') {
+      lifeDrum.userData.skin.position.y = 0.42 + Math.sin(t3 * 30) * 0.022 * Math.max(0, 1 - t3 * 0.4);
+    } else if (lifeAnim.kind === 'hoop') {
+      var k5 = Math.min(1, t3 / 1.6);
+      lifeHoop.userData.hoop.position.x = -0.1 + k5 * 0.6;
+      lifeHoop.userData.hoop.rotation.y = -k5 * 7;
+    } else if (lifeAnim.kind === 'lift') {
+      var k6 = Math.abs(Math.sin(t3 * 2.6));
+      lifeLift.userData.car.position.y = 0.4 + k6 * 1.0;
+    }
+  }
+  // 错误抖动
+  if (state.wrongFlash > 0) {
+    state.wrongFlash = Math.max(0, state.wrongFlash - dt);
+  }
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: {
+        stage: state.stage,
+        playedCount: Object.keys(state.played).filter(function (k) { return state.played[k]; }).length,
+        parkSel: state.parkSel,
+        parkMatched: Object.assign({}, state.parkMatched),
+        parkMatchedCount: Object.keys(state.parkMatched).filter(function (k) { return state.parkMatched[k]; }).length,
+        lifeSel: state.lifeSel,
+        lifeSorted: Object.assign({}, state.lifeSorted),
+        lifeSortedCount: Object.keys(state.lifeSorted).filter(function (k) { return state.lifeSorted[k]; }).length,
+        busy: state.busy
+      },
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    var a = SIGN_ANCHORS[key];
+    if (a) return projectToScreen(new THREE.Vector3(a[0], a[1] - 0.4, a[2]));
+    if (key === 'ball') return projectToScreen(ball.position);
+    return null;
+  }
+};
+
+setupStage(1, false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

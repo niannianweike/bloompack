@@ -1,0 +1,1751 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第7课 种子的传播 · 3D 种子观察与木棉风力实验室</title>
+<style>
+:root{--accent:#d97706;--accent-dark:#b45309;--green:#15803d;--ink:#2a2218;--line:#e3d3b6;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#6895b4;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#72614b;font-weight:600}
+body.no-py rt{display:none}
+
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(34,26,14,.20)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#5c4b34;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#6e5e48;font-weight:700}
+
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(460px,calc(100vw - 640px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,250,238,.97);
+  border:2px solid #d97706;box-shadow:0 6px 18px rgba(120,62,12,.20);
+  font-size:13.5px;font-weight:800;color:#78350f;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#4a3c28;cursor:pointer;
+  box-shadow:0 3px 0 #cdbca0;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid var(--accent);color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(217,119,6,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:228px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(34,26,14,.20)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#6c5c45;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:10.8px;font-weight:800;
+  border:1.5px dashed #d7c5a4;color:#9b8a70;background:#faf4e8;transition:all .2s;line-height:1.35}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:148px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #ece0c9;font-size:11.8px;font-weight:700;line-height:1.36;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#15803d}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #e3b978;
+  font-size:12.5px;font-weight:900;color:#78350f;box-shadow:0 4px 12px rgba(34,26,14,.16);pointer-events:none}
+
+/* 左下 2D 高清特写放大镜窗（纯只读视觉观察卡，0 按钮！） */
+#lensBox{position:fixed;left:14px;bottom:14px;z-index:5;width:236px;padding:8px 10px;border-radius:16px;
+  background:rgba(20,33,44,.94);border:2px solid rgba(251,191,36,.72);
+  box-shadow:0 8px 24px rgba(10,18,30,.36);color:#fef3c7;pointer-events:none}
+.ln-hd{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:900;margin-bottom:5px;color:#fde68a}
+.ln-tag{font-size:10.5px;padding:1px 7px;border-radius:99px;background:rgba(245,158,11,.24);color:#fde68a}
+#lensCv{width:212px;height:112px;display:block;border-radius:10px;background:#0f1d28;border:1.5px solid rgba(251,191,36,.35)}
+.ln-desc{font-size:11.5px;font-weight:800;line-height:1.38;margin-top:5px;color:#e2e8f0;min-height:32px}
+
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.item-tag{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:10px;
+  background:rgba(18,34,46,.92);color:#f8fafc;font-size:11.2px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(186,230,253,.65);box-shadow:0 3px 10px rgba(0,0,0,.28);text-align:center;line-height:1.28}
+.item-tag .sub{font-size:9.8px;color:#fde68a}
+.item-tag.ok{background:rgba(21,128,61,.95);border-color:#86efac}
+.item-tag.warn{background:rgba(185,28,28,.95);border-color:#fecaca}
+.item-tag.sel{background:rgba(217,119,6,.96);border-color:#fef08a;box-shadow:0 0 0 2px rgba(254,240,138,.65)}
+.item-tag.station{background:rgba(30,41,59,.93);border-color:#93c5fd;padding:4px 10px}
+.item-tag.station.wind{border-color:#7dd3fc}
+.item-tag.station.water{border-color:#38bdf8}
+.item-tag.station.animal{border-color:#fdba74}
+.item-tag.station.elastic{border-color:#c4b5fd}
+.item-tag.tool{background:rgba(180,83,9,.94);border-color:#fde68a}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.42)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13.5px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.4s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}16%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-146%) scale(1)}100%{opacity:0;transform:translate(-50%,-186%) scale(.95)}}
+
+/* 底部极简 2 阶段切换胶囊（U7 铁律：主舞台仅 2 个按钮 <= 4） */
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #dfcaa4;box-shadow:0 8px 24px rgba(26,20,10,.26)}
+.sbtn{height:38px;padding:0 14px;border-radius:12px;border:1.5px solid #dcc8a4;background:#fff;
+  font-family:inherit;font-size:13px;font-weight:900;color:#5c4830;cursor:pointer;
+  box-shadow:0 3px 0 #d4c09c;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.active{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.done-s{border-color:#15803d;color:#14532d;background:#ecfdf5}
+.sbtn.active.done-s{background:#15803d;border-color:#166534;color:#fff;box-shadow:0 3px 0 #14532d}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #92400e,0 0 0 0 rgba(217,119,6,.52)}50%{box-shadow:0 3px 0 #92400e,0 0 0 8px rgba(217,119,6,0)}}
+
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(28,20,10,.42);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(486px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(24,20,10,.34);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🔍 点种子或拖放大镜细察形态结构</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè zhǒng zi de chuán bō">第7课 种子的传播</div>
+    <div class="hd-sub">活页 · 课本第 26–29 页「7种种子放大镜 + 木棉风力实测」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🔍</span>
+  <span id="guideTxt">阶段1：用放大镜拖到 7 种种子上（或直接点种子）细察形态结构，再归类到 4 大传播实景台！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🌱 阶段 1/2：放大镜细察 7 种种子与 4 大传播</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="xì chá qī zhǒng zi">细察七种子</span>
+    <span class="st" id="st2" data-py="biàn sì zhǒng chuán bō">辨四种传播</span>
+    <span class="st" id="st3" data-py="mù mián fēng lì cè">木棉风力测</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="lensBox">
+  <div class="ln-hd"><span id="lnTitle">🔍 2D 高清特写放大镜</span><span class="ln-tag" id="lnTag">待观察</span></div>
+  <canvas id="lensCv" width="212" height="112"></canvas>
+  <div class="ln-desc" id="lnDesc">拖动 3D 放大镜或点击任意种子，即可放大观察种子与果实的秘密结构！</div>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn active" id="stageBtn1" type="button">🔍 阶段1：七种种子与传播</button>
+  <button class="sbtn" id="stageBtn2" type="button">💨 阶段2：木棉种子风力测试</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la tàn míng zhǒng zi chuán bō ào mì">太棒啦！探明种子传播奥秘！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>种子的形态结构与传播方式紧密相适应！常见传播方式有<b>风传播</b>（蒲公英冠毛、槭树薄翅、木棉绒毛）、<b>水传播</b>（椰子空心壳、莲蓬海绵空隙）、<b>动物传播</b>（苍耳钩刺、樱桃多汁红果）和<b>弹力传播</b>（酢浆草成熟炸裂蒴果）。
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">为什么有的植物能神奇地生长在高高的屋顶和悬崖壁上？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">💨 种子借助风力、小鸟等动物传播，被带到了屋顶和悬崖缝隙里</button>
+        <button class="qopt" type="button" data-hint="再想想哦！屋顶和悬崖很高，雨水很难把大树冲上去，通常是轻盈或被鸟吃下的种子先到达那里！">🌊 是大雨把整棵大树冲到了屋顶和悬崖上</button>
+        <button class="qopt" type="button" data-hint="不对哦！石头和瓦片是非生物，不能自己长出种子，是植物种子传播过去发芽的！">⚠️ 屋顶的瓦片和悬崖石头自己变成了种子</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k4a'); } catch (e) {}
+
+var LESSON_ID = 'k4a-07';
+var BOOK_PROGRESS_KEY = 'xk_k4a_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+$('#backBtn').addEventListener('click', function () { try { sessionStorage.setItem('xk_last_vol', 'k4a'); } catch (e) {} });
+
+/* ===== 柔和音效与离线语音 ===== */
+var actx = null;
+function beep(freqs, dur, type) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'triangle';
+      o.frequency.setValueAtTime(f, t + idx * 0.08);
+      g.gain.setValueAtTime(0.001, t + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + (dur || 0.2));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+function playWhoosh() {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var sr = actx.sampleRate, len = Math.floor(sr * 0.75);
+    var buf = actx.createBuffer(1, len, sr), d = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI);
+    var src = actx.createBufferSource(); src.buffer = buf;
+    var flt = actx.createBiquadFilter(); flt.type = 'bandpass'; flt.frequency.value = 520; flt.Q.value = 1.6;
+    var g = actx.createGain(); g.gain.value = 0.14;
+    src.connect(flt); flt.connect(g); g.connect(actx.destination);
+    src.start();
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#f59e0b', '#22c55e', '#38bdf8', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 82; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 场景 + 去塑料感三光配方 ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#6493b3');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 80);
+camera.position.set(-0.35, 5.45, 9.85);
+camera.lookAt(-0.72, 0.72, 0.18);
+
+scene.add(new THREE.HemisphereLight(0xddeeff, 0x332211, 0.64));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.10);
+sunL.position.set(-5.2, 10.6, 5.8);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -8.5; sunL.shadow.camera.right = 8.5;
+sunL.shadow.camera.top = 7.5; sunL.shadow.camera.bottom = -7.5;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(5.5, 5.2, -4.5);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([112,112,112,255, 182,182,182,255, 234,234,234,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+// 温暖自然背景墙 + 深胡桃木实验桌
+var wallTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#4f82a8'); gr.addColorStop(0.58, '#8cbcd6'); gr.addColorStop(1, '#d8e7d4');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(255,255,255,0.22)';
+  g.beginPath(); g.arc(92, 62, 28, 0, 6.28); g.arc(118, 56, 32, 0, 6.28); g.arc(146, 64, 24, 0, 6.28); g.fill();
+  g.beginPath(); g.arc(360, 74, 24, 0, 6.28); g.arc(386, 68, 28, 0, 6.28); g.fill();
+});
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(28, 12), new THREE.MeshBasicMaterial({ map: wallTex }));
+backWall.position.set(-0.5, 4.1, -3.8); scene.add(backWall);
+
+var woodTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#5a3a22'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 96; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(28,14,5,0.14)' : 'rgba(156,104,60,0.09)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.repeat.set(3, 2);
+var floor = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: woodTex }));
+floor.rotation.x = -Math.PI / 2; floor.position.y = -0.02; floor.receiveShadow = true;
+scene.add(floor);
+
+var live = new THREE.Group();
+scene.add(live);
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+
+/* ===== 工具函数：屏幕投影、浮字、定时器保护 ===== */
+var resetGen = 0;
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v3) {
+  var p = v3.clone().project(camera);
+  return { x: (p.x * 0.5 + 0.5) * window.innerWidth, y: (-p.y * 0.5 + 0.5) * window.innerHeight };
+}
+function spawnFloatWord(v3, text, cls) {
+  var sc = projectToScreen(v3);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(120, Math.min(window.innerWidth - 260, sc.x)) + 'px';
+  el.style.top = Math.max(92, Math.min(window.innerHeight - 95, sc.y)) + 'px';
+  $('#labels').appendChild(el);
+  setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2450);
+}
+
+var found = {};
+function addNote(key, title, desc) {
+  if (found[key]) return;
+  found[key] = true;
+  var div = document.createElement('div');
+  div.className = 'stk';
+  div.innerHTML = '<b>' + esc(title) + '：</b>' + esc(desc);
+  $('#ntList').appendChild(div);
+  $('#ntCnt').textContent = String(Object.keys(found).length);
+  $('#ntList').scrollTop = $('#ntList').scrollHeight;
+}
+
+var stamps = { s1: false, s2: false, s3: false };
+var celebrated = false;
+var demo = false;
+function lightStamp(k, elId) {
+  if (stamps[k]) return;
+  stamps[k] = true;
+  $('#' + elId).classList.add('lit');
+  beep([523, 659, 784], 0.22);
+  checkWin();
+}
+function checkWin() {
+  if (celebrated || demo) return;
+  if (stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, false);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.28);
+    $('#guideBar').classList.add('done');
+    $('#guideBar').classList.remove('warn');
+    $('#guideIco').textContent = '🏆';
+    $('#guideTxt').textContent = '恭喜全部通关！你已经掌握了四大种子传播方式与木棉风力模型原理！';
+    safeDelay(function () {
+      $('#winToast').classList.add('show');
+      speak('太棒啦！你观察了七种种子，掌握了风传播、水传播、动物传播和弹力传播，还成功放飞了木棉种子模型！快来答一题领小红花吧！', true);
+    }, 650);
+  }
+}
+
+function markInteracted() { document.body.classList.add('interacted'); }
+
+/* ===== 2D 高清特写放大镜绘制（U11 Say = See） ===== */
+var lensCv = $('#lensCv'), lensCtx = lensCv.getContext('2d');
+function drawLens(mode, title, tag, desc) {
+  $('#lnTitle').textContent = title || '🔍 2D 高清特写放大镜';
+  $('#lnTag').textContent = tag || '特写';
+  $('#lnDesc').textContent = desc || '';
+  var g = lensCtx, w = lensCv.width, h = lensCv.height;
+  g.clearRect(0, 0, w, h);
+  var bg = g.createRadialGradient(w * 0.5, h * 0.5, 10, w * 0.5, h * 0.5, 92);
+  bg.addColorStop(0, '#1e3a4c'); bg.addColorStop(1, '#0d1b26');
+  g.fillStyle = bg; g.fillRect(0, 0, w, h);
+
+  // 十字标尺网格
+  g.strokeStyle = 'rgba(251,191,36,0.16)'; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(w / 2, 8); g.lineTo(w / 2, h - 8); g.moveTo(12, h / 2); g.lineTo(w - 12, h / 2); g.stroke();
+
+  if (mode === 'canger') {
+    g.fillStyle = '#8b6f47'; g.beginPath(); g.ellipse(106, 58, 30, 22, 0, 0, 6.28); g.fill();
+    g.strokeStyle = '#fde68a'; g.lineWidth = 2.2;
+    for (var i = 0; i < 16; i++) {
+      var a = (i / 16) * Math.PI * 2;
+      var x1 = 106 + Math.cos(a) * 28, y1 = 58 + Math.sin(a) * 20;
+      var x2 = 106 + Math.cos(a) * 44, y2 = 58 + Math.sin(a) * 34;
+      g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2);
+      g.arc(x2 + Math.cos(a + 1.4) * 3.5, y2 + Math.sin(a + 1.4) * 3.5, 4, a - 0.8, a + 1.8);
+      g.stroke();
+    }
+    g.fillStyle = '#fde68a'; g.font = 'bold 11px sans-serif'; g.fillText('← 钩状小刺', 148, 32);
+  } else if (mode === 'yezi') {
+    g.fillStyle = '#7c4a21'; g.beginPath(); g.arc(106, 56, 40, 0, 6.28); g.fill();
+    g.fillStyle = '#c49a6c'; g.beginPath(); g.arc(106, 56, 31, 0, 6.28); g.fill();
+    g.fillStyle = '#f8fafc'; g.beginPath(); g.arc(106, 56, 23, 0, 6.28); g.fill();
+    g.fillStyle = '#38bdf8'; g.beginPath(); g.arc(106, 56, 15, 0, 6.28); g.fill();
+    g.fillStyle = '#fde68a'; g.font = 'bold 11px sans-serif'; g.fillText('空心浮力腔 →', 12, 26);
+    g.fillText('厚纤维浮壳', 140, 96);
+  } else if (mode === 'lianpeng') {
+    g.fillStyle = '#65a30d'; g.beginPath(); g.moveTo(64, 34); g.lineTo(148, 34); g.lineTo(120, 88); g.lineTo(92, 88); g.closePath(); g.fill();
+    g.fillStyle = '#dcfce7';
+    for (var r = 0; r < 14; r++) {
+      g.beginPath(); g.arc(82 + (r % 5) * 12, 46 + Math.floor(r / 5) * 13, 3.6, 0, 6.28); g.fill();
+    }
+    g.fillStyle = '#422006';
+    [76, 96, 116, 136].forEach(function (x) { g.beginPath(); g.arc(x, 34, 5, 0, 6.28); g.fill(); });
+    g.fillStyle = '#fde68a'; g.font = 'bold 11px sans-serif'; g.fillText('海绵状空隙(易浮水)', 18, 102);
+  } else if (mode === 'pugongying') {
+    g.strokeStyle = '#f8fafc'; g.lineWidth = 1.6;
+    for (var k = -6; k <= 6; k++) {
+      var ang = -Math.PI / 2 + k * 0.17;
+      g.beginPath(); g.moveTo(106, 48); g.lineTo(106 + Math.cos(ang) * 40, 48 + Math.sin(ang) * 30); g.stroke();
+    }
+    g.strokeStyle = '#e2e8f0'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(106, 48); g.lineTo(106, 82); g.stroke();
+    g.fillStyle = '#92400e'; g.beginPath(); g.ellipse(106, 88, 5, 10, 0, 0, 6.28); g.fill();
+    g.fillStyle = '#fde68a'; g.font = 'bold 11px sans-serif'; g.fillText('白色冠毛(降落伞)', 16, 22);
+  } else if (mode === 'qishu') {
+    g.fillStyle = 'rgba(251,191,36,0.78)'; g.strokeStyle = '#fef08a'; g.lineWidth = 1.5;
+    g.beginPath(); g.ellipse(78, 52, 34, 13, -0.36, 0, 6.28); g.fill(); g.stroke();
+    g.beginPath(); g.ellipse(134, 52, 34, 13, 0.36, 0, 6.28); g.fill(); g.stroke();
+    g.fillStyle = '#92400e'; g.beginPath(); g.arc(106, 66, 9, 0, 6.28); g.fill();
+    g.fillStyle = '#fde68a'; g.font = 'bold 11px sans-serif'; g.fillText('薄翅状结构(迎风旋转)', 44, 98);
+  } else if (mode === 'yingtao') {
+    g.strokeStyle = '#4ade80'; g.lineWidth = 2.5;
+    g.beginPath(); g.moveTo(106, 18); g.quadraticCurveTo(96, 36, 92, 52); g.stroke();
+    g.fillStyle = '#dc2626'; g.beginPath(); g.arc(106, 62, 28, 0, 6.28); g.fill();
+    g.fillStyle = '#fca5a5'; g.beginPath(); g.arc(116, 62, 20, -1.2, 1.2); g.fill();
+    g.fillStyle = '#d97706'; g.beginPath(); g.arc(106, 62, 9, 0, 6.28); g.fill();
+    g.fillStyle = '#fde68a'; g.font = 'bold 11px sans-serif'; g.fillText('红艳多汁果肉+坚硬果核', 36, 102);
+  } else if (mode === 'cujiangcao') {
+    g.fillStyle = '#84cc16';
+    g.beginPath(); g.moveTo(106, 22); g.lineTo(118, 86); g.lineTo(106, 94); g.lineTo(94, 86); g.closePath(); g.fill();
+    g.strokeStyle = '#fde047'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(106, 28); g.lineTo(84, 54); g.moveTo(106, 28); g.lineTo(128, 54); g.stroke();
+    g.fillStyle = '#f59e0b';
+    [[62, 34], [150, 30], [54, 62], [158, 60]].forEach(function (p) {
+      g.beginPath(); g.arc(p[0], p[1], 4.5, 0, 6.28); g.fill();
+    });
+    g.fillStyle = '#fde68a'; g.font = 'bold 11px sans-serif'; g.fillText('成熟蒴果自动炸裂弹射!', 36, 106);
+  } else if (mode === 'kapok') {
+    var heavy = state.clay === 'heavy';
+    var fluffy = state.fiber === 'fluffy';
+    g.strokeStyle = '#f8fafc'; g.lineWidth = fluffy ? 2 : 1.4;
+    var rays = fluffy ? 22 : 5;
+    var rad = fluffy ? 42 : 18;
+    for (var m = 0; m < rays; m++) {
+      var ma = (m / rays) * Math.PI * 2;
+      g.beginPath(); g.moveTo(106, 56); g.lineTo(106 + Math.cos(ma) * rad, 56 + Math.sin(ma) * rad * 0.85); g.stroke();
+    }
+    g.fillStyle = heavy ? '#78350f' : '#b45309';
+    g.beginPath(); g.arc(106, 56, heavy ? 20 : 9, 0, 6.28); g.fill();
+    g.fillStyle = '#fde68a'; g.font = 'bold 11px sans-serif';
+    g.fillText((heavy ? '重黏土' : '轻黏土') + ' + ' + (fluffy ? '蓬松大纤维' : '少量短纤维'), 36, 104);
+  } else {
+    g.strokeStyle = '#fbbf24'; g.lineWidth = 3;
+    g.beginPath(); g.arc(98, 52, 26, 0, 6.28); g.stroke();
+    g.beginPath(); g.moveTo(117, 71); g.lineTo(138, 92); g.stroke();
+    g.fillStyle = '#94a3b8'; g.font = 'bold 12px sans-serif'; g.fillText('点击或拖放大镜观察种子', 36, 102);
+  }
+}
+
+/* ===== 状态定义 ===== */
+var state = {
+  stage: 1,
+  selectedSeed: null,
+  inspectedCount: 0,
+  sortedCount: 0,
+  wrongSortCount: 0,
+  kapokPred: null,
+  clay: 'heavy',
+  fiber: 'sparse',
+  fanTesting: false,
+  kapokFailedOnce: false,
+  kapokSuccess: false
+};
+
+/* ===== 阶段 1 场景组：7 种 3D 种子 + 放大镜 + 4 大传播实景台 ===== */
+var stage1Grp = new THREE.Group();
+live.add(stage1Grp);
+
+var SEED_DEFS = [
+  {
+    id: 'canger', name: '苍耳', mode: 'animal', modeLabel: '动物传播',
+    pos: [-3.30, 0.24, 0.56],
+    struct: '有很多呈钩状的刺',
+    inspectSay: '看特写！苍耳表面长满呈钩状的小刺，很容易勾住动物的皮毛！猜猜它靠哪种方式传播？',
+    sortSay: '分对啦！苍耳的钩刺牢牢勾住小狗皮毛，跟着小狗跑到远方，属于动物传播！',
+    wrongHint: '再仔细看苍耳的钩状小刺！小刺既不能像降落伞飘风，也不能浮水，它能勾住谁的皮毛呢？'
+  },
+  {
+    id: 'yezi', name: '椰子', mode: 'water', modeLabel: '水传播',
+    pos: [-1.90, 0.26, 0.56],
+    struct: '果实有空心的结构',
+    inspectSay: '看切面！椰子果实外壳厚且内部空心，能像小船一样漂在水面上！快把它归类吧！',
+    sortSay: '分对啦！空心椰子稳稳浮在水面上顺流漂向海岛，属于水传播！',
+    wrongHint: '想想椰子那么重，风吹不动也没钩刺，但里面有空心结构能浮在水上，该放哪个展台？'
+  },
+  {
+    id: 'lianpeng', name: '莲蓬', mode: 'water', modeLabel: '水传播',
+    pos: [-0.50, 0.24, 0.56],
+    struct: '内部像海绵有很多空隙',
+    inspectSay: '看特写！莲蓬内部像海绵一样有很多空隙，轻巧不怕水，掉进池塘会漂浮！',
+    sortSay: '分对啦！海绵空隙让莲蓬像小船漂浮水上，边漂边播撒莲子，属于水传播！',
+    wrongHint: '提示：莲长在水里，莲蓬像海绵一样满是空隙，最适合借着水流漂浮传播哦！'
+  },
+  {
+    id: 'pugongying', name: '蒲公英', mode: 'wind', modeLabel: '风传播',
+    pos: [0.90, 0.24, 0.56],
+    struct: '有白色冠毛像降落伞',
+    inspectSay: '看特写！蒲公英种子轻巧，头顶长着蓬松的白色冠毛，像一把把小降落伞！',
+    sortSay: '分对啦！微风一吹，蒲公英撑开冠毛降落伞飞向天空和屋顶，属于风传播！',
+    wrongHint: '再看看蒲公英的白色冠毛，轻飘飘像降落伞，一阵风就能吹起来哦！'
+  },
+  {
+    id: 'qishu', name: '槭树', mode: 'wind', modeLabel: '风传播',
+    pos: [-2.60, 0.24, 1.88],
+    struct: '有薄翅状结构',
+    inspectSay: '看特写！槭树果实长着一对薄薄的翅状结构，像竹蜻蜓一样在风中旋转滑翔！',
+    sortSay: '分对啦！槭树翅果借风旋转盘旋飞向远方，属于风传播！',
+    wrongHint: '看槭树薄薄的翅膀结构，落下来时会像直升机一样乘风滑翔，应该属于哪种传播？'
+  },
+  {
+    id: 'yingtao', name: '樱桃', mode: 'animal', modeLabel: '动物传播',
+    pos: [-1.15, 0.24, 1.88],
+    struct: '果肉多汁鲜艳味美',
+    inspectSay: '看特写！樱桃果实肉厚多汁、鲜红甜美，专门吸引小鸟等动物来啄食！',
+    sortSay: '分对啦！小鸟吃下甜美樱桃，坚硬果核随粪便排到远方发芽，属于动物传播！',
+    wrongHint: '红艳多汁的樱桃味道鲜美，最容易吸引小鸟等动物来吃并带走果核哦！'
+  },
+  {
+    id: 'cujiangcao', name: '酢浆草', mode: 'elastic', modeLabel: '弹力传播',
+    pos: [0.30, 0.24, 1.88],
+    struct: '蒴果成熟会自动炸开',
+    inspectSay: '看特写！酢浆草的蒴果成熟干燥后一碰就会啪的一声自动炸裂，把种子远远弹出！',
+    sortSay: '分对啦！酢浆草蒴果成熟炸裂，把种子像小弹珠一样弹射出去，属于弹力传播！',
+    wrongHint: '酢浆草不需要风、水或动物，成熟蒴果会自己啪地炸开把种子弹出去哦！'
+  }
+];
+
+var STATION_DEFS = [
+  { id: 'wind', name: '风传播', ico: '💨', x: -3.55, z: -1.18, col: '#0ea5e9', cls: 'wind' },
+  { id: 'water', name: '水传播', ico: '🌊', x: -1.92, z: -1.18, col: '#2563eb', cls: 'water' },
+  { id: 'animal', name: '动物传播', ico: '🐶', x: -0.28, z: -1.18, col: '#ea580c', cls: 'animal' },
+  { id: 'elastic', name: '弹力传播', ico: '💥', x: 1.35, z: -1.18, col: '#7c3aed', cls: 'elastic' }
+];
+
+var SEEDS = {}, STATIONS = {};
+var seedHits = [], stationHits = [], magHit = null;
+
+// 构建 4 大传播实景台（后排偏左居中，彻底避开右上 #notes）
+var windStreamParts = [], elasticShots = [];
+var dogActor = null, birdActor = null;
+var animFX = { windT: 0, waterT: 0, dogT: 0, birdT: 0, elasticT: 0 };
+
+STATION_DEFS.forEach(function (sd) {
+  var g = new THREE.Group();
+  g.position.set(sd.x, 0, sd.z);
+  stage1Grp.add(g);
+
+  // 展台木座（高对比护眼色，白冠毛/种子轮廓清晰不泛白）
+  var base = mesh(new THREE.BoxGeometry(1.48, 0.16, 1.34), toon('#3b2818'));
+  base.position.y = 0.08; g.add(base);
+  var topMat = toon(sd.id === 'wind' ? '#5ea4c9' : sd.id === 'water' ? '#0284c7' : sd.id === 'animal' ? '#4d9a5b' : '#7e63b8');
+  var pad = mesh(new THREE.BoxGeometry(1.36, 0.08, 1.22), topMat);
+  pad.position.y = 0.18; g.add(pad);
+
+  // 高亮光环
+  var ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.68, 0.78, 28),
+    new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0, side: THREE.DoubleSide })
+  );
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.23; g.add(ring);
+
+  // 各展台微缩生态道具
+  if (sd.id === 'wind') {
+    var post = mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.65, 8), toon('#e2e8f0'));
+    post.position.set(-0.46, 0.52, -0.35); g.add(post);
+    var hub = new THREE.Group(); hub.position.set(-0.46, 0.82, -0.30); g.add(hub);
+    for (var b = 0; b < 4; b++) {
+      var blade = mesh(new THREE.BoxGeometry(0.08, 0.26, 0.02), toon('#38bdf8'));
+      blade.position.y = 0.12;
+      var piv = new THREE.Group(); piv.rotation.z = b * Math.PI / 2; piv.add(blade); hub.add(piv);
+    }
+    sd._spinner = hub;
+  } else if (sd.id === 'water') {
+    var wave1 = mesh(new THREE.BoxGeometry(1.26, 0.06, 1.10), new THREE.MeshPhongMaterial({ color: '#38bdf8', transparent: true, opacity: 0.62, shininess: 90 }));
+    wave1.position.y = 0.24; g.add(wave1);
+    sd._wave = wave1;
+  } else if (sd.id === 'animal') {
+    // 可爱小狗（苍耳钩皮毛）
+    var dg = new THREE.Group(); dg.position.set(-0.28, 0.36, -0.22); g.add(dg);
+    var dBody = mesh(new THREE.BoxGeometry(0.38, 0.20, 0.20), toon('#d97706')); dg.add(dBody);
+    var dHead = mesh(new THREE.BoxGeometry(0.18, 0.18, 0.18), toon('#f59e0b')); dHead.position.set(0.22, 0.10, 0); dg.add(dHead);
+    var dEar = mesh(new THREE.BoxGeometry(0.07, 0.12, 0.22), toon('#92400e')); dEar.position.set(0.18, 0.11, 0); dg.add(dEar);
+    dogActor = dg;
+    // 枝头小鸟（樱桃啄食）
+    var bg = new THREE.Group(); bg.position.set(0.32, 0.64, -0.26); g.add(bg);
+    var bBody = mesh(new THREE.SphereGeometry(0.12, 10, 8), toon('#38bdf8')); bg.add(bBody);
+    var bBeak = mesh(new THREE.ConeGeometry(0.04, 0.11, 6), toon('#f97316')); bBeak.rotation.z = -Math.PI / 2; bBeak.position.set(0.14, 0.02, 0); bg.add(bBeak);
+    birdActor = bg;
+  } else if (sd.id === 'elastic') {
+    var targetRing = mesh(new THREE.TorusGeometry(0.38, 0.03, 6, 20), toon('#a855f7'));
+    targetRing.rotation.x = Math.PI / 2; targetRing.position.y = 0.24; g.add(targetRing);
+  }
+
+  var hb = new THREE.Mesh(new THREE.BoxGeometry(1.52, 1.15, 1.40), HIT_MAT);
+  hb.position.y = 0.56; hb.userData = { kind: 'station', stationId: sd.id };
+  g.add(hb); stationHits.push(hb);
+
+  var tagEl = document.createElement('div');
+  tagEl.className = 'item-tag station ' + sd.cls;
+  tagEl.innerHTML = sd.ico + ' ' + sd.name + '<div class="sub">点或拖种子放入</div>';
+  $('#nameTags').appendChild(tagEl);
+
+  STATIONS[sd.id] = { def: sd, g: g, ring: ring, tagEl: tagEl, count: 0 };
+});
+
+// 精细构建 7 种 3D 种子模型
+function buildSeedMesh(id) {
+  var g = new THREE.Group();
+  var disc = mesh(new THREE.CylinderGeometry(0.36, 0.40, 0.06, 18), toon('#334155'));
+  disc.position.y = -0.18; g.add(disc);
+
+  var body = new THREE.Group();
+  g.add(body);
+
+  if (id === 'canger') {
+    var core = mesh(new THREE.SphereGeometry(0.20, 12, 10), toon('#8d6e42'));
+    core.scale.set(1.25, 0.92, 0.92); body.add(core);
+    var spMat = toon('#fde68a');
+    for (var i = 0; i < 18; i++) {
+      var phi = Math.acos(1 - 2 * (i + 0.5) / 18);
+      var theta = Math.PI * (1 + Math.sqrt(5)) * i;
+      var sp = mesh(new THREE.ConeGeometry(0.025, 0.11, 5), spMat);
+      var nx = Math.sin(phi) * Math.cos(theta), ny = Math.cos(phi), nz = Math.sin(phi) * Math.sin(theta);
+      sp.position.set(nx * 0.24, ny * 0.20, nz * 0.20);
+      sp.lookAt(nx * 2, ny * 2, nz * 2); sp.rotateX(Math.PI / 2);
+      body.add(sp);
+    }
+  } else if (id === 'yezi') {
+    var shell = mesh(new THREE.SphereGeometry(0.26, 14, 10, 0, Math.PI * 1.65), toon('#7c4a21'));
+    body.add(shell);
+    var meat = mesh(new THREE.RingGeometry(0.11, 0.21, 14), toon('#f8fafc', { side: THREE.DoubleSide }));
+    meat.position.set(0.06, 0.04, 0.14); meat.rotation.y = 0.35; body.add(meat);
+    var hollow = mesh(new THREE.CircleGeometry(0.11, 12), toon('#38bdf8', { side: THREE.DoubleSide }));
+    hollow.position.set(0.06, 0.04, 0.145); hollow.rotation.y = 0.35; body.add(hollow);
+  } else if (id === 'lianpeng') {
+    var pod = mesh(new THREE.CylinderGeometry(0.26, 0.10, 0.28, 12), toon('#65a30d'));
+    pod.position.y = 0.04; body.add(pod);
+    var seedM = toon('#451a03');
+    [[-0.10, 0.06], [0.10, 0.06], [0, -0.09], [-0.08, -0.07], [0.09, -0.05]].forEach(function (p) {
+      var s = mesh(new THREE.SphereGeometry(0.042, 8, 6), seedM);
+      s.position.set(p[0], 0.18, p[1]); body.add(s);
+    });
+  } else if (id === 'pugongying') {
+    var achene = mesh(new THREE.CylinderGeometry(0.028, 0.042, 0.12, 8), toon('#92400e'));
+    achene.position.y = -0.06; body.add(achene);
+    var stem = mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.24, 6), toon('#f1f5f9'));
+    stem.position.y = 0.10; body.add(stem);
+    var puff = mesh(new THREE.SphereGeometry(0.19, 12, 10), toon('#ffffff', { transparent: true, opacity: 0.92 }));
+    puff.scale.set(1.1, 0.72, 1.1); puff.position.y = 0.24; body.add(puff);
+  } else if (id === 'qishu') {
+    var nut = mesh(new THREE.SphereGeometry(0.085, 8, 6), toon('#92400e'));
+    nut.position.y = -0.04; body.add(nut);
+    var wMat = toon('#f59e0b', { side: THREE.DoubleSide });
+    var w1 = mesh(new THREE.BoxGeometry(0.32, 0.018, 0.11), wMat);
+    w1.position.set(-0.16, 0.06, 0); w1.rotation.z = 0.36; body.add(w1);
+    var w2 = mesh(new THREE.BoxGeometry(0.32, 0.018, 0.11), wMat);
+    w2.position.set(0.16, 0.06, 0); w2.rotation.z = -0.36; body.add(w2);
+  } else if (id === 'yingtao') {
+    var c1 = mesh(new THREE.SphereGeometry(0.14, 12, 10), toon('#dc2626'));
+    c1.position.set(-0.11, -0.02, 0.03); body.add(c1);
+    var c2 = mesh(new THREE.SphereGeometry(0.13, 12, 10), toon('#ef4444'));
+    c2.position.set(0.11, -0.03, -0.02); body.add(c2);
+    var st1 = mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.28, 6), toon('#16a34a'));
+    st1.position.set(-0.05, 0.18, 0.02); st1.rotation.z = -0.28; body.add(st1);
+    var st2 = mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.28, 6), toon('#16a34a'));
+    st2.position.set(0.05, 0.18, -0.02); st2.rotation.z = 0.28; body.add(st2);
+  } else if (id === 'cujiangcao') {
+    var pod2 = mesh(new THREE.CylinderGeometry(0.07, 0.11, 0.34, 5), toon('#84cc16'));
+    pod2.position.y = 0.05; body.add(pod2);
+    var tip = mesh(new THREE.ConeGeometry(0.07, 0.12, 5), toon('#eab308'));
+    tip.position.y = 0.28; body.add(tip);
+  }
+
+  return { g: g, body: body, disc: disc };
+}
+
+SEED_DEFS.forEach(function (d) {
+  var built = buildSeedMesh(d.id);
+  built.g.position.set(d.pos[0], d.pos[1], d.pos[2]);
+  stage1Grp.add(built.g);
+
+  var pulse = new THREE.Mesh(
+    new THREE.RingGeometry(0.38, 0.48, 24),
+    new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0, side: THREE.DoubleSide })
+  );
+  pulse.rotation.x = -Math.PI / 2; pulse.position.y = -0.14;
+  built.g.add(pulse);
+
+  var hb = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.46, 0.76), HIT_MAT);
+  hb.position.y = 0.06; hb.userData = { kind: 'seed', seedId: d.id };
+  built.g.add(hb); seedHits.push(hb);
+
+  var tagEl = document.createElement('div');
+  tagEl.className = 'item-tag';
+  tagEl.innerHTML = d.name + '<div class="sub">🔍 待观察</div>';
+  $('#nameTags').appendChild(tagEl);
+
+  SEEDS[d.id] = {
+    def: d, g: built.g, body: built.body, disc: built.disc, pulse: pulse, tagEl: tagEl,
+    home: new THREE.Vector3(d.pos[0], d.pos[1], d.pos[2]),
+    goal: new THREE.Vector3(d.pos[0], d.pos[1], d.pos[2]),
+    inspected: false, sorted: false, spinAnim: 0, shakeT: 0
+  };
+});
+
+// 可拖拽 3D 放大镜（放在桌台左侧）
+var magHome = new THREE.Vector3(-4.22, 0.42, 1.38);
+var magGoal = magHome.clone();
+var magGrp = new THREE.Group();
+magGrp.position.copy(magHome);
+stage1Grp.add(magGrp);
+var magRim = mesh(new THREE.TorusGeometry(0.34, 0.055, 10, 24), toon('#d97706'));
+magRim.rotation.x = Math.PI / 2.6; magGrp.add(magRim);
+var magGlass = new THREE.Mesh(
+  new THREE.CircleGeometry(0.31, 20),
+  new THREE.MeshPhongMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.40, shininess: 120, side: THREE.DoubleSide, depthWrite: false })
+);
+magGlass.rotation.x = Math.PI / 2.6; magGrp.add(magGlass);
+var magHandle = mesh(new THREE.CylinderGeometry(0.055, 0.068, 0.56, 10), toon('#78350f'));
+magHandle.position.set(0, -0.22, 0.45); magHandle.rotation.x = Math.PI / 2.4; magGrp.add(magHandle);
+magHit = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.72, 1.15), HIT_MAT);
+magHit.userData = { kind: 'mag' }; magGrp.add(magHit);
+var magTag = document.createElement('div');
+magTag.className = 'item-tag tool';
+magTag.innerHTML = '🔍 放大镜<div class="sub">拖到种子上</div>';
+$('#nameTags').appendChild(magTag);
+
+/* ===== 阶段 2 场景组：课本 P28 木棉种子制作与 3D 电风扇测试台 ===== */
+var stage2Grp = new THREE.Group();
+stage2Grp.visible = false;
+live.add(stage2Grp);
+
+var predHits2 = [], matHits2 = [], fanHit = null;
+
+// 跑道垫板（左起点到右达标区，避开右上 #notes）
+var runwayTex = ctex(512, 160, function (g, w, h) {
+  g.fillStyle = '#1e3a4c'; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(22,163,74,0.38)'; g.fillRect(w * 0.70, 0, w * 0.30, h);
+  g.strokeStyle = 'rgba(255,255,255,0.45)'; g.lineWidth = 3;
+  g.strokeRect(4, 4, w - 8, h - 8);
+  var marks = ['0cm', '50cm', '100cm', '150cm', '200cm达标'];
+  g.fillStyle = '#fef3c7'; g.font = 'bold 19px sans-serif'; g.textAlign = 'center';
+  for (var i = 0; i < 5; i++) {
+    var x = 44 + i * 104;
+    g.beginPath(); g.moveTo(x, 12); g.lineTo(x, h - 42); g.stroke();
+    g.fillText(marks[i], x, h - 14);
+  }
+});
+var runway = mesh(new THREE.BoxGeometry(4.45, 0.08, 1.48), new THREE.MeshLambertMaterial({ map: runwayTex }));
+runway.position.set(-0.35, 0.04, -0.35);
+stage2Grp.add(runway);
+
+// 3D 电风扇（位于跑道左端）
+var fanGrp = new THREE.Group();
+fanGrp.position.set(-3.25, 0, -0.35);
+stage2Grp.add(fanGrp);
+var fanBase = mesh(new THREE.CylinderGeometry(0.46, 0.54, 0.16, 18), toon('#334155'));
+fanBase.position.y = 0.08; fanGrp.add(fanBase);
+var fanNeck = mesh(new THREE.CylinderGeometry(0.08, 0.10, 0.92, 10), toon('#64748b'));
+fanNeck.position.y = 0.56; fanGrp.add(fanNeck);
+var fanMotor = mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.34, 12), toon('#0284c7'));
+fanMotor.rotation.z = Math.PI / 2; fanMotor.position.set(-0.08, 1.06, 0); fanGrp.add(fanMotor);
+var fanCage = mesh(new THREE.TorusGeometry(0.56, 0.04, 10, 24), toon('#cbd5e1'));
+fanCage.rotation.y = Math.PI / 2; fanCage.position.set(0.16, 1.06, 0); fanGrp.add(fanCage);
+var fanBlades = new THREE.Group();
+fanBlades.position.set(0.16, 1.06, 0); fanGrp.add(fanBlades);
+for (var fb = 0; fb < 4; fb++) {
+  var bl = mesh(new THREE.BoxGeometry(0.04, 0.44, 0.14), toon('#38bdf8'));
+  bl.position.y = 0.22;
+  var bp = new THREE.Group(); bp.rotation.x = fb * Math.PI / 2; bp.add(bl); fanBlades.add(bp);
+}
+var fanBtnMesh = mesh(new THREE.CylinderGeometry(0.14, 0.15, 0.10, 14), toon('#16a34a'));
+fanBtnMesh.position.set(0.24, 0.18, 0.22); fanGrp.add(fanBtnMesh);
+fanHit = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.75, 1.35), HIT_MAT);
+fanHit.position.set(0.05, 0.86, 0); fanHit.userData = { kind: 'fan' }; fanGrp.add(fanHit);
+
+var fanTag = document.createElement('div');
+fanTag.className = 'item-tag tool';
+fanTag.innerHTML = '💨 电风扇开关<div class="sub">点击吹风实测</div>';
+$('#nameTags').appendChild(fanTag);
+
+// 发射支架 + 动态变形 3D 木棉种子模型
+var launchPos = new THREE.Vector3(-1.95, 1.02, -0.35);
+var pedestal = mesh(new THREE.CylinderGeometry(0.12, 0.18, 0.86, 12), toon('#94a3b8'));
+pedestal.position.set(launchPos.x, 0.43, launchPos.z); stage2Grp.add(pedestal);
+
+var kapokGrp = new THREE.Group();
+kapokGrp.position.copy(launchPos);
+stage2Grp.add(kapokGrp);
+var kapokClayMesh = mesh(new THREE.SphereGeometry(0.18, 14, 12), toon('#78350f'));
+kapokGrp.add(kapokClayMesh);
+var kapokFibers = new THREE.Group();
+kapokGrp.add(kapokFibers);
+var kapokFiberMat = toon('#f8fafc');
+for (var kf = 0; kf < 18; kf++) {
+  var fPhi = Math.acos(1 - 2 * (kf + 0.5) / 18);
+  var fTh = Math.PI * (1 + Math.sqrt(5)) * kf;
+  var fCone = mesh(new THREE.ConeGeometry(0.055, 0.34, 6), kapokFiberMat);
+  var fnx = Math.sin(fPhi) * Math.cos(fTh), fny = Math.cos(fPhi), fnz = Math.sin(fPhi) * Math.sin(fTh);
+  fCone.position.set(fnx * 0.22, fny * 0.22, fnz * 0.22);
+  fCone.lookAt(fnx * 3, fny * 3, fnz * 3); fCone.rotateX(Math.PI / 2);
+  kapokFibers.add(fCone);
+}
+var kapokTag = document.createElement('div');
+kapokTag.className = 'item-tag';
+kapokTag.innerHTML = '木棉种子模型';
+$('#nameTags').appendChild(kapokTag);
+
+function updateKapokVisual() {
+  var isHeavy = state.clay === 'heavy';
+  var isFluffy = state.fiber === 'fluffy';
+  kapokClayMesh.scale.setScalar(isHeavy ? 1.38 : 0.62);
+  kapokClayMesh.material.color.set(isHeavy ? '#6b2f10' : '#b45309');
+  kapokFibers.children.forEach(function (ch, idx) {
+    ch.visible = isFluffy ? true : (idx < 4);
+    ch.scale.setScalar(isFluffy ? 1.28 : 0.65);
+  });
+  Object.keys(MATS2).forEach(function (k) {
+    var rec = MATS2[k];
+    var on = (rec.group === 'clay' && state.clay === rec.val) || (rec.group === 'fiber' && state.fiber === rec.val);
+    rec.ring.material.opacity = on ? 0.85 : 0;
+    rec.tagEl.className = 'item-tag ' + (on ? 'sel' : '');
+  });
+  drawLens('kapok', '🧪 木棉种子模型配比', (isHeavy ? '重黏土' : '轻黏土') + '+' + (isFluffy ? '蓬松纤维' : '少纤维'),
+    (isHeavy || !isFluffy) ? '当前配比偏重或迎风面小，开风扇试试看会发生什么？' : '轻巧小黏土 + 蓬松大纤维，快开电风扇测试飞行距离！');
+}
+
+// 阶段2 前排 POE 猜想木牌（先猜想后配材测试）
+var predGrp2 = new THREE.Group();
+stage2Grp.add(predGrp2);
+var PREDS2 = {};
+[
+  { id: 'pred_light', x: -2.05, z: 1.48, col: '#15803d', txt: '猜想A：小黏土 + 蓬松纤维飞更远' },
+  { id: 'pred_heavy', x: 0.45, z: 1.48, col: '#b45309', txt: '猜想B：大重黏土 + 少纤维飞更远' }
+].forEach(function (pd) {
+  var pg = new THREE.Group(); pg.position.set(pd.x, 0.08, pd.z); predGrp2.add(pg);
+  var tex = ctex(320, 96, function (g, w, h) {
+    g.fillStyle = pd.col; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#fef08a'; g.lineWidth = 6; g.strokeRect(5, 5, w - 10, h - 10);
+    g.fillStyle = '#fff'; g.font = 'bold 21px sans-serif'; g.textAlign = 'center';
+    g.fillText(pd.txt, w / 2, 56);
+  });
+  var sideM = toon('#4a331d');
+  var topM = new THREE.MeshLambertMaterial({ map: tex });
+  var board = mesh(new THREE.BoxGeometry(2.25, 0.14, 0.72), [sideM, sideM, topM, sideM, sideM, sideM]);
+  board.rotation.x = 0.45; board.position.y = 0.24; pg.add(board);
+  var hb = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.72, 0.92), HIT_MAT);
+  hb.position.y = 0.28; hb.userData = { kind: 'pred2', predId: pd.id }; pg.add(hb); predHits2.push(hb);
+  PREDS2[pd.id] = { def: pd, g: pg };
+});
+
+// 阶段2 材料配比 3D 托盘（猜想完成后出现：大/小黏土 + 少/蓬松纤维）
+var matsGrp2 = new THREE.Group();
+matsGrp2.visible = false;
+stage2Grp.add(matsGrp2);
+var MATS2 = {};
+[
+  { id: 'clay_heavy', group: 'clay', val: 'heavy', x: -2.95, z: 1.52, label: '大块重黏土', sub: '质量重' },
+  { id: 'clay_light', group: 'clay', val: 'light', x: -1.62, z: 1.52, label: '小巧轻黏土', sub: '轻盈好飞' },
+  { id: 'fiber_sparse', group: 'fiber', val: 'sparse', x: -0.25, z: 1.52, label: '少量纤维', sub: '迎风面小' },
+  { id: 'fiber_fluffy', group: 'fiber', val: 'fluffy', x: 1.12, z: 1.52, label: '蓬松纤维', sub: '迎风面大' }
+].forEach(function (md) {
+  var mg = new THREE.Group(); mg.position.set(md.x, 0.05, md.z); matsGrp2.add(mg);
+  var tray = mesh(new THREE.CylinderGeometry(0.48, 0.54, 0.10, 18), toon('#334155'));
+  tray.position.y = 0.05; mg.add(tray);
+  var ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.50, 0.59, 24),
+    new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0, side: THREE.DoubleSide })
+  );
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.11; mg.add(ring);
+
+  if (md.id === 'clay_heavy') {
+    var cH = mesh(new THREE.SphereGeometry(0.26, 12, 10), toon('#6b2f10'));
+    cH.position.y = 0.30; mg.add(cH);
+  } else if (md.id === 'clay_light') {
+    var cL = mesh(new THREE.SphereGeometry(0.13, 12, 10), toon('#b45309'));
+    cL.position.y = 0.22; mg.add(cL);
+  } else if (md.id === 'fiber_sparse') {
+    for (var s = 0; s < 3; s++) {
+      var st = mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.28, 6), toon('#e2e8f0'));
+      st.position.set((s - 1) * 0.11, 0.24, 0); st.rotation.z = (s - 1) * 0.4; mg.add(st);
+    }
+  } else {
+    for (var f = 0; f < 9; f++) {
+      var pf = mesh(new THREE.SphereGeometry(0.11, 8, 6), toon('#ffffff'));
+      pf.position.set(Math.cos(f * 0.9) * 0.16, 0.26 + (f % 2) * 0.08, Math.sin(f * 0.9) * 0.14); mg.add(pf);
+    }
+  }
+
+  var hb = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.72, 1.12), HIT_MAT);
+  hb.position.y = 0.32; hb.userData = { kind: 'mat2', matId: md.id }; mg.add(hb); matHits2.push(hb);
+
+  var tagEl = document.createElement('div');
+  tagEl.className = 'item-tag';
+  tagEl.innerHTML = md.label + '<div class="sub">' + md.sub + '</div>';
+  $('#nameTags').appendChild(tagEl);
+
+  MATS2[md.id] = { id: md.id, group: md.group, val: md.val, label: md.label, g: mg, ring: ring, tagEl: tagEl };
+});
+
+// 阶段2 飞行与气流粒子状态
+var kapokFlight = { active: false, t: 0, fail: false, dur: 1.5 };
+var windParticles = [];
+function spawnWindParticle() {
+  var m = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.025, 0.025), new THREE.MeshBasicMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.78 }));
+  m.position.set(-2.95, 0.72 + Math.random() * 0.75, -0.35 + (Math.random() - 0.5) * 0.65);
+  stage2Grp.add(m);
+  windParticles.push({ m: m, vx: 3.6 + Math.random() * 1.4, life: 1.25 });
+}
+
+function spawnElasticPop(pos) {
+  for (var i = 0; i < 8; i++) {
+    var m = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), toon('#f59e0b'));
+    m.position.copy(pos).add(new THREE.Vector3(0, 0.25, 0));
+    stage1Grp.add(m);
+    var a = (i / 8) * Math.PI * 2;
+    elasticShots.push({ m: m, vx: Math.cos(a) * 1.6, vy: 2.2 + Math.random() * 0.8, vz: Math.sin(a) * 1.6, life: 1.1 });
+  }
+}
+
+/* ===== 核心教学交互逻辑 ===== */
+var urgentPos = null, urgentText = '', urgentUntil = 0;
+function setUrgent(v3, text, ms) {
+  urgentPos = v3 ? v3.clone() : null;
+  urgentText = text;
+  urgentUntil = performance.now() + (ms || 3400);
+}
+
+function updateGuide(doSpeak) {
+  var txt = '', ico = '🔍', warn = false;
+  if (celebrated) {
+    ico = '🏆'; txt = '恭喜通关！你现在可以自由切换阶段，继续观察种子或测试不同配比的木棉模型！';
+  } else if (state.stage === 1) {
+    $('#phaseBadge').textContent = '🌱 阶段 1/2：已观察 ' + state.inspectedCount + '/7 · 已归类 ' + state.sortedCount + '/7';
+    if (state.inspectedCount < 7 && !state.selectedSeed) {
+      ico = '🔍'; txt = '第1步：拖放大镜到 7 种种子上（或直接点种子）细察结构，已观察 ' + state.inspectedCount + '/7！';
+    } else if (state.selectedSeed) {
+      var sd = SEEDS[state.selectedSeed].def;
+      ico = '👆'; txt = '已选「' + sd.name + '」（' + sd.struct + '）：点击或拖入上方对应的传播实景台！';
+    } else if (state.sortedCount < 7) {
+      ico = '🌱'; txt = '7 种种子已细察完毕！请把已观察的种子拖入或点选归类至 4 大传播实景台（' + state.sortedCount + '/7）！';
+    } else {
+      ico = '💨'; txt = '阶段1完成！请点底部「阶段2：木棉种子风力测试」制作并测试木棉模型！';
+    }
+  } else {
+    $('#phaseBadge').textContent = '💨 阶段 2/2：木棉种子风力模型 POE 实测';
+    if (!state.kapokPred) {
+      ico = '🤔'; txt = '阶段2（先猜想）：制作木棉种子模型，你猜黏土和化学纤维怎么配才飞得远？点击桌前猜想木牌！';
+    } else if (!state.kapokSuccess) {
+      ico = '🧪'; txt = '点击前排托盘调配「黏土大小」与「纤维蓬松度」，再点左侧 3D 电风扇吹风实测！';
+    } else {
+      ico = '✅'; txt = '木棉种子模型乘风飞跃 200cm 达标！' + (!stamps.s2 ? '请回阶段1完成全部种子归类！' : '');
+    }
+  }
+  $('#guideIco').textContent = ico;
+  $('#guideTxt').textContent = txt;
+  $('#guideBar').classList.toggle('done', celebrated);
+  $('#guideBar').classList.toggle('warn', warn);
+  $('#stageBtn1').classList.toggle('done-s', stamps.s1 && stamps.s2);
+  $('#stageBtn2').classList.toggle('done-s', stamps.s3);
+  $('#stageBtn2').classList.toggle('pulse', !celebrated && state.stage === 1 && stamps.s1 && stamps.s2 && !stamps.s3);
+  $('#stageBtn1').classList.toggle('pulse', !celebrated && state.stage === 2 && stamps.s3 && (!stamps.s1 || !stamps.s2));
+  if (doSpeak) speak(txt, true);
+}
+
+var magAutoBusy = false;
+function inspectSeed(seedId) {
+  var rec = SEEDS[seedId];
+  if (!rec) return;
+  markInteracted();
+  magAutoBusy = true;
+  magGoal.set(rec.g.position.x - 0.35, rec.g.position.y + 0.62, rec.g.position.z - 0.12);
+  safeDelay(function () { magAutoBusy = false; if (!dragState) magGoal.copy(magHome); }, 900);
+
+  drawLens(seedId, '🔍 ' + rec.def.name + ' 特写', rec.sorted ? rec.def.modeLabel : '形态结构', rec.def.struct);
+  if (!rec.inspected) {
+    rec.inspected = true;
+    state.inspectedCount++;
+    beep([523, 659], 0.16);
+    spawnFloatWord(new THREE.Vector3(rec.g.position.x, 0.9, rec.g.position.z), '🔍 ' + rec.def.struct, 'gold');
+    if (state.inspectedCount === 7) {
+      addNote('inspect7', '七种种子形态', '已用放大镜全部看清钩刺、空心、海绵、冠毛、薄翅、多汁果肉与炸裂蒴果！');
+      lightStamp('s1', 'st1');
+    }
+  } else {
+    beep([587], 0.12);
+  }
+  if (!rec.sorted) {
+    state.selectedSeed = seedId;
+    rec.tagEl.className = 'item-tag sel';
+    rec.tagEl.innerHTML = rec.def.name + '<div class="sub">✨ 点展台归类</div>';
+  }
+  // 取消其他未归类种子的选中态
+  Object.keys(SEEDS).forEach(function (k) {
+    if (k !== seedId && SEEDS[k].inspected && !SEEDS[k].sorted) {
+      SEEDS[k].tagEl.className = 'item-tag';
+      SEEDS[k].tagEl.innerHTML = SEEDS[k].def.name + '<div class="sub">已观察 · 可归类</div>';
+    }
+  });
+  updateGuide(false);
+  speak(rec.def.inspectSay, false);
+}
+
+function trySortSeed(seedId, stationId) {
+  var rec = SEEDS[seedId], st = STATIONS[stationId];
+  if (!rec || !st || rec.sorted) return;
+  markInteracted();
+  if (!rec.inspected) {
+    inspectSeed(seedId);
+    rec.goal.copy(rec.home);
+    spawnFloatWord(rec.home.clone().add(new THREE.Vector3(0, 0.85, 0)), '先用放大镜观察形态结构！', 'gold');
+    return;
+  }
+
+  if (rec.def.mode === stationId) {
+    rec.sorted = true;
+    state.sortedCount++;
+    if (state.selectedSeed === seedId) state.selectedSeed = null;
+    var slotOffset = st.count === 0 ? -0.28 : 0.28;
+    st.count++;
+    rec.goal.set(st.def.x + slotOffset, 0.42, st.def.z + 0.16);
+    rec.spinAnim = 1.6;
+    rec.tagEl.className = 'item-tag ok';
+    rec.tagEl.innerHTML = '✅ ' + rec.def.name + '<div class="sub">' + rec.def.modeLabel + '</div>';
+
+    // 触发真实 3D 生态传播动画
+    if (stationId === 'wind') { animFX.windT = 2.2; playWhoosh(); }
+    else if (stationId === 'water') { animFX.waterT = 2.2; beep([440, 554, 659], 0.18); }
+    else if (stationId === 'animal') {
+      if (seedId === 'canger') animFX.dogT = 2.2; else animFX.birdT = 2.2;
+      beep([523, 659, 784], 0.16);
+    } else if (stationId === 'elastic') {
+      animFX.elasticT = 1.8;
+      spawnElasticPop(new THREE.Vector3(st.def.x, 0.32, st.def.z));
+      beep([740, 980], 0.12);
+    }
+
+    spawnFloatWord(new THREE.Vector3(st.def.x, 1.05, st.def.z), '✅ ' + rec.def.name + ' → ' + rec.def.modeLabel, '');
+    addNote('s_' + seedId, rec.def.name, rec.def.struct + ' → ' + rec.def.modeLabel);
+    speak(rec.def.sortSay, false);
+
+    if (state.sortedCount === 7) {
+      lightStamp('s2', 'st2');
+    }
+    updateGuide(false);
+  } else {
+    // 安全试错分支：弹回并按形态结构启发
+    state.wrongSortCount++;
+    rec.goal.copy(rec.home);
+    rec.shakeT = 0.65;
+    beep([260, 200], 0.2);
+    spawnFloatWord(new THREE.Vector3(st.def.x, 1.15, st.def.z), '❌ 不对哦！看「' + rec.def.struct + '」', 'warn');
+    var rightSt = STATIONS[rec.def.mode];
+    setUrgent(new THREE.Vector3(rightSt.def.x, 1.15, rightSt.def.z), '💡 试试「' + rec.def.modeLabel + '」展台？', 3600);
+    $('#guideBar').classList.add('warn');
+    $('#guideTxt').textContent = '小提醒：' + rec.def.wrongHint;
+    speak(rec.def.wrongHint, true);
+  }
+}
+
+function pickPred2(predId) {
+  markInteracted();
+  state.kapokPred = predId;
+  predGrp2.visible = false;
+  matsGrp2.visible = true;
+  beep([523, 659], 0.18);
+  var msg = predId === 'pred_light'
+    ? '记下你的猜想：小黏土加蓬松纤维飞更远！现在点左侧电风扇先试测初始重模型，再改良配比对比吧！'
+    : '记下你的猜想：大重黏土加少纤维飞更远！快点左侧电风扇实测一下，看结果和你猜的一样吗？';
+  spawnFloatWord(new THREE.Vector3(-0.8, 1.1, 1.2), '✅ 已记录猜想，开始实测！', 'gold');
+  updateKapokVisual();
+  updateGuide(false);
+  speak(msg, true);
+}
+
+function selectMat2(matId) {
+  if (kapokFlight.active) return;
+  markInteracted();
+  var rec = MATS2[matId];
+  if (!rec) return;
+  urgentPos = null;
+  if (rec.group === 'clay') state.clay = rec.val;
+  else state.fiber = rec.val;
+  kapokGrp.position.copy(launchPos);
+  kapokGrp.rotation.set(0, 0, 0);
+  beep([587, 740], 0.14);
+  spawnFloatWord(launchPos.clone().add(new THREE.Vector3(0, 0.72, 0)), '已换：' + rec.label, 'gold');
+  updateKapokVisual();
+  updateGuide(false);
+}
+
+function runFanTest() {
+  markInteracted();
+  if (!state.kapokPred) {
+    beep([260, 210], 0.16);
+    setUrgent(new THREE.Vector3(-0.8, 0.95, 1.48), '🤔 先点下方木牌做出猜想哦！', 2800);
+    speak('请先点击桌前猜想木牌，猜一猜怎样配黏土和纤维才飞得远！', true);
+    return;
+  }
+  if (kapokFlight.active) return;
+  var isHeavy = state.clay === 'heavy';
+  var isFluffy = state.fiber === 'fluffy';
+  var willFail = isHeavy || !isFluffy;
+
+  state.fanTesting = true;
+  kapokGrp.position.copy(launchPos);
+  kapokGrp.rotation.set(0, 0, 0);
+  kapokFlight = { active: true, t: 0, fail: willFail, dur: willFail ? 1.05 : 1.75 };
+  playWhoosh();
+  fanBtnMesh.material.color.set('#ef4444');
+
+  var gTok = resetGen;
+  setTimeout(function () {
+    if (gTok !== resetGen) return;
+    kapokFlight.active = false;
+    state.fanTesting = false;
+    fanBtnMesh.material.color.set('#16a34a');
+    if (willFail) {
+      state.kapokFailedOnce = true;
+      beep([240, 180], 0.22);
+      var reason = isHeavy
+        ? '太重啦！大块黏土重力太大，一吹直接啪地砸落桌边！请换成「小巧轻黏土」和「蓬松纤维」试试！'
+        : '纤维太少迎风面积太小，刚离架就掉地啦！请换上「蓬松纤维」增加迎风面积再测！';
+      spawnFloatWord(kapokGrp.position.clone().add(new THREE.Vector3(0, 0.65, 0)), '💥 啪！砸落桌边（未达标）', 'warn');
+      var fixMat = isHeavy ? MATS2.clay_light : MATS2.fiber_fluffy;
+      setUrgent(new THREE.Vector3(fixMat.g.position.x, 0.95, fixMat.g.position.z), '👇 点我换「' + fixMat.label + '」', 4200);
+      $('#guideBar').classList.add('warn');
+      $('#guideTxt').textContent = '实测失败：' + reason;
+      addNote('kapok_fail', '风力试错', '黏土太重或纤维太少时，模型迎风飞不起来直接砸落桌边！');
+      speak(reason, true);
+    } else {
+      state.kapokSuccess = true;
+      beep([523, 659, 784, 1046], 0.24);
+      spawnFloatWord(kapokGrp.position.clone().add(new THREE.Vector3(0, 0.72, 0)), '🎉 飞跃 200cm+ 成功达标！', '');
+      addNote('kapok_ok', '木棉风力成功', '小巧轻黏土 + 蓬松大纤维，轻重大小合适，乘风飘越整个桌面！');
+      lightStamp('s3', 'st3');
+      updateGuide(false);
+      speak('太棒啦！小巧轻黏土配上蓬松化学纤维，轻重合适、迎风面积大，木棉种子模型乘风飘越了整个桌面！', true);
+    }
+  }, Math.round(kapokFlight.dur * 1000) + 80);
+}
+
+function setupStage(n, doSpeak) {
+  state.stage = n;
+  stage1Grp.visible = (n === 1);
+  stage2Grp.visible = (n === 2);
+  $('#stageBtn1').classList.toggle('active', n === 1);
+  $('#stageBtn2').classList.toggle('active', n === 2);
+  urgentPos = null;
+  if (n === 1) {
+    drawLens(state.selectedSeed || 'idle', '🔍 2D 高清特写放大镜', state.inspectedCount + '/7 已观察',
+      '拖动 3D 放大镜或点击任意种子，放大观察形态结构并归类到 4 大展台！');
+  } else {
+    predGrp2.visible = !state.kapokPred;
+    matsGrp2.visible = !!state.kapokPred;
+    updateKapokVisual();
+  }
+  updateGuide(!!doSpeak);
+}
+
+/* ===== 指针交互（U8：显式纯 Mesh 优先级 hitList + 15px 阈值 + 拖/点双通道） ===== */
+var ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+var dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.52);
+var dragPt = new THREE.Vector3();
+var dragState = null;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ndc.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+  ndc.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+  ray.setFromCamera(ndc, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+
+  if (state.stage === 1) {
+    // 优先级 1：未自动飞出的放大镜
+    if (!magAutoBusy) {
+      var mH = ray.intersectObjects([magHit], false);
+      if (mH.length) {
+        dragState = { kind: 'mag', sx: e.clientX, sy: e.clientY, moved: false };
+        cv.classList.add('grabbing'); cv.setPointerCapture(e.pointerId); return;
+      }
+    }
+    // 优先级 2：仅检测「未归类」的种子（已归类在展台上的种子绝不挡住展台点击！）
+    var activeSeedHits = seedHits.filter(function (h) { return !SEEDS[h.userData.seedId].sorted; });
+    var sH = ray.intersectObjects(activeSeedHits, false);
+    if (sH.length) {
+      var sid = sH[0].object.userData.seedId;
+      dragState = { kind: 'seed', seedId: sid, sx: e.clientX, sy: e.clientY, moved: false };
+      cv.classList.add('grabbing'); cv.setPointerCapture(e.pointerId); return;
+    }
+    // 优先级 3：若已选定待归类种子，直接命中 4 大传播实景台
+    if (state.selectedSeed) {
+      var stH1 = ray.intersectObjects(stationHits, false);
+      if (stH1.length) {
+        trySortSeed(state.selectedSeed, stH1[0].object.userData.stationId);
+        return;
+      }
+    }
+    // 允许自由复查已归类的种子（D5/U10）
+    var doneH = ray.intersectObjects(seedHits, false);
+    if (doneH.length) { inspectSeed(doneH[0].object.userData.seedId); return; }
+    // 点击空展台提示语音
+    var stH = ray.intersectObjects(stationHits, false);
+    if (stH.length) {
+      var stDef = STATIONS[stH[0].object.userData.stationId].def;
+      beep([494], 0.14);
+      spawnFloatWord(new THREE.Vector3(stDef.x, 0.95, stDef.z), stDef.ico + ' ' + stDef.name + '展台', 'gold');
+      speak('这里是' + stDef.name + '展台，请先点击或拖动已观察的种子放进来吧！', true);
+      return;
+    }
+  } else {
+    // 阶段 2
+    if (!state.kapokPred) {
+      var pH = ray.intersectObjects(predHits2, false);
+      if (pH.length) { pickPred2(pH[0].object.userData.predId); return; }
+    } else {
+      var m2H = ray.intersectObjects(matHits2, false);
+      if (m2H.length) { selectMat2(m2H[0].object.userData.matId); return; }
+    }
+    var fH = ray.intersectObjects([fanHit], false);
+    if (fH.length) { runFanTest(); return; }
+  }
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!dragState) return;
+  if (Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy) > 15) dragState.moved = true;
+  if (!dragState.moved) return;
+  setRay(e);
+  if (ray.ray.intersectPlane(dragPlane, dragPt)) {
+    var cx = Math.max(-4.5, Math.min(2.2, dragPt.x));
+    var cz = Math.max(-1.8, Math.min(2.3, dragPt.z));
+    if (dragState.kind === 'mag') {
+      magGoal.set(cx, 0.72, cz);
+      magGrp.position.copy(magGoal);
+    } else if (dragState.kind === 'seed') {
+      var rec = SEEDS[dragState.seedId];
+      if (!rec.sorted) {
+        rec.goal.set(cx, 0.65, cz);
+        rec.g.position.copy(rec.goal);
+      }
+    }
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!dragState) return;
+  var ds = dragState; dragState = null;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+
+  if (ds.kind === 'mag') {
+    if (!ds.moved) {
+      // 单点放大镜：自动飞向下一个未观察种子！
+      var nextS = SEED_DEFS.find(function (d) { return !SEEDS[d.id].inspected; }) || SEED_DEFS[0];
+      inspectSeed(nextS.id);
+    } else {
+      var nearS = null, bestD = 1.15;
+      SEED_DEFS.forEach(function (d) {
+        var dist = Math.hypot(magGrp.position.x - SEEDS[d.id].g.position.x, magGrp.position.z - SEEDS[d.id].g.position.z);
+        if (dist < bestD) { bestD = dist; nearS = d.id; }
+      });
+      if (nearS) inspectSeed(nearS);
+      else magGoal.copy(magHome);
+    }
+  } else if (ds.kind === 'seed') {
+    var rec = SEEDS[ds.seedId];
+    if (!ds.moved) {
+      inspectSeed(ds.seedId);
+    } else if (!rec.sorted) {
+      var nearSt = null, bestSD = 1.25;
+      STATION_DEFS.forEach(function (sd) {
+        var d2 = Math.hypot(rec.g.position.x - sd.x, rec.g.position.z - sd.z);
+        if (d2 < bestSD) { bestSD = d2; nearSt = sd.id; }
+      });
+      if (nearSt) trySortSeed(ds.seedId, nearSt);
+      else rec.goal.copy(rec.home);
+    }
+  }
+});
+
+/* ===== 控件、演示与重置 ===== */
+function resetAll() {
+  resetGen++; demo = false; magAutoBusy = false; stopVoice();
+  state = {
+    stage: 1, selectedSeed: null, inspectedCount: 0, sortedCount: 0, wrongSortCount: 0,
+    kapokPred: null, clay: 'heavy', fiber: 'sparse', fanTesting: false, kapokFailedOnce: false, kapokSuccess: false
+  };
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false; urgentPos = null;
+  kapokFlight = { active: false, t: 0, fail: false, dur: 1.5 };
+  kapokGrp.position.copy(launchPos); kapokGrp.rotation.set(0, 0, 0);
+  fanBtnMesh.material.color.set('#16a34a');
+  magGoal.copy(magHome); magGrp.position.copy(magHome);
+  STATION_DEFS.forEach(function (sd) { STATIONS[sd.id].count = 0; });
+  SEED_DEFS.forEach(function (d) {
+    var r = SEEDS[d.id];
+    r.inspected = false; r.sorted = false; r.spinAnim = 0; r.shakeT = 0;
+    r.goal.copy(r.home); r.g.position.copy(r.home); r.body.rotation.set(0, 0, 0);
+    r.tagEl.className = 'item-tag';
+    r.tagEl.innerHTML = d.name + '<div class="sub">🔍 待观察</div>';
+  });
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  setupStage(1, false);
+}
+
+$('#stageBtn1').addEventListener('click', function () { markInteracted(); setupStage(1, true); });
+$('#stageBtn2').addEventListener('click', function () { markInteracted(); setupStage(2, true); });
+$('#voiceBtn').addEventListener('click', function () { markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn); if (voiceOn) updateGuide(true); else stopVoice(); });
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () { var c = $('#notes').classList.toggle('collapsed'); this.textContent = c ? '展开' : '收起'; });
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); updateGuide(false); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt'); if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok'); $('#qFb').textContent = '🌸 答对啦！获得本课小红花！'; $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true); beep([523, 659, 784], 0.2);
+    speak('答对啦！种子借助风力、小鸟等传播到屋顶和悬崖缝隙里生根发芽！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad'); var h = b.dataset.hint || '再想想哦！'; $('#qFb').textContent = h; $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18); speak(h, true);
+  }
+});
+
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted(); if (demo) return;
+  resetAll(); demo = true;
+  speak('演示开始：先用放大镜观察苍耳与蒲公英并归类，再到阶段2体验木棉种子重黏土失败与改良飞远的对比！', true);
+  safeDelay(function () { inspectSeed('canger'); }, 500);
+  safeDelay(function () { trySortSeed('canger', 'animal'); }, 1800);
+  safeDelay(function () { inspectSeed('pugongying'); }, 3000);
+  safeDelay(function () { trySortSeed('pugongying', 'wind'); }, 4200);
+  safeDelay(function () { setupStage(2, false); }, 5500);
+  safeDelay(function () { pickPred2('pred_light'); }, 6200);
+  safeDelay(function () { runFanTest(); }, 7000);
+  safeDelay(function () { selectMat2('clay_light'); selectMat2('fiber_fluffy'); }, 8600);
+  safeDelay(function () { runFanTest(); }, 9400);
+  safeDelay(function () { demo = false; resetAll(); speak('演示结束啦，轮到你亲手探索七种种子和木棉模型吧！', true); }, 11800);
+});
+
+/* ===== 帧循环与标签避障系统 ===== */
+var introT0 = performance.now(), lastT = performance.now(), windTick = 0;
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit); fit();
+
+function placeTagClamped(el, x, y) {
+  var maxRight = window.innerWidth - 256;
+  var cx = Math.max(76, Math.min(maxRight, x));
+  var cy = Math.max(88, Math.min(window.innerHeight - 68, y));
+  el.style.left = cx + 'px';
+  el.style.top = cy + 'px';
+  return { el: el, x: cx, y: cy };
+}
+
+function resolveTagOverlaps(items) {
+  items.sort(function (a, b) { return a.y - b.y; });
+  for (var i = 0; i < items.length; i++) {
+    for (var j = i + 1; j < items.length; j++) {
+      if (Math.abs(items[i].x - items[j].x) < 88 && Math.abs(items[i].y - items[j].y) < 34) {
+        items[j].y = Math.min(window.innerHeight - 66, items[i].y + 35);
+        items[j].el.style.top = items[j].y + 'px';
+      }
+    }
+  }
+}
+
+function updateLabelsAndCue() {
+  var s1 = state.stage === 1;
+  var activeTags = [];
+
+  STATION_DEFS.forEach(function (sd) {
+    var el = STATIONS[sd.id].tagEl;
+    el.style.display = s1 ? 'block' : 'none';
+    if (s1) {
+      var sp = projectToScreen(new THREE.Vector3(sd.x, 0.96, sd.z - 0.15));
+      activeTags.push(placeTagClamped(el, sp.x, sp.y));
+    }
+  });
+  SEED_DEFS.forEach(function (d) {
+    var r = SEEDS[d.id];
+    var vis = s1 && !r.sorted;
+    r.tagEl.style.display = vis ? 'block' : 'none';
+    if (vis) {
+      var sp = projectToScreen(new THREE.Vector3(r.g.position.x, 0.04, r.g.position.z + 0.44));
+      activeTags.push(placeTagClamped(r.tagEl, sp.x, sp.y + 24));
+    }
+  });
+  magTag.style.display = s1 ? 'block' : 'none';
+  if (s1) {
+    var mp = projectToScreen(new THREE.Vector3(magGrp.position.x, magGrp.position.y + 0.48, magGrp.position.z));
+    activeTags.push(placeTagClamped(magTag, mp.x, mp.y));
+  }
+
+  fanTag.style.display = !s1 ? 'block' : 'none';
+  kapokTag.style.display = !s1 ? 'block' : 'none';
+  if (!s1) {
+    var fp = projectToScreen(new THREE.Vector3(-3.25, 1.72, -0.35));
+    activeTags.push(placeTagClamped(fanTag, fp.x, fp.y));
+    var kp = projectToScreen(new THREE.Vector3(kapokGrp.position.x, kapokGrp.position.y + 0.46, kapokGrp.position.z));
+    kapokTag.textContent = (state.clay === 'heavy' ? '重黏土' : '轻黏土') + '+' + (state.fiber === 'fluffy' ? '蓬松纤维' : '少纤维');
+    activeTags.push(placeTagClamped(kapokTag, kp.x, kp.y));
+  }
+  Object.keys(MATS2).forEach(function (k) {
+    var rec = MATS2[k];
+    var vis = !s1 && !!state.kapokPred;
+    rec.tagEl.style.display = vis ? 'block' : 'none';
+    if (vis) {
+      var sp = projectToScreen(new THREE.Vector3(rec.g.position.x, 0.56, rec.g.position.z + 0.25));
+      activeTags.push(placeTagClamped(rec.tagEl, sp.x, sp.y + 30));
+    }
+  });
+  resolveTagOverlaps(activeTags);
+
+  if (celebrated || dragState || demo) { cueEl.classList.remove('show'); return; }
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentPos && performance.now() < urgentUntil) {
+    focusPos = urgentPos; focusTxt = urgentText; isUrgent = true;
+  } else if (state.stage === 1) {
+    if (state.selectedSeed) {
+      var curS = SEEDS[state.selectedSeed];
+      focusPos = new THREE.Vector3(-1.1, 1.28, -1.18);
+      focusTxt = '👆 点击或拖「' + curS.def.name + '」到对应传播展台';
+    } else {
+      var nextU = SEED_DEFS.find(function (d) { return !SEEDS[d.id].inspected; });
+      if (nextU) {
+        var nr = SEEDS[nextU.id];
+        focusPos = new THREE.Vector3(nr.g.position.x, 0.78, nr.g.position.z);
+        focusTxt = '🔍 点「' + nextU.name + '」或拖放大镜细察';
+      } else {
+        var nextSort = SEED_DEFS.find(function (d) { return !SEEDS[d.id].sorted; });
+        if (nextSort) {
+          var sr = SEEDS[nextSort.id];
+          focusPos = new THREE.Vector3(sr.g.position.x, 0.78, sr.g.position.z);
+          focusTxt = '🌱 点或拖「' + nextSort.name + '」归类';
+        } else if (!stamps.s3) {
+          cueEl.textContent = '👇 点下方进入「阶段2：木棉种子风力测试」';
+          cueEl.classList.remove('urgent');
+          cueEl.style.left = (window.innerWidth * 0.5 + 95) + 'px';
+          cueEl.style.top = (window.innerHeight - 74) + 'px';
+          cueEl.classList.add('show');
+          return;
+        }
+      }
+    }
+  } else {
+    if (!state.kapokPred) {
+      focusPos = new THREE.Vector3(-0.85, 0.95, 1.48);
+      focusTxt = '🤔 点下方木牌猜哪组模型飞更远';
+    } else if (!state.kapokFailedOnce && (state.clay === 'heavy' || state.fiber === 'sparse')) {
+      focusPos = new THREE.Vector3(-3.25, 1.98, -0.35);
+      focusTxt = '💨 点电风扇先实测当前模型';
+    } else if (state.clay === 'heavy') {
+      focusPos = new THREE.Vector3(MATS2.clay_light.g.position.x, 0.95, MATS2.clay_light.g.position.z);
+      focusTxt = '👆 点换「小巧轻黏土」减重';
+    } else if (state.fiber === 'sparse') {
+      focusPos = new THREE.Vector3(MATS2.fiber_fluffy.g.position.x, 0.95, MATS2.fiber_fluffy.g.position.z);
+      focusTxt = '👆 点换「蓬松纤维」增迎风面';
+    } else if (!state.kapokSuccess) {
+      focusPos = new THREE.Vector3(-3.25, 1.98, -0.35);
+      focusTxt = '💨 配好啦！点电风扇吹风起飞！';
+    } else if (!stamps.s2) {
+      cueEl.textContent = '👇 点下方回「阶段1」完成种子归类';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5 - 95) + 'px';
+      cueEl.style.top = (window.innerHeight - 74) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  }
+
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(150, Math.min(window.innerWidth - 285, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 94, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  live.scale.setScalar(0.01 + 0.99 * (1 - Math.pow(1 - pop, 3)));
+
+  if (state.stage === 1) {
+    // 放大镜与种子平滑动画
+    if (!dragState || dragState.kind !== 'mag') magGrp.position.lerp(magGoal, Math.min(1, dt * 8));
+    SEED_DEFS.forEach(function (d) {
+      var r = SEEDS[d.id];
+      if (!dragState || dragState.seedId !== d.id) {
+        r.g.position.lerp(r.goal, Math.min(1, dt * 8));
+      }
+      if (r.shakeT > 0) {
+        r.shakeT -= dt;
+        r.body.rotation.z = Math.sin(tSec * 42) * 0.35;
+      } else if (r.spinAnim > 0) {
+        r.spinAnim -= dt;
+        r.body.rotation.y += dt * 7.5;
+        r.body.position.y = Math.sin(r.spinAnim * 6) * 0.14;
+      } else {
+        r.body.rotation.z *= 0.85;
+        r.body.position.y *= 0.85;
+        if (d.id === 'pugongying' || d.id === 'qishu') r.body.rotation.y = Math.sin(tSec * 1.4) * 0.25;
+      }
+      var hl = (state.selectedSeed === d.id);
+      r.pulse.material.opacity = hl ? (0.48 + Math.sin(tSec * 6) * 0.28) : 0;
+    });
+
+    STATION_DEFS.forEach(function (sd) {
+      var st = STATIONS[sd.id];
+      var hl = !!state.selectedSeed || (dragState && dragState.kind === 'seed' && dragState.moved);
+      st.ring.material.opacity = hl ? (0.35 + Math.sin(tSec * 5) * 0.22) : 0;
+      if (sd._spinner) sd._spinner.rotation.z -= dt * (animFX.windT > 0 ? 11 : 2.2);
+      if (sd._wave) sd._wave.position.y = 0.24 + Math.sin(tSec * (animFX.waterT > 0 ? 8 : 2.5)) * 0.02;
+    });
+    if (animFX.windT > 0) animFX.windT -= dt;
+    if (animFX.waterT > 0) animFX.waterT -= dt;
+    if (animFX.dogT > 0 && dogActor) {
+      animFX.dogT -= dt;
+      dogActor.position.x = -0.28 + Math.sin(tSec * 9) * 0.24;
+      dogActor.position.y = 0.36 + Math.abs(Math.sin(tSec * 12)) * 0.14;
+    } else if (dogActor) {
+      dogActor.position.x += (-0.28 - dogActor.position.x) * dt * 5;
+      dogActor.position.y += (0.36 - dogActor.position.y) * dt * 5;
+    }
+    if (animFX.birdT > 0 && birdActor) {
+      animFX.birdT -= dt;
+      birdActor.position.y = 0.64 + Math.sin(tSec * 11) * 0.18;
+    } else if (birdActor) {
+      birdActor.position.y = 0.64 + Math.sin(tSec * 2.5) * 0.03;
+    }
+    for (var ei = elasticShots.length - 1; ei >= 0; ei--) {
+      var es = elasticShots[ei]; es.life -= dt;
+      es.m.position.x += es.vx * dt; es.m.position.y += es.vy * dt; es.m.position.z += es.vz * dt;
+      es.vy -= 5.8 * dt;
+      if (es.life <= 0 || es.m.position.y < 0.15) { stage1Grp.remove(es.m); elasticShots.splice(ei, 1); }
+    }
+  } else {
+    // 阶段 2 风扇与木棉模型飞行物理
+    fanBlades.rotation.x += dt * (state.fanTesting ? 22 : 1.4);
+    if (state.fanTesting) {
+      windTick += dt;
+      if (windTick > 0.07) { windTick = 0; spawnWindParticle(); }
+    }
+    for (var wi = windParticles.length - 1; wi >= 0; wi--) {
+      var wp = windParticles[wi]; wp.life -= dt; wp.m.position.x += wp.vx * dt;
+      if (wp.life <= 0 || wp.m.position.x > 2.2) { stage2Grp.remove(wp.m); windParticles.splice(wi, 1); }
+    }
+    if (kapokFlight.active) {
+      kapokFlight.t += dt;
+      var u = Math.min(1, kapokFlight.t / kapokFlight.dur);
+      if (kapokFlight.fail) {
+        // 砸落桌边抛物线
+        var dist = state.clay === 'heavy' ? 0.62 : 1.15;
+        kapokGrp.position.x = launchPos.x + dist * u;
+        kapokGrp.position.y = Math.max(0.24, launchPos.y + 0.18 * u - 1.15 * u * u);
+        kapokGrp.rotation.z -= dt * 5;
+      } else {
+        // 轻盈乘风飘越整个桌面达标区
+        kapokGrp.position.x = launchPos.x + 3.45 * (1 - Math.pow(1 - u, 1.5));
+        kapokGrp.position.y = launchPos.y + Math.sin(u * Math.PI) * 0.85 + Math.sin(tSec * 9) * 0.08;
+        kapokGrp.position.z = launchPos.z + Math.sin(u * Math.PI * 2) * 0.25;
+        kapokGrp.rotation.y += dt * 4.5;
+        kapokGrp.rotation.z = -0.25;
+      }
+    }
+  }
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: Object.assign({}, state),
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    if (SEEDS[key]) return projectToScreen(new THREE.Vector3(SEEDS[key].g.position.x, SEEDS[key].g.position.y + 0.12, SEEDS[key].g.position.z));
+    if (STATIONS[key]) return projectToScreen(new THREE.Vector3(STATIONS[key].def.x, 0.42, STATIONS[key].def.z));
+    if (key === 'mag') return projectToScreen(new THREE.Vector3(magGrp.position.x, magGrp.position.y, magGrp.position.z));
+    if (PREDS2[key]) return projectToScreen(new THREE.Vector3(PREDS2[key].def.x, 0.28, PREDS2[key].def.z));
+    if (MATS2[key]) return projectToScreen(new THREE.Vector3(MATS2[key].g.position.x, 0.28, MATS2[key].g.position.z));
+    if (key === 'fan') return projectToScreen(new THREE.Vector3(-3.25, 0.92, -0.35));
+    return null;
+  }
+};
+
+setupStage(1, false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1396 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>探究技能：建立模型 · 3D 黏土月球工坊</title>
+<style>
+:root{--accent:#15803d;--accent-dark:#166534;--gold:#d97706;--ink:#23281e;--line:#d6dfc8;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#6fa3c7;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#5d6c54;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:9px;
+  padding:7px 13px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(24,38,20,.18)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#3f5236;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.48}
+.hd-sub{font-size:11.5px;color:#5b6b52;font-weight:700}
+
+/* 顶中分步小助手 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(440px,calc(100vw - 650px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,252,240,.97);
+  border:2px solid #d97706;box-shadow:0 6px 18px rgba(105,58,12,.18);
+  font-size:13px;font-weight:800;color:#78350f;cursor:pointer;line-height:1.36;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 11px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13px;font-weight:800;color:#394a31;cursor:pointer;
+  box-shadow:0 3px 0 #c0ccb0;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid #ea580c;color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(234,88,12,.22);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上可收起窄版发现栏 */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:226px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(24,38,20,.18)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--gold)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#55664c;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:10.5px;font-weight:800;
+  border:1.5px dashed #c8d4b8;color:#7c8c72;background:#f4f8ee;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:148px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #dfe8d4;font-size:11.8px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#15803d}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上阶段徽章 */
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:7px;
+  padding:6px 12px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #b8cfa8;
+  font-size:12.2px;font-weight:900;color:#14532d;box-shadow:0 4px 12px rgba(24,38,20,.14);pointer-events:none}
+
+/* 左下 280x280 2D 高清原型对照图 */
+#loupeBox{position:fixed;left:14px;bottom:14px;z-index:5;width:236px;padding:7px 10px 8px;border-radius:16px;
+  background:rgba(16,32,26,.93);border:2px solid rgba(134,239,172,.58);
+  box-shadow:0 8px 24px rgba(10,24,18,.36);color:#ecfdf5;pointer-events:none;transition:border-color .2s}
+#loupeBox.warn{border-color:#f87171;background:rgba(52,16,18,.94)}
+.lp-hd{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:900;margin-bottom:5px;color:#bbf7d0}
+.lp-sub{font-size:10px;color:#fde68a;font-weight:800}
+#loupeCv{width:204px;height:204px;display:block;margin:0 auto;border-radius:11px;background:#0e211b;border:1px solid rgba(167,243,208,.28)}
+.lp-ft{font-size:10.8px;font-weight:800;margin-top:5px;color:#e2f5ea;line-height:1.35;min-height:28px}
+
+/* 3D 浮标与名称标签 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.plant-tag{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:11px;
+  background:rgba(20,38,26,.92);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(187,247,208,.65);box-shadow:0 3px 10px rgba(0,0,0,.26);text-align:center;line-height:1.3}
+.plant-tag .sub{font-size:10px;color:#fde68a}
+.plant-tag.done{background:rgba(21,128,61,.95);border-color:#86efac}
+.plant-tag.warn{background:rgba(153,27,27,.95);border-color:#fca5a5}
+.tool-tag{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:99px;
+  background:rgba(21,128,61,.94);color:#fff;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid #bbf7d0;box-shadow:0 3px 10px rgba(0,0,0,.24)}
+.tool-tag.warm{background:rgba(180,83,9,.94);border-color:#fde68a}
+.tool-tag.blue{background:rgba(29,78,216,.94);border-color:#bfdbfe}
+.tool-tag.sel{background:rgba(234,88,12,.96);border-color:#fef08a;box-shadow:0 0 0 2px #fde047,0 4px 12px rgba(0,0,0,.32)}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:12.8px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.42)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.4s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}14%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-148%) scale(1)}100%{opacity:0;transform:translate(-50%,-188%) scale(.95)}}
+
+/* 底部 3 阶段切换胶囊（U7：主舞台仅 3 个按钮 <= 4） */
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #cbd9bc;box-shadow:0 8px 24px rgba(20,34,16,.24)}
+.sbtn{height:38px;padding:0 13px;border-radius:12px;border:1.5px solid #cbd9bc;background:#fff;
+  font-family:inherit;font-size:13px;font-weight:900;color:#3d4e34;cursor:pointer;
+  box-shadow:0 3px 0 #becdb0;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.active{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.done-s{border-color:#15803d;color:#14532d;background:#ecfdf5}
+.sbtn.active.done-s{background:#15803d;border-color:#166534;color:#fff;box-shadow:0 3px 0 #14532d}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #166534,0 0 0 0 rgba(21,128,61,.50)}50%{box-shadow:0 3px 0 #166534,0 0 0 8px rgba(21,128,61,0)}}
+
+/* 通关彩带 + 结论巩固弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(16,28,18,.44);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(468px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--accent);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(16,28,18,.34);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--accent);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">📋 点方案牌，确定月球模型的原型和比例！</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="tàn jiū jì néng jiàn lì mó xíng">探究技能 建立模型</div>
+    <div class="hd-sub">探究技能 · 课本第 58–60 页「黏土月球工坊」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">📋</span>
+  <span id="guideTxt">活动1：对照原型图点选方案，选光滑无坑球或比例乱配会亮红灯哦！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">📋 阶段 1/3：研原型构图</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="yán yuán xíng gòu tú">研原型构图</span>
+    <span class="st" id="st2" data-py="niē yuè miàn mó xíng">捏月面模型</span>
+    <span class="st" id="st3" data-py="zào wǔ dà dì xíng">造五大地形</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="loupeBox">
+  <div class="lp-hd"><span id="lpTitle">🖼️ 月球原型对照图</span><span class="lp-sub" id="lpSub">建立模型</span></div>
+  <canvas id="loupeCv" width="280" height="280"></canvas>
+  <div class="lp-ft" id="lpFoot">模型要抓住原型的特征、比例和位置，才能以假乱真！</div>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn active" id="stageBtn1" type="button">📋 1. 研原型构图</button>
+  <button class="sbtn" id="stageBtn2" type="button">🌟 2. 捏月面模型</button>
+  <button class="sbtn" id="stageBtn3" type="button">🏔️ 3. 造五大地形</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la mó xíng xiǎo dá rén dàn shēng la">太棒啦！模型小达人诞生啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>建立模型就是用<b>简单的东西</b>做出原型（真实物体）的样子：先<b>选原型</b>，再<b>抓特征</b>（环形山、月海），按<b>正确比例</b>做出来，最后对照原型<b>检查评分</b>。模型还能帮我们研究不容易直接观察的东西——比如用黏土月球研究月面，用地形沙盘研究五大地形：<b>山地、高原、丘陵、平原、盆地</b>！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">做一个好的月球模型，最重要的是什么？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">✅ 抓住特征（环形山、月海），比例和位置也要对</button>
+        <button class="qopt" type="button" data-hint="再想想哦！光溜溜没有环形山和月海的球，谁也认不出是月球呀！">✨ 又光又圆就行，不用管别的</button>
+        <button class="qopt" type="button" data-hint="不对哦！把环形山捏得比月海还大就乱套啦，特征的比例也很重要！">🌀 环形山捏得越大越好</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k4b'); } catch (e) {}
+
+var LESSON_ID = 'k4b-24';
+var BOOK_PROGRESS_KEY = 'xk_k4b_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k4b'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线豆包语音 ===== */
+var actx = null;
+function beep(freqs, dur, type) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.08);
+      g.gain.setValueAtTime(0.001, t + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + (dur || 0.2));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#22c55e', '#eab308', '#38bdf8', '#f43f5e', '#a855f7', '#fb923c'];
+  cfParts = [];
+  for (var i = 0; i < 84; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 场景 ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#74a8cd');
+var camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.1, 120);
+camera.position.set(0.20, 4.95, 10.60);
+camera.lookAt(-0.62, 1.35, -0.05);
+
+scene.add(new THREE.HemisphereLight(0xeef7ff, 0x352b1c, 0.64));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.12);
+sunL.position.set(-5.8, 11.5, 6.2);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -12; sunL.shadow.camera.right = 12;
+sunL.shadow.camera.top = 10; sunL.shadow.camera.bottom = -10;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(6.5, 5.5, -5.2);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([108,108,108,255, 178,178,178,255, 232,232,232,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+var HITBOXES = [];
+
+var skyTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#5a94be'); gr.addColorStop(0.55, '#a2cde8'); gr.addColorStop(0.84, '#d9efe4'); gr.addColorStop(1, '#507d57');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(255,255,255,0.45)';
+  [[88,52,38,14],[118,48,26,11],[345,42,46,16],[386,46,28,12]].forEach(function (c) {
+    g.beginPath(); g.ellipse(c[0], c[1], c[2], c[3], 0, 0, 6.28); g.fill();
+  });
+  g.fillStyle = '#5c8c62';
+  for (var x = 0; x < w; x += 28) {
+    g.beginPath(); g.arc(x, h - 16, 22 + (x % 15), Math.PI, 0); g.fill();
+  }
+});
+var backSky = new THREE.Mesh(new THREE.PlaneGeometry(44, 16), new THREE.MeshBasicMaterial({ map: skyTex }));
+backSky.position.set(-0.4, 5.8, -9);
+scene.add(backSky);
+
+var ground = new THREE.Mesh(new THREE.PlaneGeometry(56, 44), new THREE.MeshLambertMaterial({ color: '#3f7a4c' }));
+ground.rotation.x = -Math.PI / 2; ground.position.y = -0.10; ground.receiveShadow = true;
+scene.add(ground);
+
+var live = new THREE.Group();
+scene.add(live);
+
+/* ===== 立牌通用 ===== */
+function makeSign(title, sub, col, w, h) {
+  var tex = ctex(240, 240, function (g, sw, sh) {
+    g.fillStyle = '#fffdf5'; g.fillRect(0, 0, sw, sh);
+    g.strokeStyle = col; g.lineWidth = 10; g.strokeRect(5, 5, sw - 10, sh - 10);
+    g.fillStyle = '#1e293b'; g.font = 'bold 42px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    var lines = String(title).split('\n');
+    lines.forEach(function (ln, i) { g.fillText(ln, sw / 2, 92 + i * 46); });
+    if (sub) {
+      g.fillStyle = '#64748b'; g.font = 'bold 21px "Microsoft YaHei",sans-serif';
+      g.fillText(sub, sw / 2, 214);
+    }
+  });
+  var grp = new THREE.Group();
+  var board = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.09), [
+    toon('#854d0e'), toon('#854d0e'), toon('#854d0e'), toon('#854d0e'),
+    new THREE.MeshLambertMaterial({ map: tex }), toon('#854d0e')
+  ]);
+  board.position.y = h * 0.55 + 0.28; board.rotation.x = -0.16; grp.add(board);
+  var leg = mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.56, 8), toon('#6b4423'));
+  leg.position.y = 0.28; grp.add(leg);
+  return grp;
+}
+
+/* ===== 阶段1：原型方案三选 ===== */
+var stage1Grp = new THREE.Group();
+live.add(stage1Grp);
+// 展示台上的「候选模型球」
+var modelBallGrp = new THREE.Group();
+var plainBall = mesh(new THREE.SphereGeometry(0.95, 30, 26), toon('#d8d5cc'));
+modelBallGrp.add(plainBall);
+// 特征装饰（对方案时出现）
+var cratersGrp = new THREE.Group();
+modelBallGrp.add(cratersGrp);
+var seasGrp = new THREE.Group();
+modelBallGrp.add(seasGrp);
+cratersGrp.visible = false;
+seasGrp.visible = false;
+modelBallGrp.position.set(-0.7, 1.6, -0.4);
+stage1Grp.add(modelBallGrp);
+// 展台
+var podium = mesh(new THREE.CylinderGeometry(1.5, 1.7, 0.9, 24), toon('#5a4028'));
+podium.position.set(-0.7, 0.45, -0.4); podium.receiveShadow = true;
+stage1Grp.add(podium);
+// 对比仪灯（红/绿灯）
+var evalLightRed = mesh(new THREE.SphereGeometry(0.14, 12, 12), toon('#ef4444', { emissive: '#000000', emissiveIntensity: 0 }));
+evalLightRed.position.set(1.3, 2.1, -0.4);
+stage1Grp.add(evalLightRed);
+var evalLightGreen = mesh(new THREE.SphereGeometry(0.14, 12, 12), toon('#22c55e', { emissive: '#000000', emissiveIntensity: 0 }));
+evalLightGreen.position.set(1.75, 2.1, -0.4);
+stage1Grp.add(evalLightGreen);
+var evalPole = mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.6, 8), toon('#475569'));
+evalPole.position.set(1.5, 1.3, -0.4); stage1Grp.add(evalPole);
+// 三块方案牌
+var planSmooth = makeSign('方案一\n光滑圆球', '捏得又光又圆', '#94a3b8', 1.55, 1.05);
+planSmooth.position.set(-4.8, 0, 2.7); stage1Grp.add(planSmooth);
+var planWrong = makeSign('方案二\n环形山超大', '比月海还大', '#b45309', 1.55, 1.05);
+planWrong.position.set(-2.9, 0, 2.7); stage1Grp.add(planWrong);
+var planRight = makeSign('方案三\n特征全比例准', '大坑小坑月海', '#16a34a', 1.6, 1.05);
+planRight.position.set(-1.0, 0, 2.7); stage1Grp.add(planRight);
+
+function addModelCraters() {
+  // 大环形山 2 个（环形＝凸边+凹心）
+  [[-0.4, 0.45, 0.62, 0.3], [0.5, 0.2, 0.5, 0.26]].forEach(function (c) {
+    var pos = new THREE.Vector3(c[0], c[1], c[2]).normalize().multiplyScalar(0.95);
+    var rim = mesh(new THREE.TorusGeometry(0.2, 0.05, 8, 18), toon('#c9c6ba'));
+    rim.position.copy(pos);
+    rim.lookAt(pos.clone().multiplyScalar(2));
+    cratersGrp.add(rim);
+    var pit = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 12), toon('#b0ada2'));
+    pit.position.copy(pos).multiplyScalar(0.97);
+    pit.scale.z = 0.4;
+    pit.lookAt(pos.clone().multiplyScalar(2));
+    cratersGrp.add(pit);
+    // 大坑套小坑
+    var small = mesh(new THREE.TorusGeometry(0.09, 0.025, 8, 14), toon('#c9c6ba'));
+    small.position.copy(pos).multiplyScalar(0.985).add(new THREE.Vector3(0.12, 0.1, 0.05));
+    small.lookAt(pos.clone().multiplyScalar(2));
+    cratersGrp.add(small);
+  });
+  // 月海暗斑（平坦）
+  [[0.1, -0.7, 0.65], [-0.75, -0.35, 0.5]].forEach(function (s) {
+    var pos = new THREE.Vector3(s[0], s[1], s[2]).normalize().multiplyScalar(0.94);
+    var sea = new THREE.Mesh(new THREE.CircleGeometry(0.34, 18), toon('#55586a'));
+    sea.position.copy(pos);
+    sea.lookAt(pos.clone().multiplyScalar(2));
+    seasGrp.add(sea);
+  });
+}
+
+/* ===== 阶段2：黏土盘压模 ===== */
+var stage2Grp = new THREE.Group();
+stage2Grp.visible = false;
+live.add(stage2Grp);
+// 黏土盘（灰白）
+var clayDisc = mesh(new THREE.CylinderGeometry(1.9, 2.0, 0.24, 36), toon('#d8d5cc'));
+clayDisc.position.set(-1.2, 0.12, 0.4); clayDisc.receiveShadow = true;
+stage2Grp.add(clayDisc);
+// 压模点位（5 个可按位置）
+var PRESS_SPOTS = [
+  { id: 'crater1', x: -2.0, z: 0.0, kind: 'big' },
+  { id: 'crater2', x: -1.0, z: -0.5, kind: 'nested' },
+  { id: 'sea1', x: -0.6, z: 0.9, kind: 'sea' },
+  { id: 'crater3', x: -0.1, z: 0.35, kind: 'small' },
+  { id: 'crater4', x: -2.7, z: 0.85, kind: 'small' }
+];
+// 压模工具牌 ×3
+var dieBig = makeSign('大环形山模', '点再点泥盘', '#dc2626', 1.5, 0.95);
+dieBig.position.set(-5.4, 0, 2.5); stage2Grp.add(dieBig);
+var dieSmall = makeSign('小环形山模', '压出小坑', '#0284c7', 1.5, 0.95);
+dieSmall.position.set(-3.6, 0, 2.5); stage2Grp.add(dieSmall);
+var dieSea = makeSign('平坦月海模', '压出月海', '#16a34a', 1.5, 0.95);
+dieSea.position.set(-1.8, 0, 2.5); stage2Grp.add(dieSea);
+// 评分板（四标准）
+var scoreBoard = mesh(new THREE.BoxGeometry(2.2, 1.9, 0.1), [
+  toon('#854d0e'), toon('#854d0e'), toon('#854d0e'), toon('#854d0e'), toon('#854d0e'), toon('#854d0e')
+]);
+scoreBoard.position.set(3.4, 1.45, 0.1); scoreBoard.rotation.y = -0.32;
+stage2Grp.add(scoreBoard);
+var scoreFace = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.7), new THREE.MeshBasicMaterial({ map: ctex(256, 220, function () {}) }));
+scoreFace.position.set(3.4, 1.45, 0.17); scoreFace.rotation.y = -0.32;
+stage2Grp.add(scoreFace);
+var scoreTexObj = new THREE.CanvasTexture(scoreFace.material.map.image);
+scoreFace.material.map = scoreTexObj;
+var SCORE_ITEMS = ['有环形山', '有坑套坑', '有平坦月海', '比例位置对'];
+var scoreState = [false, false, false, false];
+function drawScore() {
+  var g = scoreTexObj.image.getContext('2d');
+  g.fillStyle = '#fdf6e3'; g.fillRect(0, 0, 256, 220);
+  g.strokeStyle = '#92400e'; g.lineWidth = 6; g.strokeRect(3, 3, 250, 214);
+  g.fillStyle = '#92400e'; g.font = 'bold 22px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText('模型评分 4 标准', 128, 34);
+  SCORE_ITEMS.forEach(function (it, i) {
+    var y = 72 + i * 38;
+    g.textAlign = 'left';
+    g.fillStyle = scoreState[i] ? '#16a34a' : '#64748b';
+    g.font = 'bold 20px "Microsoft YaHei",sans-serif';
+    g.fillText((scoreState[i] ? '✅' : '⬜') + ' ' + it, 26, y);
+  });
+  g.textAlign = 'center';
+  var pass = scoreState.every(function (s) { return s; });
+  g.fillStyle = pass ? '#16a34a' : '#b45309'; g.font = 'bold 20px "Microsoft YaHei",sans-serif';
+  g.fillText(pass ? '🎉 过审！可以交流啦！' : scoreState[3] ? '⚠️ 检查比例与位置' : '继续压模完成四项！', 128, 200);
+  scoreTexObj.needsUpdate = true;
+}
+drawScore();
+// 压模点位提示圈
+PRESS_SPOTS.forEach(function (sp) {
+  var ring = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.03, 8, 18), new THREE.MeshBasicMaterial({ color: '#4ade80', transparent: true, opacity: 0.65, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(sp.x, 0.255, sp.z);
+  stage2Grp.add(ring);
+  sp.ring = ring;
+  var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.3, 10), HIT_MAT);
+  hit.position.set(sp.x, 0.28, sp.z);
+  hit.userData.act = 'spot_' + sp.id;
+  stage2Grp.add(hit); HITBOXES.push(hit);
+});
+
+/* ===== 阶段3：地形沙盘 ===== */
+var stage3Grp = new THREE.Group();
+stage3Grp.visible = false;
+live.add(stage3Grp);
+var sandbox = mesh(new THREE.BoxGeometry(5.6, 0.3, 4.2), toon('#8a6a45'));
+sandbox.position.set(-1.4, 0.15, 0); sandbox.receiveShadow = true;
+stage3Grp.add(sandbox);
+// 五个起伏地形
+var TERRAIN_SPOTS = [
+  { id: 'mountain', name: '山地', x: -3.3, z: -1.0, h: 0.85, col: '#6d5638', r: 0.42 },
+  { id: 'plateau', name: '高原', x: -1.4, z: -1.1, h: 0.5, col: '#a38354', r: 0.62 },
+  { id: 'hill', name: '丘陵', x: 0.4, z: -0.9, h: 0.3, col: '#b99a68', r: 0.34 },
+  { id: 'plain', name: '平原', x: -2.4, z: 0.9, h: 0.06, col: '#c8b98a', r: 0.62 },
+  { id: 'basin', name: '盆地', x: 0.7, z: 0.8, h: 0.24, col: '#95795150', r: 0.5, inverted: true }
+];
+TERRAIN_SPOTS.forEach(function (t) {
+  var h = t.inverted ? t.h : t.h;
+  var geo = t.inverted
+    ? new THREE.CylinderGeometry(t.r * 0.75, t.r, t.h, 18)
+    : new THREE.SphereGeometry(t.r, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+  var m = mesh(geo, toon(t.col));
+  m.position.set(t.x, 0.3 + (t.inverted ? t.h / 2 - 0.02 : 0.24), t.z);
+  if (!t.inverted) m.scale.y = t.h / t.r * 1.6;
+  stage3Grp.add(m);
+  var hit = new THREE.Mesh(new THREE.CylinderGeometry(t.r + 0.12, t.r + 0.12, 0.9, 10), HIT_MAT);
+  hit.position.set(t.x, 0.55, t.z);
+  hit.userData.act = 'terrain_' + t.id;
+  stage3Grp.add(hit); HITBOXES.push(hit);
+});
+// 地形名牌（点选后标定到地形）
+var TERRAIN_NAMES = ['山地', '高原', '丘陵', '平原', '盆地'];
+var nameSigns = [];
+TERRAIN_NAMES.forEach(function (n, i) {
+  var s = makeSign(n, '点选标定', '#7c3aed', 1.0, 0.8);
+  s.position.set(-5.3 + i * 1.05, 0, 2.9);
+  stage3Grp.add(s);
+  var hit = new THREE.Mesh(new THREE.SphereGeometry(0.7, 10, 10), HIT_MAT);
+  hit.position.set(s.position.x, 0.9, s.position.z);
+  hit.userData.act = 'tname_' + i;
+  stage3Grp.add(hit); HITBOXES.push(hit);
+  nameSigns.push(s);
+});
+var terrainTags = {};
+// 标定状态
+var terrainPicked = null;
+var terrainMatched = {};
+
+/* ===== 280x280 原型对照图 ===== */
+var loupeCv = $('#loupeCv'), loupeCtx = loupeCv.getContext('2d');
+function drawLoupe(mode, title, sub, foot, isWarn) {
+  var g = loupeCtx, W = 280, H = 280;
+  $('#loupeBox').classList.toggle('warn', !!isWarn);
+  $('#lpTitle').textContent = title || '🖼️ 月球原型对照图';
+  $('#lpSub').textContent = sub || '';
+  $('#lpFoot').textContent = foot || '';
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = '#0f251d';
+  g.fillRect(0, 0, W, H);
+
+  function protoMoon(hl) {
+    g.fillStyle = '#d8d5cc';
+    g.beginPath(); g.arc(140, 118, 92, 0, 6.28); g.fill();
+    // 月海
+    var seas = [[104, 96, 32], [176, 146, 24]];
+    seas.forEach(function (s) {
+      var gr = g.createRadialGradient(s[0], s[1], 3, s[0], s[1], s[2]);
+      gr.addColorStop(0, 'rgba(72,74,88,0.95)');
+      gr.addColorStop(1, 'rgba(72,74,88,0)');
+      g.fillStyle = gr;
+      g.beginPath(); g.arc(s[0], s[1], s[2], 0, 6.28); g.fill();
+    });
+    // 大环形山
+    g.fillStyle = 'rgba(150,148,140,0.85)';
+    g.beginPath(); g.arc(196, 88, 18, 0, 6.28); g.fill();
+    g.fillStyle = 'rgba(225,222,214,0.95)';
+    g.beginPath(); g.arc(193, 85, 11, 0, 6.28); g.fill();
+    // 大坑套小坑
+    g.strokeStyle = 'rgba(150,148,140,0.9)'; g.lineWidth = 3;
+    g.beginPath(); g.arc(118, 178, 16, 0, 6.28); g.stroke();
+    g.beginPath(); g.arc(126, 174, 7, 0, 6.28); g.stroke();
+    if (hl === 'crater') {
+      g.strokeStyle = '#4ade80'; g.lineWidth = 4;
+      g.beginPath(); g.arc(196, 88, 26, 0, 6.28); g.stroke();
+      g.fillStyle = '#fef08a'; g.font = 'bold 14px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+      g.fillText('环形山（适中）', 196, 54);
+    } else if (hl === 'sea') {
+      g.strokeStyle = '#38bdf8'; g.lineWidth = 4;
+      g.beginPath(); g.arc(104, 96, 38, 0, 6.28); g.stroke();
+      g.fillStyle = '#38bdf8'; g.font = 'bold 14px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+      g.fillText('平坦月海（更大更平）', 104, 52);
+    }
+  }
+
+  if (mode === 'proto') {
+    protoMoon();
+    g.fillStyle = '#bbf7d0'; g.font = 'bold 15px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('原型特征：环形山 + 月海', 140, 234);
+    g.fillStyle = '#94a3b8'; g.font = 'bold 13px "Microsoft YaHei",sans-serif';
+    g.fillText('月海比环形山更大更平坦', 140, 258);
+  } else if (mode === 'red_smooth') {
+    protoMoon();
+    g.fillStyle = 'rgba(220,38,38,0.45)';
+    g.fillRect(0, 0, W, H);
+    g.strokeStyle = '#ef4444'; g.lineWidth = 8;
+    g.beginPath(); g.moveTo(52, 60); g.lineTo(228, 176); g.stroke();
+    g.beginPath(); g.moveTo(228, 60); g.lineTo(52, 176); g.stroke();
+    g.fillStyle = '#fecaca'; g.font = 'bold 17px "Microsoft YaHei",sans-serif';
+    g.fillText('原型鉴定不通过！', 140, 224);
+    g.fillStyle = '#fde68a'; g.font = 'bold 14px "Microsoft YaHei",sans-serif';
+    g.fillText('又光又圆没有特征，谁也认不出是月球！', 140, 252);
+  } else if (mode === 'red_wrong') {
+    protoMoon();
+    // 画一个超夸张大环形山
+    g.fillStyle = 'rgba(150,148,140,0.9)';
+    g.beginPath(); g.arc(140, 118, 66, 0, 6.28); g.fill();
+    g.strokeStyle = '#ef4444'; g.lineWidth = 8;
+    g.beginPath(); g.moveTo(52, 60); g.lineTo(228, 176); g.stroke();
+    g.beginPath(); g.moveTo(228, 60); g.lineTo(52, 176); g.stroke();
+    g.fillStyle = '#fecaca'; g.font = 'bold 17px "Microsoft YaHei",sans-serif';
+    g.fillText('比例鉴定不通过！', 140, 224);
+    g.fillStyle = '#fde68a'; g.font = 'bold 14px "Microsoft YaHei",sans-serif';
+    g.fillText('环形山大得盖住整球，比例全乱啦！', 140, 252);
+  } else if (mode === 'green') {
+    protoMoon();
+    g.strokeStyle = '#4ade80'; g.lineWidth = 6;
+    g.beginPath(); g.arc(140, 118, 98, 0, 6.28); g.stroke();
+    g.fillStyle = '#4ade80'; g.font = 'bold 17px "Microsoft YaHei",sans-serif';
+    g.fillText('✅ 鉴定通过！', 140, 224);
+    g.fillStyle = '#bbf7d0'; g.font = 'bold 14px "Microsoft YaHei",sans-serif';
+    g.fillText('特征齐全 · 比例合理 · 位置正确', 140, 252);
+  } else if (mode === 'terrain') {
+    g.fillStyle = '#bbf7d0'; g.font = 'bold 18px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('🏔️ 五大地形对对碰', 140, 36);
+    var txts = [
+      ['山地', '高耸陡峭，像尖塔'],
+      ['高原', '面积大、整体高'],
+      ['丘陵', '小山坡，不高不陡'],
+      ['平原', '又平又宽又低'],
+      ['盆地', '周围高中间凹']
+    ];
+    g.textAlign = 'left'; g.font = 'bold 15px "Microsoft YaHei",sans-serif';
+    txts.forEach(function (t, i) {
+      var y = 70 + i * 36;
+      g.fillStyle = '#e2f5ea';
+      g.fillText((i + 1) + '. ' + t[0] + '：', 26, y);
+      g.fillStyle = '#94a3b8';
+      g.fillText(t[1], 92, y);
+    });
+    g.fillStyle = '#fde68a'; g.font = 'bold 13px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('先点地形名，再点沙盘上对应的起伏！', 140, 258);
+  } else {
+    protoMoon();
+    g.fillStyle = '#bbf7d0'; g.font = 'bold 14px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('对照原型定方案！', 140, 266);
+  }
+}
+
+/* ===== 核心状态机 ===== */
+var state = {
+  stage: 1,
+  planTried: {},
+  planChosen: null,
+  dieSelected: null,
+  pressCount: { big: 0, nested: 0, small: 0, sea: 0 },
+  terrainPicked: null,
+  terrainMatched: {},
+  busy: false
+};
+var found = {}, stamps = { s1: false, s2: false, s3: false };
+var celebrated = false, demo = false, resetGen = 0;
+var curGuideSpeech = '';
+var urgentTarget = null, urgentText = '', urgentUntil = 0;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(worldPos, text, cls) {
+  var p = projectToScreen(worldPos);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(150, Math.min(window.innerWidth - 265, p.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 105, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2420);
+}
+function setUrgent(targetKey, txt) {
+  urgentTarget = targetKey;
+  urgentText = txt;
+  urgentUntil = performance.now() + 4500;
+  $('#guideBar').classList.add('warn');
+  safeDelay(function () { $('#guideBar').classList.remove('warn'); }, 3400);
+}
+
+function addDiscovery(key, stampKey, html, spoken) {
+  if (!found[key]) {
+    found[key] = true;
+    var el = document.createElement('div');
+    el.className = 'stk';
+    el.innerHTML = html;
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    var sEl = $('#' + stampKey.replace('s', 'st'));
+    if (sEl) sEl.classList.add('lit');
+  }
+  updateStageButtons();
+  if (!demo && !celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, false);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.24);
+    $('#winToast').classList.add('show');
+    speak('太棒啦！你选对了原型方案，按四条标准捏出了黏土月球模型，还在沙盘上标定了五大地形——建立模型的小达人就是你了！快来答一题领小红花吧！', true);
+    updateGuide(false);
+    return;
+  }
+  updateGuide(false);
+  if (spoken && !demo) speak(spoken);
+}
+
+function updateStageButtons() {
+  [1, 2, 3].forEach(function (n) {
+    var b = $('#stageBtn' + n);
+    b.classList.toggle('active', state.stage === n);
+    b.classList.toggle('done-s', !!stamps['s' + n]);
+    b.classList.remove('pulse');
+  });
+  if (!celebrated) {
+    if (state.stage === 1 && stamps.s1 && !stamps.s2) $('#stageBtn2').classList.add('pulse');
+    if (state.stage === 2 && stamps.s2 && !stamps.s3) $('#stageBtn3').classList.add('pulse');
+  }
+}
+
+/* ===== 阶段1 ===== */
+function choosePlan(plan) {
+  if (state.busy) return;
+  if (plan === 'smooth') {
+    state.planTried.smooth = true;
+    state.planChosen = null;
+    cratersGrp.visible = false; seasGrp.visible = false;
+    evalLightRed.material.emissive = new THREE.Color('#ef4444');
+    evalLightRed.material.emissiveIntensity = 0.9;
+    evalLightGreen.material.emissiveIntensity = 0;
+    beep([240, 200, 160], 0.26, 'sawtooth');
+    drawLoupe('red_smooth', '🔴 原型对比仪 · 红灯', '方案一鉴定失败', '没有环形山和月海，谁也认不出是月球！', true);
+    floatWord(new THREE.Vector3(1.5, 2.5, -0.4), '🔴 红灯！缺特征！', 'warn');
+    speak('原型对比仪亮红灯！光滑圆球没有环形山也没有月海，特征全丢了，谁也认不出它是月球！换下一个方案！');
+    addDiscovery('plan_smooth', null, '<b>试错方案一：</b>光滑圆球缺特征，鉴定不通过。', null);
+    updateGuide(false);
+  } else if (plan === 'wrong') {
+    state.planTried.wrong = true;
+    state.planChosen = null;
+    cratersGrp.visible = true; seasGrp.visible = true;
+    // 把一个环形山夸张放大演示
+    cratersGrp.scale.setScalar(1.9);
+    evalLightRed.material.emissive = new THREE.Color('#ef4444');
+    evalLightRed.material.emissiveIntensity = 0.9;
+    evalLightGreen.material.emissiveIntensity = 0;
+    beep([240, 200, 160], 0.26, 'sawtooth');
+    drawLoupe('red_wrong', '🔴 原型对比仪 · 红灯', '方案二鉴定失败', '环形山大得离谱，比例全乱！', true);
+    floatWord(new THREE.Vector3(1.5, 2.5, -0.4), '🔴 红灯！比例乱了！', 'warn');
+    speak('又亮红灯！环形山大得盖住了整颗球，月海反而看不见，比例全乱了。模型的比例必须跟原型差不多！');
+    addDiscovery('plan_wrong', null, '<b>试错方案二：</b>环形山超大比例失真，鉴定不通过。', null);
+    safeDelay(function () { cratersGrp.scale.setScalar(1); }, 2000);
+    updateGuide(false);
+  } else {
+    state.planTried.right = true;
+    state.planChosen = 'right';
+    cratersGrp.visible = true; seasGrp.visible = true;
+    cratersGrp.scale.setScalar(1);
+    evalLightRed.material.emissiveIntensity = 0;
+    evalLightGreen.material.emissive = new THREE.Color('#22c55e');
+    evalLightGreen.material.emissiveIntensity = 0.9;
+    beep([523, 659, 784, 988], 0.24);
+    drawLoupe('green', '🟢 原型对比仪 · 绿灯', '方案三鉴定通过', '特征齐全、比例合理、位置正确！', false);
+    floatWord(new THREE.Vector3(1.5, 2.5, -0.4), '🟢 绿灯！方案通过！', 'gold');
+    speak('绿灯亮起！特征齐全，比例合理，位置正确——这就是好的月球模型方案！建立模型第一步：对照原型，抓住特征，定好比例！');
+    if (!stamps.s1) {
+      addDiscovery('s1_done', 's1', '<b>原型方案：</b>先试错两个红灯方案，再选出绿灯方案——抓特征、比例合理、位置正确！', '方案通过！建立模型要先对照原型抓住特征，再按合理比例做出来。点击下方第2关，亲手捏出黏土月球！');
+    }
+    updateGuide(false);
+  }
+}
+
+/* ===== 阶段2 ===== */
+function selectDie(kind) {
+  if (state.busy) return;
+  state.dieSelected = kind;
+  beep([500, 620], 0.12);
+  var names = { big: '大环形山模', nested: '大坑套小坑模', small: '小环形山模', sea: '平坦月海模' };
+  drawLoupe('proto', '🖼️ 月球原型对照图', names[kind] + ' 已选', '再点黏土盘上的绿圈位置按压！', false);
+  floatWord(new THREE.Vector3(dieBig.position.x + 1.8, 1.5, 2.5), '🔨 已选' + names[kind], '');
+  speak(names[kind] + '选好了！点黏土盘上任意一个绿圈位置，把特征压出来！');
+  updateGuide(false);
+}
+
+function pressSpot(spotId) {
+  if (state.busy) return;
+  if (!state.dieSelected) {
+    speak('先点一块压模工具牌，再点泥盘上的绿圈按压！');
+    setUrgent('dieBig', '🔨 先选一块压模！');
+    return;
+  }
+  var spot = PRESS_SPOTS.find(function (s) { return s.id === spotId; });
+  var die = state.dieSelected;
+  var kind = die === 'big' ? 'big' : (die === 'small' ? 'small' : die);
+  state.busy = true;
+  beep([420, 540], 0.14);
+  var made = null;
+  // 大模压在 crater2 位 → 大坑套小坑
+  if (die === 'big' && spotId === 'crater2') kind = 'nested';
+  var g0 = resetGen;
+  var t0 = performance.now();
+  var iv = setInterval(function () {
+    if (g0 !== resetGen) { clearInterval(iv); return; }
+    var t = Math.min(1, (performance.now() - t0) / 500);
+    clayDisc.position.y = 0.12 - Math.sin(t * Math.PI) * 0.02;
+    if (t >= 1) {
+      clearInterval(iv);
+      clayDisc.position.y = 0.12;
+      spot.ring.material.color.set('#fde047');
+      spot.ring.material.opacity = 0.2;
+      state.busy = false;
+      if (kind === 'big') {
+        state.pressCount.big++;
+        made = mesh(new THREE.TorusGeometry(0.3, 0.06, 8, 20), toon('#c9c6ba'));
+        made.rotation.x = -Math.PI / 2;
+        var pit = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), toon('#b0ada2'));
+        pit.scale.y = 0.35; pit.position.set(spot.x, 0.24, spot.z);
+        stage2Grp.add(pit);
+        speak('大环形山压出来啦！凸起的边和凹下去的坑都有了！');
+      } else if (kind === 'nested') {
+        state.pressCount.nested++;
+        made = mesh(new THREE.TorusGeometry(0.28, 0.05, 8, 20), toon('#c9c6ba'));
+        made.rotation.x = -Math.PI / 2;
+        var inner = mesh(new THREE.TorusGeometry(0.14, 0.03, 8, 16), toon('#c9c6ba'));
+        inner.rotation.x = -Math.PI / 2; inner.position.set(spot.x + 0.12, 0.255, spot.z - 0.08);
+        stage2Grp.add(inner);
+        var pit2 = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), toon('#b0ada2'));
+        pit2.scale.y = 0.3; pit2.position.set(spot.x, 0.25, spot.z);
+        stage2Grp.add(pit2);
+        speak('大坑套小坑压好啦！这就是月球上最经典的连环坑！');
+      } else if (kind === 'small') {
+        state.pressCount.small++;
+        made = mesh(new THREE.TorusGeometry(0.13, 0.03, 8, 16), toon('#c9c6ba'));
+        made.rotation.x = -Math.PI / 2;
+        speak('小环形山压好啦！');
+      } else if (kind === 'nested') {
+        state.pressCount.nested++;
+        made = mesh(new THREE.TorusGeometry(0.26, 0.05, 8, 20), toon('#c9c6ba'));
+        made.rotation.x = -Math.PI / 2;
+        var inner23 = mesh(new THREE.TorusGeometry(0.12, 0.03, 8, 16), toon('#c9c6ba'));
+        inner23.rotation.x = -Math.PI / 2; inner23.position.set(spot.x + 0.1, 0.25, spot.z - 0.06);
+        stage2Grp.add(inner23);
+        var pitN = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 12), toon('#b0ada2'));
+        pitN.scale.y = 0.3; pitN.position.set(spot.x, 0.25, spot.z);
+        stage2Grp.add(pitN);
+        speak('大坑套小坑压好啦！这就是月球上最经典的连环坑！');
+      } else {
+        state.pressCount.sea++;
+        made = new THREE.Mesh(new THREE.CircleGeometry(0.4, 20), toon('#55586a'));
+        made.rotation.x = -Math.PI / 2;
+        speak('平坦月海压好啦！又大又平，比环形山大得多！');
+      }
+      if (made) {
+        made.position.set(spot.x, 0.245, spot.z);
+        stage2Grp.add(made);
+        floatWord(new THREE.Vector3(spot.x, 0.75, spot.z), '🔨 ' + (kind === 'sea' ? '月海' : '环形山') + '完成！', '');
+      }
+      // 评分联动
+      if (state.pressCount.big >= 1) scoreState[0] = true;
+      if (state.pressCount.nested >= 1) scoreState[1] = true;
+      if (state.pressCount.sea >= 1) scoreState[2] = true;
+      // 比例位置：全部 5 个点都压过
+      var touched = PRESS_SPOTS.filter(function (s) { return s.ring.material.color.getHex() === 0xfde047; }).length;
+      if (touched >= PRESS_SPOTS.length) scoreState[3] = true;
+      drawScore();
+      if (scoreState.every(function (s) { return s; }) && !stamps.s2) {
+        addDiscovery('s2_done', 's2', '<b>黏土月球：</b>按四条标准压出大环形山、坑套坑、平坦月海，比例位置全对——过审！', '模型过审啦！大环形山、大坑套小坑、平坦月海全部按原型特征和比例压了出来，四条评分标准全绿灯！');
+      } else {
+        addDiscovery('press_' + spotId, null, '<b>压模：</b>在' + spotId.replace('crater', '环形山位').replace('sea', '月海位') + '完成一次压模。', null);
+      }
+      updateGuide(false);
+    }
+  }, 40);
+}
+
+/* ===== 阶段3 ===== */
+function pickTerrainName(idx) {
+  if (state.busy) return;
+  state.terrainPicked = idx;
+  beep([500, 620], 0.12);
+  drawLoupe('terrain', '🏔️ 五大地形对对碰', '已选「' + TERRAIN_NAMES[idx] + '」', '再点沙盘上对应的地形起伏标定！', false);
+  floatWord(new THREE.Vector3(-5.3 + idx * 1.05, 1.4, 2.9), '📍 已选「' + TERRAIN_NAMES[idx] + '」', '');
+  speak('选好了' + TERRAIN_NAMES[idx] + '！再点沙盘上对应的地形起伏：' + TERRAIN_NAMES[idx] + '是' + ['高耸陡峭', '面积大整体高', '小山坡不高不陡', '又平又宽又低', '周围高中间凹'][idx] + '的那一块！');
+  updateGuide(false);
+}
+
+function pickTerrainSpot(id) {
+  if (state.busy) return;
+  if (state.terrainPicked === null) {
+    speak('先点左边一块地形名牌，再点沙盘上对应的地形！');
+    setUrgent('tname0', '🏔️ 先点地形名！');
+    return;
+  }
+  var spotObj = TERRAIN_SPOTS.find(function (t) { return t.id === id; });
+  var name = spotObj ? spotObj.name : id;
+  if (name === TERRAIN_NAMES[state.terrainPicked]) {
+    if (state.terrainMatched[id]) {
+      speak(name + '已经标定好啦！');
+      return;
+    }
+    state.terrainMatched[id] = true;
+    var spot = TERRAIN_SPOTS.find(function (t) { return t.id === id; });
+    beep([523, 659, 784], 0.18);
+    // 标定旗
+    var flagPole = mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.5, 6), toon('#e2e8f0'));
+    flagPole.position.set(spot.x, 0.75, spot.z); stage3Grp.add(flagPole);
+    var flag = mesh(new THREE.BoxGeometry(0.3, 0.16, 0.02), toon('#22c55e'));
+    flag.position.set(spot.x + 0.15, 0.94, spot.z); stage3Grp.add(flag);
+    var flagTex = ctex(128, 64, function (g, w, h) {
+      g.fillStyle = '#22c55e'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#fff'; g.font = 'bold 30px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+      g.fillText(name, w / 2, h / 2 + 11);
+    });
+    var flagLbl = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.25), new THREE.MeshBasicMaterial({ map: flagTex, transparent: true }));
+    flagLbl.position.set(spot.x + 0.3, 1.2, spot.z); stage3Grp.add(flagLbl);
+    floatWord(new THREE.Vector3(spot.x, 1.5, spot.z), '✅ 标定：' + name + '！', '');
+    speak('标定正确！' + name + '：' + ['高耸陡峭像尖塔！', '面积大整体高！', '小山坡不高不陡！', '又平又宽又低！', '周围高中间凹像大碗！'][state.terrainPicked]);
+    addDiscovery('terrain_' + id, null, '<b>' + name + '：</b>沙盘标定正确！', null);
+    var doneCnt = Object.keys(state.terrainMatched).length;
+    if (doneCnt === 5 && !stamps.s3) {
+      addDiscovery('s3_done', 's3', '<b>五大地形：</b>山地高耸、高原大而高、丘陵低缓、平原平坦、盆地四周高中间凹——全部标定完成！', '五大地形全部标定成功！模型技能迁移成功：用地形沙盘就能研究五大地形的特征啦！');
+    }
+    state.terrainPicked = null;
+  } else {
+    var pickedName = TERRAIN_NAMES[state.terrainPicked];
+    beep([260, 200, 160], 0.2, 'sawtooth');
+    floatWord(new THREE.Vector3(-1.4, 1.3, 0), '⚠️ 这块不是' + pickedName + '！', 'warn');
+    speak('不对哦！这一块不是' + pickedName + '。' + pickedName + '是' + ['高耸陡峭像尖塔的！', '面积大整体高的！', '小山坡不高不陡的！', '又平又宽又低的！', '周围高中间凹像大碗的！'][state.terrainPicked] + '再仔细看看沙盘！');
+  }
+  updateGuide(false);
+}
+
+/* ===== 引导 ===== */
+function setupStage(stageNum, announce) {
+  resetGen++;
+  state.stage = stageNum;
+  state.busy = false;
+  urgentTarget = null;
+  stage1Grp.visible = (stageNum === 1);
+  stage2Grp.visible = (stageNum === 2);
+  stage3Grp.visible = (stageNum === 3);
+  if (stageNum === 1) {
+    drawLoupe('proto', '🖼️ 月球原型对照图', '选方案', '逐个点方案牌做鉴定！', false);
+  } else if (stageNum === 2) {
+    drawScore();
+    drawLoupe('proto', '🖼️ 月球原型对照图', '压模对照', '选压模点绿圈，对照四标准！', false);
+  } else {
+    drawLoupe('terrain', '🏔️ 五大地形对对碰', '标定沙盘', '点地形名再点对应起伏！', false);
+  }
+  updateStageButtons();
+  updateGuide(!!announce);
+}
+
+function updateGuide(speakIt) {
+  var bar = $('#guideBar'), pb = $('#phaseBadge');
+  if (state.stage === 1) {
+    pb.textContent = '📋 阶段 1/3：研原型构图';
+    var triedCnt = (state.planTried.smooth ? 1 : 0) + (state.planTried.wrong ? 1 : 0);
+    if (!state.planChosen) {
+      $('#guideIco').textContent = '📋';
+      curGuideSpeech = triedCnt === 0
+        ? '点「方案一」光滑圆球试试，看对比仪亮什么灯！'
+        : (triedCnt === 1 ? '再点「方案二」超大环形山试试！' : '两个红灯！最后点「方案三」特征全比例准！');
+    } else {
+      $('#guideIco').textContent = '✅';
+      curGuideSpeech = '绿灯方案通过！点击下方「2. 捏月面模型」动手！';
+    }
+  } else if (state.stage === 2) {
+    pb.textContent = '🌟 阶段 2/3：捏月面模型';
+    var doneCnt = scoreState.filter(function (s) { return s; }).length;
+    if (doneCnt < 4) {
+      $('#guideIco').textContent = '🔨';
+      curGuideSpeech = '点压模工具再点泥盘绿圈按压（评分 ' + doneCnt + '/4）！';
+    } else {
+      $('#guideIco').textContent = '✅';
+      curGuideSpeech = '黏土月球过审！点击下方「3. 造五大地形」技能迁移！';
+    }
+  } else {
+    pb.textContent = '🏔️ 阶段 3/3：造五大地形';
+    var matchedCnt = Object.keys(state.terrainMatched).length;
+    if (matchedCnt < 5) {
+      $('#guideIco').textContent = '🏔️';
+      curGuideSpeech = '点地形名再点沙盘对应起伏（已标定 ' + matchedCnt + '/5）！';
+    } else {
+      $('#guideIco').textContent = '🏆';
+      curGuideSpeech = '五大地形全部标定！模型小达人就是你！';
+    }
+  }
+  bar.classList.toggle('done', celebrated);
+  $('#guideTxt').textContent = curGuideSpeech;
+  if (speakIt) speak(curGuideSpeech, true);
+}
+
+/* ===== 点击命中 ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+function addHit(grp, radius, act, stages, hitY) {
+  var h = new THREE.Mesh(new THREE.SphereGeometry(radius, 10, 10), HIT_MAT);
+  h.position.copy(grp.position);
+  h.position.y = grp.position.y + (hitY !== undefined ? hitY : 0.95);
+  h.userData = { act: act, stages: stages };
+  grp.parent.add(h);
+  HITBOXES.push(h);
+  return h;
+}
+addHit(planSmooth, 0.9, 'planSmooth', [1]);
+addHit(planWrong, 0.9, 'planWrong', [1]);
+addHit(planRight, 0.9, 'planRight', [1]);
+addHit(dieBig, 0.9, 'dieBig', [2]);
+addHit(dieSmall, 0.9, 'dieSmall', [2]);
+addHit(dieSea, 0.9, 'dieSea', [2]);
+nameSigns.forEach(function (s, i) {
+  addHit(s, 0.75, 'tname_' + i, [3], 1.0);
+});
+
+function handleAct(act) {
+  if (state.busy) return;
+  switch (act) {
+    case 'planSmooth': choosePlan('smooth'); break;
+    case 'planWrong': choosePlan('wrong'); break;
+    case 'planRight': choosePlan('right'); break;
+    case 'dieBig': selectDie('big'); break;
+    case 'dieSmall': selectDie('small'); break;
+    case 'dieSea': selectDie('sea'); break;
+    case 'nested': selectDie('nested'); break;
+    default:
+      if (act.indexOf('spot_') === 0) pressSpot(act.slice(5));
+      else if (act.indexOf('terrain_') === 0) pickTerrainSpot(act.slice(8));
+      else if (act.indexOf('tname_') === 0) pickTerrainName(parseInt(act.slice(6), 10));
+  }
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo || state.busy) return;
+  markInteracted();
+  setRay(e);
+  var activeBoxes = HITBOXES.filter(function (h) { return h.userData.stages.indexOf(state.stage) !== -1; });
+  var hits = ray.intersectObjects(activeBoxes, false);
+  if (hits.length) { handleAct(hits[0].object.userData.act); return; }
+  if (state.stage === 2) {
+    var spotHit = ray.intersectObjects(stage2Grp.children.filter(function (c) { return c.userData.act && c.userData.act.indexOf('spot_') === 0; }), false);
+    if (spotHit.length) { handleAct(spotHit[0].object.userData.act); return; }
+  }
+});
+
+/* ===== 顶部控件、重置与演示 ===== */
+function resetAll() {
+  resetGen++;
+  demo = false;
+  stopVoice();
+  state = {
+    stage: 1, planTried: {}, planChosen: null, dieSelected: null,
+    pressCount: { big: 0, nested: 0, small: 0, sea: 0 },
+    terrainPicked: null, terrainMatched: {}, busy: false
+  };
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false;
+  cratersGrp.visible = false; seasGrp.visible = false; cratersGrp.scale.setScalar(1);
+  evalLightRed.material.emissiveIntensity = 0;
+  evalLightGreen.material.emissiveIntensity = 0;
+  scoreState = [false, false, false, false];
+  drawScore();
+  PRESS_SPOTS.forEach(function (sp) {
+    sp.ring.material.color.set('#4ade80');
+    sp.ring.material.opacity = 0.65;
+  });
+  state.terrainPicked = null;
+  state.terrainMatched = {};
+  urgentTarget = null;
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  setupStage(1, false);
+}
+
+$('#stageBtn1').addEventListener('click', function () { markInteracted(); setupStage(1, true); });
+$('#stageBtn2').addEventListener('click', function () { markInteracted(); setupStage(2, true); });
+$('#stageBtn3').addEventListener('click', function () { markInteracted(); setupStage(3, true); });
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted();
+  if (demo) return;
+  resetAll();
+  demo = true;
+  speak('演示开始：先试错两个红灯方案选出绿灯方案，再压模捏出黏土月球过四条标准，最后在沙盘上标定五大地形！', true);
+  safeDelay(function () { choosePlan('smooth'); }, 500);
+  safeDelay(function () { choosePlan('wrong'); }, 2100);
+  safeDelay(function () { choosePlan('right'); }, 3700);
+  safeDelay(function () { setupStage(2, false); }, 5200);
+  safeDelay(function () { selectDie('big'); }, 5700);
+  safeDelay(function () { pressSpot('crater1'); }, 6200);
+  safeDelay(function () { selectDie('nested'); }, 7000);
+  safeDelay(function () { pressSpot('crater2'); }, 7500);
+  safeDelay(function () { selectDie('sea'); }, 8300);
+  safeDelay(function () { pressSpot('sea1'); }, 8800);
+  safeDelay(function () { setupStage(3, false); }, 9700);
+  safeDelay(function () { pickTerrainName(0); }, 10200);
+  safeDelay(function () { pickTerrainSpot('mountain'); }, 10700);
+  safeDelay(function () {
+    demo = false; resetAll();
+    speak('演示结束啦，轮到你亲手建立月球模型啦！', true);
+  }, 11600);
+});
+
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt');
+  if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok');
+    $('#qFb').textContent = '🌸 答对啦！获得本课小红花！';
+    $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true);
+    beep([523, 659, 784], 0.2);
+    speak('答对啦！好的模型要抓住原型的特征，比例和位置也要对，才能以假乱真！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad');
+    var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h;
+    $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18);
+    speak(h, true);
+  }
+});
+
+/* ===== 帧循环与浮标定位 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+var SIGN_ANCHORS = {
+  planSmooth: [-4.8, 1.4, 2.7],
+  planWrong: [-2.9, 1.4, 2.7],
+  planRight: [-1.0, 1.4, 2.7],
+  dieBig: [-5.4, 1.3, 2.5],
+  dieSmall: [-3.6, 1.3, 2.5],
+  dieSea: [-1.8, 1.3, 2.5],
+  tname0: [-5.3, 1.3, 2.9],
+  tname1: [-4.25, 1.3, 2.9],
+  tname2: [-3.2, 1.3, 2.9],
+  tname3: [-2.15, 1.3, 2.9],
+  tname4: [-1.1, 1.3, 2.9],
+  terrainMountain: [-3.3, 1.1, -1.0],
+  terrainPlateau: [-1.4, 1.0, -1.1],
+  terrainHill: [0.4, 0.85, -0.9],
+  terrainPlain: [-2.4, 0.85, 0.9],
+  terrainBasin: [0.7, 0.85, 0.8]
+};
+
+function updateLabelsAndCue() {
+  if (celebrated || demo || state.busy) {
+    cueEl.classList.remove('show');
+    return;
+  }
+
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentTarget && performance.now() < urgentUntil && SIGN_ANCHORS[urgentTarget]) {
+    var ua = SIGN_ANCHORS[urgentTarget];
+    focusPos = new THREE.Vector3(ua[0], ua[1], ua[2]);
+    focusTxt = urgentText; isUrgent = true;
+  } else if (state.stage === 1) {
+    if (!state.planChosen) {
+      var next = !state.planTried.smooth ? 'planSmooth' : (!state.planTried.wrong ? 'planWrong' : 'planRight');
+      var na = SIGN_ANCHORS[next];
+      focusPos = new THREE.Vector3(na[0], na[1], na[2]);
+      focusTxt = { planSmooth: '📋 点「方案一」试试', planWrong: '📋 点「方案二」试试', planRight: '📋 点「方案三」鉴定' }[next];
+    } else if (!stamps.s2) {
+      cueEl.textContent = '👇 点下方「2. 捏月面模型」继续';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5) + 'px';
+      cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  } else if (state.stage === 2) {
+    var doneCnt = scoreState.filter(function (s) { return s; }).length;
+    if (doneCnt < 4) {
+      if (!state.dieSelected) {
+        var da = SIGN_ANCHORS.dieBig;
+        focusPos = new THREE.Vector3(da[0], da[1], da[2]);
+        focusTxt = '🔨 点一块压模工具';
+      } else {
+        var nextSpot = PRESS_SPOTS.find(function (s) { return s.ring.material.color.getHex() === 0x4ade80; });
+        if (nextSpot) {
+          focusPos = new THREE.Vector3(nextSpot.x, 0.7, nextSpot.z);
+          focusTxt = '🔨 点绿圈位置按压';
+        }
+      }
+    } else if (!stamps.s3) {
+      cueEl.textContent = '👇 点下方「3. 造五大地形」';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5 + 145) + 'px';
+      cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  } else {
+    var matchedCnt = Object.keys(state.terrainMatched).length;
+    if (matchedCnt < 5) {
+      if (state.terrainPicked === null) {
+        var ta = SIGN_ANCHORS.tname0;
+        focusPos = new THREE.Vector3(ta[0], ta[1], ta[2]);
+        focusTxt = '🏔️ 点一块地形名牌';
+      } else {
+        var nextT = TERRAIN_SPOTS.find(function (t) { return t.name === TERRAIN_NAMES[state.terrainPicked]; });
+        if (nextT) {
+          focusPos = new THREE.Vector3(nextT.x, 1.2, nextT.z);
+          focusTxt = '🏔️ 点「' + TERRAIN_NAMES[state.terrainPicked] + '」起伏';
+        }
+      }
+    }
+  }
+
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(155, Math.min(window.innerWidth - 275, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 96, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  // 模型球缓慢自转展示
+  if (state.stage === 1) modelBallGrp.rotation.y += dt * 0.25;
+  // 压模绿圈呼吸
+  if (state.stage === 2) {
+    PRESS_SPOTS.forEach(function (sp, i) {
+      if (sp.ring.material.color.getHex() === 0x4ade80) {
+        sp.ring.material.opacity = 0.5 + Math.sin(tSec * 4 + i) * 0.25;
+      }
+    });
+  }
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: {
+        stage: state.stage,
+        planChosen: state.planChosen,
+        scoreCount: scoreState.filter(function (s) { return s; }).length,
+        terrainMatchedCount: Object.keys(state.terrainMatched).length,
+        busy: state.busy
+      },
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    var a = SIGN_ANCHORS[key];
+    if (a) return projectToScreen(new THREE.Vector3(a[0], a[1] - 0.35, a[2]));
+    if (key === 'planRight') return projectToScreen(new THREE.Vector3(-1.0, 1.4, 2.7));
+    if (key === 'spot_' + 'sea1') return projectToScreen(new THREE.Vector3(-0.6, 0.6, 0.9));
+    return null;
+  }
+};
+
+setupStage(1, false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

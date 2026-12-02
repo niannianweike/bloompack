@@ -1,0 +1,1626 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第2课 动物的食物需求 · 食性实测与储能越冬</title>
+<style>
+:root{--accent:#b45309;--accent-dark:#92400e;--green:#15803d;--ink:#1e293b;--line:#cbd5e1;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#3e533c;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#475569;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid #fde68a;
+  box-shadow:0 4px 16px rgba(15,23,42,.24)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid #cbd5e1;color:#334155;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#475569;font-weight:700}
+
+/* 顶中分步小助手 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(460px,calc(100vw - 650px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,251,235,.97);
+  border:2px solid #d97706;box-shadow:0 6px 18px rgba(180,83,9,.22);
+  font-size:13.5px;font-weight:800;color:#78350f;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid #cbd5e1;
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#334155;cursor:pointer;
+  box-shadow:0 3px 0 #94a3b8;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#fef3c7;border:1.5px solid var(--accent);color:#78350f;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(180,83,9,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上可收起窄版发现栏（D3防遮挡） */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:226px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid #fde68a;box-shadow:0 6px 18px rgba(15,23,42,.24)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-size:11px;font-weight:800;color:#475569;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:11px;font-weight:800;
+  border:1.5px dashed #fcd34d;color:#64748b;background:#fffbeb;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#dcfce7;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #fef3c7;font-size:12px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#b45309}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上状态徽章 */
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #fcd34d;
+  font-size:12.5px;font-weight:900;color:#78350f;box-shadow:0 4px 12px rgba(15,23,42,.20);pointer-events:none}
+
+/* 左下 2D 食性档案 + 越冬体脂曲线（含阶段2进食量滑块，非按钮符合 U7） */
+#dataPanel{position:fixed;left:14px;bottom:14px;z-index:6;width:256px;padding:9px 10px;border-radius:16px;
+  background:rgba(15,23,42,.92);border:1.5px solid rgba(251,191,36,.52);color:#f8fafc;
+  box-shadow:0 8px 24px rgba(15,23,42,.38)}
+.dp-hdr{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;font-weight:900;color:#fde68a;margin-bottom:5px}
+.dp-tag{padding:1px 7px;border-radius:99px;font-size:10.5px;font-weight:900;background:#b45309;color:#fef3c7}
+.dp-tag.ok{background:#15803d;color:#dcfce7}
+.dp-tag.warn{background:#dc2626;color:#fff}
+#chartCv{display:block;width:100%;height:142px;border-radius:10px;background:#101925;border:1px solid rgba(251,191,36,.24)}
+#sliderRow{display:none;margin-top:8px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.08)}
+#sliderRow.show{display:block}
+.sl-top{display:flex;justify-content:space-between;font-size:11.5px;font-weight:800;color:#fef3c7;margin-bottom:4px}
+#foodSlider{width:100%;accent-color:#f59e0b;cursor:pointer}
+
+/* 3D 浮标与名称标签 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.tag3d{position:absolute;transform:translate(-50%,-100%);padding:4px 10px;border-radius:12px;
+  background:rgba(15,23,42,.90);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(251,191,36,.72);box-shadow:0 3px 10px rgba(0,0,0,.28);text-align:center;line-height:1.32}
+.tag3d.active{background:rgba(180,83,9,.96);border-color:#fde047;box-shadow:0 0 0 2px rgba(250,204,21,.55)}
+.tag3d.done{background:rgba(21,128,61,.95);border-color:#86efac}
+.tag3d.warn{background:rgba(185,28,28,.95);border-color:#fca5a5}
+.tag3d.blue{background:rgba(3,105,161,.95);border-color:#7dd3fc}
+.tag3d .sub{font-size:10px;color:#fde68a}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.42)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13.5px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.4s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+.fword.blue{background:rgba(3,105,161,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}14%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-145%) scale(1)}100%{opacity:0;transform:translate(-50%,-185%) scale(.95)}}
+
+/* 底部三阶段切换胶囊（U7：严格仅 3 按钮） */
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:7px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #fcd34d;box-shadow:0 8px 24px rgba(15,23,42,.26)}
+.sbtn{height:38px;padding:0 13px;border-radius:12px;border:1.5px solid #cbd5e1;
+  background:#fff;color:#334155;font-family:inherit;font-size:13px;font-weight:900;cursor:pointer;
+  box-shadow:0 3px 0 #cbd5e1;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #92400e,0 0 0 0 rgba(180,83,9,.5)}50%{box-shadow:0 3px 0 #92400e,0 0 0 8px rgba(180,83,9,0)}}
+
+/* 通关彩带 + 结论巩固弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(15,23,42,.44);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(476px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(15,23,42,.36);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf5;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🥕 拖动或点选食物，喂给 5 位动物朋友吧！</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè dòng wù de shí wù xū qiú">第2课 动物的食物需求</div>
+    <div class="hd-sub">活页 · 课本第 8 页「五物食性 × 越冬储能 × 养鸭治虫」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🐰</span>
+  <span id="guideTxt">第1步：把桌前4种食物拖给（或先点食物再点动物）喂给兔子、青蛙、蚂蚁、猴子和丹顶鹤！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🐰 阶段 1/3：五种动物食性实测台</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="wǔ wù shí xìng">五物食性</span>
+    <span class="st" id="st2" data-py="chǔ néng dōng mián">储能冬眠</span>
+    <span class="st" id="st3" data-py="yǎng yā zhì chóng">养鸭治虫</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="dataPanel">
+  <div class="dp-hdr"><span id="chartTitle">📋 五种动物食性档案</span><span class="dp-tag" id="chartBadge">已测 0/5</span></div>
+  <canvas id="chartCv" width="236" height="142"></canvas>
+  <div id="sliderRow">
+    <div class="sl-top"><span>🍂 入冬前进食储能量</span><span id="foodVal">30%（不足）</span></div>
+    <input id="foodSlider" type="range" min="20" max="100" step="10" value="30">
+  </div>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn on" id="tabDiet" type="button">🐰 1.五物食性</button>
+  <button class="sbtn" id="tabWinter" type="button">🐻 2.储能越冬</button>
+  <button class="sbtn" id="tabDuck" type="button">🦆 3.养鸭治虫</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la zhǎng wò dòng wù shí wù yǔ néng liàng ào mì la">太棒啦！掌握动物食物与能量奥秘啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>动物与植物不同，<b>不能自己制造养分</b>，必须以其他生物为食获取能量来维持生长、运动、繁殖与冬眠。不同动物食性不同（<b>植食、肉食、杂食</b>），我国明代《治蝗笔记》“<b>养鸭治虫</b>”正是巧妙利用动物食性的生物防治杰作！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13px;font-weight:800;margin-bottom:8px">为什么棕熊和扬子鳄在严寒冬天到来之前，都要大量进食增加体重？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">🐻 动物不能自己制造养分，需把食物转化为脂肪储存起来，支撑冬眠生命活动</button>
+        <button class="qopt" type="button" data-hint="不对哦！只有绿色植物才能靠阳光进行光合作用制造养分，动物必须吃食物获取能量！">☀️ 它们冬天晒太阳就能自己制造养分，不需要消耗脂肪</button>
+        <button class="qopt" type="button" data-hint="反啦！棕熊冬眠期间持续消耗体内脂肪维持生命，春天醒来时体重会下降很多！">⚖️ 它们冬眠时一点能量也不消耗，醒来体重和入冬前一样</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k6a'); } catch (e) {}
+
+var LESSON_ID = 'k6a-02';
+var BOOK_PROGRESS_KEY = 'xk_k6a_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k6a'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线豆包语音 ===== */
+var actx = null;
+function beep(freqs, dur) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.075);
+      g.gain.setValueAtTime(0.001, t + idx * 0.075);
+      g.gain.exponentialRampToValueAtTime(0.10, t + idx * 0.075 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.075 + (dur || 0.19));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.075); o.stop(t + idx * 0.075 + (dur || 0.21));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#f59e0b', '#22c55e', '#38bdf8', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 86; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 自然观察展台 + 三光去塑料感（严禁 sRGBEncoding + Toon） ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#3e533c');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 80);
+camera.position.set(0.18, 5.55, 9.75);
+camera.lookAt(-0.08, 0.72, 0.22);
+
+scene.add(new THREE.HemisphereLight(0xddeeff, 0x332211, 0.64));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.12);
+sunL.position.set(-5.8, 11.2, 5.4);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -9; sunL.shadow.camera.right = 9;
+sunL.shadow.camera.top = 7.5; sunL.shadow.camera.bottom = -7.5;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(6.2, 5.2, -4.5);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([108,108,108,255, 180,180,180,255, 232,232,232,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+var wallTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#294032'); gr.addColorStop(0.55, '#3b5941'); gr.addColorStop(1, '#537351');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+});
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(32, 14), new THREE.MeshBasicMaterial({ map: wallTex }));
+backWall.position.set(0, 4.4, -4.5); scene.add(backWall);
+
+var walnutTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#5e3c23'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 80; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(24,12,4,0.16)' : 'rgba(155,108,64,0.10)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+walnutTex.wrapS = walnutTex.wrapT = THREE.RepeatWrapping; walnutTex.repeat.set(3, 2);
+var deskFloor = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: walnutTex }));
+deskFloor.rotation.x = -Math.PI / 2; deskFloor.position.y = -0.10; deskFloor.receiveShadow = true;
+scene.add(deskFloor);
+
+var live = new THREE.Group();
+scene.add(live);
+
+var matTex = ctex(720, 440, function (g, w, h) {
+  g.fillStyle = '#253c2c'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(251,191,36,0.12)'; g.lineWidth = 1.5;
+  for (var x = 36; x < w; x += 36) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 36; y < h; y += 36) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  g.strokeStyle = 'rgba(251,191,36,0.52)'; g.lineWidth = 5; g.strokeRect(10, 10, w - 20, h - 20);
+  g.fillStyle = 'rgba(254,243,199,0.72)'; g.font = 'bold 16px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText('自然生态观察台 · 动物通过食物获取维持生命的能量', w * 0.58, h - 16);
+});
+var labMat = new THREE.Mesh(
+  new THREE.BoxGeometry(8.9, 0.08, 5.2),
+  [toon('#17271c'), toon('#17271c'), new THREE.MeshLambertMaterial({ map: matTex }), toon('#17271c'), toon('#17271c'), toon('#17271c')]
+);
+labMat.position.set(-0.25, -0.04, 0.35); labMat.receiveShadow = true;
+live.add(labMat);
+
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+
+function makeActionPlinth(title, sub, bgHex, borderHex, w) {
+  var g = new THREE.Group();
+  var ww = w || 2.15;
+  var base = mesh(new THREE.BoxGeometry(ww, 0.22, 0.88), toon(borderHex));
+  base.position.y = 0.11; g.add(base);
+  var tex = ctex(280, 96, function (ctx, cw, ch) {
+    ctx.fillStyle = bgHex; ctx.fillRect(0, 0, cw, ch);
+    ctx.strokeStyle = borderHex; ctx.lineWidth = 8; ctx.strokeRect(4, 4, cw - 8, ch - 8);
+    ctx.fillStyle = '#0f172a'; ctx.font = 'bold 30px "Microsoft YaHei",sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(title, cw / 2, 46);
+    ctx.fillStyle = '#475569'; ctx.font = 'bold 20px "Microsoft YaHei",sans-serif';
+    ctx.fillText(sub, cw / 2, 78);
+  });
+  var top = new THREE.Mesh(new THREE.PlaneGeometry(ww - 0.10, 0.78), new THREE.MeshBasicMaterial({ map: tex }));
+  top.rotation.x = -Math.PI / 2; top.position.y = 0.225; g.add(top);
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(ww + 0.18, 0.72, 1.05), HIT_MAT);
+  hit.position.y = 0.36; g.add(hit);
+  return { g: g, hit: hit };
+}
+
+/* ============================================================
+   阶段 1 舞台：五种动物食性实测台（兔子、青蛙、蚂蚁、猴子、丹顶鹤）
+   ============================================================ */
+var dietStage = new THREE.Group();
+live.add(dietStage);
+
+var ANIMALS = {
+  rabbit: { id: 'rabbit', name: '兔子', icon: '🐰', dietType: '植食性', foodDesc: '青草/胡萝卜', accepts: ['grass'],
+    x: -2.45, z: -1.15,
+    okVoice: '兔子开心地啃起嫩草和胡萝卜啦！兔子只吃植物，是典型的植食性动物！',
+    badVoice: '兔子摇摇头躲开啦！兔子是植食性动物，不吃小虫和鱼虾，快喂它嫩草蔬果吧！' },
+  frog:   { id: 'frog',   name: '青蛙', icon: '🐸', dietType: '肉食性', foodDesc: '蝗虫/昆虫', accepts: ['insect'],
+    x: -0.35, z: -1.25,
+    okVoice: '青蛙嗖地伸出长舌头捉住小昆虫！青蛙捕食昆虫等小动物，属于肉食性动物！',
+    badVoice: '青蛙不理睬青草和水果哦！青蛙是肉食性动物，爱捕食会动的田间昆虫！' },
+  ant:    { id: 'ant',    name: '蚂蚁', icon: '🐜', dietType: '杂食性', foodDesc: '甜果+小虫', accepts: ['fruit', 'insect', 'grass'],
+    x:  0.78, z:  0.28,
+    okVoice: '小蚂蚁高高兴兴搬起食物！蚂蚁既吃植物甜果草籽，也吃昆虫碎屑，属于杂食性动物！',
+    badVoice: '这条河塘鱼对小蚂蚁来说太滑太大啦！蚂蚁喜欢甜果谷粒或田间小昆虫哦！' },
+  monkey: { id: 'monkey', name: '猴子', icon: '🐒', dietType: '杂食性', foodDesc: '野果+嫩叶+昆虫', accepts: ['fruit', 'insect', 'grass'],
+    x: -1.15, z:  0.28,
+    okVoice: '小猴子捧着美食美滋滋地吃起来！猴子既吃树果嫩叶也会捉虫吃，属于杂食性动物！',
+    badVoice: '猴子皱着眉头摆手啦！猴子平时爱吃树果谷粒、嫩叶和小昆虫，不爱吃水里的生鱼虾哦！' },
+  crane:  { id: 'crane',  name: '丹顶鹤', icon: '🐦', dietType: '杂食性', foodDesc: '鱼虾+水草谷粒', accepts: ['fish', 'grass', 'fruit'],
+    x:  1.65, z: -1.10,
+    okVoice: '丹顶鹤用长喙精准啄起食物！丹顶鹤吃河塘鱼虾，也吃水草和谷粒，属于杂食性动物！',
+    badVoice: '丹顶鹤更喜欢在湿地浅水里捕食鱼虾或啄食水草谷粒哦，快换河塘鱼虾喂它吧！' }
+};
+var ANIMAL_ORDER = ['rabbit', 'frog', 'ant', 'monkey', 'crane'];
+
+var ANIMAL_MODELS = {};
+ANIMAL_ORDER.forEach(function (aid) {
+  var a = ANIMALS[aid];
+  var g = new THREE.Group();
+  g.position.set(a.x, 0, a.z);
+  var pad = mesh(new THREE.CylinderGeometry(0.62, 0.68, 0.14, 20), toon('#4d7c0f'));
+  pad.position.y = 0.07; g.add(pad);
+
+  var bodyGrp = new THREE.Group();
+  bodyGrp.position.y = 0.14;
+  g.add(bodyGrp);
+
+  if (aid === 'rabbit') {
+    var rb = mesh(new THREE.SphereGeometry(0.34, 16, 12), toon('#f8fafc')); rb.scale.set(1.15, 0.92, 0.9); rb.position.y = 0.32; bodyGrp.add(rb);
+    var rh = mesh(new THREE.SphereGeometry(0.24, 14, 12), toon('#ffffff')); rh.position.set(0.22, 0.56, 0.05); bodyGrp.add(rh);
+    [-0.08, 0.08].forEach(function (oz) {
+      var ear = mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.42, 10), toon('#f8fafc'));
+      ear.position.set(0.18, 0.88, oz + 0.05); ear.rotation.z = 0.12; bodyGrp.add(ear);
+      var earIn = mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.32, 8), toon('#fda4af'));
+      earIn.position.set(0.21, 0.88, oz + 0.05); earIn.rotation.z = 0.12; bodyGrp.add(earIn);
+    });
+    var tail = mesh(new THREE.SphereGeometry(0.11, 10, 8), toon('#ffffff')); tail.position.set(-0.36, 0.24, 0); bodyGrp.add(tail);
+    var eye = mesh(new THREE.SphereGeometry(0.038, 8, 8), toon('#ef4444')); eye.position.set(0.40, 0.62, 0.14); bodyGrp.add(eye);
+  } else if (aid === 'frog') {
+    var fb = mesh(new THREE.SphereGeometry(0.32, 16, 12), toon('#22c55e')); fb.scale.set(1.2, 0.72, 1.05); fb.position.y = 0.26; bodyGrp.add(fb);
+    var belly = mesh(new THREE.SphereGeometry(0.25, 12, 10), toon('#fef08a')); belly.scale.set(1.0, 0.55, 0.9); belly.position.set(0.06, 0.18, 0.05); bodyGrp.add(belly);
+    [-0.14, 0.14].forEach(function (oz) {
+      var ey = mesh(new THREE.SphereGeometry(0.10, 12, 10), toon('#fde047')); ey.position.set(0.20, 0.48, oz); bodyGrp.add(ey);
+      var pu = mesh(new THREE.SphereGeometry(0.048, 8, 8), toon('#0f172a')); pu.position.set(0.27, 0.50, oz); bodyGrp.add(pu);
+      var leg = mesh(new THREE.SphereGeometry(0.15, 10, 8), toon('#16a34a')); leg.scale.set(1.2, 0.6, 0.7); leg.position.set(-0.18, 0.14, oz * 1.8); bodyGrp.add(leg);
+    });
+  } else if (aid === 'ant') {
+    var a1 = mesh(new THREE.SphereGeometry(0.16, 12, 10), toon('#451a03')); a1.position.set(0.28, 0.28, 0); bodyGrp.add(a1);
+    var a2 = mesh(new THREE.SphereGeometry(0.14, 12, 10), toon('#78350f')); a2.position.set(0.04, 0.24, 0); bodyGrp.add(a2);
+    var a3 = mesh(new THREE.SphereGeometry(0.22, 14, 10), toon('#451a03')); a3.scale.set(1.25, 0.9, 0.9); a3.position.set(-0.26, 0.28, 0); bodyGrp.add(a3);
+    [-0.16, 0.04, 0.18].forEach(function (lx) {
+      [-1, 1].forEach(function (sd) {
+        var leg = mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.32, 6), toon('#292524'));
+        leg.position.set(lx, 0.13, sd * 0.18); leg.rotation.x = sd * 0.65; bodyGrp.add(leg);
+      });
+    });
+  } else if (aid === 'monkey') {
+    var mb = mesh(new THREE.SphereGeometry(0.30, 14, 12), toon('#92400e')); mb.scale.set(0.95, 1.15, 0.9); mb.position.y = 0.36; bodyGrp.add(mb);
+    var mh = mesh(new THREE.SphereGeometry(0.24, 14, 12), toon('#78350f')); mh.position.set(0.06, 0.74, 0.04); bodyGrp.add(mh);
+    var mf = mesh(new THREE.SphereGeometry(0.18, 12, 10), toon('#fed7aa')); mf.position.set(0.14, 0.72, 0.12); bodyGrp.add(mf);
+    [-0.22, 0.22].forEach(function (ex) {
+      var me = mesh(new THREE.SphereGeometry(0.08, 10, 8), toon('#fbbf24')); me.position.set(0.05, 0.76, ex); bodyGrp.add(me);
+    });
+    var mtail = mesh(new THREE.TorusGeometry(0.24, 0.04, 8, 16, Math.PI * 1.2), toon('#92400e'));
+    mtail.position.set(-0.34, 0.42, 0); bodyGrp.add(mtail);
+  } else {
+    // 丹顶鹤（白身黑尾红顶长腿长喙）
+    [-0.08, 0.08].forEach(function (lz) {
+      var cleg = mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.56, 8), toon('#1e293b'));
+      cleg.position.set(0, 0.28, lz); bodyGrp.add(cleg);
+    });
+    var cb = mesh(new THREE.SphereGeometry(0.28, 14, 12), toon('#f8fafc')); cb.scale.set(1.25, 0.85, 0.85); cb.position.set(0, 0.62, 0); bodyGrp.add(cb);
+    var ctail = mesh(new THREE.ConeGeometry(0.16, 0.34, 10), toon('#0f172a')); ctail.position.set(-0.32, 0.62, 0); ctail.rotation.z = 1.25; bodyGrp.add(ctail);
+    var cneck = mesh(new THREE.CylinderGeometry(0.055, 0.075, 0.48, 10), toon('#f8fafc')); cneck.position.set(0.22, 0.92, 0); cneck.rotation.z = -0.22; bodyGrp.add(cneck);
+    var chead = mesh(new THREE.SphereGeometry(0.12, 12, 10), toon('#f8fafc')); chead.position.set(0.28, 1.16, 0); bodyGrp.add(chead);
+    var crown = mesh(new THREE.SphereGeometry(0.07, 10, 8), toon('#dc2626')); crown.position.set(0.28, 1.26, 0); bodyGrp.add(crown);
+    var beak = mesh(new THREE.ConeGeometry(0.04, 0.30, 8), toon('#f59e0b')); beak.position.set(0.48, 1.14, 0); beak.rotation.z = -Math.PI / 2; bodyGrp.add(beak);
+  }
+
+  var ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.66, 0.78, 28),
+    new THREE.MeshBasicMaterial({ color: '#fde047', side: THREE.DoubleSide, transparent: true, opacity: 0 })
+  );
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring);
+
+  var hHit = aid === 'crane' ? 1.28 : 0.96;
+  var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, hHit, 14), HIT_MAT);
+  hit.position.y = hHit * 0.5; g.add(hit);
+  dietStage.add(g);
+  ANIMAL_MODELS[aid] = { g: g, bodyGrp: bodyGrp, ring: ring, hit: hit, hopT: 0, shakeT: 0 };
+});
+
+// 4 只可拖可点 3D 食物碗（嫩草蔬果、树果谷粒、田间昆虫、河塘鱼虾）
+var FOODS = {
+  grass:  { id: 'grass',  name: '嫩草萝卜', icon: '🥕', col: '#22c55e', x: -1.88, z: 1.72 },
+  fruit:  { id: 'fruit',  name: '树果谷粒', icon: '🍌', col: '#eab308', x: -0.58, z: 1.72 },
+  insect: { id: 'insect', name: '田间昆虫', icon: '🦗', col: '#84cc16', x:  0.72, z: 1.72 },
+  fish:   { id: 'fish',   name: '河塘鱼虾', icon: '🐟', col: '#0284c7', x:  2.02, z: 1.72 }
+};
+var FOOD_ORDER = ['grass', 'fruit', 'insect', 'fish'];
+var FOOD_MODELS = {};
+
+FOOD_ORDER.forEach(function (fid) {
+  var f = FOODS[fid];
+  var g = new THREE.Group();
+  var home = new THREE.Vector3(f.x, 0, f.z);
+  g.position.copy(home);
+  var bowl = mesh(new THREE.CylinderGeometry(0.46, 0.34, 0.22, 18), toon('#fef3c7'));
+  bowl.position.y = 0.11; g.add(bowl);
+
+  if (fid === 'grass') {
+    for (var i = 0; i < 4; i++) {
+      var blade = mesh(new THREE.ConeGeometry(0.08, 0.36, 8), toon('#16a34a'));
+      blade.position.set(-0.14 + i * 0.09, 0.32, (i % 2 - 0.5) * 0.12);
+      blade.rotation.z = (i - 1.5) * 0.25; g.add(blade);
+    }
+    var carrot = mesh(new THREE.ConeGeometry(0.11, 0.42, 10), toon('#f97316'));
+    carrot.position.set(0.08, 0.28, 0.12); carrot.rotation.z = -1.1; g.add(carrot);
+  } else if (fid === 'fruit') {
+    var apple = mesh(new THREE.SphereGeometry(0.16, 12, 10), toon('#ef4444')); apple.position.set(-0.12, 0.30, 0); g.add(apple);
+    var pear = mesh(new THREE.SphereGeometry(0.14, 12, 10), toon('#facc15')); pear.position.set(0.14, 0.28, 0.06); g.add(pear);
+    var berry = mesh(new THREE.SphereGeometry(0.11, 10, 8), toon('#a855f7')); berry.position.set(0.02, 0.38, -0.08); g.add(berry);
+  } else if (fid === 'insect') {
+    [-0.12, 0.12].forEach(function (ox) {
+      var ib = mesh(new THREE.SphereGeometry(0.12, 10, 8), toon('#65a30d')); ib.scale.set(1.6, 0.7, 0.8); ib.position.set(ox, 0.28, ox * 0.5); g.add(ib);
+      var iw = mesh(new THREE.BoxGeometry(0.16, 0.02, 0.14), toon('#ecfccb')); iw.position.set(ox, 0.36, ox * 0.5); g.add(iw);
+    });
+  } else {
+    var fi = mesh(new THREE.SphereGeometry(0.18, 12, 10), toon('#38bdf8')); fi.scale.set(1.6, 0.65, 0.55); fi.position.set(-0.04, 0.29, 0); g.add(fi);
+    var ft = mesh(new THREE.ConeGeometry(0.12, 0.18, 8), toon('#0284c7')); ft.position.set(-0.30, 0.29, 0); ft.rotation.z = -Math.PI / 2; g.add(ft);
+  }
+
+  var ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.48, 0.58, 24),
+    new THREE.MeshBasicMaterial({ color: f.col, side: THREE.DoubleSide, transparent: true, opacity: 0.45 })
+  );
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring);
+  var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.78, 14), HIT_MAT);
+  hit.position.y = 0.36; g.add(hit);
+  dietStage.add(g);
+  FOOD_MODELS[fid] = { g: g, home: home, ring: ring, hit: hit };
+});
+
+/* ============================================================
+   阶段 2 舞台：储能越冬模拟台（棕熊 + 扬子鳄 + 秋季补给堆 + 寒冬考验）
+   ============================================================ */
+var winterStage = new THREE.Group();
+winterStage.visible = false;
+live.add(winterStage);
+
+// 山洞背景 + 湿地草坪底盘
+var winterGroundMat = toon('#4d7c0f');
+var winterGround = mesh(new THREE.CylinderGeometry(3.25, 3.35, 0.22, 32), winterGroundMat);
+winterGround.position.set(-0.45, 0.11, -0.35); winterStage.add(winterGround);
+
+var denArch = mesh(new THREE.SphereGeometry(1.55, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.55), toon('#57534e'));
+denArch.scale.set(1.2, 0.95, 0.95); denArch.position.set(-0.75, 0.15, -1.15); winterStage.add(denArch);
+var denHole = mesh(new THREE.CylinderGeometry(0.75, 0.85, 0.25, 16), toon('#1c1917'));
+denHole.rotation.x = Math.PI / 2; denHole.position.set(-0.75, 0.68, -0.10); winterStage.add(denHole);
+
+// 3D 棕熊模型（可随脂肪储备胖瘦变化！）
+var bearGrp = new THREE.Group();
+bearGrp.position.set(-0.70, 0.22, 0.20);
+winterStage.add(bearGrp);
+var bearBelly = mesh(new THREE.SphereGeometry(0.62, 18, 14), toon('#78350f'));
+bearBelly.scale.set(1.28, 0.95, 0.95); bearBelly.position.y = 0.64; bearGrp.add(bearBelly);
+var bearHead = mesh(new THREE.SphereGeometry(0.36, 16, 12), toon('#92400e'));
+bearHead.position.set(0.68, 0.94, 0.05); bearGrp.add(bearHead);
+var bearSnout = mesh(new THREE.SphereGeometry(0.18, 12, 10), toon('#d97706'));
+bearSnout.position.set(0.95, 0.86, 0.05); bearGrp.add(bearSnout);
+[-0.22, 0.22].forEach(function (ez) {
+  var bearEar = mesh(new THREE.SphereGeometry(0.11, 10, 8), toon('#78350f'));
+  bearEar.position.set(0.62, 1.24, ez + 0.05); bearGrp.add(bearEar);
+});
+[[-0.36, 0.28], [-0.36, -0.28], [0.32, 0.28], [0.32, -0.28]].forEach(function (lp) {
+  var bleg = mesh(new THREE.CylinderGeometry(0.14, 0.13, 0.45, 10), toon('#5c290a'));
+  bleg.position.set(lp[0], 0.22, lp[1]); bearGrp.add(bleg);
+});
+// 脂肪储备发光腰环（随进食量与越冬消耗动态缩放）
+var fatRingMat = new THREE.MeshBasicMaterial({ color: '#f59e0b', transparent: true, opacity: 0.48, side: THREE.DoubleSide });
+var fatRing = new THREE.Mesh(new THREE.TorusGeometry(0.74, 0.075, 10, 28), fatRingMat);
+fatRing.rotation.y = Math.PI / 2; fatRing.position.set(0, 0.64, 0); bearGrp.add(fatRing);
+
+// 3D 扬子鳄模型（切换展示课本 P9 资料 1）
+var crocGrp = new THREE.Group();
+crocGrp.position.set(-0.65, 0.24, 0.28);
+crocGrp.visible = false;
+winterStage.add(crocGrp);
+var crocBody = mesh(new THREE.SphereGeometry(0.45, 16, 12), toon('#3f6212'));
+crocBody.scale.set(2.1, 0.56, 0.95); crocBody.position.y = 0.26; crocGrp.add(crocBody);
+var crocSnout = mesh(new THREE.BoxGeometry(0.85, 0.24, 0.42), toon('#4d7c0f'));
+crocSnout.position.set(1.05, 0.26, 0); crocGrp.add(crocSnout);
+var crocTail = mesh(new THREE.ConeGeometry(0.28, 1.15, 10), toon('#365314'));
+crocTail.rotation.z = Math.PI / 2; crocTail.position.set(-1.15, 0.22, 0); crocGrp.add(crocTail);
+var crocEggNest = new THREE.Group(); crocEggNest.position.set(-0.15, 0.12, 0.72);
+for (var ei = 0; ei < 4; ei++) {
+  var egg = mesh(new THREE.SphereGeometry(0.11, 10, 8), toon('#fefce8'));
+  egg.scale.set(1.2, 0.85, 0.85); egg.position.set((ei - 1.5) * 0.16, 0.08, (ei % 2) * 0.14);
+  crocEggNest.add(egg);
+}
+crocGrp.add(crocEggNest);
+
+// 3D 切换物种底座（点一下切棕熊/扬子鳄，无死摆件 D8）
+var switchSpecBtn = makeActionPlinth('🐊 切换：扬子鳄', '查看繁殖与越冬', '#ecfccb', '#4d7c0f', 2.00);
+switchSpecBtn.g.position.set(1.68, 0, -1.05);
+winterStage.add(switchSpecBtn.g);
+
+// 3D 秋季食物补给筐（每点一次 +25% 进食储能量，也可拖左下角滑块！）
+var supplyPile = new THREE.Group();
+supplyPile.position.set(-2.35, 0, 1.48);
+var crate = mesh(new THREE.BoxGeometry(1.12, 0.42, 0.86), toon('#92400e'));
+crate.position.y = 0.21; supplyPile.add(crate);
+for (var si = 0; si < 3; si++) {
+  var salmon = mesh(new THREE.SphereGeometry(0.16, 12, 10), toon('#fb7185'));
+  salmon.scale.set(1.75, 0.65, 0.55); salmon.position.set(-0.22 + si * 0.22, 0.52, (si - 1) * 0.16);
+  supplyPile.add(salmon);
+}
+var supplyRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.68, 0.80, 24),
+  new THREE.MeshBasicMaterial({ color: '#f59e0b', side: THREE.DoubleSide, transparent: true, opacity: 0.5 })
+);
+supplyRing.rotation.x = -Math.PI / 2; supplyRing.position.y = 0.03; supplyPile.add(supplyRing);
+var supplyHit = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.05, 1.15), HIT_MAT);
+supplyHit.position.y = 0.52; supplyPile.add(supplyHit);
+winterStage.add(supplyPile);
+
+// 3D 寒冬考验按钮底座
+var runWinterBtn = makeActionPlinth('❄️ 推进寒冬考验', '检验脂肪是否够用', '#e0f2fe', '#0284c7', 2.35);
+runWinterBtn.g.position.set(0.35, 0, 1.62);
+winterStage.add(runWinterBtn.g);
+
+// 冬日飘雪粒子
+var snowFlakes = [];
+var snowMat = new THREE.MeshBasicMaterial({ color: '#f8fafc' });
+var snowGeo = new THREE.SphereGeometry(0.055, 6, 6);
+for (var sf = 0; sf < 36; sf++) {
+  var sm = new THREE.Mesh(snowGeo, snowMat);
+  sm.visible = false;
+  winterStage.add(sm);
+  snowFlakes.push({ m: sm, x: -3.0 + Math.random() * 5.2, y: 0.4 + Math.random() * 3.4, z: -1.8 + Math.random() * 3.4, spd: 0.8 + Math.random() * 0.8 });
+}
+
+/* ============================================================
+   阶段 3 舞台：明代《治蝗笔记》“养鸭治虫”生物防治实战（课本 P11）
+   ============================================================ */
+var duckStage = new THREE.Group();
+duckStage.visible = false;
+live.add(duckStage);
+
+var paddySoilMat = toon('#3f6212');
+var paddyBase = mesh(new THREE.BoxGeometry(5.6, 0.22, 3.0), paddySoilMat);
+paddyBase.position.set(-0.35, 0.11, -0.45); duckStage.add(paddyBase);
+var waterStripMat = new THREE.MeshPhongMaterial({ color: '#38bdf8', transparent: true, opacity: 0.65, shininess: 90 });
+var waterStrip = mesh(new THREE.BoxGeometry(5.4, 0.06, 0.68), waterStripMat);
+waterStrip.position.set(-0.35, 0.23, 0.62); duckStage.add(waterStrip);
+
+// 稻禾阵（18 丛金绿水稻，随虫害/毒药/丰收动态变化！）
+var riceMat = toon('#65a30d');
+var riceEarMat = toon('#eab308');
+var riceStalks = [];
+for (var ri = 0; ri < 18; ri++) {
+  var rx = -2.65 + (ri % 6) * 0.92;
+  var rz = -1.55 + Math.floor(ri / 6) * 0.82;
+  var rg = new THREE.Group(); rg.position.set(rx, 0.22, rz);
+  var st = mesh(new THREE.CylinderGeometry(0.045, 0.065, 0.85, 8), riceMat); st.position.y = 0.42; rg.add(st);
+  var ear = mesh(new THREE.SphereGeometry(0.11, 8, 8), riceEarMat); ear.scale.set(0.65, 1.5, 0.65); ear.position.set(0.06, 0.86, 0); rg.add(ear);
+  duckStage.add(rg);
+  riceStalks.push(rg);
+}
+
+// 10 只肆虐的 3D 蝗虫
+var locusts = [];
+for (var li = 0; li < 10; li++) {
+  var lg = new THREE.Group();
+  var lb = mesh(new THREE.SphereGeometry(0.12, 10, 8), toon('#84cc16')); lb.scale.set(1.7, 0.72, 0.78); lg.add(lb);
+  var lw = mesh(new THREE.BoxGeometry(0.24, 0.03, 0.22), toon('#d9f99d')); lw.position.y = 0.10; lg.add(lw);
+  var lx = -2.4 + (li % 5) * 1.05, lz = -1.4 + Math.floor(li / 5) * 1.1;
+  lg.position.set(lx, 1.08 + (li % 3) * 0.18, lz);
+  duckStage.add(lg);
+  locusts.push({ g: lg, x0: lx, z0: lz, phase: li * 0.9, alive: true });
+}
+
+// 5 只可爱的 3D 治蝗鸭群
+var ducks = [];
+for (var di = 0; di < 5; di++) {
+  var dg = new THREE.Group();
+  var db = mesh(new THREE.SphereGeometry(0.24, 12, 10), toon(di % 2 === 0 ? '#f8fafc' : '#fef3c7'));
+  db.scale.set(1.25, 0.85, 0.88); db.position.y = 0.26; dg.add(db);
+  var dh = mesh(new THREE.SphereGeometry(0.15, 12, 10), toon(di % 2 === 0 ? '#ffffff' : '#fde68a'));
+  dh.position.set(0.24, 0.48, 0); dg.add(dh);
+  var dbill = mesh(new THREE.BoxGeometry(0.16, 0.06, 0.12), toon('#f97316'));
+  dbill.position.set(0.38, 0.45, 0); dg.add(dbill);
+  var homePos = new THREE.Vector3(1.10 + di * 0.32, 0.22, 1.55 + (di % 2) * 0.22);
+  dg.position.copy(homePos);
+  dg.visible = false;
+  duckStage.add(dg);
+  ducks.push({ g: dg, home: homePos, targetIdx: di * 2 });
+}
+
+// 毒雾紫烟球（喷毒药试错时出现）
+var poisonMist = new THREE.Mesh(
+  new THREE.BoxGeometry(5.5, 1.15, 2.8),
+  new THREE.MeshBasicMaterial({ color: '#9333ea', transparent: true, opacity: 0, depthWrite: false })
+);
+poisonMist.position.set(-0.35, 0.85, -0.45);
+duckStage.add(poisonMist);
+
+// 两个 3D 方案木牌箱（☠️ 喷洒毒药 安全试错 vs 🦆 放出治蝗鸭群 生物防治）
+var chemBox = makeActionPlinth('☠️ 大量喷洒毒药', '化学强杀试一试', '#fae8ff', '#9333ea', 2.30);
+chemBox.g.position.set(-1.68, 0, 1.62);
+duckStage.add(chemBox.g);
+
+var duckBox = makeActionPlinth('🦆 放出治蝗鸭群', '明代生物防治妙招', '#dcfce7', '#15803d', 2.35);
+duckBox.g.position.set(1.12, 0, 1.62);
+duckStage.add(duckBox.g);
+
+/* ===== 实验核心状态 ===== */
+var state = {
+  view: 'diet', // 'diet' | 'winter' | 'duck'
+  fed: { rabbit: false, frog: false, ant: false, monkey: false, crane: false },
+  selectedFood: null,
+  wrongFeedCount: 0,
+
+  winterSpecies: 'bear', // 'bear' | 'croc'
+  autumnFood: 30, // 20..100
+  winterPhase: 'autumn', // 'autumn' | 'running' | 'fail' | 'pass'
+  winterProg: 0,
+  winterHistoryFail: null,
+  winterHistoryPass: null,
+
+  duckStatus: 'swarm', // 'swarm' | 'poison' | 'ducks_running' | 'harvest'
+  duckProg: 0,
+  testedPoison: false
+};
+
+var stamps = { s1: false, s2: false, s3: false };
+var notesMap = {};
+var celebrated = false;
+var demo = false;
+var resetGen = 0;
+
+function safeDelay(ms, fn) {
+  var g = resetGen;
+  setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+
+function addNote(key, html) {
+  if (notesMap[key]) return;
+  notesMap[key] = true;
+  var div = document.createElement('div');
+  div.className = 'stk'; div.innerHTML = html;
+  $('#ntList').appendChild(div);
+  $('#ntCnt').textContent = String(Object.keys(notesMap).length);
+  $('#ntList').scrollTop = $('#ntList').scrollHeight;
+}
+
+function lightStamp(id) {
+  if (stamps[id]) return;
+  stamps[id] = true;
+  var el = $('#' + (id === 's1' ? 'st1' : id === 's2' ? 'st2' : 'st3'));
+  if (el) el.classList.add('lit');
+  beep([523, 659, 784], 0.22);
+  checkWin();
+}
+
+function checkWin() {
+  if (celebrated) return;
+  if (stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, false);
+    safeDelay(1100, function () {
+      burstConfetti();
+      beep([523, 659, 784, 1046], 0.30);
+      $('#winToast').classList.add('show');
+      speak('太棒啦！你摸清了五种动物的食性、揭开了动物储能冬眠的秘密，还用明代养鸭治虫法保护了稻田！快来答一道小问题领小红花吧！', true);
+    });
+  }
+}
+
+function floatWord(worldPos, text, cls) {
+  var sc = projectToScreen(worldPos);
+  var d = document.createElement('div');
+  d.className = 'fword ' + (cls || '');
+  d.textContent = text;
+  d.style.left = Math.max(150, Math.min(window.innerWidth - 260, sc.x)) + 'px';
+  d.style.top = Math.max(96, Math.min(window.innerHeight - 90, sc.y)) + 'px';
+  $('#labels').appendChild(d);
+  setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 2450);
+}
+
+/* ===== 2D 食性档案表 / 四季体脂曲线 / 稻田生态读数 ===== */
+function drawChart() {
+  var c = $('#chartCv'), g = c.getContext('2d'), w = c.width, h = c.height;
+  g.clearRect(0, 0, w, h); g.fillStyle = '#101925'; g.fillRect(0, 0, w, h);
+
+  if (state.view === 'diet') {
+    var cnt = ANIMAL_ORDER.filter(function (id) { return state.fed[id]; }).length;
+    $('#chartTitle').textContent = '📋 五种动物食性档案';
+    $('#chartBadge').textContent = '已测 ' + cnt + '/5';
+    $('#chartBadge').className = 'dp-tag' + (cnt === 5 ? ' ok' : '');
+    ANIMAL_ORDER.forEach(function (aid, idx) {
+      var a = ANIMALS[aid];
+      var y = 12 + idx * 25;
+      g.fillStyle = state.fed[aid] ? 'rgba(34,197,94,0.16)' : 'rgba(255,255,255,0.05)';
+      g.fillRect(6, y, w - 12, 21);
+      g.fillStyle = '#f8fafc'; g.font = 'bold 11px "Microsoft YaHei",sans-serif'; g.textAlign = 'left';
+      g.fillText(a.icon + ' ' + a.name, 11, y + 14);
+      g.textAlign = 'right';
+      if (state.fed[aid]) {
+        g.fillStyle = a.dietType === '植食性' ? '#4ade80' : a.dietType === '肉食性' ? '#fb7185' : '#facc15';
+        g.fillText(a.foodDesc + ' · ' + a.dietType, w - 11, y + 14);
+      } else {
+        g.fillStyle = '#64748b';
+        g.fillText('待投喂实测', w - 11, y + 14);
+      }
+    });
+  } else if (state.view === 'winter') {
+    var spName = state.winterSpecies === 'bear' ? '棕熊' : '扬子鳄';
+    $('#chartTitle').textContent = '📈 ' + spName + '四季体重与脂肪曲线';
+    var badgeTxt = state.winterPhase === 'fail' ? '能量告急!' : state.winterPhase === 'pass' ? '安全越冬 ✓' : ('储能 ' + state.autumnFood + '%');
+    $('#chartBadge').textContent = badgeTxt;
+    $('#chartBadge').className = 'dp-tag' + (state.winterPhase === 'fail' ? ' warn' : state.winterPhase === 'pass' ? ' ok' : '');
+
+    var px = 30, py = 18, pw = w - 42, ph = h - 38;
+    // 红色危险能量线（20%）
+    var dangerY = py + ph * 0.80;
+    g.fillStyle = 'rgba(220,38,38,0.18)'; g.fillRect(px, dangerY, pw, ph * 0.20);
+    g.strokeStyle = '#ef4444'; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(px, dangerY); g.lineTo(px + pw, dangerY); g.stroke();
+    g.setLineDash([]);
+    g.fillStyle = '#fca5a5'; g.font = 'bold 9px sans-serif'; g.textAlign = 'right'; g.fillText('危险线', px + pw - 2, dangerY - 3);
+
+    g.strokeStyle = 'rgba(148,163,184,0.55)'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(px, py); g.lineTo(px, py + ph); g.lineTo(px + pw, py + ph); g.stroke();
+    g.fillStyle = '#94a3b8'; g.textAlign = 'center';
+    ['秋初', '入冬', '深冬', '春醒'].forEach(function (lb, idx) {
+      g.fillText(lb, px + (pw * idx) / 3, h - 6);
+    });
+    g.textAlign = 'right'; g.fillText('重', px - 5, py + 8); g.fillText('低', px - 5, py + ph);
+
+    function drawCurve(vals, frac, col) {
+      g.strokeStyle = col; g.lineWidth = 2.6; g.beginPath();
+      var n = Math.max(1, Math.floor(frac * (vals.length - 1)));
+      for (var i = 0; i <= n; i++) {
+        var x = px + (i / (vals.length - 1)) * pw;
+        var y = py + ph - (vals[i] / 100) * ph;
+        if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      }
+      g.stroke();
+    }
+    if (state.winterHistoryFail) drawCurve(state.winterHistoryFail, 1, '#ef4444');
+    if (state.winterHistoryPass) drawCurve(state.winterHistoryPass, 1, '#4ade80');
+    if (state.winterPhase === 'running') {
+      var peak = state.autumnFood;
+      var curCurve = peak < 75 ? [38, peak, Math.max(6, peak - 28), 5] : [45, peak, peak - 26, Math.max(36, peak - 48)];
+      drawCurve(curCurve, state.winterProg, peak < 75 ? '#ef4444' : '#4ade80');
+    } else if (!state.winterHistoryFail && !state.winterHistoryPass) {
+      // 实时预览当前秋季增肥高度
+      drawCurve([42, state.autumnFood], 1, '#facc15');
+    }
+  } else {
+    $('#chartTitle').textContent = '🌾 稻田治蝗生态评估';
+    var stTxt = state.duckStatus === 'harvest' ? '生态丰收 ✓' : state.duckStatus === 'poison' ? '生态污染!' : '蝗灾爆发';
+    $('#chartBadge').textContent = stTxt;
+    $('#chartBadge').className = 'dp-tag' + (state.duckStatus === 'poison' ? ' warn' : state.duckStatus === 'harvest' ? ' ok' : '');
+    var metrics = state.duckStatus === 'harvest'
+      ? [{ n: '🦗 蝗虫数量', v: 4, c: '#4ade80' }, { n: '🌾 稻谷长势', v: 96, c: '#facc15' }, { n: '💧 水质益虫', v: 95, c: '#38bdf8' }, { n: '🦆 鸭群增收', v: 92, c: '#fb923c' }]
+      : state.duckStatus === 'poison'
+      ? [{ n: '🦗 蝗虫数量', v: 12, c: '#a855f7' }, { n: '🌾 稻谷健康', v: 26, c: '#ef4444' }, { n: '💧 水质益虫', v: 10, c: '#ef4444' }, { n: '⚠️ 毒素残留', v: 88, c: '#dc2626' }]
+      : [{ n: '🦗 蝗虫肆虐', v: 92, c: '#ef4444' }, { n: '🌾 稻谷长势', v: 32, c: '#eab308' }, { n: '💧 水质益虫', v: 78, c: '#38bdf8' }, { n: '🦆 治蝗鸭群', v: 0, c: '#64748b' }];
+    metrics.forEach(function (m, idx) {
+      var y = 15 + idx * 30;
+      g.fillStyle = '#e2e8f0'; g.font = 'bold 11px "Microsoft YaHei",sans-serif'; g.textAlign = 'left';
+      g.fillText(m.n, 8, y + 13);
+      g.fillStyle = 'rgba(255,255,255,0.10)'; g.fillRect(92, y + 3, 130, 12);
+      g.fillStyle = m.c; g.fillRect(92, y + 3, (130 * m.v) / 100, 12);
+    });
+  }
+}
+
+/* ===== 动态引导与步骤播报 ===== */
+var lastGuideTxt = '';
+function updateGuide(doSpeak) {
+  var ico = '🐰', txt = '', cls = '';
+  if (state.view === 'diet') {
+    $('#phaseBadge').textContent = '🐰 阶段 1/3：五种动物食性实测台';
+    var left = ANIMAL_ORDER.filter(function (id) { return !state.fed[id]; });
+    if (left.length > 0) {
+      var nextA = ANIMALS[left[0]];
+      ico = nextA.icon;
+      txt = state.selectedFood
+        ? ('已选【' + FOODS[state.selectedFood].name + '】，点要投喂的动物看看它吃不吃！')
+        : ('请把合适食物拖给（或先点食物碗再点动物）喂给' + nextA.name + '等 ' + left.length + ' 位动物朋友！');
+    } else {
+      ico = '✅'; cls = 'done';
+      txt = '五种动物食性全部测完啦！点下方“2.储能越冬”看看动物进食不足会怎样！';
+    }
+  } else if (state.view === 'winter') {
+    $('#phaseBadge').textContent = '🐻 阶段 2/3：棕熊与扬子鳄储能越冬';
+    if (state.winterPhase === 'fail') {
+      ico = '⚠️'; cls = 'warn';
+      txt = '能量危机！进食不足熬不过冬天！快点秋季补给筐或拉满左下角滑块到 80% 以上再试！';
+    } else if (state.autumnFood < 75 && !stamps.s2) {
+      ico = '🍂';
+      txt = '当前入冬前进食量仅 ' + state.autumnFood + '%！点“推进寒冬考验”看看进食不足的后果，再补足食物！';
+    } else if (!stamps.s2) {
+      ico = '❄️';
+      txt = '秋季储能充足（' + state.autumnFood + '%）！点“推进寒冬考验”看它能否安稳冬眠！';
+    } else {
+      ico = '✅'; cls = 'done';
+      txt = '越冬储能规律已掌握！点下方“3.养鸭治虫”体验明代生物防治实战吧！';
+    }
+  } else {
+    $('#phaseBadge').textContent = '🦆 阶段 3/3：明代《治蝗笔记》养鸭治虫';
+    if (state.duckStatus === 'poison') {
+      ico = '⚠️'; cls = 'warn';
+      txt = '毒药污染了稻田和水源！快点“放出治蝗鸭群”用生态生物防治来治蝗护稼！';
+    } else if (state.duckStatus === 'swarm') {
+      ico = '🦗';
+      txt = '蝗虫正在啃食明代江南稻田！试试对比“喷洒毒药”与“放出治蝗鸭群”的生态后果！';
+    } else if (state.duckStatus === 'harvest') {
+      ico = '🎉'; cls = 'done';
+      txt = '鸭群吃光蝗虫保住丰收！可自由切换三阶段继续探索动物的食物需求！';
+    } else {
+      ico = '🦆'; txt = '治蝗鸭群正在稻田里大显身手，吃光蝗虫护庄稼！';
+    }
+  }
+  $('#guideIco').textContent = ico;
+  $('#guideTxt').textContent = txt;
+  $('#guideBar').className = cls;
+  $('#sliderRow').classList.toggle('show', state.view === 'winter');
+  $('#foodSlider').value = String(state.autumnFood);
+  $('#foodVal').textContent = state.autumnFood + '%' + (state.autumnFood < 75 ? '（不足）' : '（充足）');
+  $('#tabDiet').classList.toggle('on', state.view === 'diet');
+  $('#tabWinter').classList.toggle('on', state.view === 'winter');
+  $('#tabDuck').classList.toggle('on', state.view === 'duck');
+  $('#tabWinter').classList.toggle('pulse', stamps.s1 && !stamps.s2 && state.view === 'diet');
+  $('#tabDuck').classList.toggle('pulse', stamps.s2 && !stamps.s3 && state.view === 'winter');
+  lastGuideTxt = txt;
+  drawChart();
+  if (doSpeak) speak(txt);
+}
+
+function switchView(v, silent) {
+  state.view = v;
+  state.selectedFood = null;
+  dietStage.visible = (v === 'diet');
+  winterStage.visible = (v === 'winter');
+  duckStage.visible = (v === 'duck');
+  updateGuide(!silent);
+}
+
+/* ===== 交互核心逻辑 ===== */
+function feedAnimal(aid, fid) {
+  var a = ANIMALS[aid], f = FOODS[fid], m = ANIMAL_MODELS[aid];
+  state.selectedFood = null;
+  if (a.accepts.indexOf(fid) !== -1) {
+    state.fed[aid] = true;
+    m.hopT = 0.9;
+    beep([523, 659, 784], 0.18);
+    floatWord(new THREE.Vector3(a.x, 1.55, a.z), a.icon + ' 爱吃' + f.name + ' → ' + a.dietType + '！', '');
+    addNote('diet_' + aid, '<b>' + a.name + '（' + a.dietType + '）：</b>以' + a.foodDesc + '为食');
+    var allDone = ANIMAL_ORDER.every(function (id) { return state.fed[id]; });
+    if (allDone) {
+      lightStamp('s1');
+      speak('五种动物全部实测完毕！兔子是植食性，青蛙是肉食性，蚂蚁、猴子和丹顶鹤既吃植物也吃动物，属于杂食性！点下方2号按钮去看看动物冬天储能的秘密吧！');
+    } else {
+      speak(a.okVoice);
+    }
+  } else {
+    state.wrongFeedCount++;
+    m.shakeT = 0.85;
+    beep([260, 200], 0.24);
+    floatWord(new THREE.Vector3(a.x, 1.55, a.z), '❌ ' + a.name + '不吃' + f.name + '！', 'warn');
+    speak(a.badVoice);
+  }
+  updateGuide(false);
+}
+
+function setAutumnFood(val) {
+  state.autumnFood = Math.max(20, Math.min(100, val));
+  if (state.winterPhase === 'fail') state.winterPhase = 'autumn';
+  updateBearScale(state.autumnFood / 100);
+  updateGuide(false);
+}
+
+function updateBearScale(ratio) {
+  // ratio 0.2 .. 1.0 -> 越足越丰满
+  var s = 0.72 + ratio * 0.48;
+  bearBelly.scale.set(1.25 * s, 0.92 * s, 0.92 * s);
+  crocBody.scale.set(2.05, 0.44 + ratio * 0.24, 0.78 + ratio * 0.34);
+  fatRing.scale.setScalar(0.62 + ratio * 0.50);
+  fatRingMat.color.set(ratio < 0.35 ? '#ef4444' : ratio < 0.72 ? '#f59e0b' : '#22c55e');
+}
+
+function toggleWinterSpecies() {
+  state.winterSpecies = (state.winterSpecies === 'bear' ? 'croc' : 'bear');
+  bearGrp.visible = (state.winterSpecies === 'bear');
+  crocGrp.visible = (state.winterSpecies === 'croc');
+  beep([440, 587], 0.16);
+  if (state.winterSpecies === 'croc') {
+    floatWord(new THREE.Vector3(-0.65, 1.65, 0.2), '🐊 扬子鳄：繁殖与冬眠均需提前大量进食', 'gold');
+    speak('这是我国特有的扬子鳄！雌性扬子鳄在繁殖季和入冬前都需要摄入充足食物储存营养，才能顺利繁育后代并安全冬眠！');
+  } else {
+    floatWord(new THREE.Vector3(-0.65, 1.65, 0.2), '🐻 棕熊：入冬增肥储存皮下脂肪', 'gold');
+    speak('切换回棕熊啦！入冬前棕熊会大量进食增加体重和皮下脂肪，靠消耗脂肪熬过漫长冬天！');
+  }
+  updateGuide(false);
+}
+
+function runWinterSim() {
+  if (state.winterPhase === 'running') return;
+  state.winterPhase = 'running';
+  state.winterProg = 0;
+  var insufficient = state.autumnFood < 75;
+  beep(insufficient ? [330, 294] : [440, 554, 659], 0.20);
+  speak(insufficient
+    ? '寒冬降临！进食储能量只有这么一点点，让我们看看它能不能熬过漫长寒冬！'
+    : '寒冬降临，大雪纷飞！体内储满厚厚脂肪，开始冬眠缓慢消耗能量！');
+  var g = resetGen;
+  var start = performance.now();
+  function step() {
+    if (g !== resetGen) return;
+    var p = Math.min(1, (performance.now() - start) / 2300);
+    state.winterProg = p;
+    // 地面由秋绿变冬雪白，再回春绿（若通过）
+    if (p < 0.72) winterGroundMat.color.set('#e2e8f0');
+    else winterGroundMat.color.set(insufficient ? '#cbd5e1' : '#65a30d');
+    var curEnergy = insufficient
+      ? Math.max(0.08, (state.autumnFood / 100) * (1 - p * 0.92))
+      : Math.max(0.38, (state.autumnFood / 100) * (1 - p * 0.52));
+    updateBearScale(curEnergy);
+    drawChart();
+    if (p < 1) { requestAnimationFrame(step); return; }
+
+    if (insufficient) {
+      state.winterPhase = 'fail';
+      state.winterHistoryFail = [38, state.autumnFood, Math.max(8, state.autumnFood - 25), 5];
+      beep([260, 196, 175], 0.28);
+      floatWord(new THREE.Vector3(-0.65, 1.85, 0.2), '⚠️ 脂肪耗尽！进食不足危及生命！', 'warn');
+      speak('危险！入冬前食物摄入不足，皮下脂肪储量太少，还没熬到春天能量就快耗尽啦！快点击秋季补给筐或拉动滑块补充食物到80%以上再试一次吧！');
+    } else {
+      state.winterPhase = 'pass';
+      state.winterHistoryPass = [45, state.autumnFood, state.autumnFood - 26, Math.max(36, state.autumnFood - 48)];
+      beep([523, 659, 784], 0.22);
+      floatWord(new THREE.Vector3(-0.65, 1.85, 0.2), '🌱 春暖苏醒！体重明显下降但安然越冬！', '');
+      addNote('winter', '<b>储能冬眠：</b>动物靠食物储存脂肪维持冬眠，进食不足危及生存，醒来体重明显下降！');
+      lightStamp('s2');
+      speak('春暖花开，健康苏醒啦！看左下角曲线：冬眠过程持续消耗储存的脂肪，醒来后体重下降了一大截！这说明食物是动物维持生命活动的能量来源！快点下方3号按钮去明代稻田治蝗吧！');
+    }
+    updateGuide(false);
+  }
+  requestAnimationFrame(step);
+}
+
+function applyPoison() {
+  if (state.duckStatus === 'ducks_running') return;
+  state.duckStatus = 'poison';
+  state.testedPoison = true;
+  paddySoilMat.color.set('#57534e');
+  waterStripMat.color.set('#9333ea');
+  riceMat.color.set('#78716c');
+  riceEarMat.color.set('#a8a29e');
+  locusts.forEach(function (l, i) { l.alive = (i < 2); l.g.visible = l.alive; });
+  ducks.forEach(function (d) { d.g.visible = false; });
+  beep([240, 180, 150], 0.28);
+  floatWord(new THREE.Vector3(-0.35, 1.85, -0.2), '☠️ 生态受损！稻田枯黄、水源毒化！', 'warn');
+  speak('糟糕！滥喷剧毒农药虽然杀死了大部分蝗虫，却把稻田和水源严重污染，益虫和青蛙都遭殃啦！快点击右边“放出治蝗鸭群”，试试明代陈经纶的生物防治妙招！');
+  updateGuide(false);
+}
+
+function releaseDucks() {
+  if (state.duckStatus === 'ducks_running') return;
+  state.duckStatus = 'ducks_running';
+  state.duckProg = 0;
+  paddySoilMat.color.set('#3f6212');
+  waterStripMat.color.set('#38bdf8');
+  riceMat.color.set('#65a30d');
+  riceEarMat.color.set('#eab308');
+  locusts.forEach(function (l) { l.alive = true; l.g.visible = true; });
+  ducks.forEach(function (d) { d.g.visible = true; d.g.position.copy(d.home); });
+  beep([523, 659, 784], 0.20);
+  speak('开闸放鸭啦！成群鸭子冲进稻田，利用爱吃蝗虫的食性把害虫吃得干干净净！');
+  var g = resetGen;
+  var start = performance.now();
+  function step() {
+    if (g !== resetGen) return;
+    var p = Math.min(1, (performance.now() - start) / 2400);
+    state.duckProg = p;
+    ducks.forEach(function (d, idx) {
+      var targetL = locusts[Math.min(locusts.length - 1, idx * 2 + (p > 0.5 ? 1 : 0))];
+      var dest = new THREE.Vector3(targetL.x0, 0.24, targetL.z0);
+      d.g.position.lerp(dest, 0.12);
+      d.g.position.y = 0.24 + Math.abs(Math.sin(p * 26 + idx)) * 0.10;
+    });
+    var eatenCnt = Math.floor(p * locusts.length);
+    for (var i = 0; i < locusts.length; i++) {
+      locusts[i].alive = (i >= eatenCnt);
+      locusts[i].g.visible = locusts[i].alive;
+    }
+    if (p < 1) { requestAnimationFrame(step); return; }
+    state.duckStatus = 'harvest';
+    riceMat.color.set('#22c55e');
+    riceEarMat.color.set('#facc15');
+    locusts.forEach(function (l) { l.alive = false; l.g.visible = false; });
+    floatWord(new THREE.Vector3(-0.35, 1.95, -0.2), '🌾 蝗虫清空！稻谷丰收 + 鸭群肥壮！', '');
+    addNote('duck', '<b>养鸭治虫：</b>利用鸭子捕食蝗虫的食性消灭害虫、保护庄稼、化害为利！');
+    lightStamp('s3');
+    speak('大丰收啦！明代《治蝗笔记》记载的“养鸭治虫”既消灭了蝗虫、保护了庄稼和生态环境，又把鸭群养得肥肥壮壮，真是化害为利的生物防治智慧！');
+    updateGuide(false);
+  }
+  requestAnimationFrame(step);
+}
+
+/* ===== 指针交互（U8：纯 Mesh 优先命中 + 拖拽/单点双通道 + 15px 防抖） ===== */
+var ray = new THREE.Raycaster();
+var mouse = new THREE.Vector2();
+var dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.4);
+var dragPt = new THREE.Vector3();
+var dragState = null;
+
+function markInteracted() {
+  if (!document.body.classList.contains('interacted')) document.body.classList.add('interacted');
+  if (demo) { demo = false; resetGen++; $('#demoBtn').classList.remove('on'); }
+}
+
+function setMouse(e) {
+  var r = cv.getBoundingClientRect();
+  mouse.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+  mouse.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+  ray.setFromCamera(mouse, camera);
+}
+
+function getHit(e) {
+  setMouse(e);
+  var list = [];
+  if (state.view === 'diet') {
+    FOOD_ORDER.forEach(function (fid) { list.push({ m: FOOD_MODELS[fid].hit, id: 'food_' + fid }); });
+    ANIMAL_ORDER.forEach(function (aid) { list.push({ m: ANIMAL_MODELS[aid].hit, id: 'anim_' + aid }); });
+  } else if (state.view === 'winter') {
+    list.push(
+      { m: runWinterBtn.hit, id: 'run_winter' },
+      { m: supplyHit, id: 'supply' },
+      { m: switchSpecBtn.hit, id: 'switch_spec' }
+    );
+  } else {
+    list.push(
+      { m: chemBox.hit, id: 'chem' },
+      { m: duckBox.hit, id: 'ducks' }
+    );
+  }
+  var hits = ray.intersectObjects(list.map(function (o) { return o.m; }), false);
+  if (!hits.length) return null;
+  var hm = hits[0].object;
+  for (var i = 0; i < list.length; i++) if (list[i].m === hm) return list[i].id;
+  return null;
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  markInteracted();
+  var id = getHit(e);
+  if (!id) return;
+  cv.setPointerCapture(e.pointerId);
+  if (id.indexOf('food_') === 0) {
+    var fid = id.slice(5);
+    dragPlane.set(new THREE.Vector3(0, 1, 0), -0.35);
+    dragState = { id: id, fid: fid, obj: FOOD_MODELS[fid].g, sx: e.clientX, sy: e.clientY, moved: false };
+    cv.classList.add('grabbing');
+  } else {
+    dragState = { id: id, obj: null, sx: e.clientX, sy: e.clientY, moved: false };
+  }
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!dragState || !dragState.obj) return;
+  if (Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy) > 15) dragState.moved = true;
+  if (!dragState.moved) return;
+  setMouse(e);
+  if (ray.ray.intersectPlane(dragPlane, dragPt)) {
+    dragState.obj.position.x = Math.max(-3.4, Math.min(2.8, dragPt.x));
+    dragState.obj.position.z = Math.max(-2.0, Math.min(2.3, dragPt.z));
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!dragState) return;
+  var ds = dragState;
+  dragState = null;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+
+  if (!ds.moved) {
+    handleTap(ds.id);
+    return;
+  }
+  if (ds.fid) {
+    var p = ds.obj.position, best = null, bestD = 1.25;
+    ANIMAL_ORDER.forEach(function (aid) {
+      var d = Math.hypot(p.x - ANIMALS[aid].x, p.z - ANIMALS[aid].z);
+      if (d < bestD) { bestD = d; best = aid; }
+    });
+    if (best) feedAnimal(best, ds.fid);
+  }
+});
+
+function handleTap(id) {
+  if (id.indexOf('food_') === 0) {
+    var fid = id.slice(5);
+    state.selectedFood = (state.selectedFood === fid ? null : fid);
+    beep([494, 622], 0.14);
+    if (state.selectedFood) floatWord(FOOD_MODELS[fid].g.position.clone().setY(1.1), '已选' + FOODS[fid].name + '，点动物投喂！', 'gold');
+    updateGuide(false);
+    return;
+  }
+  if (id.indexOf('anim_') === 0) {
+    var aid = id.slice(5);
+    if (state.selectedFood) {
+      feedAnimal(aid, state.selectedFood);
+    } else {
+      var a = ANIMALS[aid];
+      beep([440], 0.12);
+      floatWord(new THREE.Vector3(a.x, 1.55, a.z), '👆 先点下方食物碗再点' + a.name + '！', 'blue');
+      speak('请先点击或拖动下面4种食物碗，喂给' + a.name + '试试它爱吃什么吧！');
+    }
+    return;
+  }
+  if (id === 'supply') {
+    var nextV = state.autumnFood >= 100 ? 30 : Math.min(100, state.autumnFood + 30);
+    setAutumnFood(nextV);
+    beep([523, 659], 0.16);
+    floatWord(new THREE.Vector3(-2.35, 1.45, 1.48), '🍂 入冬进食量：' + state.autumnFood + '%', state.autumnFood >= 75 ? '' : 'gold');
+    speak(state.autumnFood >= 75 ? '食物补足啦！皮下脂肪储量满满，快点推进寒冬考验吧！' : '已增加秋季食物补给，继续多吃点储存足够脂肪吧！');
+    return;
+  }
+  if (id === 'switch_spec') { toggleWinterSpecies(); return; }
+  if (id === 'run_winter') { runWinterSim(); return; }
+  if (id === 'chem') { applyPoison(); return; }
+  if (id === 'ducks') { releaseDucks(); return; }
+}
+
+/* ===== HUD 与滑块事件 ===== */
+$('#foodSlider').addEventListener('input', function () {
+  markInteracted();
+  setAutumnFood(Number(this.value));
+});
+$('#tabDiet').addEventListener('click', function () { markInteracted(); switchView('diet'); });
+$('#tabWinter').addEventListener('click', function () { markInteracted(); switchView('winter'); });
+$('#tabDuck').addEventListener('click', function () { markInteracted(); switchView('duck'); });
+
+$('#guideBar').addEventListener('click', function () { markInteracted(); speak(lastGuideTxt, true); });
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted();
+  voiceOn = !voiceOn;
+  $('#voiceBtn').classList.toggle('on', voiceOn);
+  $('#voiceBtn').textContent = voiceOn ? '🔊 语音' : '🔇 静音';
+  if (voiceOn) speak(lastGuideTxt, true); else stopVoice();
+});
+$('#pyBtn').addEventListener('click', function () {
+  document.body.classList.toggle('no-py');
+  $('#pyBtn').classList.toggle('on', !document.body.classList.contains('no-py'));
+});
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  $('#ntTog').textContent = c ? '展开' : '收起';
+});
+
+function resetAll() {
+  resetGen++;
+  demo = false; $('#demoBtn').classList.remove('on');
+  stopVoice();
+  celebrated = false;
+  stamps = { s1: false, s2: false, s3: false };
+  notesMap = {};
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  ['st1', 'st2', 'st3'].forEach(function (id) { $('#' + id).classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').className = 'qfb';
+  $$('#qOpts .qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+
+  ANIMAL_ORDER.forEach(function (id) { state.fed[id] = false; });
+  state.selectedFood = null; state.wrongFeedCount = 0;
+  state.winterSpecies = 'bear'; bearGrp.visible = true; crocGrp.visible = false;
+  state.autumnFood = 30; state.winterPhase = 'autumn'; state.winterProg = 0;
+  state.winterHistoryFail = null; state.winterHistoryPass = null;
+  winterGroundMat.color.set('#4d7c0f');
+  updateBearScale(0.30);
+
+  state.duckStatus = 'swarm'; state.duckProg = 0; state.testedPoison = false;
+  paddySoilMat.color.set('#3f6212'); waterStripMat.color.set('#38bdf8');
+  riceMat.color.set('#65a30d'); riceEarMat.color.set('#eab308');
+  locusts.forEach(function (l) { l.alive = true; l.g.visible = true; });
+  ducks.forEach(function (d) { d.g.visible = false; d.g.position.copy(d.home); });
+
+  switchView('diet', true);
+  speak('已重置观察台！先把合适食物喂给5位动物朋友，测出它们的食性吧！');
+}
+$('#resetBtn').addEventListener('click', function () { markInteracted(); resetAll(); });
+
+$('#demoBtn').addEventListener('click', function () {
+  if (demo) { demo = false; resetGen++; $('#demoBtn').classList.remove('on'); stopVoice(); return; }
+  document.body.classList.add('interacted');
+  resetAll();
+  demo = true; $('#demoBtn').classList.add('on');
+  speak('我来演示一遍！先给五种动物喂食分类，再模拟棕熊储能冬眠，最后看养鸭治虫！', true);
+  safeDelay(1200, function () { if (!demo) return; feedAnimal('rabbit', 'grass'); });
+  safeDelay(2600, function () { if (!demo) return; feedAnimal('frog', 'insect'); });
+  safeDelay(4000, function () { if (!demo) return; feedAnimal('ant', 'fruit'); });
+  safeDelay(5400, function () { if (!demo) return; feedAnimal('monkey', 'fruit'); });
+  safeDelay(6800, function () { if (!demo) return; feedAnimal('crane', 'fish'); });
+  safeDelay(9400, function () { if (!demo) return; switchView('winter', true); setAutumnFood(90); });
+  safeDelay(11000, function () { if (!demo) return; runWinterSim(); });
+  safeDelay(15000, function () { if (!demo) return; switchView('duck', true); releaseDucks(); demo = false; $('#demoBtn').classList.remove('on'); });
+});
+
+$$('#qOpts .qopt').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    $$('#qOpts .qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+    if (btn.dataset.ok === '1') {
+      btn.classList.add('ok');
+      $('#qFb').textContent = '🌸 回答正确！动物必须通过食物储存能量维持冬眠，小红花已收入书包！';
+      $('#qFb').className = 'qfb ok';
+      saveProgress(LESSON_ID, true);
+      beep([523, 659, 784, 1046], 0.25);
+      speak('回答完全正确！小红花已经收进你的六年级科学书包啦！点继续玩还能随时回展台自由探索！', true);
+    } else {
+      btn.classList.add('bad');
+      $('#qFb').textContent = btn.dataset.hint;
+      $('#qFb').className = 'qfb';
+      beep([280, 220], 0.20);
+      speak(btn.dataset.hint, true);
+    }
+  });
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', function () { resetAll(); });
+
+/* ===== 屏幕投影、3D浮标与单焦点 #targetCue（U10） ===== */
+var tmpV = new THREE.Vector3();
+function projectToScreen(v) {
+  tmpV.copy(v).project(camera);
+  return { x: (tmpV.x * 0.5 + 0.5) * window.innerWidth, y: (-tmpV.y * 0.5 + 0.5) * window.innerHeight };
+}
+
+var tagEls = {};
+function setTag(id, worldPos, html, cls) {
+  var el = tagEls[id];
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'tag3d';
+    $('#nameTags').appendChild(el);
+    tagEls[id] = el;
+  }
+  el.style.display = 'block';
+  el.className = 'tag3d ' + (cls || '');
+  el.innerHTML = html;
+  var sc = projectToScreen(worldPos);
+  el.style.left = Math.max(85, Math.min(window.innerWidth - 245, sc.x)) + 'px';
+  el.style.top = Math.max(84, Math.min(window.innerHeight - 66, sc.y)) + 'px';
+}
+function hideAllTags() {
+  Object.keys(tagEls).forEach(function (k) { tagEls[k].style.display = 'none'; });
+}
+
+var cueEl = $('#targetCue');
+function updateLabelsAndCue() {
+  hideAllTags();
+  var focusPos = null, focusTxt = '', urgent = false;
+
+  if (state.view === 'diet') {
+    ANIMAL_ORDER.forEach(function (aid) {
+      var a = ANIMALS[aid];
+      setTag('a_' + aid, new THREE.Vector3(a.x, aid === 'crane' ? 1.62 : 1.32, a.z),
+        a.icon + ' ' + a.name + '<div class="sub">' + (state.fed[aid] ? ('✓ ' + a.dietType) : '待喂食') + '</div>',
+        state.fed[aid] ? 'done' : (state.selectedFood ? 'active' : ''));
+    });
+    FOOD_ORDER.forEach(function (fid) {
+      var f = FOODS[fid];
+      setTag('f_' + fid, new THREE.Vector3(FOOD_MODELS[fid].g.position.x, 0.92, FOOD_MODELS[fid].g.position.z),
+        f.icon + ' ' + f.name, state.selectedFood === fid ? 'active' : 'blue');
+    });
+    var nextId = ANIMAL_ORDER.find(function (id) { return !state.fed[id]; });
+    if (nextId) {
+      if (state.selectedFood) {
+        focusPos = new THREE.Vector3(ANIMALS[nextId].x, 1.48, ANIMALS[nextId].z);
+        focusTxt = '👆 点' + ANIMALS[nextId].name + '喂它吃' + FOODS[state.selectedFood].name + '！';
+      } else {
+        var recFood = ANIMALS[nextId].accepts[0];
+        focusPos = new THREE.Vector3(FOODS[recFood].x, 1.05, FOODS[recFood].z);
+        focusTxt = '👆 点或拖' + FOODS[recFood].name + '喂给' + ANIMALS[nextId].name + '！';
+      }
+    }
+  } else if (state.view === 'winter') {
+    var sp = state.winterSpecies === 'bear' ? '🐻 棕熊' : '🐊 扬子鳄';
+    setTag('w_anim', new THREE.Vector3(-0.65, 1.88, 0.20),
+      sp + '<div class="sub">入冬储量 ' + state.autumnFood + '%' + (state.winterPhase === 'fail' ? ' · 危急!' : state.winterPhase === 'pass' ? ' · 安全越冬' : '') + '</div>',
+      state.winterPhase === 'fail' ? 'warn' : (state.winterPhase === 'pass' ? 'done' : 'active'));
+    setTag('w_sup', new THREE.Vector3(-2.35, 1.15, 1.48), '🍂 秋季食物筐<div class="sub">点我增加储能</div>', state.winterPhase === 'fail' ? 'warn' : '');
+
+    if (state.winterPhase === 'fail') {
+      urgent = true;
+      focusPos = new THREE.Vector3(-2.35, 1.28, 1.48);
+      focusTxt = '⚠️ 进食不足！多点几次补给筐增肥到 80% 以上！';
+    } else if (!stamps.s2) {
+      if (state.autumnFood < 75 && !state.winterHistoryFail) {
+        focusPos = new THREE.Vector3(0.35, 0.72, 1.62);
+        focusTxt = '❄️ 先点“推进寒冬考验”看进食不足会怎样！';
+      } else if (state.autumnFood < 75) {
+        urgent = true;
+        focusPos = new THREE.Vector3(-2.35, 1.28, 1.48);
+        focusTxt = '🍂 点补给筐把储量加到 80% 以上！';
+      } else {
+        focusPos = new THREE.Vector3(0.35, 0.72, 1.62);
+        focusTxt = '❄️ 储能充足！点“推进寒冬考验”验证越冬！';
+      }
+    }
+  } else {
+    setTag('d_field', new THREE.Vector3(-0.35, 1.65, -0.55),
+      state.duckStatus === 'harvest' ? '🌾 稻田丰收<div class="sub">生物防治大获全胜</div>'
+        : state.duckStatus === 'poison' ? '☠️ 稻田与水源毒化<div class="sub">滥用农药破坏生态!</div>'
+        : '🦗 明代江南稻田<div class="sub">蝗虫泛滥急需治理</div>',
+      state.duckStatus === 'harvest' ? 'done' : (state.duckStatus === 'poison' ? 'warn' : 'active'));
+
+    if (state.duckStatus === 'poison') {
+      urgent = true;
+      focusPos = new THREE.Vector3(1.12, 0.72, 1.62);
+      focusTxt = '🦆 改点“放出治蝗鸭群”用生物防治救稻田！';
+    } else if (state.duckStatus === 'swarm') {
+      focusPos = new THREE.Vector3(1.12, 0.72, 1.62);
+      focusTxt = '🦆 点“放出治蝗鸭群”（也可对比毒药后果）！';
+    }
+  }
+
+  if (focusPos && !celebrated) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', urgent);
+    cueEl.style.left = Math.max(150, Math.min(window.innerWidth - 270, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 85, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+/* ===== 渲染主循环 ===== */
+function onResize() {
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', onResize);
+onResize();
+
+var introT0 = performance.now();
+var lastT = performance.now();
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (document.hidden) return;
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  live.scale.setScalar(0.01 + 0.99 * (1 - Math.pow(1 - pop, 3)));
+
+  if (state.view === 'diet') {
+    FOOD_ORDER.forEach(function (fid) {
+      var fm = FOOD_MODELS[fid];
+      if (!dragState || dragState.fid !== fid) fm.g.position.lerp(fm.home, Math.min(1, dt * 10));
+      fm.g.scale.setScalar(state.selectedFood === fid ? 1.15 : 1.0);
+    });
+    ANIMAL_ORDER.forEach(function (aid) {
+      var m = ANIMAL_MODELS[aid];
+      if (m.hopT > 0) {
+        m.hopT = Math.max(0, m.hopT - dt);
+        m.bodyGrp.position.y = 0.14 + Math.abs(Math.sin(m.hopT * 14)) * 0.28;
+      } else {
+        m.bodyGrp.position.y = 0.14 + Math.sin(tSec * 2.5 + ANIMALS[aid].x) * 0.02;
+      }
+      if (m.shakeT > 0) {
+        m.shakeT = Math.max(0, m.shakeT - dt);
+        m.bodyGrp.rotation.y = Math.sin(m.shakeT * 30) * 0.45;
+      } else {
+        m.bodyGrp.rotation.y *= 0.85;
+      }
+      m.ring.material.opacity = state.selectedFood && !state.fed[aid] ? (0.45 + Math.sin(tSec * 6) * 0.25) : (state.fed[aid] ? 0.3 : 0);
+      m.ring.material.color.set(state.fed[aid] ? '#22c55e' : '#fde047');
+    });
+  } else if (state.view === 'winter') {
+    var snowing = (state.winterPhase === 'running' && state.winterProg < 0.78) || state.winterPhase === 'fail';
+    snowFlakes.forEach(function (sf) {
+      sf.m.visible = snowing;
+      if (snowing) {
+        sf.y -= dt * sf.spd;
+        if (sf.y < 0.2) sf.y = 3.6;
+        sf.m.position.set(sf.x + Math.sin(tSec * 2 + sf.z) * 0.18, sf.y, sf.z);
+      }
+    });
+    if (state.winterPhase === 'fail') {
+      bearGrp.rotation.z = Math.sin(tSec * 14) * 0.08;
+      fatRingMat.opacity = 0.3 + Math.abs(Math.sin(tSec * 9)) * 0.55;
+    } else {
+      bearGrp.rotation.z *= 0.88;
+      fatRingMat.opacity = 0.45;
+    }
+    supplyRing.material.opacity = (state.winterPhase === 'fail' || state.autumnFood < 75) ? (0.45 + Math.sin(tSec * 5.5) * 0.25) : 0.15;
+  } else {
+    locusts.forEach(function (l) {
+      if (l.alive) {
+        l.g.position.x = l.x0 + Math.sin(tSec * 5.2 + l.phase) * 0.35;
+        l.g.position.y = 1.02 + Math.sin(tSec * 8.5 + l.phase) * 0.16;
+        l.g.position.z = l.z0 + Math.cos(tSec * 4.5 + l.phase) * 0.25;
+      }
+    });
+    poisonMist.material.opacity = state.duckStatus === 'poison' ? (0.32 + Math.sin(tSec * 3.5) * 0.08) : 0;
+    riceStalks.forEach(function (rg, i) {
+      var targetScaleY = state.duckStatus === 'harvest' ? 1.18 : state.duckStatus === 'poison' ? 0.65 : 0.85;
+      rg.scale.y += (targetScaleY - rg.scale.y) * Math.min(1, dt * 4);
+      rg.rotation.z = Math.sin(tSec * 2.4 + i) * (state.duckStatus === 'poison' ? 0.18 : 0.06);
+    });
+  }
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      stage: state.view,
+      stamps: Object.assign({}, stamps),
+      state: {
+        fed: Object.assign({}, state.fed),
+        wrongFeedCount: state.wrongFeedCount,
+        winterSpecies: state.winterSpecies,
+        autumnFood: state.autumnFood,
+        winterPhase: state.winterPhase,
+        duckStatus: state.duckStatus,
+        testedPoison: state.testedPoison
+      }
+    };
+  },
+  getScreenPos: function (key) {
+    if (FOODS[key]) return projectToScreen(new THREE.Vector3(FOOD_MODELS[key].g.position.x, 0.35, FOOD_MODELS[key].g.position.z));
+    if (ANIMALS[key]) return projectToScreen(new THREE.Vector3(ANIMALS[key].x, 0.65, ANIMALS[key].z));
+    if (key === 'supply') return projectToScreen(new THREE.Vector3(-2.35, 0.45, 1.48));
+    if (key === 'switch_spec') return projectToScreen(new THREE.Vector3(1.68, 0.22, -1.05));
+    if (key === 'run_winter') return projectToScreen(new THREE.Vector3(0.35, 0.22, 1.62));
+    if (key === 'chem') return projectToScreen(new THREE.Vector3(-1.68, 0.22, 1.62));
+    if (key === 'ducks') return projectToScreen(new THREE.Vector3(1.12, 0.22, 1.62));
+    return null;
+  }
+};
+
+updateBearScale(0.30);
+drawChart();
+updateGuide(false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

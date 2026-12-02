@@ -1,0 +1,1613 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第2课 鸟与昆虫 · 放大镜观察与迷思破解实验室</title>
+<style>
+:root{--accent:#d97706;--accent-dark:#b45309;--green:#15803d;--ink:#2a2218;--line:#e3d3b6;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#48748f;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#72614b;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(34,26,14,.22)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#5c4b34;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#6e5e48;font-weight:700}
+
+/* 顶中分步小助手 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(470px,calc(100vw - 630px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,250,238,.97);
+  border:2px solid #d97706;box-shadow:0 6px 18px rgba(120,62,12,.22);
+  font-size:13px;font-weight:800;color:#78350f;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#4a3c28;cursor:pointer;
+  box-shadow:0 3px 0 #cdbca0;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid var(--accent);color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(217,119,6,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上可收起窄版发现栏（D3防遮挡） */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:226px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(34,26,14,.22)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#6c5c45;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:11px;font-weight:800;
+  border:1.5px dashed #d7c5a4;color:#9b8a70;background:#faf4e8;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #ece0c9;font-size:12px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#15803d}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上阶段徽章 */
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #e3b978;
+  font-size:12.5px;font-weight:900;color:#78350f;box-shadow:0 4px 12px rgba(34,26,14,.16);pointer-events:none}
+
+/* 左侧高清 2D 放大镜解剖特写卡（U11 Say = See，纯只读不阻挡3D中心） */
+#lensCard{position:fixed;left:14px;top:114px;z-index:5;width:214px;padding:8px 10px;border-radius:15px;
+  background:rgba(255,253,247,.96);border:2px solid #d97706;box-shadow:0 8px 22px rgba(24,20,10,.26);
+  display:none;pointer-events:none}
+#lensCard.show{display:block;animation:pop .26s cubic-bezier(.2,1.4,.4,1)}
+.lc-hd{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:900;color:#78350f;margin-bottom:5px}
+#lensCv{width:192px;height:126px;border-radius:10px;border:1.5px solid #dfcaa4;background:#fffbeb;display:block}
+.lc-tags{margin-top:6px;display:flex;flex-wrap:wrap;gap:4px}
+.lc-tag{padding:2px 6px;border-radius:7px;font-size:11px;font-weight:800;background:#ecfdf5;color:#14532d;border:1px solid #86efac}
+.lc-tag.no{background:#fef2f2;color:#991b1b;border-color:#fca5a5}
+.lc-tag.gold{background:#fffbeb;color:#92400e;border-color:#fcd34d}
+
+/* 3D 标签 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.tag3d{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:10px;
+  background:rgba(20,35,44,.90);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(253,230,138,.60);box-shadow:0 3px 10px rgba(0,0,0,.26);text-align:center;line-height:1.32}
+.tag3d.done{background:rgba(21,128,61,.94);border-color:#86efac}
+.tag3d.sel{background:rgba(217,119,6,.96);border-color:#fef08a;transform:translate(-50%,-100%) scale(1.08)}
+.tag3d.tool{background:rgba(29,78,216,.94);border-color:#bfdbfe}
+.tag3d.myth{background:rgba(154,52,18,.94);border-color:#fde68a;font-size:11.5px;padding:4px 9px}
+.tag3d.myth.bad{background:rgba(185,28,28,.92);border-color:#fecaca}
+.tag3d.myth.good{background:rgba(21,128,61,.92);border-color:#bbf7d0}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.40)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.4s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}14%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-145%) scale(1)}100%{opacity:0;transform:translate(-50%,-185%) scale(.95)}}
+
+/* 底部紧凑双阶段切换胶囊（U7：严格仅 2 个按钮！） */
+#stageDock{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:10px;padding:7px 12px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #dfcaa4;box-shadow:0 8px 24px rgba(26,20,10,.26)}
+.sbtn{height:38px;padding:0 15px;border-radius:12px;border:1.5px solid #d7c5a4;background:#fff;
+  color:#4a3c28;font-family:inherit;font-size:13.5px;font-weight:900;cursor:pointer;
+  box-shadow:0 3px 0 #cdbca0;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.on{background:#d97706;border-color:#b45309;color:#fff;box-shadow:0 3px 0 #92400e}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #cdbca0,0 0 0 0 rgba(217,119,6,.55)}50%{box-shadow:0 3px 0 #cdbca0,0 0 0 8px rgba(217,119,6,0)}}
+
+/* 通关彩带 + 结论巩固弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(28,20,10,.42);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(468px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(24,20,10,.34);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🔍 拖或点放大镜观察4种鸟类的共同特征</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè niǎo yǔ kūn chóng">第2课 鸟与昆虫</div>
+    <div class="hd-sub">活页 · 课本第 6–9 页「放大镜特征归纳 × 破除鸟虫双迷思」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🔍</span>
+  <span id="guideTxt">第1步：拖或点3D放大镜检查鸽子、企鹅、鸵鸟和家鸡的羽毛、翅膀、喙与卵！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🐦 阶段 1/2：鸟类观察台 (0/4)</div>
+
+<div id="lensCard">
+  <div class="lc-hd"><span id="lcTitle">🔍 放大镜解剖特写</span><span id="lcBadge">特写</span></div>
+  <canvas id="lensCv" width="384" height="252"></canvas>
+  <div class="lc-tags" id="lcTags"></div>
+</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="chá niǎo tè zhēng">查鸟特征</span>
+    <span class="st" id="st2" data-py="pò chú mí sī">破除迷思</span>
+    <span class="st" id="st3" data-py="chá chóng tè zhēng">查虫特征</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="stageDock">
+  <button class="sbtn on" id="btnStage1" type="button">🐦 鸟类观察台</button>
+  <button class="sbtn" id="btnStage2" type="button">🦋 昆虫解剖台</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la fēn qīng niǎo yǔ kūn chóng la">太棒啦！分清鸟与昆虫啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b><b>鸟类</b>体表有羽毛、有一对翅膀、有喙、卵生（企鹅和鸵鸟虽不会飞也是鸟！）；<b>昆虫</b>身体分头、胸、腹三部分，有三对足、一对触角（多数无翅蚂蚁是昆虫，8条腿的蜘蛛不是昆虫！）。
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">大多数工蚁没有翅膀，而蜘蛛能在网上爬行，关于它们下列说法正确的是？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">🐜 无翅蚂蚁分头胸腹、有3对足1对触角，是昆虫；8条腿的蜘蛛不是昆虫</button>
+        <button class="qopt" type="button" data-hint="再想想哦！蚂蚁虽然大多没有翅膀，但身体分头胸腹三段、有3对足和1对触角，完全符合昆虫共同特征！">❌ 蚂蚁没有翅膀，所以蚂蚁和蜘蛛都不是昆虫</button>
+        <button class="qopt" type="button" data-hint="仔细数腿哦！蜘蛛有4对共8条腿，身体只分头胸部和腹部两段，还没有触角，所以蜘蛛不是昆虫！">🕷️ 蚂蚁和蜘蛛个子都很小，它们俩都是昆虫</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k3b'); } catch (e) {}
+
+var LESSON_ID = 'k3b-02';
+var BOOK_PROGRESS_KEY = 'xk_k3b_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k3b'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线语音 ===== */
+var actx = null;
+function beep(freqs, dur) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.08);
+      g.gain.setValueAtTime(0.001, t + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + (dur || 0.2));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#f59e0b', '#22c55e', '#38bdf8', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 84; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 场景 + 三光配方（严禁 sRGBEncoding + Toon） ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#48748f');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 80);
+camera.position.set(0.15, 6.2, 10.2);
+camera.lookAt(-0.12, 0.65, 0.15);
+
+scene.add(new THREE.HemisphereLight(0xeef6ff, 0x3b2a19, 0.60));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 0.92);
+sunL.position.set(-5.2, 11.2, 5.8);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -9.0; sunL.shadow.camera.right = 9.0;
+sunL.shadow.camera.top = 7.5; sunL.shadow.camera.bottom = -7.5;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(5.8, 5.2, -5.0);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([92,92,92,255, 162,162,162,255, 222,222,222,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+// 清新蓝绿生物实验室背景墙 + 深胡桃木桌
+var wallTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#36607a');
+  gr.addColorStop(0.6, '#5489a6');
+  gr.addColorStop(1, '#8fb8c9');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(255,255,255,0.12)';
+  [[90,56,36],[132,54,28],[380,48,40],[426,52,28]].forEach(function (c) {
+    g.beginPath(); g.arc(c[0], c[1], c[2], 0, 6.28); g.fill();
+  });
+});
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(26, 12), new THREE.MeshBasicMaterial({ map: wallTex }));
+backWall.position.set(0, 4.3, -4.1);
+scene.add(backWall);
+
+var walnutTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#5a3a22'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 95; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(28,14,5,0.14)' : 'rgba(150,100,56,0.10)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+walnutTex.wrapS = walnutTex.wrapT = THREE.RepeatWrapping; walnutTex.repeat.set(3, 2);
+var desk = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: walnutTex }));
+desk.rotation.x = -Math.PI / 2; desk.position.y = -0.06; desk.receiveShadow = true;
+scene.add(desk);
+
+var live = new THREE.Group();
+scene.add(live);
+
+// 深墨绿标本垫（避开右侧 #notes 和左侧放大镜特写卡！）
+var matTex = ctex(760, 480, function (g, w, h) {
+  g.fillStyle = '#183c42'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(186,230,253,0.09)'; g.lineWidth = 1.5;
+  for (var x = 38; x < w; x += 38) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 38; y < h; y += 38) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  g.strokeStyle = 'rgba(253,224,71,0.56)'; g.lineWidth = 5; g.strokeRect(10, 10, w - 20, h - 20);
+});
+var labMat = new THREE.Mesh(
+  new THREE.BoxGeometry(9.1, 0.08, 5.7),
+  [toon('#0f272b'), toon('#0f272b'), new THREE.MeshLambertMaterial({ map: matTex }), toon('#0f272b'), toon('#0f272b'), toon('#0f272b')]
+);
+labMat.position.set(-0.22, -0.02, 0.35); labMat.receiveShadow = true;
+live.add(labMat);
+
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+var stage1Grp = new THREE.Group();
+var stage2Grp = new THREE.Group();
+stage2Grp.visible = false;
+live.add(stage1Grp);
+live.add(stage2Grp);
+
+/* ===== 共享 3D 放大镜工具（可拖可点，两个阶段共用！） ===== */
+var magGrp = new THREE.Group();
+var magVisMeshes = [], magHitMeshes = [];
+(function buildMagnifier() {
+  var rim = mesh(new THREE.TorusGeometry(0.36, 0.055, 12, 26), toon('#d97706'));
+  rim.position.set(0, 0.56, 0); magGrp.add(rim);
+  var glass = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.33, 0.33, 0.04, 24),
+    new THREE.MeshPhongMaterial({ color: '#bae6fd', transparent: true, opacity: 0.45, shininess: 140, specular: '#ffffff' })
+  );
+  glass.rotation.x = Math.PI / 2; glass.position.set(0, 0.56, 0); magGrp.add(glass);
+  var neck = mesh(new THREE.CylinderGeometry(0.045, 0.052, 0.16, 10), toon('#b45309'));
+  neck.position.set(0.24, 0.25, 0); neck.rotation.z = 0.65; magGrp.add(neck);
+  var handle = mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.52, 12), toon('#78350f'));
+  handle.position.set(0.45, 0.04, 0); handle.rotation.z = 0.65; magGrp.add(handle);
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.15, 1.05), HIT_MAT);
+  hit.position.set(0.15, 0.48, 0); hit.userData.isHit = true; magGrp.add(hit);
+  magGrp.traverse(function (ch) {
+    if (ch.isMesh) {
+      ch.userData.isMag = true;
+      if (ch.userData.isHit) magHitMeshes.push(ch); else magVisMeshes.push(ch);
+    }
+  });
+})();
+var magHome = new THREE.Vector3(-2.65, 0.18, 2.05);
+var magGoal = magHome.clone();
+magGrp.position.copy(magHome);
+live.add(magGrp);
+
+var magTag = document.createElement('div');
+magTag.className = 'tag3d tool';
+magTag.textContent = '🔍 放大镜（拖或点）';
+$('#nameTags').appendChild(magTag);
+
+var magRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.46, 0.56, 28),
+  new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false })
+);
+magRing.rotation.x = -Math.PI / 2; magRing.position.set(magHome.x, 0.03, magHome.z);
+live.add(magRing);
+
+/* =================================================================
+   STAGE 1: 4 种 3D 鸟类观察台 + 鸟卵 + 3D 迷思判断牌（企鹅/鸵鸟）
+   ================================================================= */
+function buildEggNest(eggScale, eggHex) {
+  var ng = new THREE.Group();
+  var nest = mesh(new THREE.TorusGeometry(0.16, 0.055, 8, 16), toon('#a16207'));
+  nest.rotation.x = Math.PI / 2; nest.position.y = 0.05; ng.add(nest);
+  var egg = mesh(new THREE.SphereGeometry(0.11 * eggScale, 12, 10), toon(eggHex || '#fef9c3'));
+  egg.scale.set(0.82, 1.15, 0.82); egg.position.y = 0.11 * eggScale + 0.03; ng.add(egg);
+  return ng;
+}
+
+function buildPigeon() {
+  var g = new THREE.Group();
+  var body = mesh(new THREE.SphereGeometry(0.28, 16, 12), toon('#cbd5e1')); body.scale.set(0.88, 0.92, 1.42); body.position.set(0, 0.45, 0); g.add(body);
+  var neck = mesh(new THREE.CylinderGeometry(0.10, 0.14, 0.16, 12), toon('#94a3b8')); neck.position.set(0, 0.62, 0.22); g.add(neck);
+  var head = mesh(new THREE.SphereGeometry(0.15, 14, 12), toon('#e2e8f0')); head.position.set(0, 0.75, 0.26); g.add(head);
+  var beak = mesh(new THREE.ConeGeometry(0.048, 0.18, 8), toon('#f59e0b')); beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.73, 0.43); g.add(beak);
+  [-1, 1].forEach(function (s) {
+    var eye = mesh(new THREE.SphereGeometry(0.028, 8, 8), toon('#111827')); eye.position.set(s * 0.11, 0.78, 0.32); g.add(eye);
+    var wing = mesh(new THREE.SphereGeometry(0.24, 12, 10), toon('#64748b')); wing.scale.set(0.26, 0.72, 1.48); wing.position.set(s * 0.25, 0.48, -0.02); g.add(wing);
+    var leg = mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.28, 6), toon('#ea580c')); leg.position.set(s * 0.09, 0.14, 0); g.add(leg);
+  });
+  var tail = mesh(new THREE.BoxGeometry(0.22, 0.04, 0.34), toon('#64748b')); tail.position.set(0, 0.40, -0.44); tail.rotation.x = 0.24; g.add(tail);
+  var en = buildEggNest(0.95, '#fffbeb'); en.position.set(0.42, 0, 0.22); g.add(en);
+  return g;
+}
+
+function buildPenguin() {
+  var g = new THREE.Group();
+  var body = mesh(new THREE.SphereGeometry(0.30, 16, 14), toon('#1e293b')); body.scale.set(0.95, 1.48, 0.88); body.position.set(0, 0.50, 0); g.add(body);
+  var belly = mesh(new THREE.SphereGeometry(0.25, 14, 12), toon('#f8fafc')); belly.scale.set(0.88, 1.38, 0.62); belly.position.set(0, 0.47, 0.13); g.add(belly);
+  var head = mesh(new THREE.SphereGeometry(0.19, 14, 12), toon('#1e293b')); head.position.set(0, 0.94, 0.02); g.add(head);
+  var beak = mesh(new THREE.ConeGeometry(0.055, 0.22, 8), toon('#f97316')); beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.91, 0.24); g.add(beak);
+  [-1, 1].forEach(function (s) {
+    var eye = mesh(new THREE.SphereGeometry(0.028, 8, 8), toon('#ffffff')); eye.position.set(s * 0.11, 0.98, 0.14); g.add(eye);
+    var pup = mesh(new THREE.SphereGeometry(0.016, 8, 8), toon('#0f172a')); pup.position.set(s * 0.12, 0.98, 0.16); g.add(pup);
+    // 鳍状翅膀（不会飞但确实是翅膀！）
+    var wing = mesh(new THREE.BoxGeometry(0.08, 0.44, 0.18), toon('#0f172a'));
+    wing.position.set(s * 0.30, 0.56, 0.02); wing.rotation.z = s * 0.34; g.add(wing);
+    var foot = mesh(new THREE.BoxGeometry(0.14, 0.05, 0.22), toon('#f97316')); foot.position.set(s * 0.12, 0.03, 0.08); g.add(foot);
+  });
+  var en = buildEggNest(1.15, '#e0f2fe'); en.position.set(0.45, 0, 0.22); g.add(en);
+  return g;
+}
+
+function buildOstrich() {
+  var g = new THREE.Group();
+  var body = mesh(new THREE.SphereGeometry(0.32, 16, 12), toon('#292524')); body.scale.set(0.92, 0.88, 1.32); body.position.set(0, 0.68, -0.04); g.add(body);
+  var neck = mesh(new THREE.CylinderGeometry(0.055, 0.075, 0.62, 10), toon('#fed7aa')); neck.position.set(0, 1.08, 0.28); neck.rotation.x = 0.12; g.add(neck);
+  var head = mesh(new THREE.SphereGeometry(0.11, 12, 10), toon('#fed7aa')); head.position.set(0, 1.38, 0.33); g.add(head);
+  var beak = mesh(new THREE.BoxGeometry(0.08, 0.045, 0.18), toon('#f59e0b')); beak.position.set(0, 1.36, 0.47); g.add(beak);
+  [-1, 1].forEach(function (s) {
+    var eye = mesh(new THREE.SphereGeometry(0.024, 8, 8), toon('#111827')); eye.position.set(s * 0.08, 1.40, 0.38); g.add(eye);
+    var wing = mesh(new THREE.SphereGeometry(0.24, 12, 10), toon('#f8fafc')); wing.scale.set(0.24, 0.65, 1.25); wing.position.set(s * 0.30, 0.72, -0.06); g.add(wing);
+    var leg = mesh(new THREE.CylinderGeometry(0.034, 0.026, 0.60, 8), toon('#fdba74')); leg.position.set(s * 0.12, 0.30, 0); g.add(leg);
+  });
+  var tail = mesh(new THREE.SphereGeometry(0.18, 10, 8), toon('#f8fafc')); tail.position.set(0, 0.70, -0.46); g.add(tail);
+  var en = buildEggNest(1.45, '#fef3c7'); en.position.set(0.46, 0, 0.22); g.add(en);
+  return g;
+}
+
+function buildChicken() {
+  var g = new THREE.Group();
+  var body = mesh(new THREE.SphereGeometry(0.29, 16, 12), toon('#b45309')); body.scale.set(0.95, 0.92, 1.28); body.position.set(0, 0.40, 0); g.add(body);
+  var head = mesh(new THREE.SphereGeometry(0.15, 14, 12), toon('#d97706')); head.position.set(0, 0.66, 0.24); g.add(head);
+  var comb = mesh(new THREE.BoxGeometry(0.04, 0.12, 0.16), toon('#dc2626')); comb.position.set(0, 0.80, 0.25); g.add(comb);
+  var beak = mesh(new THREE.ConeGeometry(0.048, 0.16, 8), toon('#facc15')); beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.64, 0.40); g.add(beak);
+  [-1, 1].forEach(function (s) {
+    var eye = mesh(new THREE.SphereGeometry(0.025, 8, 8), toon('#111827')); eye.position.set(s * 0.11, 0.69, 0.30); g.add(eye);
+    var wing = mesh(new THREE.SphereGeometry(0.20, 10, 8), toon('#92400e')); wing.scale.set(0.28, 0.75, 1.25); wing.position.set(s * 0.26, 0.43, -0.02); g.add(wing);
+    var leg = mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.24, 6), toon('#f59e0b')); leg.position.set(s * 0.09, 0.12, 0); g.add(leg);
+  });
+  var tail = mesh(new THREE.ConeGeometry(0.14, 0.30, 8), toon('#78350f')); tail.position.set(0, 0.54, -0.36); tail.rotation.x = -0.6; g.add(tail);
+  var en = buildEggNest(1.0, '#fed7aa'); en.position.set(0.42, 0, 0.22); g.add(en);
+  return g;
+}
+
+var BIRDS = {};
+var BIRD_DEFS = [
+  { id: 'pigeon',  name: '鸽子', x: -2.45, z: -1.25, fly: '会飞√', builder: buildPigeon,
+    tags: [['体表有羽毛',''],['有一对翅膀',''],['有喙',''],['卵生(产蛋)',''],['会飞','gold']],
+    speech: '看鸽子特写：体表覆盖羽毛，有一对翅膀、尖尖的喙，会产卵繁殖，也会展翅飞行！' },
+  { id: 'penguin', name: '企鹅', x: -0.75, z: -1.25, fly: '不会飞×', builder: buildPenguin,
+    tags: [['密实防水羽毛',''],['鳍状一对翅膀',''],['有尖喙',''],['卵生(产蛋)',''],['不会飞(善游泳)','no']],
+    speech: '看企鹅特写：虽然企鹅不会飞，但全身披着防水短羽毛，有一对鳍状翅膀、有喙，也是产卵繁殖！' },
+  { id: 'ostrich', name: '鸵鸟', x:  0.95, z: -1.25, fly: '不会飞×', builder: buildOstrich,
+    tags: [['体表有羽毛',''],['有一对翅膀',''],['有扁喙',''],['卵生(巨蛋)',''],['不会飞(善奔跑)','no']],
+    speech: '看鸵鸟特写：鸵鸟跑得飞快却不会飞，但体表有羽毛、有一对翅膀、有喙，还会产下大大的鸵鸟蛋！' },
+  { id: 'chicken', name: '家鸡', x:  2.45, z: -1.25, fly: '短距扑腾', builder: buildChicken,
+    tags: [['体表有羽毛',''],['有一对翅膀',''],['有尖喙',''],['卵生(鸡蛋)',''],['不善远飞','gold']],
+    speech: '看家鸡特写：家鸡体表长羽毛、有一对翅膀、有喙、会下蛋，虽然飞不高，同样具备鸟类全部共同特征！' }
+];
+var birdHitMeshes = [];
+
+BIRD_DEFS.forEach(function (bd) {
+  var g = bd.builder();
+  g.position.set(bd.x, 0.04, bd.z);
+  stage1Grp.add(g);
+
+  var pad = mesh(new THREE.CylinderGeometry(0.62, 0.68, 0.08, 22), toon('#b89b72'));
+  pad.position.set(bd.x, 0.02, bd.z); stage1Grp.add(pad);
+
+  var ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.66, 0.76, 28),
+    new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false })
+  );
+  ring.rotation.x = -Math.PI / 2; ring.position.set(bd.x, 0.07, bd.z); stage1Grp.add(ring);
+
+  var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.74, 1.65, 14), HIT_MAT);
+  hit.position.y = 0.80; hit.userData.birdId = bd.id; g.add(hit);
+  birdHitMeshes.push(hit);
+
+  var tag = document.createElement('div');
+  tag.className = 'tag3d';
+  tag.innerHTML = '<div>' + bd.name + '</div>';
+  $('#nameTags').appendChild(tag);
+
+  BIRDS[bd.id] = { id: bd.id, def: bd, g: g, ring: ring, tagEl: tag, inspected: false };
+});
+
+/* 阶段 1 3D 鸟类迷思判断牌（就在 3D 实验台前中，非 HTML 按钮，严守 U7！） */
+var birdMythGrp = new THREE.Group();
+birdMythGrp.position.set(0.35, 0.04, 1.66);
+stage1Grp.add(birdMythGrp);
+var birdMythHits = [];
+var birdMythPlaques = {};
+
+(function buildBirdMythBoard() {
+  var headerTex = ctex(640, 84, function (ctx, w, h) {
+    ctx.fillStyle = '#fffbeb'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#d97706'; ctx.lineWidth = 8; ctx.strokeRect(4, 4, w - 8, h - 8);
+    ctx.fillStyle = '#9a3412'; ctx.font = 'bold 26px "Microsoft YaHei",sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('破除迷思：企鹅和鸵鸟不会飞，算鸟类吗？', w / 2, 52);
+  });
+  var header = mesh(new THREE.BoxGeometry(4.0, 0.48, 0.08), [
+    toon('#b45309'), toon('#b45309'), toon('#b45309'), toon('#b45309'),
+    new THREE.MeshLambertMaterial({ map: headerTex }), toon('#b45309')
+  ]);
+  header.position.set(0, 0.56, -0.52); header.rotation.x = -0.45; birdMythGrp.add(header);
+
+  [
+    { id: 'myth_not_bird', x: -1.02, col: '#b91c1c', bg: '#fef2f2', label: '❌ 不会飞，不算鸟', sub: '(点牌试错检验)' },
+    { id: 'myth_is_bird',  x:  1.02, col: '#15803d', bg: '#ecfdf5', label: '✅ 算鸟！有羽翅喙卵', sub: '(点牌确认结论)' }
+  ].forEach(function (pk) {
+    var pg = new THREE.Group();
+    pg.position.set(pk.x, 0.14, 0.18);
+    birdMythGrp.add(pg);
+    var pTex = ctex(280, 116, function (ctx, w, h) {
+      ctx.fillStyle = pk.bg; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = pk.col; ctx.lineWidth = 10; ctx.strokeRect(5, 5, w - 10, h - 10);
+      ctx.fillStyle = pk.col; ctx.font = 'bold 24px "Microsoft YaHei",sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(pk.label, w / 2, 52);
+      ctx.fillStyle = '#57534e'; ctx.font = 'bold 19px "Microsoft YaHei",sans-serif';
+      ctx.fillText(pk.sub, w / 2, 90);
+    });
+    var block = mesh(new THREE.BoxGeometry(1.78, 0.22, 0.80), [
+      toon(pk.col), toon(pk.col), new THREE.MeshLambertMaterial({ map: pTex }),
+      toon(pk.col), toon(pk.col), toon(pk.col)
+    ]);
+    block.rotation.x = 0.24;
+    pg.add(block);
+    var hit = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.68, 0.94), HIT_MAT);
+    hit.position.y = 0.18; hit.userData.birdMythId = pk.id; pg.add(hit);
+    birdMythHits.push(hit);
+
+    var tag = document.createElement('div');
+    tag.className = 'tag3d myth ' + (pk.id === 'myth_not_bird' ? 'bad' : 'good');
+    tag.textContent = pk.label;
+    $('#nameTags').appendChild(tag);
+    birdMythPlaques[pk.id] = { g: pg, tagEl: tag, shakeT: 0, basePos: new THREE.Vector3(0.35 + pk.x, 0.18, 1.84) };
+  });
+})();
+
+/* =================================================================
+   STAGE 2: 4 种 3D 昆虫解剖观察台 + 无翅蚂蚁 & 8足蜘蛛迷思分拣台
+   ================================================================= */
+function buildInsectBase(headCol, thxCol, abdCol, abdScaleZ, legCol) {
+  var g = new THREE.Group();
+  var head = mesh(new THREE.SphereGeometry(0.13, 12, 10), toon(headCol)); head.position.set(0, 0.28, 0.28); g.add(head);
+  var thx = mesh(new THREE.SphereGeometry(0.16, 12, 10), toon(thxCol)); thx.position.set(0, 0.29, 0.06); g.add(thx);
+  var abd = mesh(new THREE.SphereGeometry(0.17, 14, 10), toon(abdCol));
+  abd.scale.set(0.92, 0.86, abdScaleZ || 1.5); abd.position.set(0, 0.27, -0.24); g.add(abd);
+  [-1, 1].forEach(function (s) {
+    // 明确可见的 3 对足 (6条腿)
+    [-0.08, 0.06, 0.19].forEach(function (lz) {
+      var leg = mesh(new THREE.CylinderGeometry(0.016, 0.014, 0.26, 6), toon(legCol || '#1f2937'));
+      leg.position.set(s * 0.17, 0.13, lz); leg.rotation.z = s * 0.42; g.add(leg);
+    });
+    // 明确可见的 1 对触角
+    var ant = mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.24, 6), toon(legCol || '#1f2937'));
+    ant.position.set(s * 0.08, 0.42, 0.39); ant.rotation.x = 0.65; ant.rotation.z = -s * 0.30; g.add(ant);
+  });
+  return g;
+}
+
+function buildButterfly2() {
+  var g = buildInsectBase('#1e293b', '#334155', '#475569', 1.5, '#1e293b');
+  var wg1 = toon('#f97316'), wg2 = toon('#facc15');
+  [-1, 1].forEach(function (s) {
+    var fw = mesh(new THREE.CylinderGeometry(0.30, 0.25, 0.03, 14), wg1);
+    fw.scale.set(1.22, 1, 0.86); fw.position.set(s * 0.34, 0.42, 0.10); fw.rotation.z = s * 0.35; g.add(fw);
+    var hw = mesh(new THREE.CylinderGeometry(0.22, 0.19, 0.03, 12), wg2);
+    hw.position.set(s * 0.25, 0.35, -0.16); hw.rotation.z = s * 0.24; g.add(hw);
+  });
+  return g;
+}
+
+function buildBee2() {
+  var g = buildInsectBase('#1f2937', '#f59e0b', '#fbbf24', 1.45, '#1f2937');
+  [-0.14, -0.26, -0.38].forEach(function (zz) {
+    var st = mesh(new THREE.CylinderGeometry(0.165, 0.165, 0.055, 14), toon('#1f2937'));
+    st.rotation.x = Math.PI / 2; st.position.set(0, 0.27, zz); g.add(st);
+  });
+  var wMat = new THREE.MeshLambertMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.72, side: THREE.DoubleSide });
+  [-1, 1].forEach(function (s) {
+    var w1 = mesh(new THREE.SphereGeometry(0.24, 12, 10), wMat); w1.scale.set(1.28, 0.08, 0.52); w1.position.set(s * 0.28, 0.45, 0.06); w1.rotation.z = s * 0.32; g.add(w1);
+    var w2 = mesh(new THREE.SphereGeometry(0.18, 10, 8), wMat); w2.scale.set(1.12, 0.08, 0.46); w2.position.set(s * 0.22, 0.41, -0.10); w2.rotation.z = s * 0.22; g.add(w2);
+  });
+  return g;
+}
+
+function buildDragonfly2() {
+  var g = buildInsectBase('#0284c7', '#0369a1', '#0ea5e9', 2.6, '#1e293b');
+  var wMat = new THREE.MeshLambertMaterial({ color: '#bae6fd', transparent: true, opacity: 0.75, side: THREE.DoubleSide });
+  [-1, 1].forEach(function (s) {
+    var w1 = mesh(new THREE.BoxGeometry(0.68, 0.02, 0.14), wMat); w1.position.set(s * 0.40, 0.40, 0.12); g.add(w1);
+    var w2 = mesh(new THREE.BoxGeometry(0.62, 0.02, 0.13), wMat); w2.position.set(s * 0.38, 0.38, -0.06); g.add(w2);
+  });
+  return g;
+}
+
+function buildGrasshopper2() {
+  var g = buildInsectBase('#16a34a', '#15803d', '#22c55e', 1.85, '#14532d');
+  var wMat = toon('#86efac');
+  [-1, 1].forEach(function (s) {
+    var wing = mesh(new THREE.BoxGeometry(0.10, 0.04, 0.56), wMat);
+    wing.position.set(s * 0.15, 0.40, -0.12); wing.rotation.z = s * 0.32; g.add(wing);
+    // 强壮跳跃后腿（弯折）
+    var thigh = mesh(new THREE.CylinderGeometry(0.036, 0.028, 0.34, 8), toon('#15803d'));
+    thigh.position.set(s * 0.22, 0.30, -0.16); thigh.rotation.x = 0.7; thigh.rotation.z = s * 0.2; g.add(thigh);
+  });
+  return g;
+}
+
+function buildWinglessAnt() {
+  // 明显头、胸、腹三段 + 3对足(6条腿) + 1对触角 + 完全无翅膀！
+  return buildInsectBase('#7c2d12', '#9a3412', '#7c2d12', 1.35, '#431407');
+}
+
+function buildSpider() {
+  // 明显只有两段（头胸部 + 大圆腹部）+ 4对足共8条腿 + 无触角无翅膀！
+  var g = new THREE.Group();
+  var ceph = mesh(new THREE.SphereGeometry(0.18, 14, 12), toon('#334155')); ceph.position.set(0, 0.26, 0.16); g.add(ceph);
+  var abd = mesh(new THREE.SphereGeometry(0.27, 16, 12), toon('#1e293b')); abd.position.set(0, 0.30, -0.20); g.add(abd);
+  var mark = mesh(new THREE.SphereGeometry(0.08, 10, 8), toon('#ef4444')); mark.scale.set(1, 0.3, 1.3); mark.position.set(0, 0.54, -0.20); g.add(mark);
+  [-1, 1].forEach(function (s) {
+    // 清晰可数的 4 对足 (共8条腿！)
+    [0.24, 0.12, 0.0, -0.12].forEach(function (lz, idx) {
+      var up = mesh(new THREE.CylinderGeometry(0.018, 0.016, 0.30, 6), toon('#0f172a'));
+      up.position.set(s * 0.26, 0.28, lz); up.rotation.z = -s * 0.85; up.rotation.y = (idx - 1.5) * 0.22 * s; g.add(up);
+      var dn = mesh(new THREE.CylinderGeometry(0.015, 0.012, 0.28, 6), toon('#0f172a'));
+      dn.position.set(s * 0.42, 0.14, lz * 1.15); dn.rotation.z = s * 0.25; g.add(dn);
+    });
+  });
+  return g;
+}
+
+var INSECTS = {};
+var INSECT_DEFS = [
+  { id: 'butterfly',   name: '蝴蝶', x: -2.40, z: -1.35, builder: buildButterfly2,
+    tags: [['头·胸·腹三段',''],['3对足(6条腿)',''],['1对触角',''],['2对彩翅·卵生','gold']],
+    speech: '看蝴蝶特写：身体分头、胸、腹三部分，胸部长有3对足和2对翅膀，头部有1对触角！' },
+  { id: 'bee',         name: '蜜蜂', x: -0.80, z: -1.35, builder: buildBee2,
+    tags: [['头·胸·腹三段',''],['3对足(6条腿)',''],['1对触角',''],['2对膜翅·卵生','gold']],
+    speech: '看蜜蜂特写：同样分头、胸、腹三部分，有3对足、1对触角和2对透明翅膀！' },
+  { id: 'dragonfly',   name: '蜻蜓', x:  0.80, z: -1.35, builder: buildDragonfly2,
+    tags: [['头·胸·腹三段',''],['3对足(6条腿)',''],['1对短触角',''],['2对长翅·卵生','gold']],
+    speech: '看蜻蜓特写：细长身体清楚分为头、胸、腹三部分，有3对足、1对触角和2对长翅！' },
+  { id: 'grasshopper', name: '蚱蜢', x:  2.35, z: -1.35, builder: buildGrasshopper2,
+    tags: [['头·胸·腹三段',''],['3对足(6条腿)',''],['1对触角',''],['2对翅·卵生','gold']],
+    speech: '看蚱蜢特写：身体也分头、胸、腹三部分，有3对足和1对触角，后腿强壮善跳跃！' }
+];
+var insectHitMeshes = [];
+
+INSECT_DEFS.forEach(function (idDef) {
+  var g = idDef.builder();
+  g.position.set(idDef.x, 0.04, idDef.z);
+  stage2Grp.add(g);
+
+  var pad = mesh(new THREE.CylinderGeometry(0.56, 0.60, 0.07, 20), toon('#b89b72'));
+  pad.position.set(idDef.x, 0.02, idDef.z); stage2Grp.add(pad);
+
+  var ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.60, 0.70, 28),
+    new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false })
+  );
+  ring.rotation.x = -Math.PI / 2; ring.position.set(idDef.x, 0.06, idDef.z); stage2Grp.add(ring);
+
+  var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 1.15, 14), HIT_MAT);
+  hit.position.y = 0.52; hit.userData.insectId = idDef.id; g.add(hit);
+  insectHitMeshes.push(hit);
+
+  var tag = document.createElement('div');
+  tag.className = 'tag3d';
+  tag.textContent = idDef.name;
+  tag.style.display = 'none';
+  $('#nameTags').appendChild(tag);
+
+  INSECTS[idDef.id] = { id: idDef.id, def: idDef, g: g, ring: ring, tagEl: tag, inspected: false };
+});
+
+/* 阶段 2 昆虫迷思分拣区：无翅蚂蚁 + 8足蜘蛛 → 3D 托盘「✅ 属于昆虫」/「❌ 不是昆虫」 */
+var MYSTERY_BUGS = {};
+var MYSTERY_DEFS = [
+  { id: 'ant',    name: '无翅蚂蚁', isInsect: true,  x: -1.10, z: 0.72, builder: buildWinglessAnt,
+    tags: [['头·胸·腹三段',''],['3对足(6条腿)',''],['1对触角',''],['无翅膀','gold']],
+    wrongDiag: '别被“没有翅膀”骗了！放大镜里数清楚：蚂蚁身体分头胸腹三段、有3对足和1对触角，它是货真价实的昆虫哦！',
+    okSpeech: '判断精准！大多数蚂蚁虽然没有翅膀，但身体分头胸腹三段、有3对足和1对触角，所以蚂蚁属于昆虫！' },
+  { id: 'spider', name: '8足蜘蛛',  isInsect: false, x:  0.90, z: 0.72, builder: buildSpider,
+    tags: [['仅头胸+腹两段','no'],['4对足(8条腿!)','no'],['无触角','no'],['不是昆虫','no']],
+    wrongDiag: '仔细数数蜘蛛的腿！蜘蛛有4对共8条腿，身体只分头胸部和腹部两段，还没有触角，所以蜘蛛不是昆虫哦！',
+    okSpeech: '火眼金睛！蜘蛛有4对8条腿、没有触角、身体只分两段，属于节肢动物里的蛛形纲，不是昆虫！' }
+];
+var mysteryVisMeshes = [], mysteryHitMeshes = [];
+
+MYSTERY_DEFS.forEach(function (md) {
+  var g = md.builder();
+  var home = new THREE.Vector3(md.x, 0.05, md.z);
+  g.position.copy(home);
+  stage2Grp.add(g);
+
+  var pad = mesh(new THREE.CylinderGeometry(0.56, 0.60, 0.06, 20), toon('#d4b46a'));
+  pad.position.set(md.x, 0.02, md.z); stage2Grp.add(pad);
+
+  var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.60, 14), HIT_MAT);
+  hit.position.y = 0.30; hit.userData.isHit = true; g.add(hit);
+
+  var tag = document.createElement('div');
+  tag.className = 'tag3d myth';
+  tag.textContent = '❓ ' + md.name;
+  tag.style.display = 'none';
+  $('#nameTags').appendChild(tag);
+
+  var rec = { id: md.id, def: md, g: g, home: home, goal: home.clone(), sorted: false, tagEl: tag, shakeT: 0 };
+  g.traverse(function (ch) {
+    if (ch.isMesh) {
+      ch.userData.mysteryRef = rec;
+      if (ch.userData.isHit) mysteryHitMeshes.push(ch); else mysteryVisMeshes.push(ch);
+    }
+  });
+  MYSTERY_BUGS[md.id] = rec;
+});
+
+var VERDICT_TRAYS = {};
+var trayHitMeshes = [];
+[
+  { id: 'yes_insect', title: '✅ 属于昆虫', sub: '头胸腹三段·3对足·1对触角', col: '#15803d', topCol: '#22c55e', x: -0.65, z: 2.02 },
+  { id: 'no_insect',  title: '❌ 不是昆虫', sub: '不符合昆虫身体特征',       col: '#b91c1c', topCol: '#ef4444', x:  1.75, z: 2.02 }
+].forEach(function (td) {
+  var g = new THREE.Group();
+  g.position.set(td.x, 0.02, td.z);
+  stage2Grp.add(g);
+  var base = mesh(new THREE.BoxGeometry(2.0, 0.18, 1.08), toon(td.col)); base.position.y = 0.09; g.add(base);
+  var top = mesh(new THREE.BoxGeometry(1.9, 0.04, 0.98), toon(td.topCol)); top.position.y = 0.19; g.add(top);
+  var ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.62, 0.72, 28),
+    new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false })
+  );
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.22; g.add(ring);
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.95, 1.2), HIT_MAT);
+  hit.position.y = 0.42; hit.userData.trayId = td.id; g.add(hit);
+  trayHitMeshes.push(hit);
+
+  var tag = document.createElement('div');
+  tag.className = 'tag3d myth ' + (td.id === 'yes_insect' ? 'good' : 'bad');
+  tag.textContent = td.title;
+  tag.style.display = 'none';
+  $('#nameTags').appendChild(tag);
+
+  VERDICT_TRAYS[td.id] = { id: td.id, def: td, g: g, ring: ring, tagEl: tag, slot: new THREE.Vector3(td.x, 0.22, td.z) };
+});
+
+/* ===== 2D 高清放大镜解剖特写渲染器（U11 Say = See） ===== */
+var lensCtx = $('#lensCv').getContext('2d');
+function showLensCloseUp(title, kind, tags) {
+  $('#lensCard').classList.add('show');
+  $('#lcTitle').textContent = '🔍 ' + title + '解剖特写';
+  $('#lcBadge').textContent = kind === 'bird' ? '鸟类特征' : (kind === 'spider' ? '蛛形纲' : '昆虫结构');
+
+  var g = lensCtx, w = 384, h = 252;
+  g.clearRect(0, 0, w, h);
+  var bg = g.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, 200);
+  bg.addColorStop(0, '#fffef7'); bg.addColorStop(1, '#fef3c7');
+  g.fillStyle = bg; g.fillRect(0, 0, w, h);
+
+  g.lineWidth = 3; g.font = 'bold 18px "Microsoft YaHei",sans-serif';
+  if (kind === 'bird') {
+    // 清晰手绘鸟类解剖图：羽毛纹 + 翅膀 + 喙 + 鸟卵
+    g.fillStyle = '#94a3b8'; g.beginPath(); g.ellipse(175, 136, 78, 48, -0.1, 0, 6.28); g.fill();
+    g.fillStyle = '#64748b'; g.beginPath(); g.ellipse(168, 134, 52, 28, -0.15, 0, 6.28); g.fill();
+    // 羽毛排线
+    g.strokeStyle = '#f8fafc'; g.lineWidth = 2.5;
+    for (var fi = 0; fi < 5; fi++) {
+      g.beginPath(); g.moveTo(132 + fi * 14, 122); g.lineTo(148 + fi * 14, 150); g.stroke();
+    }
+    // 头 + 尖喙 + 眼
+    g.fillStyle = '#cbd5e1'; g.beginPath(); g.arc(246, 94, 28, 0, 6.28); g.fill();
+    g.fillStyle = '#f59e0b'; g.beginPath(); g.moveTo(270, 86); g.lineTo(314, 98); g.lineTo(268, 108); g.closePath(); g.fill();
+    g.fillStyle = '#0f172a'; g.beginPath(); g.arc(254, 88, 5, 0, 6.28); g.fill();
+    // 鸟蛋
+    g.fillStyle = '#fef08a'; g.strokeStyle = '#b45309'; g.lineWidth = 2.5;
+    g.beginPath(); g.ellipse(314, 198, 22, 28, 0.1, 0, 6.28); g.fill(); g.stroke();
+    // 清晰标注
+    g.fillStyle = '#0f172a';
+    g.fillText('① 羽毛', 30, 86); g.fillText('② 翅膀', 30, 158);
+    g.fillText('③ 喙', 316, 84); g.fillText('④ 卵生', 298, 240);
+    g.strokeStyle = '#ea580c'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(96, 82); g.lineTo(145, 118); g.moveTo(96, 152); g.lineTo(145, 142); g.stroke();
+  } else if (kind === 'spider') {
+    // 蜘蛛对比图：仅头胸+腹2段，清晰可数的 8 条腿，无触角！
+    g.fillStyle = '#334155'; g.beginPath(); g.arc(178, 102, 32, 0, 6.28); g.fill();
+    g.fillStyle = '#1e293b'; g.beginPath(); g.arc(178, 174, 48, 0, 6.28); g.fill();
+    g.strokeStyle = '#0f172a'; g.lineWidth = 5;
+    [-1, 1].forEach(function (s) {
+      [-30, -10, 10, 30].forEach(function (dy, idx) {
+        g.beginPath(); g.moveTo(178 + s * 28, 102 + dy * 0.5);
+        g.lineTo(178 + s * 86, 80 + idx * 32);
+        g.lineTo(178 + s * 114, 106 + idx * 34); g.stroke();
+      });
+    });
+    g.fillStyle = '#b91c1c';
+    g.fillText('仅分2段!', 14, 44);
+    g.fillText('4对=8条腿!', 250, 44);
+    g.fillText('无触角·非昆虫', 228, 236);
+  } else {
+    // 昆虫标准解剖图：头/胸/腹三色分段 + 1对触角 + 3对足(6条腿)
+    g.fillStyle = '#f59e0b'; g.beginPath(); g.arc(110, 126, 26, 0, 6.28); g.fill(); // 头
+    g.fillStyle = '#16a34a'; g.beginPath(); g.ellipse(178, 126, 36, 30, 0, 0, 6.28); g.fill(); // 胸
+    g.fillStyle = '#2563eb'; g.beginPath(); g.ellipse(272, 126, 56, 34, 0, 0, 6.28); g.fill(); // 腹
+    g.strokeStyle = '#1e293b'; g.lineWidth = 4;
+    // 1对触角
+    g.beginPath(); g.moveTo(92, 108); g.lineTo(54, 72); g.moveTo(92, 144); g.lineTo(54, 180); g.stroke();
+    // 3对足全从胸部长出
+    [-1, 1].forEach(function (s) {
+      [156, 178, 200].forEach(function (lx) {
+        g.beginPath(); g.moveTo(lx, 126 + s * 26); g.lineTo(lx - 6, 126 + s * 68); g.lineTo(lx + 10, 126 + s * 86); g.stroke();
+      });
+    });
+    g.fillStyle = '#fff'; g.fillText('头', 100, 133); g.fillText('胸', 168, 133); g.fillText('腹', 262, 133);
+    g.fillStyle = '#9a3412'; g.fillText('1对触角', 12, 54);
+    g.fillStyle = '#15803d'; g.fillText('3对足(6条腿)', 124, 240);
+    if (kind === 'ant') {
+      g.fillStyle = '#b45309'; g.fillText('无翅膀也是昆虫√', 214, 48);
+    } else {
+      g.fillStyle = '#0369a1'; g.fillText('2对翅膀', 248, 52);
+    }
+  }
+
+  var box = $('#lcTags');
+  box.innerHTML = '';
+  (tags || []).forEach(function (t) {
+    var sp = document.createElement('span');
+    sp.className = 'lc-tag' + (t[1] ? ' ' + t[1] : '');
+    sp.textContent = t[0];
+    box.appendChild(sp);
+  });
+}
+
+/* ===== 核心状态机 ===== */
+var state = {
+  stage: 1,
+  birdsChecked: 0,
+  birdMythWrong: 0,
+  birdMythSolved: false,
+  insectsChecked: 0,
+  selectedMystery: null,
+  antSolved: false,
+  spiderSolved: false,
+  insectMythWrong: 0
+};
+var found = {}, stamps = { s1: false, s2: false, s3: false };
+var celebrated = false, demo = false, resetGen = 0;
+var curGuideSpeech = '';
+var urgentPos = null, urgentText = '', urgentUntil = 0;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(worldPos, text, cls) {
+  var p = projectToScreen(worldPos);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(155, Math.min(window.innerWidth - 260, p.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 105, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2400);
+}
+function setUrgent(worldPos, txt) {
+  urgentPos = worldPos ? worldPos.clone() : null;
+  urgentText = txt;
+  urgentUntil = performance.now() + 4400;
+  $('#guideBar').classList.add('warn');
+  safeDelay(function () { $('#guideBar').classList.remove('warn'); }, 3200);
+}
+
+function addDiscovery(key, stampKey, html, spoken) {
+  if (!found[key]) {
+    found[key] = true;
+    var el = document.createElement('div');
+    el.className = 'stk';
+    el.innerHTML = html;
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    var sEl = $('#' + stampKey.replace('s', 'st'));
+    if (sEl) sEl.classList.add('lit');
+  }
+  if (!demo && !celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, true);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.24);
+    $('#winToast').classList.add('show');
+    speak('太棒啦！你不仅总结出了鸟类和昆虫的共同特征，还成功破除了企鹅鸵鸟、无翅蚂蚁和蜘蛛的迷思！快来领小红花吧！', true);
+    updateGuide(false);
+    return;
+  }
+  updateGuide(false);
+  if (spoken && !demo) speak(spoken);
+}
+
+function checkMythStamp() {
+  if (state.birdMythSolved && state.antSolved && state.spiderSolved && !stamps.s2) {
+    addDiscovery('myth_all', 's2', '<b>破除迷思：</b>不会飞的企鹅/鸵鸟是鸟，无翅蚂蚁是昆虫，8足蜘蛛不是昆虫！', '');
+  }
+}
+
+function switchStage(num) {
+  state.stage = num;
+  state.selectedMystery = null;
+  urgentPos = null;
+  stage1Grp.visible = (num === 1);
+  stage2Grp.visible = (num === 2);
+  $('#btnStage1').classList.toggle('on', num === 1);
+  $('#btnStage2').classList.toggle('on', num === 2);
+  magGoal.copy(magHome);
+  updateGuide(false);
+}
+
+$('#btnStage1').addEventListener('click', function () { markInteracted(); switchStage(1); });
+$('#btnStage2').addEventListener('click', function () { markInteracted(); switchStage(2); });
+
+function updateGuide(speakIt) {
+  var bar = $('#guideBar');
+  var pb = $('#phaseBadge');
+  $('#btnStage2').classList.remove('pulse');
+  if (celebrated) {
+    pb.textContent = '🏆 全部通关 · 自由探索模式';
+    curGuideSpeech = '太棒啦！3枚印章全集齐！你可以随时用放大镜重看鸟与昆虫的高清解剖特写！';
+    $('#guideIco').textContent = '🏆';
+  } else if (state.stage === 1) {
+    pb.textContent = '🐦 阶段 1/2：鸟类观察台 (' + state.birdsChecked + '/4)';
+    if (!stamps.s1) {
+      curGuideSpeech = '第1步：拖或点3D放大镜，逐个检查鸽子、企鹅、鸵鸟和家鸡的羽毛、翅膀、喙与卵！';
+      $('#guideIco').textContent = '🔍';
+    } else if (!state.birdMythSolved) {
+      curGuideSpeech = '第2步：观察发现企鹅和鸵鸟不会飞！点前方3D判断牌：它们算鸟类吗？';
+      $('#guideIco').textContent = '🤔';
+    } else {
+      curGuideSpeech = '鸟类观察和迷思挑战完成！点击下方「🦋 昆虫解剖台」继续探究昆虫特征！';
+      $('#guideIco').textContent = '🦋';
+      $('#btnStage2').classList.add('pulse');
+    }
+  } else {
+    pb.textContent = '🦋 阶段 2/2：昆虫解剖台 (' + state.insectsChecked + '/4)';
+    if (!stamps.s3) {
+      curGuideSpeech = '第3步：拖或点3D放大镜，逐个观察蝴蝶、蜜蜂、蜻蜓和蚱蜢的头胸腹、足和触角！';
+      $('#guideIco').textContent = '🔍';
+    } else if (!state.antSolved || !state.spiderSolved) {
+      if (state.selectedMystery) {
+        curGuideSpeech = '已选中【' + MYSTERY_BUGS[state.selectedMystery].def.name + '】！点击前方「属于昆虫」或「不是昆虫」托盘判断！';
+        $('#guideIco').textContent = '👆';
+      } else {
+        curGuideSpeech = '最后挑战：把【无翅蚂蚁】和【8足蜘蛛】拖或点进前方正确的托盘，破除昆虫迷思！';
+        $('#guideIco').textContent = '🤔';
+      }
+    } else {
+      curGuideSpeech = '昆虫解剖台全部完成！快回鸟类观察台完成剩余步骤吧！';
+      $('#guideIco').textContent = '🐦';
+    }
+  }
+  bar.classList.toggle('done', celebrated);
+  $('#guideTxt').textContent = curGuideSpeech;
+  if (speakIt) speak(curGuideSpeech, true);
+}
+
+/* ===== 放大镜检查动作（鸟 / 昆虫 / 迷思标本） ===== */
+function inspectBird(birdId) {
+  var b = BIRDS[birdId];
+  if (!b) return;
+  urgentPos = null;
+  magGoal.set(b.def.x - 0.15, 0.95, b.def.z + 0.62);
+  var isNew = !b.inspected;
+  b.inspected = true;
+  if (isNew) state.birdsChecked++;
+  b.tagEl.classList.add('done');
+  b.tagEl.innerHTML = '<div>✅ ' + b.def.name + ' (' + b.def.fly + ')</div>';
+  showLensCloseUp(b.def.name, 'bird', b.def.tags);
+  beep([520, 680], 0.15);
+  floatWord(new THREE.Vector3(b.def.x, 1.55, b.def.z), '🔍 ' + b.def.name + '：羽毛√ 翅膀√ 喙√ 卵生√（' + b.def.fly + '）', '');
+
+  if (state.birdsChecked === 4 && !stamps.s1) {
+    addDiscovery('s1_birds', 's1', '<b>鸟类特征：</b>体表有羽毛、有一对翅膀、有喙、卵生（并非都会飞）', b.def.speech + ' 4种鸟全部检查完啦！快点前方的3D判断牌回答：企鹅和鸵鸟不会飞，算鸟类吗？');
+  } else {
+    speak(b.def.speech);
+    updateGuide(false);
+  }
+  safeDelay(function () { magGoal.copy(magHome); }, 1150);
+}
+
+function clickBirdMyth(mythId) {
+  var pk = birdMythPlaques[mythId];
+  if (!pk) return;
+  if (mythId === 'myth_not_bird') {
+    state.birdMythWrong++;
+    pk.shakeT = 0.72;
+    beep([260, 195], 0.22);
+    floatWord(new THREE.Vector3(pk.basePos.x, 0.88, pk.basePos.z), '⚠️ 误区警报：会飞并不是鸟类必备特征！', 'warn');
+    setUrgent(new THREE.Vector3(birdMythPlaques.myth_is_bird.basePos.x, 1.15, birdMythPlaques.myth_is_bird.basePos.z), '💡 企鹅鸵鸟有羽毛、翅膀、喙且卵生，点右边牌子！');
+    speak('哎呀掉进误区啦！会飞不是鸟类必备的共同特征！企鹅和鸵鸟虽然不会飞，但体表有羽毛、有一对翅膀、有喙且卵生，它们都是货真价实的鸟类！快点右边正确的牌子吧！');
+  } else {
+    if (!state.birdMythSolved) {
+      state.birdMythSolved = true;
+      urgentPos = null;
+      beep([523, 659, 880], 0.18);
+      floatWord(pk.basePos, '✅ 破除鸟类迷思：不会飞的企鹅、鸵鸟也是鸟！', '');
+      addDiscovery('myth_bird', null, '<b>鸟类迷思破解：</b>会飞不是必需条件，企鹅和鸵鸟都属于鸟类！', '太棒啦！成功破除“不会飞不算鸟”的迷思！点击下方进入「昆虫解剖台」继续探究吧！');
+      checkMythStamp();
+    } else {
+      floatWord(pk.basePos, '✅ 已确认：企鹅和鸵鸟都是鸟类！', '');
+    }
+  }
+}
+
+function inspectInsect(insId) {
+  var ins = INSECTS[insId];
+  if (!ins) return;
+  urgentPos = null;
+  magGoal.set(ins.def.x - 0.12, 0.85, ins.def.z + 0.58);
+  var isNew = !ins.inspected;
+  ins.inspected = true;
+  if (isNew) state.insectsChecked++;
+  ins.tagEl.classList.add('done');
+  ins.tagEl.textContent = '✅ ' + ins.def.name;
+  showLensCloseUp(ins.def.name, 'insect', ins.def.tags);
+  beep([520, 680], 0.15);
+  floatWord(new THREE.Vector3(ins.def.x, 1.15, ins.def.z), '🔍 ' + ins.def.name + '：头胸腹3段 · 3对足 · 1对触角！', '');
+
+  if (state.insectsChecked === 4 && !stamps.s3) {
+    addDiscovery('s3_insects', 's3', '<b>昆虫特征：</b>身体分头胸腹三段、3对足、1对触角、卵生', ins.def.speech + ' 4种常见昆虫全观察完啦！现在来破解【无翅蚂蚁】和【8足蜘蛛】是不是昆虫的终极挑战吧！');
+  } else {
+    speak(ins.def.speech);
+    updateGuide(false);
+  }
+  safeDelay(function () { magGoal.copy(magHome); }, 1150);
+}
+
+function trySortMystery(bugId, trayId) {
+  var mb = MYSTERY_BUGS[bugId], tr = VERDICT_TRAYS[trayId];
+  if (!mb || !tr || mb.sorted) return;
+  state.selectedMystery = null;
+  showLensCloseUp(mb.def.name, bugId === 'spider' ? 'spider' : 'ant', mb.def.tags);
+
+  var expectTray = mb.def.isInsect ? 'yes_insect' : 'no_insect';
+  if (trayId === expectTray) {
+    mb.sorted = true;
+    mb.goal.copy(tr.slot);
+    if (bugId === 'ant') state.antSolved = true;
+    if (bugId === 'spider') state.spiderSolved = true;
+    urgentPos = null;
+    mb.tagEl.classList.remove('myth'); mb.tagEl.classList.add('done');
+    mb.tagEl.textContent = '✅ ' + mb.def.name + (mb.def.isInsect ? '(是昆虫)' : '(非昆虫)');
+    beep([523, 659, 880], 0.18);
+    floatWord(tr.slot, '✅ ' + mb.def.name + '判断正确！', '');
+    addDiscovery('myth_' + bugId, null, '<b>迷思破解：</b>' + (bugId === 'ant' ? '无翅蚂蚁分三段有6足2触角→是昆虫' : '蜘蛛仅2段8条腿无触角→不是昆虫'), mb.def.okSpeech);
+    checkMythStamp();
+  } else {
+    state.insectMythWrong++;
+    mb.goal.copy(mb.home);
+    mb.shakeT = 0.72;
+    beep([260, 195], 0.22);
+    floatWord(tr.slot, '⚠️ 放大镜再数数身体分段和腿数哦！', 'warn');
+    var rightT = VERDICT_TRAYS[expectTray];
+    setUrgent(rightT.slot, '💡 看看左方特写图，试试【' + rightT.def.title + '】！');
+    speak(mb.def.wrongDiag);
+  }
+}
+
+/* ===== 3D 拖拽 + 单点双通道（U8 纯 Mesh 优先级命中） ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+var dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.75);
+var dragPt = new THREE.Vector3();
+var dragState = null;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+
+  // 1) 优先射线检测 3D 放大镜
+  var mHits = ray.intersectObjects(magVisMeshes, false);
+  if (!mHits.length) mHits = ray.intersectObjects(magHitMeshes, false);
+  if (mHits.length) {
+    dragState = { kind: 'mag', sx: e.clientX, sy: e.clientY, moved: false };
+    cv.classList.add('grabbing');
+    cv.setPointerCapture(e.pointerId);
+    return;
+  }
+
+  if (state.stage === 1) {
+    var mythHits = ray.intersectObjects(birdMythHits, false);
+    if (mythHits.length) { clickBirdMyth(mythHits[0].object.userData.birdMythId); return; }
+    var bHits = ray.intersectObjects(birdHitMeshes, false);
+    if (bHits.length) { inspectBird(bHits[0].object.userData.birdId); return; }
+  } else {
+    // Stage 2: 优先检测未归类的迷思标本（若已选中某标本，点击已归类托盘直接判定！）
+    var mbHits = ray.intersectObjects(mysteryVisMeshes, false);
+    if (!mbHits.length) mbHits = ray.intersectObjects(mysteryHitMeshes, false);
+    var unSortedMB = mbHits.find(function (h) { return h.object.userData.mysteryRef && !h.object.userData.mysteryRef.sorted; });
+    if (unSortedMB) {
+      var mRec = unSortedMB.object.userData.mysteryRef;
+      dragState = { kind: 'mystery', rec: mRec, sx: e.clientX, sy: e.clientY, moved: false };
+      cv.classList.add('grabbing');
+      cv.setPointerCapture(e.pointerId);
+      return;
+    }
+    var tHits = ray.intersectObjects(trayHitMeshes, false);
+    if (tHits.length) {
+      var tid = tHits[0].object.userData.trayId;
+      if (state.selectedMystery) {
+        trySortMystery(state.selectedMystery, tid);
+      } else if (mbHits.length && mbHits[0].object.userData.mysteryRef && mbHits[0].object.userData.mysteryRef.sorted) {
+        var sRec = mbHits[0].object.userData.mysteryRef;
+        showLensCloseUp(sRec.def.name, sRec.id === 'spider' ? 'spider' : 'ant', sRec.def.tags);
+        floatWord(sRec.g.position, '✅ ' + sRec.def.name + '已归类完成！', '');
+      } else {
+        var tr = VERDICT_TRAYS[tid];
+        floatWord(tr.slot, tr.def.title + '：' + tr.def.sub, 'gold');
+        speak('先点或拖无翅蚂蚁或8足蜘蛛过来判断它是不是昆虫吧！');
+      }
+      return;
+    }
+    var iHits = ray.intersectObjects(insectHitMeshes, false);
+    if (iHits.length) { inspectInsect(iHits[0].object.userData.insectId); return; }
+  }
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!dragState) return;
+  if (Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy) > 15) dragState.moved = true;
+  if (dragState.moved) {
+    setRay(e);
+    if (ray.ray.intersectPlane(dragPlane, dragPt)) {
+      var cx = Math.max(-3.9, Math.min(3.4, dragPt.x));
+      var cz = Math.max(-1.8, Math.min(2.5, dragPt.z));
+      if (dragState.kind === 'mag') {
+        magGoal.set(cx, 0.85, cz);
+        magGrp.position.copy(magGoal);
+      } else if (dragState.kind === 'mystery') {
+        dragState.rec.goal.set(cx, 0.65, cz);
+        dragState.rec.g.position.copy(dragState.rec.goal);
+      }
+    }
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!dragState) return;
+  var kind = dragState.kind, rec = dragState.rec, moved = dragState.moved;
+  dragState = null;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+
+  if (kind === 'mag') {
+    if (!moved) {
+      // 单点放大镜自动飞向下一只未检查的标本！
+      if (state.stage === 1) {
+        var nb = BIRD_DEFS.find(function (d) { return !BIRDS[d.id].inspected; }) || BIRD_DEFS[0];
+        inspectBird(nb.id);
+      } else {
+        var ni = INSECT_DEFS.find(function (d) { return !INSECTS[d.id].inspected; }) || INSECT_DEFS[0];
+        inspectInsect(ni.id);
+      }
+      return;
+    }
+    // 拖拽放大镜松手：找最近标本
+    var bestId = null, bestD = 1.42;
+    if (state.stage === 1) {
+      BIRD_DEFS.forEach(function (d) {
+        var dist = Math.hypot(magGrp.position.x - d.x, magGrp.position.z - d.z);
+        if (dist < bestD) { bestD = dist; bestId = d.id; }
+      });
+      if (bestId) inspectBird(bestId);
+      else magGoal.copy(magHome);
+    } else {
+      INSECT_DEFS.forEach(function (d) {
+        var dist = Math.hypot(magGrp.position.x - d.x, magGrp.position.z - d.z);
+        if (dist < bestD) { bestD = dist; bestId = d.id; }
+      });
+      if (bestId) { inspectInsect(bestId); return; }
+      // 也允许拿放大镜去照无翅蚂蚁/蜘蛛看特写！
+      var mbId = null, mbD = 1.25;
+      MYSTERY_DEFS.forEach(function (d) {
+        var m = MYSTERY_BUGS[d.id];
+        var dist = Math.hypot(magGrp.position.x - m.g.position.x, magGrp.position.z - m.g.position.z);
+        if (dist < mbD) { mbD = dist; mbId = d.id; }
+      });
+      if (mbId) {
+        var m = MYSTERY_BUGS[mbId];
+        showLensCloseUp(m.def.name, mbId === 'spider' ? 'spider' : 'ant', m.def.tags);
+        beep([520, 680], 0.14);
+        floatWord(m.g.position, '🔍 看左方特写：' + (mbId === 'spider' ? '仅2段、8条腿、无触角！' : '分头胸腹3段、6条腿、1对触角！'), 'gold');
+        speak(mbId === 'spider' ? '放大镜看清楚啦：蜘蛛有8条腿、没有触角、身体只分两段！' : '放大镜看清楚啦：无翅蚂蚁身体分头胸腹三段、有6条腿和1对触角！');
+      }
+      magGoal.copy(magHome);
+    }
+  } else if (kind === 'mystery') {
+    if (!moved) {
+      state.selectedMystery = (state.selectedMystery === rec.id) ? null : rec.id;
+      showLensCloseUp(rec.def.name, rec.id === 'spider' ? 'spider' : 'ant', rec.def.tags);
+      beep([500, 620], 0.12);
+      if (state.selectedMystery) {
+        floatWord(rec.g.position, '👆 选中' + rec.def.name + '，点前方托盘判断是不是昆虫！', 'gold');
+      }
+      updateGuide(false);
+      return;
+    }
+    var bestT = null, bestTD = 1.55;
+    Object.keys(VERDICT_TRAYS).forEach(function (tk) {
+      var t = VERDICT_TRAYS[tk];
+      var dist = Math.hypot(rec.g.position.x - t.def.x, rec.g.position.z - t.def.z);
+      if (dist < bestTD) { bestTD = dist; bestT = tk; }
+    });
+    if (bestT) trySortMystery(rec.id, bestT);
+    else rec.goal.copy(rec.home);
+  }
+});
+
+/* ===== 顶部控件与自动演示 ===== */
+function resetAll() {
+  resetGen++;
+  demo = false;
+  stopVoice();
+  state = { stage: 1, birdsChecked: 0, birdMythWrong: 0, birdMythSolved: false, insectsChecked: 0, selectedMystery: null, antSolved: false, spiderSolved: false, insectMythWrong: 0 };
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false;
+  urgentPos = null;
+  BIRD_DEFS.forEach(function (d) {
+    BIRDS[d.id].inspected = false;
+    BIRDS[d.id].tagEl.classList.remove('done');
+    BIRDS[d.id].tagEl.innerHTML = '<div>' + d.name + '</div>';
+  });
+  INSECT_DEFS.forEach(function (d) {
+    INSECTS[d.id].inspected = false;
+    INSECTS[d.id].tagEl.classList.remove('done');
+    INSECTS[d.id].tagEl.textContent = d.name;
+  });
+  MYSTERY_DEFS.forEach(function (d) {
+    var m = MYSTERY_BUGS[d.id];
+    m.sorted = false; m.shakeT = 0; m.goal.copy(m.home); m.g.position.copy(m.home); m.g.rotation.set(0, 0, 0);
+    m.tagEl.classList.remove('done', 'sel'); m.tagEl.classList.add('myth'); m.tagEl.textContent = '❓ ' + d.name;
+  });
+  magGoal.copy(magHome); magGrp.position.copy(magHome);
+  $('#lensCard').classList.remove('show');
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  switchStage(1);
+}
+
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted();
+  voiceOn = !voiceOn;
+  this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted();
+  if (demo) return;
+  resetAll();
+  demo = true;
+  speak('演示观察鸟与昆虫：用放大镜查鸟的羽毛翅膀喙与卵，破除不会飞不算鸟迷思，再去昆虫台查三段体和3对足！', true);
+  safeDelay(function () { inspectBird('pigeon'); }, 550);
+  safeDelay(function () { inspectBird('penguin'); }, 1800);
+  safeDelay(function () { clickBirdMyth('myth_is_bird'); }, 3100);
+  safeDelay(function () { switchStage(2); }, 4300);
+  safeDelay(function () { inspectInsect('butterfly'); }, 5000);
+  safeDelay(function () { trySortMystery('ant', 'yes_insect'); }, 6300);
+  safeDelay(function () {
+    demo = false;
+    resetAll();
+    speak('演示结束啦，轮到你亲手拿起放大镜探究鸟与昆虫吧！', true);
+  }, 8200);
+});
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt');
+  if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok');
+    $('#qFb').textContent = '🌸 答对啦！获得本课小红花！';
+    $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true);
+    beep([523, 659, 784], 0.2);
+    speak('答对啦！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad');
+    var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h;
+    $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18);
+    speak(h, true);
+  }
+});
+
+/* ===== 帧循环与标签定位 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+function updateLabelsAndCue() {
+  var mp = projectToScreen(new THREE.Vector3(magGrp.position.x, magGrp.position.y + 1.02, magGrp.position.z));
+  magTag.style.left = mp.x + 'px'; magTag.style.top = mp.y + 'px';
+
+  BIRD_DEFS.forEach(function (d) {
+    var b = BIRDS[d.id];
+    b.tagEl.style.display = state.stage === 1 ? 'block' : 'none';
+    if (state.stage === 1) {
+      var sp = projectToScreen(new THREE.Vector3(d.x, d.id === 'ostrich' ? 1.62 : 1.18, d.z));
+      b.tagEl.style.left = sp.x + 'px'; b.tagEl.style.top = sp.y + 'px';
+    }
+  });
+  Object.keys(birdMythPlaques).forEach(function (k) {
+    var pk = birdMythPlaques[k];
+    pk.tagEl.style.display = state.stage === 1 ? 'block' : 'none';
+    if (state.stage === 1) {
+      var sp = projectToScreen(new THREE.Vector3(pk.basePos.x, 0.08, pk.basePos.z + 0.56));
+      pk.tagEl.style.left = sp.x + 'px'; pk.tagEl.style.top = (sp.y + 18) + 'px';
+    }
+  });
+
+  INSECT_DEFS.forEach(function (d) {
+    var ins = INSECTS[d.id];
+    ins.tagEl.style.display = state.stage === 2 ? 'block' : 'none';
+    if (state.stage === 2) {
+      var sp = projectToScreen(new THREE.Vector3(d.x, 0.92, d.z));
+      ins.tagEl.style.left = sp.x + 'px'; ins.tagEl.style.top = sp.y + 'px';
+    }
+  });
+  MYSTERY_DEFS.forEach(function (d) {
+    var m = MYSTERY_BUGS[d.id];
+    m.tagEl.style.display = state.stage === 2 ? 'block' : 'none';
+    if (state.stage === 2) {
+      var sp = projectToScreen(new THREE.Vector3(m.g.position.x, m.g.position.y + 0.78, m.g.position.z));
+      m.tagEl.style.left = sp.x + 'px'; m.tagEl.style.top = sp.y + 'px';
+      m.tagEl.classList.toggle('sel', state.selectedMystery === d.id);
+    }
+  });
+  Object.keys(VERDICT_TRAYS).forEach(function (k) {
+    var tr = VERDICT_TRAYS[k];
+    tr.tagEl.style.display = state.stage === 2 ? 'block' : 'none';
+    if (state.stage === 2) {
+      var sp = projectToScreen(new THREE.Vector3(tr.def.x, 0.22, tr.def.z + 0.58));
+      tr.tagEl.style.left = sp.x + 'px'; tr.tagEl.style.top = (sp.y + 22) + 'px';
+    }
+  });
+
+  if (celebrated || dragState || demo) { cueEl.classList.remove('show'); return; }
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentPos && performance.now() < urgentUntil) {
+    focusPos = urgentPos; focusTxt = urgentText; isUrgent = true;
+  } else if (state.stage === 1) {
+    if (!stamps.s1) {
+      var nb = BIRD_DEFS.find(function (d) { return !BIRDS[d.id].inspected; });
+      if (nb) { focusPos = new THREE.Vector3(nb.x, 1.48, nb.z); focusTxt = '🔍 拖放大镜或点【' + nb.name + '】查看特征'; }
+    } else if (!state.birdMythSolved) {
+      focusPos = new THREE.Vector3(0.35, 1.38, 1.45);
+      focusTxt = '🤔 点下方3D判断牌：企鹅鸵鸟算鸟吗？';
+    } else {
+      cueEl.textContent = '👇 点下方「昆虫解剖台」继续探究';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5 + 85) + 'px';
+      cueEl.style.top = (window.innerHeight - 66) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  } else {
+    if (!stamps.s3) {
+      var ni = INSECT_DEFS.find(function (d) { return !INSECTS[d.id].inspected; });
+      if (ni) { focusPos = new THREE.Vector3(ni.x, 1.15, ni.z); focusTxt = '🔍 拖放大镜或点【' + ni.name + '】查结构'; }
+    } else if (!state.antSolved || !state.spiderSolved) {
+      if (state.selectedMystery) {
+        focusPos = new THREE.Vector3(0.55, 0.72, 2.02);
+        focusTxt = '👆 点前方「属于昆虫」或「不是昆虫」托盘';
+      } else {
+        var nm = MYSTERY_DEFS.find(function (d) { return !MYSTERY_BUGS[d.id].sorted; });
+        if (nm) { focusPos = new THREE.Vector3(nm.x, 1.05, nm.z); focusTxt = '❓ 拖或点【' + nm.name + '】判断是不是昆虫'; }
+      }
+    }
+  }
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(150, Math.min(window.innerWidth - 275, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 88, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  if (!dragState || dragState.kind !== 'mag') {
+    magGrp.position.lerp(magGoal, Math.min(1, dt * 8.0));
+  }
+  magRing.material.opacity = (!celebrated && ((!stamps.s1 && state.stage === 1) || (!stamps.s3 && state.stage === 2)))
+    ? (0.35 + Math.sin(tSec * 5) * 0.22) : 0.12;
+
+  if (state.stage === 1) {
+    BIRD_DEFS.forEach(function (d, idx) {
+      var b = BIRDS[d.id];
+      b.g.rotation.y = Math.sin(tSec * 1.3 + idx) * 0.15;
+      b.ring.material.opacity = (!b.inspected && !celebrated) ? (0.36 + Math.sin(tSec * 5 + idx) * 0.20) : 0;
+    });
+    Object.keys(birdMythPlaques).forEach(function (k) {
+      var pk = birdMythPlaques[k];
+      if (pk.shakeT > 0) {
+        pk.shakeT = Math.max(0, pk.shakeT - dt);
+        pk.g.rotation.z = Math.sin(pk.shakeT * 36) * 0.22;
+      } else pk.g.rotation.z *= 0.85;
+    });
+  } else {
+    INSECT_DEFS.forEach(function (d, idx) {
+      var ins = INSECTS[d.id];
+      ins.g.rotation.y = Math.sin(tSec * 1.6 + idx) * 0.18;
+      ins.ring.material.opacity = (!ins.inspected && !celebrated) ? (0.36 + Math.sin(tSec * 5 + idx) * 0.20) : 0;
+    });
+    MYSTERY_DEFS.forEach(function (d) {
+      var m = MYSTERY_BUGS[d.id];
+      if (!dragState || dragState.rec !== m) {
+        m.g.position.lerp(m.goal, Math.min(1, dt * 8.5));
+      }
+      if (m.shakeT > 0) {
+        m.shakeT = Math.max(0, m.shakeT - dt);
+        m.g.rotation.z = Math.sin(m.shakeT * 36) * 0.24;
+      } else m.g.rotation.z *= 0.85;
+      if (state.selectedMystery === d.id) {
+        m.g.position.y = Math.max(m.g.position.y, 0.22 + Math.sin(tSec * 7) * 0.05);
+      }
+    });
+    Object.keys(VERDICT_TRAYS).forEach(function (tk) {
+      var t = VERDICT_TRAYS[tk];
+      var hl = state.selectedMystery !== null || (dragState && dragState.kind === 'mystery' && dragState.moved);
+      t.ring.material.opacity = hl ? (0.40 + Math.sin(tSec * 6) * 0.22) : 0;
+    });
+  }
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: Object.assign({}, state),
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    if (key === 'mag') return projectToScreen(new THREE.Vector3(magGrp.position.x, magGrp.position.y + 0.5, magGrp.position.z));
+    if (BIRDS[key]) return projectToScreen(new THREE.Vector3(BIRDS[key].def.x, 0.55, BIRDS[key].def.z));
+    if (birdMythPlaques[key]) return projectToScreen(new THREE.Vector3(birdMythPlaques[key].basePos.x, 0.26, birdMythPlaques[key].basePos.z));
+    if (INSECTS[key]) return projectToScreen(new THREE.Vector3(INSECTS[key].def.x, 0.35, INSECTS[key].def.z));
+    if (MYSTERY_BUGS[key]) return projectToScreen(new THREE.Vector3(MYSTERY_BUGS[key].g.position.x, MYSTERY_BUGS[key].g.position.y + 0.3, MYSTERY_BUGS[key].g.position.z));
+    if (VERDICT_TRAYS[key]) return projectToScreen(new THREE.Vector3(VERDICT_TRAYS[key].def.x, 0.24, VERDICT_TRAYS[key].def.z));
+    return null;
+  }
+};
+
+updateGuide(false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

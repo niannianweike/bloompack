@@ -1,0 +1,1363 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第20课 哪里有影子 · 3D 光学暗箱与皮影剧场</title>
+<style>
+:root{--accent:#15803d;--accent-dark:#166534;--gold:#d97706;--ink:#23281e;--line:#d6dfc8;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#1a2438;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#5d6c54;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:9px;
+  padding:7px 13px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(24,38,20,.18)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#3f5236;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.48}
+.hd-sub{font-size:11.5px;color:#5b6b52;font-weight:700}
+
+/* 顶中分步小助手 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(440px,calc(100vw - 650px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,252,240,.97);
+  border:2px solid #d97706;box-shadow:0 6px 18px rgba(105,58,12,.18);
+  font-size:13px;font-weight:800;color:#78350f;cursor:pointer;line-height:1.36;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 11px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13px;font-weight:800;color:#394a31;cursor:pointer;
+  box-shadow:0 3px 0 #c0ccb0;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid #ea580c;color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(234,88,12,.22);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上可收起窄版发现栏 */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:226px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(24,38,20,.18)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--gold)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#55664c;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:10.5px;font-weight:800;
+  border:1.5px dashed #c8d4b8;color:#7c8c72;background:#f4f8ee;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:148px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #dfe8d4;font-size:11.8px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#15803d}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上阶段徽章 */
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:7px;
+  padding:6px 12px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #b8cfa8;
+  font-size:12.2px;font-weight:900;color:#14532d;box-shadow:0 4px 12px rgba(24,38,20,.14);pointer-events:none}
+
+/* 左下 280x280 2D 高清特写板 */
+#loupeBox{position:fixed;left:14px;bottom:14px;z-index:5;width:236px;padding:7px 10px 8px;border-radius:16px;
+  background:rgba(16,32,26,.93);border:2px solid rgba(134,239,172,.58);
+  box-shadow:0 8px 24px rgba(10,24,18,.36);color:#ecfdf5;pointer-events:none;transition:border-color .2s}
+#loupeBox.warn{border-color:#f87171;background:rgba(52,16,18,.94)}
+.lp-hd{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:900;margin-bottom:5px;color:#bbf7d0}
+.lp-sub{font-size:10px;color:#fde68a;font-weight:800}
+#loupeCv{width:204px;height:204px;display:block;margin:0 auto;border-radius:11px;background:#0e211b;border:1px solid rgba(167,243,208,.28)}
+.lp-ft{font-size:10.8px;font-weight:800;margin-top:5px;color:#e2f5ea;line-height:1.35;min-height:28px}
+
+/* 3D 浮标与名称标签 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.plant-tag{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:11px;
+  background:rgba(20,38,26,.92);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(187,247,208,.65);box-shadow:0 3px 10px rgba(0,0,0,.26);text-align:center;line-height:1.3}
+.plant-tag .sub{font-size:10px;color:#fde68a}
+.plant-tag.done{background:rgba(21,128,61,.95);border-color:#86efac}
+.plant-tag.warn{background:rgba(153,27,27,.95);border-color:#fca5a5}
+.tool-tag{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:99px;
+  background:rgba(21,128,61,.94);color:#fff;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid #bbf7d0;box-shadow:0 3px 10px rgba(0,0,0,.24)}
+.tool-tag.warm{background:rgba(180,83,9,.94);border-color:#fde68a}
+.tool-tag.blue{background:rgba(29,78,216,.94);border-color:#bfdbfe}
+.tool-tag.sel{background:rgba(234,88,12,.96);border-color:#fef08a;box-shadow:0 0 0 2px #fde047,0 4px 12px rgba(0,0,0,.32)}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:12.8px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.42)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.4s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}14%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-148%) scale(1)}100%{opacity:0;transform:translate(-50%,-188%) scale(.95)}}
+
+/* 底部 3 阶段切换胶囊（U7：主舞台仅 3 个按钮 <= 4） */
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #cbd9bc;box-shadow:0 8px 24px rgba(20,34,16,.24)}
+.sbtn{height:38px;padding:0 13px;border-radius:12px;border:1.5px solid #cbd9bc;background:#fff;
+  font-family:inherit;font-size:13px;font-weight:900;color:#3d4e34;cursor:pointer;
+  box-shadow:0 3px 0 #becdb0;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.active{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.done-s{border-color:#15803d;color:#14532d;background:#ecfdf5}
+.sbtn.active.done-s{background:#15803d;border-color:#166534;color:#fff;box-shadow:0 3px 0 #14532d}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #166534,0 0 0 0 rgba(21,128,61,.50)}50%{box-shadow:0 3px 0 #166534,0 0 0 8px rgba(21,128,61,0)}}
+
+/* 通关彩带 + 结论巩固弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(16,28,18,.44);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(468px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--accent);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(16,28,18,.34);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--accent);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🔦 分别关掉手电筒、移走木块、撤掉白纸板，看看影子还在吗！</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè nǎ lǐ yǒu yǐng zi">第20课 哪里有影子</div>
+    <div class="hd-sub">活页 · 课本第 50–51 页「光学暗箱与皮影剧场」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🔦</span>
+  <span id="guideTxt">活动1：依次关手电筒、移走木块、撤掉白纸板，亲眼实证影子形成缺一不可！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🔦 阶段 1/3：证成影三件</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="zhèng chéng yǐng sān jiàn">证成影三件</span>
+    <span class="st" id="st2" data-py="tiáo yǐng dà yǔ xiàng">调影大与向</span>
+    <span class="st" id="st3" data-py="yǎn pí yǐng shǒu yǐng">演皮影手影</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="loupeBox">
+  <div class="lp-hd"><span id="lpTitle">🔦 成影三要素核对板</span><span class="lp-sub" id="lpSub">光学暗箱</span></div>
+  <canvas id="loupeCv" width="280" height="280"></canvas>
+  <div class="lp-ft" id="lpFoot">光源、阻挡物、屏，三样缺一个影子就消失！</div>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn active" id="stageBtn1" type="button">🔦 1. 证成影三件</button>
+  <button class="sbtn" id="stageBtn2" type="button">📐 2. 调影大与向</button>
+  <button class="sbtn" id="stageBtn3" type="button">🎭 3. 演皮影手影</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la yǐng zi de xiǎo mì mi quán zhī dào">太棒啦！影子的小秘密全知道！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>影子形成需要<b>三件宝</b>：<b>光源、阻挡物、屏</b>，缺一个影子就消失！影子总在<b>背光的一侧</b>；阻挡物离光源越近影子越大，离屏越近影子越小。皮影戏和手影游戏就是用这三件宝演出的光影魔法！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">要形成一个影子，下面哪组东西是必需的？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">✅ 手电筒（光源）＋木块（阻挡物）＋白纸板（屏）</button>
+        <button class="qopt" type="button" data-hint="再想想哦！没有手电筒这样的光源，黑漆漆的什么都看不见，更不会有影子呀！">🔦 只有木块和白纸板</button>
+        <button class="qopt" type="button" data-hint="不对哦！光要穿过去投到屏上才有影子，没有屏影子就无处安家啦！">💡 只有手电筒和木块</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k4b'); } catch (e) {}
+
+var LESSON_ID = 'k4b-20';
+var BOOK_PROGRESS_KEY = 'xk_k4b_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k4b'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线豆包语音 ===== */
+var actx = null;
+function beep(freqs, dur, type) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.08);
+      g.gain.setValueAtTime(0.001, t + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + (dur || 0.2));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#22c55e', '#eab308', '#38bdf8', '#f43f5e', '#a855f7', '#fb923c'];
+  cfParts = [];
+  for (var i = 0; i < 84; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 场景（光学暗箱：暗背景） ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#1a2438');
+var camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.1, 120);
+camera.position.set(0.20, 4.95, 10.60);
+camera.lookAt(-0.62, 1.35, -0.05);
+
+scene.add(new THREE.HemisphereLight(0x8fa3c4, 0x1a2130, 0.5));
+var sunL = new THREE.DirectionalLight(0xfff4de, 1.0);
+sunL.position.set(-5.8, 11.5, 6.2);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -12; sunL.shadow.camera.right = 12;
+sunL.shadow.camera.top = 10; sunL.shadow.camera.bottom = -10;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.28);
+rimL.position.set(6.5, 5.5, -5.2);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([108,108,108,255, 178,178,178,255, 232,232,232,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+var HITBOXES = [];
+
+// 暗箱内壁背景
+var boxWall = new THREE.Mesh(new THREE.PlaneGeometry(40, 18), new THREE.MeshBasicMaterial({ color: '#141c2c' }));
+boxWall.position.set(-0.4, 5.8, -9.5);
+scene.add(boxWall);
+var darkFloor = new THREE.Mesh(new THREE.PlaneGeometry(56, 44), new THREE.MeshLambertMaterial({ color: '#232e45' }));
+darkFloor.rotation.x = -Math.PI / 2; darkFloor.position.y = -0.10; darkFloor.receiveShadow = true;
+scene.add(darkFloor);
+
+var live = new THREE.Group();
+scene.add(live);
+
+/* ===== 立牌通用 ===== */
+function makeSign(title, sub, col, w, h) {
+  var tex = ctex(240, 240, function (g, sw, sh) {
+    g.fillStyle = '#fffdf5'; g.fillRect(0, 0, sw, sh);
+    g.strokeStyle = col; g.lineWidth = 10; g.strokeRect(5, 5, sw - 10, sh - 10);
+    g.fillStyle = '#1e293b'; g.font = 'bold 42px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    var lines = String(title).split('\n');
+    lines.forEach(function (ln, i) { g.fillText(ln, sw / 2, 92 + i * 46); });
+    if (sub) {
+      g.fillStyle = '#64748b'; g.font = 'bold 21px "Microsoft YaHei",sans-serif';
+      g.fillText(sub, sw / 2, 214);
+    }
+  });
+  var grp = new THREE.Group();
+  var board = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.09), [
+    toon('#854d0e'), toon('#854d0e'), toon('#854d0e'), toon('#854d0e'),
+    new THREE.MeshLambertMaterial({ map: tex }), toon('#854d0e')
+  ]);
+  board.position.y = h * 0.55 + 0.28; board.rotation.x = -0.16; grp.add(board);
+  var leg = mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.56, 8), toon('#6b4423'));
+  leg.position.y = 0.28; grp.add(leg);
+  grp.userData.board = board;
+  return grp;
+}
+
+/* ===== 阶段1：光学暗箱三要素 ===== */
+var stage1Grp = new THREE.Group();
+live.add(stage1Grp);
+var TABLE_Z = 0;
+var TABLE = mesh(new THREE.BoxGeometry(7.4, 0.16, 3.4), toon('#3a4a63'));
+TABLE.position.set(-0.5, 0.85, TABLE_Z); TABLE.receiveShadow = true;
+stage1Grp.add(TABLE);
+[[-4.0, -1.4], [3.0, -1.4], [-4.0, 1.5], [3.0, 1.5]].forEach(function (p) {
+  var leg = mesh(new THREE.BoxGeometry(0.2, 0.8, 0.2), toon('#26314a'));
+  leg.position.set(p[0], 0.42, p[1] + TABLE_Z); stage1Grp.add(leg);
+});
+// 手电筒（光源）
+var torch = new THREE.Group();
+var tBody = mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.5, 12), toon('#475569'));
+tBody.rotation.z = Math.PI / 2; tBody.position.y = 0.28; torch.add(tBody);
+var tHead = mesh(new THREE.CylinderGeometry(0.17, 0.12, 0.16, 12), toon('#94a3b8'));
+tHead.rotation.z = Math.PI / 2; tHead.position.set(0.32, 0.28, 0); torch.add(tHead);
+var tLens = new THREE.Mesh(new THREE.CircleGeometry(0.15, 16), new THREE.MeshBasicMaterial({ color: '#fde047' }));
+tLens.rotation.y = Math.PI / 2; tLens.position.set(0.41, 0.28, 0); torch.add(tLens);
+var torchLight = new THREE.PointLight(0xfff2b0, 1.4, 9);
+torchLight.position.set(0.5, 0.28, 0);
+torch.add(torchLight);
+torch.position.set(-3.5, 0.93, TABLE_Z);
+stage1Grp.add(torch);
+// 木块（阻挡物）
+var block = mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), toon('#b4834a'));
+block.position.set(-0.9, 1.14, TABLE_Z);
+stage1Grp.add(block);
+// 白纸板（屏）
+var screenBoard = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.35, 1.5), new THREE.MeshLambertMaterial({ color: '#f8fafc' }));
+screenBoard.position.set(1.6, 1.6, TABLE_Z); screenBoard.receiveShadow = true;
+stage1Grp.add(screenBoard);
+// 影子（投影在屏上的暗斑，两块叠片：本影+半影）
+var shadowCore = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), new THREE.MeshBasicMaterial({ color: '#0b1120', transparent: true, opacity: 0.92 }));
+shadowCore.rotation.y = -Math.PI / 2;
+var shadowSoft = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), new THREE.MeshBasicMaterial({ color: '#243350', transparent: true, opacity: 0.5 }));
+shadowSoft.rotation.y = -Math.PI / 2;
+var shadowGrp = new THREE.Group();
+shadowGrp.add(shadowCore); shadowGrp.add(shadowSoft);
+shadowGrp.position.set(1.55, 1.6, TABLE_Z);
+stage1Grp.add(shadowGrp);
+// 三张开关牌
+var torchSign = (function () {
+  var grp = new THREE.Group();
+  var texOn = ctex(240, 150, function (g, w, h) {
+    g.fillStyle = '#f59e0b'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fff'; g.font = 'bold 40px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('🔦 关手电筒', w / 2, h / 2 + 14);
+  });
+  var texOff = ctex(240, 150, function (g, w, h) {
+    g.fillStyle = '#475569'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fff'; g.font = 'bold 40px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('🔦 开手电筒', w / 2, h / 2 + 14);
+  });
+  var board = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 0.09), [
+    toon('#854d0e'), toon('#854d0e'), toon('#854d0e'), toon('#854d0e'),
+    new THREE.MeshLambertMaterial({ map: texOn }), toon('#854d0e')
+  ]);
+  board.position.y = 0.94; board.rotation.x = -0.18; grp.add(board);
+  var leg = mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.5, 8), toon('#6b4423'));
+  leg.position.y = 0.25; grp.add(leg);
+  grp.userData.texOn = texOn; grp.userData.texOff = texOff;
+  grp.userData.boardMat = board.material;
+  grp.position.set(-4.7, 0, 2.7);
+  return grp;
+})();
+stage1Grp.add(torchSign);
+var blockSign = (function () {
+  var grp = new THREE.Group();
+  var texIn = ctex(240, 150, function (g, w, h) {
+    g.fillStyle = '#b4834a'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fff'; g.font = 'bold 40px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('📦 移走木块', w / 2, h / 2 + 14);
+  });
+  var texOut = ctex(240, 150, function (g, w, h) {
+    g.fillStyle = '#0284c7'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fff'; g.font = 'bold 40px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('📦 放回木块', w / 2, h / 2 + 14);
+  });
+  var board = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 0.09), [
+    toon('#854d0e'), toon('#854d0e'), toon('#854d0e'), toon('#854d0e'),
+    new THREE.MeshLambertMaterial({ map: texIn }), toon('#854d0e')
+  ]);
+  board.position.y = 0.94; board.rotation.x = -0.18; grp.add(board);
+  var leg = mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.5, 8), toon('#6b4423'));
+  leg.position.y = 0.25; grp.add(leg);
+  grp.userData.texIn = texIn; grp.userData.texOut = texOut;
+  grp.userData.boardMat = board.material;
+  grp.position.set(-2.9, 0, 2.7);
+  return grp;
+})();
+stage1Grp.add(blockSign);
+var screenSign = (function () {
+  var grp = new THREE.Group();
+  var texIn = ctex(240, 150, function (g, w, h) {
+    g.fillStyle = '#7c3aed'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fff'; g.font = 'bold 40px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('📃 撤掉纸板', w / 2, h / 2 + 14);
+  });
+  var texOut = ctex(240, 150, function (g, w, h) {
+    g.fillStyle = '#16a34a'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fff'; g.font = 'bold 40px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('📃 立起纸板', w / 2, h / 2 + 14);
+  });
+  var board = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 0.09), [
+    toon('#854d0e'), toon('#854d0e'), toon('#854d0e'), toon('#854d0e'),
+    new THREE.MeshLambertMaterial({ map: texIn }), toon('#854d0e')
+  ]);
+  board.position.y = 0.94; board.rotation.x = -0.18; grp.add(board);
+  var leg = mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.5, 8), toon('#6b4423'));
+  leg.position.y = 0.25; grp.add(leg);
+  grp.userData.texIn = texIn; grp.userData.texOut = texOut;
+  grp.userData.boardMat = board.material;
+  grp.position.set(-1.1, 0, 2.7);
+  return grp;
+})();
+stage1Grp.add(screenSign);
+
+/* ===== 阶段2：调影大与向 ===== */
+var stage2Grp = new THREE.Group();
+stage2Grp.visible = false;
+live.add(stage2Grp);
+// 同款桌面布局
+var TABLE2 = mesh(new THREE.BoxGeometry(7.4, 0.16, 3.4), toon('#3a4a63'));
+TABLE2.position.set(-0.5, 0.85, TABLE_Z); TABLE2.receiveShadow = true;
+stage2Grp.add(TABLE2);
+var torch2 = torch.clone();
+torch2.position.set(-3.5, 0.93, TABLE_Z);
+stage2Grp.add(torch2);
+var block2 = block.clone();
+block2.position.set(-1.3, 1.14, TABLE_Z);
+stage2Grp.add(block2);
+var screen2 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.35, 1.5), new THREE.MeshLambertMaterial({ color: '#f8fafc' }));
+screen2.position.set(1.6, 1.6, TABLE_Z);
+stage2Grp.add(screen2);
+// 屏上形状影子（形状/方向/大小可变）
+var shapeShadow = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.4), new THREE.MeshBasicMaterial({ color: '#0b1120', transparent: true, opacity: 0.92 }));
+shapeShadow.rotation.y = -Math.PI / 2;
+shapeShadow.position.set(1.55, 1.6, TABLE_Z);
+stage2Grp.add(shapeShadow);
+// 方向箭头（影向指示）
+var dirArrow = mesh(new THREE.ConeGeometry(0.1, 0.3, 8), toon('#ef4444'));
+dirArrow.position.set(0.9, 1.35, TABLE_Z); dirArrow.visible = false;
+stage2Grp.add(dirArrow);
+// 牌：角度 / 位置 / 形状
+var angleSign = makeSign('转手电\n角度', '影子会转向', '#f59e0b', 1.5, 1.0);
+angleSign.position.set(-4.7, 0, 2.7); stage2Grp.add(angleSign);
+var posSign = makeSign('移木块\n远近', '影子变大小', '#0284c7', 1.5, 1.0);
+posSign.position.set(-3.0, 0, 2.7); stage2Grp.add(posSign);
+var shapeSign = makeSign('换木块\n形状', '影子变样子', '#7c3aed', 1.5, 1.0);
+shapeSign.position.set(-1.3, 0, 2.7); stage2Grp.add(shapeSign);
+
+/* ===== 阶段3：皮影剧场 ===== */
+var stage3Grp = new THREE.Group();
+stage3Grp.visible = false;
+live.add(stage3Grp);
+// 白幕
+var curtain = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 3.4), new THREE.MeshLambertMaterial({ color: '#fdf6e3', emissive: '#fdf6e3', emissiveIntensity: 0.25 }));
+curtain.position.set(-0.4, 2.1, -3.2);
+stage3Grp.add(curtain);
+var curtainFrame = mesh(new THREE.BoxGeometry(8.0, 0.18, 0.16), toon('#5a4028'));
+curtainFrame.position.set(-0.4, 3.9, -3.2); stage3Grp.add(curtainFrame);
+var curtainFrame2 = curtainFrame.clone(); curtainFrame2.position.y = 0.35; stage3Grp.add(curtainFrame2);
+// 幕后光源
+var backLamp = mesh(new THREE.SphereGeometry(0.18, 12, 12), toon('#fde047', { emissive: '#f59e0b', emissiveIntensity: 0.8 }));
+backLamp.position.set(-0.4, 2.2, -1.2); stage3Grp.add(backLamp);
+var lampLight = new THREE.PointLight(0xffe9a0, 1.2, 12);
+lampLight.position.set(-0.4, 2.2, -1.1);
+stage3Grp.add(lampLight);
+// 剪影道具（小狗/飞鸟/皮影人偶）
+function makeShadowDog() {
+  var g = new THREE.Group();
+  var body = mesh(new THREE.BoxGeometry(0.55, 0.28, 0.05), toon('#1e293b'));
+  body.position.y = 0.2; g.add(body);
+  var head = mesh(new THREE.BoxGeometry(0.2, 0.2, 0.05), toon('#1e293b'));
+  head.position.set(0.33, 0.38, 0); g.add(head);
+  var ear = mesh(new THREE.ConeGeometry(0.05, 0.12, 4), toon('#1e293b'));
+  ear.position.set(0.36, 0.52, 0); g.add(ear);
+  var tail = mesh(new THREE.CylinderGeometry(0.025, 0.01, 0.22, 6), toon('#1e293b'));
+  tail.rotation.z = -0.8; tail.position.set(-0.3, 0.36, 0); g.add(tail);
+  var leg1 = mesh(new THREE.BoxGeometry(0.05, 0.18, 0.05), toon('#1e293b'));
+  leg1.position.set(0.2, 0.05, 0); g.add(leg1);
+  var leg2 = leg1.clone(); leg2.position.x = -0.2; g.add(leg2);
+  return g;
+}
+function makeShadowBird() {
+  var g = new THREE.Group();
+  var body = mesh(new THREE.SphereGeometry(0.16, 12, 10), toon('#1e293b'));
+  body.scale.set(1.3, 0.8, 0.3); g.add(body);
+  var wing = mesh(new THREE.ConeGeometry(0.18, 0.5, 4), toon('#1e293b'));
+  wing.rotation.z = 1.2; wing.scale.z = 0.15; wing.position.set(-0.1, 0.16, 0); g.add(wing);
+  var wing2 = wing.clone(); wing2.rotation.z = -1.2 + Math.PI; wing2.position.set(0.12, 0.16, 0); g.add(wing2);
+  var beak = mesh(new THREE.ConeGeometry(0.05, 0.12, 4), toon('#1e293b'));
+  beak.rotation.z = -Math.PI / 2; beak.position.set(0.22, 0.02, 0); g.add(beak);
+  return g;
+}
+function makeShadowMan() {
+  var g = new THREE.Group();
+  var head = mesh(new THREE.SphereGeometry(0.1, 10, 10), toon('#1e293b'));
+  head.position.y = 0.62; g.add(head);
+  var torso = mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.34, 8), toon('#1e293b'));
+  torso.position.y = 0.34; g.add(torso);
+  var armL = mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.3, 6), toon('#1e293b'));
+  armL.position.set(-0.17, 0.42, 0); armL.rotation.z = 0.5; g.add(armL);
+  var armR = armL.clone(); armR.position.x = 0.17; armR.rotation.z = -0.9; g.add(armR);
+  var legL = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.3, 6), toon('#1e293b'));
+  legL.position.set(-0.06, 0.15, 0); g.add(legL);
+  var legR = legL.clone(); legR.position.x = 0.06; g.add(legR);
+  return g;
+}
+var PUPPETS = [
+  { id: 'dog', name: '小狗', build: makeShadowDog, x: -3.3 },
+  { id: 'bird', name: '飞鸟', build: makeShadowBird, x: -0.4 },
+  { id: 'man', name: '皮影人', build: makeShadowMan, x: 2.5 }
+];
+PUPPETS.forEach(function (p) {
+  var holder = new THREE.Group();
+  var model = p.build();
+  model.position.y = 0.32;
+  holder.add(model);
+  holder.position.set(p.x, 0.02, 1.4);
+  stage3Grp.add(holder);
+  p.holder = holder;
+  p.model = model;
+  p.onStage = false;
+  p.big = false;
+  var tag = document.createElement('div');
+  tag.className = 'tool-tag warm';
+  tag.textContent = '🎭 ' + p.name;
+  $('#nameTags').appendChild(tag);
+  p.tagEl = tag;
+  var hit = new THREE.Mesh(new THREE.SphereGeometry(0.7, 10, 10), HIT_MAT);
+  hit.position.set(p.x, 0.5, 1.4); hit.userData.act = 'puppet_' + p.id;
+  stage3Grp.add(hit); HITBOXES.push(hit);
+  p.hit = hit;
+});
+// 演出提示牌
+var playSign = makeSign('点 puppets\n上台演出', '再点变大变小', '#dc2626', 1.7, 1.0);
+playSign.position.set(4.0, 0, 2.0); stage3Grp.add(playSign);
+
+/* ===== 280x280 特写板 ===== */
+var loupeCv = $('#loupeCv'), loupeCtx = loupeCv.getContext('2d');
+function drawLoupe(mode, title, sub, foot, isWarn) {
+  var g = loupeCtx, W = 280, H = 280;
+  $('#loupeBox').classList.toggle('warn', !!isWarn);
+  $('#lpTitle').textContent = title || '🔦 成影三要素核对板';
+  $('#lpSub').textContent = sub || '';
+  $('#lpFoot').textContent = foot || '';
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = isWarn ? '#240f12' : '#0f251d';
+  g.fillRect(0, 0, W, H);
+
+  function tri(y1, y2, y3, v1, v2, v3) {
+    g.textAlign = 'left'; g.font = 'bold 18px "Microsoft YaHei",sans-serif';
+    g.fillStyle = v1 ? '#4ade80' : '#f87171';
+    g.fillText((v1 ? '✅' : '❌') + ' 光源（手电筒）', 22, y1);
+    g.fillStyle = v2 ? '#4ade80' : '#f87171';
+    g.fillText((v2 ? '✅' : '❌') + ' 阻挡物（木块）', 22, y2);
+    g.fillStyle = v3 ? '#4ade80' : '#f87171';
+    g.fillText((v3 ? '✅' : '❌') + ' 屏（白纸板）', 22, y3);
+  }
+  if (mode === 'check1') {
+    g.fillStyle = '#bbf7d0'; g.font = 'bold 18px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('🔦 成影三件宝核对', 140, 36);
+    tri(80, 116, 152, state.lightOn, state.blockIn, state.screenIn);
+    var has = state.lightOn && state.blockIn && state.screenIn;
+    g.textAlign = 'center'; g.font = 'bold 16px "Microsoft YaHei",sans-serif';
+    g.fillStyle = has ? '#4ade80' : '#fca5a5';
+    g.fillText(has ? '✅ 三件齐全 → 影子出现！' : '⚠️ 缺一件 → 影子消失！', 140, 200);
+    g.fillStyle = '#94a3b8'; g.font = 'bold 13px "Microsoft YaHei",sans-serif';
+    var done = (state.triedLight ? 1 : 0) + (state.triedBlock ? 1 : 0) + (state.triedScreen ? 1 : 0);
+    g.fillText('缺失试错已完成 ' + done + '/3', 140, 244);
+  } else if (mode === 'adjust') {
+    g.fillStyle = '#bbf7d0'; g.font = 'bold 18px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('📐 影子变化记录', 140, 36);
+    g.textAlign = 'left'; g.font = 'bold 15px "Microsoft YaHei",sans-serif'; g.fillStyle = '#e2f5ea';
+    g.fillText('影子方向：' + ['偏右 ↗', '正后 ⬆', '偏左 ↖'][state.torchAngle], 24, 78);
+    g.fillText('影子大小：' + ['近光 · 大', '中 · 中', '近屏 · 小'][state.blockPos], 24, 112);
+    g.fillText('影子形状：' + ['圆形', '方形', '三角形'][state.blockShape], 24, 146);
+    g.fillStyle = '#fde68a';
+    g.fillText('影子总在背光的一侧！', 24, 190);
+    g.fillText('木块近光源影子大，', 24, 216);
+    g.fillText('近屏影子小。', 24, 242);
+  } else if (mode === 'puppet') {
+    g.fillStyle = '#bbf7d0'; g.font = 'bold 18px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('🎭 皮影剧场 · 演出清单', 140, 36);
+    PUPPETS.forEach(function (p, i) {
+      var y = 76 + i * 44;
+      g.textAlign = 'left'; g.font = 'bold 17px "Microsoft YaHei",sans-serif';
+      g.fillStyle = p.onStage ? '#4ade80' : '#e2f5ea';
+      g.fillText((p.onStage ? '✅ ' : '⬜ ') + p.name + ' 上幕演出', 24, y);
+    });
+    g.textAlign = 'center'; g.font = 'bold 15px "Microsoft YaHei",sans-serif'; g.fillStyle = '#fde68a';
+    g.fillText('幕后光把剪纸照到白幕上，', 140, 226);
+    g.fillText('就是皮影戏的魔法！', 140, 252);
+  } else {
+    g.strokeStyle = 'rgba(134,239,172,0.22)'; g.lineWidth = 2;
+    g.beginPath(); g.arc(140, 128, 92, 0, 6.28); g.stroke();
+    g.fillStyle = '#bbf7d0'; g.font = 'bold 17px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('哪里有影子', 140, 138);
+    g.font = 'bold 14px "Microsoft YaHei",sans-serif'; g.fillStyle = '#94a3b8';
+    g.fillText('光源 · 阻挡物 · 屏，缺一不可', 140, 240);
+  }
+}
+
+/* ===== 核心状态机 ===== */
+var state = {
+  stage: 1,
+  lightOn: true, blockIn: true, screenIn: true,
+  triedLight: false, triedBlock: false, triedScreen: false,
+  torchAngle: 1, blockPos: 1, blockShape: 0,
+  busy: false
+};
+var found = {}, stamps = { s1: false, s2: false, s3: false };
+var celebrated = false, demo = false, resetGen = 0;
+var curGuideSpeech = '';
+var urgentTarget = null, urgentText = '', urgentUntil = 0;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(worldPos, text, cls) {
+  var p = projectToScreen(worldPos);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(150, Math.min(window.innerWidth - 265, p.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 105, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2420);
+}
+function setUrgent(targetKey, txt) {
+  urgentTarget = targetKey;
+  urgentText = txt;
+  urgentUntil = performance.now() + 4500;
+  $('#guideBar').classList.add('warn');
+  safeDelay(function () { $('#guideBar').classList.remove('warn'); }, 3400);
+}
+
+function addDiscovery(key, stampKey, html, spoken) {
+  if (!found[key]) {
+    found[key] = true;
+    var el = document.createElement('div');
+    el.className = 'stk';
+    el.innerHTML = html;
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    var sEl = $('#' + stampKey.replace('s', 'st'));
+    if (sEl) sEl.classList.add('lit');
+  }
+  updateStageButtons();
+  if (!demo && !celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, false);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.24);
+    $('#winToast').classList.add('show');
+    speak('太棒啦！你实证了影子形成的三件宝缺一不可，找到了影子方向和大小的规律，还在皮影剧场演出了一场光影魔法！快来答一题领小红花吧！', true);
+    updateGuide(false);
+    return;
+  }
+  updateGuide(false);
+  if (spoken && !demo) speak(spoken);
+}
+
+function updateStageButtons() {
+  [1, 2, 3].forEach(function (n) {
+    var b = $('#stageBtn' + n);
+    b.classList.toggle('active', state.stage === n);
+    b.classList.toggle('done-s', !!stamps['s' + n]);
+    b.classList.remove('pulse');
+  });
+  if (!celebrated) {
+    if (state.stage === 1 && stamps.s1 && !stamps.s2) $('#stageBtn2').classList.add('pulse');
+    if (state.stage === 2 && stamps.s2 && !stamps.s3) $('#stageBtn3').classList.add('pulse');
+  }
+}
+
+function updateScene1() {
+  torchLight.visible = state.lightOn;
+  tLens.material.color.set(state.lightOn ? '#fde047' : '#334155');
+  torch.visible = true;
+  block.visible = state.blockIn;
+  screenBoard.visible = state.screenIn;
+  var hasShadow = state.lightOn && state.blockIn && state.screenIn;
+  shadowGrp.visible = hasShadow;
+  // 影子大小随木块远近（阶段2 另算）；阶段1 固定
+}
+
+function toggleTorch() {
+  if (state.busy) return;
+  state.lightOn = !state.lightOn;
+  if (!state.lightOn) {
+    state.triedLight = true;
+    beep([200, 160], 0.2, 'sawtooth');
+    floatWord(new THREE.Vector3(-3.5, 1.7, TABLE_Z), '🕯️ 灯灭了，影子消失了！', 'warn');
+    speak('关掉手电筒，暗箱里一片黑，影子消失啦！没有光源就没有影子！再点一次打开手电筒，影子又回来了！');
+    addDiscovery('try_light', null, '<b>缺光源：</b>关掉手电筒，影子立刻消失——影子形成需要光源！', null);
+  } else {
+    beep([520, 660], 0.14);
+    floatWord(new THREE.Vector3(-3.5, 1.7, TABLE_Z), '💡 灯亮了，影子回来了！', '');
+    speak('手电筒打开，影子又出现啦！光源是影子的第一件宝！');
+  }
+  torchSign.userData.boardMat[4].map = state.lightOn ? torchSign.userData.texOn : torchSign.userData.texOff;
+  torchSign.userData.boardMat[4].needsUpdate = true;
+  updateScene1();
+  drawLoupe('check1', '🔦 成影三件宝核对', '试错进行中', '三件宝缺一件影子就消失！', !state.lightOn || !state.blockIn || !state.screenIn);
+  checkS1();
+  updateGuide(false);
+}
+
+function toggleBlock() {
+  if (state.busy) return;
+  state.blockIn = !state.blockIn;
+  if (!state.blockIn) {
+    state.triedBlock = true;
+    beep([240, 200], 0.2, 'sawtooth');
+    floatWord(new THREE.Vector3(-0.9, 1.7, TABLE_Z), '📦 木块移走，影子不见了！', 'warn');
+    speak('把木块移走，光直接照到白纸板上，影子不见了！没有阻挡物挡住光，就没有影子！');
+    addDiscovery('try_block', null, '<b>缺阻挡物：</b>移走木块，影子消失——影子形成需要阻挡物！', null);
+  } else {
+    beep([520, 660], 0.14);
+    floatWord(new THREE.Vector3(-0.9, 1.7, TABLE_Z), '📦 木块归位，影子回来了！', '');
+    speak('木块放回来，影子又出现了！阻挡物是影子的第二件宝！');
+  }
+  blockSign.userData.boardMat[4].map = state.blockIn ? blockSign.userData.texIn : blockSign.userData.texOut;
+  blockSign.userData.boardMat[4].needsUpdate = true;
+  updateScene1();
+  drawLoupe('check1', '🔦 成影三件宝核对', '试错进行中', '三件宝缺一件影子就消失！', !state.lightOn || !state.blockIn || !state.screenIn);
+  checkS1();
+  updateGuide(false);
+}
+
+function toggleScreen() {
+  if (state.busy) return;
+  state.screenIn = !state.screenIn;
+  if (!state.screenIn) {
+    state.triedScreen = true;
+    beep([220, 180], 0.2, 'sawtooth');
+    floatWord(new THREE.Vector3(1.6, 1.9, TABLE_Z), '📃 纸板撤走，影子无处安家！', 'warn');
+    speak('把白纸板撤走，光穿过去照到远处，影子没有地方落脚，也看不见了！屏是影子的第三件宝！');
+    addDiscovery('try_screen', null, '<b>缺屏：</b>撤掉白纸板，影子无处呈现——影子形成需要屏！', null);
+  } else {
+    beep([520, 660], 0.14);
+    floatWord(new THREE.Vector3(1.6, 1.9, TABLE_Z), '📃 纸板立起，影子回来了！', '');
+    speak('白纸板重新立好，影子立刻投在屏上！三件宝都齐了！');
+  }
+  screenSign.userData.boardMat[4].map = state.screenIn ? screenSign.userData.texIn : screenSign.userData.texOut;
+  screenSign.userData.boardMat[4].needsUpdate = true;
+  updateScene1();
+  drawLoupe('check1', '🔦 成影三件宝核对', '试错进行中', '三件宝缺一件影子就消失！', !state.lightOn || !state.blockIn || !state.screenIn);
+  checkS1();
+  updateGuide(false);
+}
+
+function checkS1() {
+  if (state.stage !== 1) return;
+  var done = (state.triedLight ? 1 : 0) + (state.triedBlock ? 1 : 0) + (state.triedScreen ? 1 : 0);
+  var hasShadow = state.lightOn && state.blockIn && state.screenIn;
+  if (done === 3 && hasShadow && !stamps.s1) {
+    addDiscovery('s1_done', 's1', '<b>成影三件宝：</b>光源、阻挡物、屏，缺一个影子就消失——三样齐全影子才能出现！', '三件宝缺一不可，你全部实证啦！影子形成需要光源、阻挡物和屏！点击下方第2关，调一调影子的大小和方向！');
+  }
+}
+
+/* ===== 阶段2 ===== */
+function cycleAngle() {
+  if (state.busy) return;
+  state.torchAngle = (state.torchAngle + 1) % 3;
+  var ang = [0.5, 0, -0.5][state.torchAngle];
+  torch2.rotation.y = ang;
+  applyShadow2();
+  beep([500, 620], 0.13);
+  var dirTxt = ['影子偏向右！', '影子正后方！', '影子偏向左！'][state.torchAngle];
+  floatWord(new THREE.Vector3(0.9, 1.5, TABLE_Z), dirTxt, '');
+  speak('手电筒转向' + ['右边', '正中', '左边'][state.torchAngle] + '，' + dirTxt + '影子永远在背光的一侧！');
+  state.triedAngle = true;
+  drawLoupe('adjust', '📐 影子变化记录', '方向 ✓', '影子总在背光的一侧！', false);
+  checkS2();
+  updateGuide(false);
+}
+
+function cyclePos() {
+  if (state.busy) return;
+  state.blockPos = (state.blockPos + 1) % 3;
+  block2.position.x = [-2.2, -1.3, -0.2][state.blockPos];
+  applyShadow2();
+  beep([500, 620], 0.13);
+  var sizeTxt = ['木块靠近光，影子变大！', '木块居中，影子中等！', '木块靠近屏，影子变小！'][state.blockPos];
+  floatWord(new THREE.Vector3(block2.position.x, 1.6, TABLE_Z), sizeTxt, '');
+  speak(sizeTxt + '阻挡物离光源越近影子越大，离屏越近影子越小！');
+  state.triedPos = true;
+  drawLoupe('adjust', '📐 影子变化记录', '大小 ✓', '近光影大 · 近屏影小！', false);
+  checkS2();
+  updateGuide(false);
+}
+
+function cycleShape() {
+  if (state.busy) return;
+  state.blockShape = (state.blockShape + 1) % 3;
+  applyShadow2();
+  beep([500, 620], 0.13);
+  var name = ['圆形', '方形', '三角形'][state.blockShape];
+  floatWord(new THREE.Vector3(1.2, 1.8, TABLE_Z), '影子变成' + name + '！', '');
+  speak('木块换成了' + name + '，影子也变成' + name + '！影子的形状跟着阻挡物的样子变！');
+  state.triedShape = true;
+  drawLoupe('adjust', '📐 影子变化记录', '形状 ✓', '影形随阻挡物而变！', false);
+  checkS2();
+  updateGuide(false);
+}
+
+function applyShadow2() {
+  // 方向
+  var dirX = [0.25, 0, -0.25][state.torchAngle];
+  // 大小：近光大
+  var size = [0.72, 0.42, 0.26][state.blockPos];
+  var softSize = size * 1.5;
+  var shape = state.blockShape;
+  shapeShadow.geometry.dispose();
+  if (shape === 0) shapeShadow.geometry = new THREE.CircleGeometry(size / 2, 20);
+  else if (shape === 1) shapeShadow.geometry = new THREE.PlaneGeometry(size, size);
+  else shapeShadow.geometry = new THREE.CircleGeometry(size / 2, 3);
+  shapeShadow.rotation.y = -Math.PI / 2;
+  shapeShadow.position.set(1.55, 1.6, TABLE_Z + dirX * 1.4);
+  // 旋转圆/方（圆旋转看不出；方形随角度转）
+  // 方向箭头
+  dirArrow.visible = true;
+  dirArrow.position.set(0.95, 1.35, TABLE_Z + dirX * 0.9);
+  dirArrow.rotation.z = -dirX * 1.4;
+  safeDelay(function () { dirArrow.visible = false; }, 1800);
+}
+
+function checkS2() {
+  if (state.stage !== 2) return;
+  if (state.triedAngle && state.triedPos && state.triedShape && !stamps.s2) {
+    addDiscovery('s2_done', 's2', '<b>影子规律：</b>影子在背光一侧；木块近光源影子大、近屏影子小；影子形状跟着阻挡物变！', '三条规律全部找到！影子在背光一侧，阻挡物近光源影子大、近屏影子小，形状跟着阻挡物变！点击下方第3关，去皮影剧场演出！');
+  }
+}
+
+/* ===== 阶段3 ===== */
+function togglePuppet(id) {
+  if (state.busy) return;
+  var p = PUPPETS.find(function (x) { return x.id === id; });
+  if (!p.onStage) {
+    p.onStage = true;
+    p.big = false;
+    p.holder.position.set(-0.4 + (Math.random() - 0.5) * 2.4, 2.0, -2.9);
+    p.holder.scale.setScalar(1);
+    p.tagEl.textContent = '🎭 ' + p.name + '（点击变大/下幕）';
+    beep([523, 659, 784], 0.16);
+    floatWord(new THREE.Vector3(p.holder.position.x, 2.6, -2.9), '🎭 ' + p.name + ' 上幕啦！', '');
+    speak(p.name + '上幕演出！它挡住幕后的灯光，白幕上就投出大大的影子！再点它可以变大变小，点三次下幕。');
+    drawLoupe('puppet', '🎭 皮影剧场 · 演出清单', p.name + ' 上幕', '三个道具都演出一遍！', false);
+  } else if (!p.big) {
+    p.big = true;
+    p.holder.scale.setScalar(1.5);
+    beep([580, 700], 0.14);
+    floatWord(new THREE.Vector3(p.holder.position.x, 2.7, -2.9), '🔍 影子变大！', '');
+    speak('影子变大啦！皮影离灯越近、离幕越远，影子就越大！');
+  } else {
+    p.onStage = false;
+    p.big = false;
+    p.holder.scale.setScalar(1);
+    p.holder.position.set(p.x, 0.02, 1.4);
+    p.tagEl.textContent = '🎭 ' + p.name;
+    beep([440, 380], 0.14);
+    floatWord(new THREE.Vector3(p.x, 1.2, 1.4), p.name + ' 下幕休息', '');
+  }
+  var allOn = PUPPETS.every(function (x) { return x.playedOnce; });
+  if (!p.playedOnce) {
+    p.playedOnce = true;
+  }
+  var playedCnt = PUPPETS.filter(function (x) { return x.playedOnce; }).length;
+  if (playedCnt === 3 && !stamps.s3) {
+    addDiscovery('s3_done', 's3', '<b>皮影剧场：</b>小狗、飞鸟、皮影人都上幕演出——幕后光照亮道具，白幕上就投出影子，这就是皮影戏！', '演出成功！皮影戏就是用光和影玩的魔法：幕后有光，道具挡光，白幕上出现影子。三种道具都演出过啦，太厉害了！');
+  }
+  updateGuide(false);
+}
+
+/* ===== 引导 ===== */
+function setupStage(stageNum, announce) {
+  resetGen++;
+  state.stage = stageNum;
+  state.busy = false;
+  urgentTarget = null;
+  stage1Grp.visible = (stageNum === 1);
+  stage2Grp.visible = (stageNum === 2);
+  stage3Grp.visible = (stageNum === 3);
+  PUPPETS.forEach(function (p) { p.tagEl.style.display = stageNum === 3 ? 'block' : 'none'; });
+  if (stageNum === 1) {
+    updateScene1();
+    drawLoupe('check1', '🔦 成影三件宝核对', '逐个缺失试错', '依次关灯、移木块、撤纸板，看影子消失！', false);
+  } else if (stageNum === 2) {
+    applyShadow2();
+    drawLoupe('adjust', '📐 影子变化记录', '三连规律探索', '点三块牌：转角度、移远近、换形状！', false);
+  } else {
+    drawLoupe('puppet', '🎭 皮影剧场 · 演出清单', '三道具演出', '点小狗、飞鸟、皮影人上台演出！', false);
+  }
+  updateStageButtons();
+  updateGuide(!!announce);
+}
+
+function updateGuide(speakIt) {
+  var bar = $('#guideBar'), pb = $('#phaseBadge');
+  if (state.stage === 1) {
+    pb.textContent = '🔦 阶段 1/3：证成影三件';
+    var done = (state.triedLight ? 1 : 0) + (state.triedBlock ? 1 : 0) + (state.triedScreen ? 1 : 0);
+    if (done < 3) {
+      $('#guideIco').textContent = '🔦';
+      curGuideSpeech = '依次关手电筒、移走木块、撤掉白纸板（已完成 ' + done + '/3），亲眼实证影子缺一不可！';
+    } else {
+      $('#guideIco').textContent = '✅';
+      curGuideSpeech = '三件宝缺一不可！点击下方「2. 调影大与向」继续！';
+    }
+  } else if (state.stage === 2) {
+    pb.textContent = '📐 阶段 2/3：调影大与向';
+    var done2 = (state.triedAngle ? 1 : 0) + (state.triedPos ? 1 : 0) + (state.triedShape ? 1 : 0);
+    if (done2 < 3) {
+      $('#guideIco').textContent = '📐';
+      curGuideSpeech = '点三块牌各试一次（已完成 ' + done2 + '/3）：转手电角度、移木块远近、换木块形状！';
+    } else {
+      $('#guideIco').textContent = '✅';
+      curGuideSpeech = '影子三规律全找到！点击下方「3. 演皮影手影」！';
+    }
+  } else {
+    pb.textContent = '🎭 阶段 3/3：演皮影手影';
+    var played = PUPPETS.filter(function (x) { return x.playedOnce; }).length;
+    if (played < 3) {
+      $('#guideIco').textContent = '🎭';
+      curGuideSpeech = '点小狗、飞鸟、皮影人让它们上台演出（已演 ' + played + '/3），再点可变大变小！';
+    } else {
+      $('#guideIco').textContent = '🏆';
+      curGuideSpeech = '皮影演出成功！可以继续点道具自由导演！';
+    }
+  }
+  bar.classList.toggle('done', celebrated);
+  $('#guideTxt').textContent = curGuideSpeech;
+  if (speakIt) speak(curGuideSpeech, true);
+}
+
+/* ===== 点击命中 ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+function addHit(grp, radius, act, stages, hitY) {
+  var h = new THREE.Mesh(new THREE.SphereGeometry(radius, 10, 10), HIT_MAT);
+  h.position.copy(grp.position);
+  h.position.y = grp.position.y + (hitY !== undefined ? hitY : 0.95);
+  h.userData = { act: act, stages: stages };
+  grp.parent.add(h);
+  HITBOXES.push(h);
+  return h;
+}
+addHit(torchSign, 0.9, 'torchSign', [1]);
+addHit(blockSign, 0.9, 'blockSign', [1]);
+addHit(screenSign, 0.9, 'screenSign', [1]);
+addHit(angleSign, 0.9, 'angleSign', [2]);
+addHit(posSign, 0.9, 'posSign', [2]);
+addHit(shapeSign, 0.9, 'shapeSign', [2]);
+addHit(playSign, 0.85, 'playHint', [3]);
+
+function handleAct(act) {
+  if (state.busy) return;
+  switch (act) {
+    case 'torchSign': toggleTorch(); break;
+    case 'blockSign': toggleBlock(); break;
+    case 'screenSign': toggleScreen(); break;
+    case 'angleSign': cycleAngle(); break;
+    case 'posSign': cyclePos(); break;
+    case 'shapeSign': cycleShape(); break;
+    case 'playHint':
+      drawLoupe('puppet', '🎭 皮影剧场 · 演出清单', '三道具演出', '点台上的小狗、飞鸟、皮影人！', false);
+      updateGuide(true);
+      break;
+    default:
+      if (act.indexOf('puppet_') === 0) togglePuppet(act.slice(7));
+  }
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo || state.busy) return;
+  markInteracted();
+  setRay(e);
+  var activeBoxes = HITBOXES.filter(function (h) { return h.userData.stages.indexOf(state.stage) !== -1; });
+  var hits = ray.intersectObjects(activeBoxes, false);
+  if (hits.length) handleAct(hits[0].object.userData.act);
+});
+
+/* ===== 顶部控件、重置与演示 ===== */
+function resetAll() {
+  resetGen++;
+  demo = false;
+  stopVoice();
+  state = {
+    stage: 1, lightOn: true, blockIn: true, screenIn: true,
+    triedLight: false, triedBlock: false, triedScreen: false,
+    torchAngle: 1, blockPos: 1, blockShape: 0, busy: false
+  };
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false;
+  torch2.rotation.y = 0;
+  block2.position.set(-1.3, 1.14, TABLE_Z);
+  PUPPETS.forEach(function (p) {
+    p.onStage = false; p.big = false; p.playedOnce = false;
+    p.holder.scale.setScalar(1);
+    p.holder.position.set(p.x, 0.02, 1.4);
+    p.tagEl.textContent = '🎭 ' + p.name;
+  });
+  urgentTarget = null;
+  torchSign.userData.boardMat[4].map = torchSign.userData.texOn;
+  blockSign.userData.boardMat[4].map = blockSign.userData.texIn;
+  screenSign.userData.boardMat[4].map = screenSign.userData.texIn;
+  [torchSign, blockSign, screenSign].forEach(function (s) { s.userData.boardMat[4].needsUpdate = true; });
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  setupStage(1, false);
+}
+
+$('#stageBtn1').addEventListener('click', function () { markInteracted(); setupStage(1, true); });
+$('#stageBtn2').addEventListener('click', function () { markInteracted(); setupStage(2, true); });
+$('#stageBtn3').addEventListener('click', function () { markInteracted(); setupStage(3, true); });
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted();
+  if (demo) return;
+  resetAll();
+  demo = true;
+  speak('演示开始：依次关灯、移木块、撤纸板实证三件宝，再转角度、移远近、换形状找规律，最后去皮影剧场演出！', true);
+  safeDelay(function () { toggleTorch(); }, 500);
+  safeDelay(function () { toggleTorch(); }, 1600);
+  safeDelay(function () { toggleBlock(); }, 2400);
+  safeDelay(function () { toggleBlock(); }, 3500);
+  safeDelay(function () { toggleScreen(); }, 4300);
+  safeDelay(function () { toggleScreen(); }, 5400);
+  safeDelay(function () { setupStage(3, false); }, 6300);
+  safeDelay(function () { togglePuppet('dog'); }, 6800);
+  safeDelay(function () { togglePuppet('bird'); }, 7600);
+  safeDelay(function () { togglePuppet('man'); }, 8400);
+  safeDelay(function () {
+    demo = false; resetAll();
+    speak('演示结束啦，轮到你亲手玩转光影魔法啦！', true);
+  }, 9400);
+});
+
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt');
+  if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok');
+    $('#qFb').textContent = '🌸 答对啦！获得本课小红花！';
+    $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true);
+    beep([523, 659, 784], 0.2);
+    speak('答对啦！影子形成需要光源、阻挡物和屏，三样缺一不可！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad');
+    var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h;
+    $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18);
+    speak(h, true);
+  }
+});
+
+/* ===== 帧循环与浮标定位 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+var SIGN_ANCHORS = {
+  torchSign: [-4.7, 1.35, 2.7],
+  blockSign: [-2.9, 1.35, 2.7],
+  screenSign: [-1.1, 1.35, 2.7],
+  angleSign: [-4.7, 1.4, 2.7],
+  posSign: [-3.0, 1.4, 2.7],
+  shapeSign: [-1.3, 1.4, 2.7],
+  playSign: [4.0, 1.4, 2.0]
+};
+
+function updateLabelsAndCue() {
+  PUPPETS.forEach(function (p) {
+    if (state.stage !== 3) return;
+    var sp = projectToScreen(new THREE.Vector3(p.holder.position.x, p.holder.position.y + (p.onStage ? 0.9 : 0.7), p.holder.position.z));
+    p.tagEl.style.left = sp.x + 'px';
+    p.tagEl.style.top = sp.y + 'px';
+  });
+
+  if (celebrated || demo || state.busy) {
+    cueEl.classList.remove('show');
+    return;
+  }
+
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentTarget && performance.now() < urgentUntil && SIGN_ANCHORS[urgentTarget]) {
+    var ua = SIGN_ANCHORS[urgentTarget];
+    focusPos = new THREE.Vector3(ua[0], ua[1], ua[2]);
+    focusTxt = urgentText; isUrgent = true;
+  } else if (state.stage === 1) {
+    var nextTry = !state.triedLight ? 'torchSign' : (!state.triedBlock ? 'blockSign' : (!state.triedScreen ? 'screenSign' : null));
+    if (nextTry) {
+      var na = SIGN_ANCHORS[nextTry];
+      focusPos = new THREE.Vector3(na[0], na[1], na[2]);
+      focusTxt = { torchSign: '🔦 关掉手电筒试试', blockSign: '📦 移走木块试试', screenSign: '📃 撤掉白纸板试试' }[nextTry];
+    } else if (!stamps.s2) {
+      cueEl.textContent = '👇 点下方「2. 调影大与向」继续';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5) + 'px';
+      cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  } else if (state.stage === 2) {
+    var next2 = !state.triedAngle ? 'angleSign' : (!state.triedPos ? 'posSign' : (!state.triedShape ? 'shapeSign' : null));
+    if (next2) {
+      var na2 = SIGN_ANCHORS[next2];
+      focusPos = new THREE.Vector3(na2[0], na2[1], na2[2]);
+      focusTxt = { angleSign: '📐 转手电筒角度', posSign: '📐 移木块远近', shapeSign: '📐 换木块形状' }[next2];
+    } else if (!stamps.s3) {
+      cueEl.textContent = '👇 点下方「3. 演皮影手影」';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5 + 145) + 'px';
+      cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  } else {
+    var played = PUPPETS.filter(function (x) { return x.playedOnce; }).length;
+    var nextP = PUPPETS.find(function (x) { return !x.playedOnce; });
+    if (nextP) {
+      focusPos = new THREE.Vector3(nextP.holder.position.x, 0.9, nextP.holder.position.z);
+      focusTxt = '🎭 点「' + nextP.name + '」上台演出';
+    }
+  }
+
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(155, Math.min(window.innerWidth - 275, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 96, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  // 幕后灯微闪
+  if (state.stage === 3) {
+    lampLight.intensity = 1.2 + Math.sin(tSec * 7) * 0.06;
+  }
+  // 皮影待台轻摇
+  PUPPETS.forEach(function (p, i) {
+    if (!p.onStage) p.model.rotation.z = Math.sin(tSec * 2 + i) * 0.05;
+    else p.model.rotation.z = Math.sin(tSec * 1.6 + i) * 0.03;
+  });
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: {
+        stage: state.stage,
+        lightOn: state.lightOn,
+        blockIn: state.blockIn,
+        screenIn: state.screenIn,
+        triedCount: (state.triedLight ? 1 : 0) + (state.triedBlock ? 1 : 0) + (state.triedScreen ? 1 : 0),
+        adjustCount: (state.triedAngle ? 1 : 0) + (state.triedPos ? 1 : 0) + (state.triedShape ? 1 : 0),
+        playedCount: PUPPETS.filter(function (x) { return x.playedOnce; }).length,
+        busy: state.busy
+      },
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    var a = SIGN_ANCHORS[key];
+    if (a) return projectToScreen(new THREE.Vector3(a[0], a[1] - 0.35, a[2]));
+    if (key === 'puppetDog' || key === 'puppetBird' || key === 'puppetMan') {
+      var id = key.slice(6).toLowerCase();
+      var p = PUPPETS.find(function (x) { return x.id === id; });
+      if (p) return projectToScreen(new THREE.Vector3(p.holder.position.x, p.holder.position.y + 0.6, p.holder.position.z));
+    }
+    return null;
+  }
+};
+
+setupStage(1, false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

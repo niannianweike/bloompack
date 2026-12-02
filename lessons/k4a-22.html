@@ -1,0 +1,1474 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第22课 改进简单小乐器 · 3D 校音台与小星星演奏厅</title>
+<style>
+:root{--accent:#d97706;--accent-dark:#b45309;--green:#15803d;--ink:#2a2218;--line:#e3d3b6;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#48698c;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#72614b;font-weight:600}
+body.no-py rt{display:none}
+
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(34,26,14,.20)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#5c4b34;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#6e5e48;font-weight:700}
+
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(460px,calc(100vw - 640px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,250,238,.97);
+  border:2px solid #d97706;box-shadow:0 6px 18px rgba(120,62,12,.20);
+  font-size:13px;font-weight:800;color:#78350f;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#4a3c28;cursor:pointer;
+  box-shadow:0 3px 0 #cdbca0;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid var(--accent);color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(217,119,6,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:232px;padding:9px 10px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(34,26,14,.20)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#6c5c45;cursor:pointer}
+.stamps{display:flex;gap:3px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 1px;border-radius:8px;font-size:10px;font-weight:800;white-space:nowrap;
+  border:1.5px dashed #d7c5a4;color:#9b8a70;background:#faf4e8;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:148px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #ece0c9;font-size:12px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#15803d}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #e3b978;
+  font-size:12.5px;font-weight:900;color:#78350f;box-shadow:0 4px 12px rgba(34,26,14,.16);pointer-events:none}
+
+#dataCard{position:fixed;left:14px;bottom:14px;z-index:5;width:262px;padding:9px 11px;border-radius:15px;
+  background:rgba(22,26,34,.92);border:1.5px solid rgba(251,146,60,.60);
+  box-shadow:0 8px 22px rgba(10,18,30,.34);color:#ffedd5;pointer-events:none}
+.dc-hd{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:900;color:#fed7aa;margin-bottom:6px}
+.dc-tag{font-size:10.5px;color:#fde047;font-weight:800}
+.dc-body{font-size:11.5px;line-height:1.45;color:#f8fafc}
+.dc-row{display:flex;justify-content:space-between;align-items:center;padding:3px 6px;border-radius:7px;background:rgba(255,255,255,.07);margin-bottom:4px;gap:6px}
+.dc-row.hi{background:rgba(22,163,74,.28);border:1px solid rgba(134,239,172,.55);color:#bbf7d0}
+.dc-row.warn{background:rgba(220,38,38,.30);border:1px solid rgba(252,165,165,.60);color:#fecaca}
+.dc-val{font-weight:900;color:#fde68a;white-space:nowrap}
+
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.item-tag{position:absolute;transform:translate(-50%,-100%);padding:4px 9px;border-radius:10px;
+  background:rgba(15,34,46,.92);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(125,211,252,.72);box-shadow:0 3px 10px rgba(0,0,0,.28);text-align:center;line-height:1.28}
+.item-tag .sub{font-size:10px;color:#fde68a}
+.item-tag.ok{background:rgba(21,128,61,.94);border-color:#86efac}
+.item-tag.warn{background:rgba(185,28,28,.95);border-color:#fecaca}
+.item-tag.amber{background:rgba(146,64,14,.94);border-color:#fde68a}
+.item-tag.blue{background:rgba(3,105,161,.94);border-color:#bae6fd}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.42)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13.5px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.4s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+.fword.blue{background:rgba(2,132,199,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}16%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-145%) scale(1)}100%{opacity:0;transform:translate(-50%,-185%) scale(.95)}}
+
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #dfcaa4;box-shadow:0 8px 24px rgba(26,20,10,.26)}
+.sbtn{height:38px;padding:0 13px;border-radius:12px;border:1.5px solid #dcc8a4;background:#fff;
+  font-family:inherit;font-size:13px;font-weight:900;color:#5c4830;cursor:pointer;
+  box-shadow:0 3px 0 #d4c09c;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.active{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.done-s{border-color:#15803d;color:#14532d;background:#ecfdf5}
+.sbtn.active.done-s{background:#15803d;border-color:#166534;color:#fff;box-shadow:0 3px 0 #14532d}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #92400e,0 0 0 0 rgba(217,119,6,.52)}50%{box-shadow:0 3px 0 #92400e,0 0 0 8px rgba(217,119,6,0)}}
+
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(28,20,10,.42);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(490px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(24,20,10,.34);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">✂️ 剪短偏长吸管，把 6 支乐器全部调准</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè gǎi jìn jiǎn dān xiǎo yuè qì">第22课 改进简单小乐器</div>
+    <div class="hd-sub">活页 · 课本第 92–95 页「结构调音准与实奏《小星星》」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🔧</span>
+  <span id="guideTxt">第1站（结构与功能相适应）：用桌前工具校准 6 支走音的排箫和水瓶，记住吹排箫管短音高、敲水瓶水少音高！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🔧 站 1/3：结构与功能调音台</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="jié gòu tiáo yīn zhǔn">结构调音准</span>
+    <span class="st" id="st2" data-py="shí zòu xiǎo xīng xīng">实奏小星星</span>
+    <span class="st" id="st3" data-py="dí xiāo kōng qì zhù">笛箫空气柱</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="dataCard">
+  <div class="dc-hd"><span id="dcTitle">📋 6 支乐器校音进度</span><span class="dc-tag" id="dcTag">0 / 6 调准</span></div>
+  <div class="dc-body" id="dcBody"></div>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn active" id="stageBtn1" type="button">🔧 站1：结构调音台</button>
+  <button class="sbtn" id="stageBtn2" type="button">🎶 站2：实奏小星星</button>
+  <button class="sbtn" id="stageBtn3" type="button">🎼 站3：横笛与竖箫</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la huì zòu xiǎo xīng xīng de xiǎo yuè qì gǎi hǎo la">太棒啦！会奏小星星的小乐器改好啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>工程设计中，<b>物体的结构与功能相适应</b>！调整<b>排箫/笛箫</b>音高要改变<b>空气柱长度</b>（剪短管子→空气柱变短振动快→音变高；管越长音越低）；调整<b>敲击水瓶琴</b>音高要改变<b>水量</b>（水越多越重振动慢→音越低；倒水减量→音变高）！校准后就能准确奏响《小星星》，也读懂了“同工异曲”的横吹笛子与竖吹箫！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">课本第 95 页中，为什么同样用竹子做的竖吹箫，声音比横吹笛子更低沉？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">🎵 箫通常比笛子更长，管内空气柱更长、空气振动更慢，所以声音更低沉</button>
+        <button class="qopt" type="button" data-hint="再想想哦！空气振动越快声音越高，空气柱越长其实是振动越慢，声音才越低！">💨 因为箫管内空气柱越长，空气振动越快，所以声音越低</button>
+        <button class="qopt" type="button" data-hint="不对哦！笛子和箫都是靠管内空气柱振动发声的，音高高低由空气柱长短决定！">💧 因为箫是竖着吹的，里面的水量比笛子多</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k4a'); } catch (e) {}
+
+var LESSON_ID = 'k4a-22';
+var BOOK_PROGRESS_KEY = 'xk_k4a_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+$('#backBtn').addEventListener('click', function () { try { sessionStorage.setItem('xk_last_vol', 'k4a'); } catch (e) {} });
+
+/* ===== 离线 Web Audio 真实乐器合成引擎（音量柔和克制 0.05-0.11） ===== */
+var actx = null;
+function ensureAudio() {
+  if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function beep(freqs, dur, type) {
+  try {
+    var ctx = ensureAudio(), t = ctx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type || 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.08);
+      g.gain.setValueAtTime(0.001, t + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.08, t + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + (dur || 0.2));
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+function playBottle(freq, dur) {
+  try {
+    var ctx = ensureAudio(), t = ctx.currentTime, d = dur || 0.65;
+    var ratios = [1, 2.756, 5.4], amps = [0.092, 0.030, 0.011], durs = [d, d * 0.42, d * 0.2];
+    ratios.forEach(function (r, idx) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(freq * r, t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.exponentialRampToValueAtTime(amps[idx], t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0008, t + durs[idx]);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t); o.stop(t + durs[idx] + 0.02);
+    });
+  } catch (e) {}
+}
+function playPanpipe(freq, dur, bright) {
+  try {
+    var ctx = ensureAudio(), t = ctx.currentTime, d = dur || 0.50;
+    var o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain();
+    o1.type = 'sine'; o1.frequency.setValueAtTime(freq, t);
+    o2.type = bright ? 'triangle' : 'sine'; o2.frequency.setValueAtTime(freq * 2, t);
+    var g2 = ctx.createGain(); g2.gain.value = bright ? 0.032 : 0.015;
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.088, t + 0.055);
+    g.gain.exponentialRampToValueAtTime(0.0009, t + d);
+    o1.connect(g); o2.connect(g2); g2.connect(g); g.connect(ctx.destination);
+    o1.start(t); o2.start(t); o1.stop(t + d + 0.02); o2.stop(t + d + 0.02);
+    // 柔气声
+    var len = Math.floor(ctx.sampleRate * Math.min(0.42, d));
+    var buf = ctx.createBuffer(1, len, ctx.sampleRate), ch = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI);
+    var ns = ctx.createBufferSource(); ns.buffer = buf;
+    var flt = ctx.createBiquadFilter(); flt.type = 'bandpass'; flt.frequency.value = freq * (bright ? 2.0 : 1.35); flt.Q.value = 3.0;
+    var ng = ctx.createGain(); ng.gain.value = bright ? 0.022 : 0.032;
+    ns.connect(flt); flt.connect(ng); ng.connect(ctx.destination); ns.start(t);
+  } catch (e) {}
+}
+function playBambooPhrase(isDi) {
+  var notes = isDi ? [587.33, 659.25, 783.99, 880.00] : [220.00, 246.94, 293.66, 220.00];
+  var step = isDi ? 190 : 280;
+  notes.forEach(function (f, i) {
+    safeDelay(function () { playPanpipe(f, isDi ? 0.34 : 0.52, isDi); }, i * step);
+  });
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#f59e0b', '#22c55e', '#38bdf8', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 82; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 三光去塑料感舞台 ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#48698c');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 80);
+camera.position.set(0.20, 4.95, 9.85);
+camera.lookAt(-0.52, 1.08, 0.12);
+
+scene.add(new THREE.HemisphereLight(0xddeeff, 0x332211, 0.62));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.12);
+sunL.position.set(-5.2, 10.6, 5.8);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -8.5; sunL.shadow.camera.right = 8.5;
+sunL.shadow.camera.top = 7.5; sunL.shadow.camera.bottom = -7.5;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(5.6, 5.2, -4.5);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([112,112,112,255, 182,182,182,255, 234,234,234,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+var wallTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#314f70'); gr.addColorStop(0.55, '#648db5'); gr.addColorStop(1, '#d6cfc0');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+});
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(26, 12), new THREE.MeshBasicMaterial({ map: wallTex }));
+backWall.position.set(-0.2, 4.2, -3.6); scene.add(backWall);
+
+var woodTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#5a3a22'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 96; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(28,14,5,0.14)' : 'rgba(154,104,60,0.09)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.repeat.set(3, 2);
+var floor = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: woodTex }));
+floor.rotation.x = -Math.PI / 2; floor.position.y = -0.05; floor.receiveShadow = true;
+scene.add(floor);
+
+var matTex = ctex(512, 256, function (g, w, h) {
+  g.fillStyle = '#2d414e'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(186,230,253,0.14)'; g.lineWidth = 2;
+  for (var x = 0; x <= w; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 0; y <= h; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  g.strokeStyle = 'rgba(251,191,36,0.45)'; g.lineWidth = 6; g.strokeRect(8, 8, w - 16, h - 16);
+});
+var matBoard = mesh(new THREE.BoxGeometry(7.6, 0.06, 3.85), new THREE.MeshLambertMaterial({ map: matTex }));
+matBoard.position.set(-0.55, 0.0, 0.25); matBoard.castShadow = false;
+scene.add(matBoard);
+
+var live = new THREE.Group();
+scene.add(live);
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+var glassMat = new THREE.MeshPhongMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.34, shininess: 110, depthWrite: false });
+
+function makePulseRing(r1, r2, col) {
+  var m = new THREE.Mesh(new THREE.RingGeometry(r1, r2, 28), new THREE.MeshBasicMaterial({ color: col || '#f59e0b', transparent: true, opacity: 0, side: THREE.DoubleSide }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.05;
+  return m;
+}
+function makeTag(html, cls) {
+  var el = document.createElement('div');
+  el.className = 'item-tag ' + (cls || '');
+  el.innerHTML = html;
+  $('#nameTags').appendChild(el);
+  return el;
+}
+
+var waveParts = [];
+function spawnSoundRing(x, y, z, col) {
+  var m = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.20, 24), new THREE.MeshBasicMaterial({ color: col || '#fde047', transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
+  m.position.set(x, y, z); m.rotation.x = -Math.PI / 2; scene.add(m);
+  waveParts.push({ m: m, vy: 1.05, s: 1, life: 0.72 });
+}
+
+/* ========================================================
+   标准音阶与 站1 结构调音台（3支排箫 + 3只水瓶 = 6 音准校准）
+   ======================================================== */
+var SCALE = [
+  { id: 1, note: '1 do', freq: 261.63, col: '#ef4444' },
+  { id: 2, note: '2 re', freq: 293.66, col: '#f97316' },
+  { id: 3, note: '3 mi', freq: 329.63, col: '#eab308' },
+  { id: 4, note: '4 fa', freq: 349.23, col: '#22c55e' },
+  { id: 5, note: '5 sol', freq: 392.00, col: '#0ea5e9' },
+  { id: 6, note: '6 la', freq: 440.00, col: '#8b5cf6' }
+];
+// 严格物理规律：
+// 排箫（空气柱）：cm 越大(管越长) -> 频率越低；cm 越小(管越短) -> 频率越高！
+// 敲水瓶（瓶和水）：water 越大(水越多) -> 频率越低；water 越小(水越少) -> 频率越高！
+var TUNE_INIT = [
+  { type: 'pipe', note: '1 do', targetFreq: 261.63, targetVal: 18, initVal: 14, step: 2, min: 10, max: 22, col: '#ef4444' }, // 偏短偏高，需换长到18cm
+  { type: 'pipe', note: '2 re', targetFreq: 293.66, targetVal: 16, initVal: 20, step: 2, min: 10, max: 22, col: '#f97316' }, // 偏长偏低，需剪短到16cm（默认选中做安全试错！）
+  { type: 'pipe', note: '3 mi', targetFreq: 329.63, targetVal: 14, initVal: 16, step: 2, min: 10, max: 22, col: '#eab308' }, // 偏长偏低，需剪短到14cm
+  { type: 'bottle', note: '4 fa', targetFreq: 349.23, targetVal: 50, initVal: 70, step: 20, min: 10, max: 90, col: '#22c55e' }, // 水太多偏低，需倒水到50%
+  { type: 'bottle', note: '5 sol', targetFreq: 392.00, targetVal: 35, initVal: 15, step: 20, min: 15, max: 95, col: '#0ea5e9' }, // 水太少偏高，需加水到35%
+  { type: 'bottle', note: '6 la', targetFreq: 440.00, targetVal: 20, initVal: 40, step: 20, min: 20, max: 80, col: '#8b5cf6' }  // 水太多偏低，需倒水到20%
+];
+function calcTuneFreq(item, val) {
+  // 正比反比严格符合真实声学物理！
+  if (item.type === 'pipe') {
+    return item.targetFreq * (item.targetVal / val); // 管越长(val越大) -> freq 越低！
+  }
+  // 敲水瓶：水量越大(val越大) -> freq 越低！
+  return item.targetFreq * (1 + (item.targetVal - val) * 0.0075);
+}
+
+var stage1Grp = new THREE.Group();
+live.add(stage1Grp);
+var s1ItemHits = [], s1ActionHits = [];
+
+var tuneDesk = mesh(new THREE.BoxGeometry(5.6, 0.14, 1.35), toon('#78350f'));
+tuneDesk.position.set(-0.62, 0.07, -0.42); stage1Grp.add(tuneDesk);
+
+// 实时音准表盘（立于台后上方，指针向左偏低/居中绿区精准/向右偏高）
+var tunerCanvas = document.createElement('canvas');
+tunerCanvas.width = 420; tunerCanvas.height = 132;
+var tunerCtx = tunerCanvas.getContext('2d');
+var tunerTex = new THREE.CanvasTexture(tunerCanvas);
+var tunerBoard = mesh(new THREE.BoxGeometry(2.75, 0.88, 0.12), [toon('#334155'), toon('#334155'), toon('#334155'), toon('#334155'), new THREE.MeshBasicMaterial({ map: tunerTex }), toon('#334155')]);
+tunerBoard.position.set(-0.62, 2.38, -1.08); stage1Grp.add(tunerBoard);
+
+function drawTunerDial(idx) {
+  var it = TUNE_INIT[idx], v = state.tuneVals[idx];
+  var f = calcTuneFreq(it, v), diff = f - it.targetFreq;
+  var tuned = Math.abs(v - it.targetVal) < 1;
+  var g = tunerCtx, w = 420, h = 132;
+  g.fillStyle = '#0f172a'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = tuned ? '#22c55e' : '#f59e0b'; g.lineWidth = 6; g.strokeRect(4, 4, w - 8, h - 8);
+  g.fillStyle = '#fef08a'; g.font = 'bold 24px "Noto Sans SC",sans-serif'; g.textAlign = 'center';
+  var unitTxt = it.type === 'pipe' ? ('排箫 ' + it.note + ' · 管长 ' + v + 'cm (目标' + it.targetVal + 'cm)') : ('水瓶 ' + it.note + ' · 水量 ' + v + '% (目标' + it.targetVal + '%)');
+  g.fillText(unitTxt, w / 2, 34);
+  // 刻度条：左红(偏低) 中绿(准!) 右黄(偏高)
+  g.fillStyle = '#dc2626'; g.fillRect(36, 56, 140, 22);
+  g.fillStyle = '#16a34a'; g.fillRect(176, 56, 68, 22);
+  g.fillStyle = '#eab308'; g.fillRect(244, 56, 140, 22);
+  g.fillStyle = '#f8fafc'; g.font = 'bold 16px "Noto Sans SC",sans-serif';
+  g.fillText('音偏低', 80, 102); g.fillText('精准绿区', 210, 102); g.fillText('音偏高', 340, 102);
+  // 指针位置
+  var norm = Math.max(-1, Math.min(1, diff / 65));
+  var px = 210 + norm * 145;
+  g.fillStyle = '#ffffff';
+  g.beginPath(); g.moveTo(px, 46); g.lineTo(px - 10, 86); g.lineTo(px + 10, 86); g.closePath(); g.fill();
+  g.fillStyle = tuned ? '#4ade80' : '#fca5a5'; g.font = 'bold 19px "Noto Sans SC",sans-serif';
+  g.fillText(tuned ? '✅ 音准啦！' + Math.round(f) + 'Hz' : (diff < 0 ? '偏低 ' + Math.round(f) + 'Hz' : '偏高 ' + Math.round(f) + 'Hz'), w / 2, 123);
+  tunerTex.needsUpdate = true;
+}
+
+// 6 支可校音乐器 3D 模型
+var tuneObjs = [];
+TUNE_INIT.forEach(function (it, i) {
+  var g = new THREE.Group();
+  var tx = -2.85 + i * 0.89 + (i >= 3 ? 0.25 : 0);
+  g.position.set(tx, 0.14, -0.42);
+  stage1Grp.add(g);
+  var selRing = makePulseRing(0.28, 0.38, '#fde047');
+  selRing.position.y = 0.02; g.add(selRing);
+  // 顶部音准指示灯
+  var led = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 12), new THREE.MeshBasicMaterial({ color: '#ef4444' }));
+  led.position.y = 1.66; g.add(led);
+  var obj = { g: g, led: led, selRing: selRing, vib: 0, x: tx, z: -0.42 };
+  if (it.type === 'pipe') {
+    var tube = mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.0, 16), toon(it.col));
+    tube.position.y = 0.65; g.add(tube);
+    obj.tube = tube;
+  } else {
+    var water = mesh(new THREE.CylinderGeometry(0.16, 0.16, 1.0, 16), toon(it.col));
+    water.position.y = 0.50; g.add(water);
+    var glass = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.185, 1.10, 18), glassMat);
+    glass.position.y = 0.56; g.add(glass);
+    var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.15, 0.24, 14), glassMat);
+    neck.position.y = 1.22; g.add(neck);
+    obj.water = water;
+  }
+  // 底座音名标牌
+  var nt = ctex(96, 48, function (c, w, h) {
+    c.fillStyle = '#fffbeb'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = it.col; c.lineWidth = 6; c.strokeRect(3, 3, w - 6, h - 6);
+    c.fillStyle = '#1e293b'; c.font = 'bold 26px "Noto Sans SC",sans-serif'; c.textAlign = 'center';
+    c.fillText(it.note, w / 2, 33);
+  });
+  var card = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.20), new THREE.MeshBasicMaterial({ map: nt }));
+  card.position.set(0, 0.12, 0.28); g.add(card);
+
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(0.68, 1.80, 0.72), HIT_MAT);
+  hit.position.y = 0.85; hit.userData = { tuneIdx: i }; g.add(hit);
+  s1ItemHits.push(hit);
+  tuneObjs.push(obj);
+});
+
+// 桌前 4 个 3D 调音工具台块（剪短 / 换长 / 加水 / 倒水）
+var ACT_TOOLS = {};
+function buildActionBlock(id, x, z, title, sub, col) {
+  var g = new THREE.Group(); g.position.set(x, 0.04, z); stage1Grp.add(g);
+  var tex = ctex(240, 108, function (c, w, h) {
+    c.fillStyle = '#fffbeb'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = col; c.lineWidth = 10; c.strokeRect(5, 5, w - 10, h - 10);
+    c.fillStyle = '#1e293b'; c.font = 'bold 28px "Noto Sans SC","Microsoft YaHei",sans-serif'; c.textAlign = 'center';
+    c.fillText(title, w / 2, 48);
+    c.fillStyle = col; c.font = 'bold 20px "Noto Sans SC","Microsoft YaHei",sans-serif';
+    c.fillText(sub, w / 2, 86);
+  });
+  var pad = mesh(new THREE.BoxGeometry(1.42, 0.56, 0.18), [toon(col), toon(col), toon(col), toon(col), new THREE.MeshBasicMaterial({ map: tex }), toon(col)]);
+  pad.position.y = 0.34; pad.rotation.x = -0.36; g.add(pad);
+  var base = mesh(new THREE.BoxGeometry(1.48, 0.10, 0.44), toon('#64748b')); base.position.y = 0.05; g.add(base);
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.85, 0.68), HIT_MAT);
+  hit.position.y = 0.40; hit.userData.actId = id; g.add(hit);
+  s1ActionHits.push(hit);
+  ACT_TOOLS[id] = { g: g, x: x, z: z };
+}
+buildActionBlock('act_cut', -2.85, 1.38, '✂️ 剪短吸管', '空气柱短→音高', '#15803d');
+buildActionBlock('act_longer', -1.25, 1.38, '📏 换长吸管', '空气柱长→音低', '#d97706');
+buildActionBlock('act_pour_water', 0.35, 1.38, '💧 倒水减量', '水少振快→音高', '#0284c7');
+buildActionBlock('act_add_water', 1.90, 1.38, '💧 水壶加水', '水多振慢→音低', '#7c3aed');
+
+var tunePipeTag = makeTag('🎵 左侧 3 支排箫（吹空气柱）<div class="sub">管短音高 · 管长音低</div>', 'amber');
+var tuneBottleTag = makeTag('🔔 右侧 3 只水瓶（敲瓶和水）<div class="sub">水少音高 · 水多音低</div>', 'blue');
+
+/* ========================================================
+   站 2：按课本 P94 简谱高亮实奏《小星星》
+   ======================================================== */
+var stage2Grp = new THREE.Group();
+stage2Grp.visible = false;
+live.add(stage2Grp);
+var s2Hits = [];
+
+var STAR_MELODY = [1, 1, 5, 5, 6, 6, 5, 4, 4, 3, 3, 2, 2, 1];
+var STAR_LYRICS = ['一', '闪', '一', '闪', '亮', '晶', '晶', '满', '天', '都', '是', '小', '星', '星'];
+
+// 3D 简谱乐谱架
+var scoreCanvas = document.createElement('canvas');
+scoreCanvas.width = 640; scoreCanvas.height = 200;
+var scoreCtx = scoreCanvas.getContext('2d');
+var scoreTex = new THREE.CanvasTexture(scoreCanvas);
+var scoreStand = mesh(new THREE.BoxGeometry(4.45, 1.38, 0.14), [toon('#92400e'), toon('#92400e'), toon('#92400e'), toon('#92400e'), new THREE.MeshBasicMaterial({ map: scoreTex }), toon('#92400e')]);
+scoreStand.position.set(-0.75, 2.25, -1.05); scoreStand.rotation.x = 0.12; stage2Grp.add(scoreStand);
+var scoreLeg = mesh(new THREE.BoxGeometry(0.24, 1.55, 0.18), toon('#78350f'));
+scoreLeg.position.set(-0.75, 0.80, -1.16); stage2Grp.add(scoreLeg);
+
+function drawStarScore() {
+  var g = scoreCtx, w = 640, h = 200;
+  g.fillStyle = '#fffbeb'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#d97706'; g.lineWidth = 8; g.strokeRect(5, 5, w - 10, h - 10);
+  g.fillStyle = '#78350f'; g.font = 'bold 26px "Noto Sans SC",sans-serif'; g.textAlign = 'center';
+  g.fillText('🎼 课本 P94 简谱《小星星》(' + (state.starInst === 'pipe' ? '排箫版' : '水瓶琴版') + ')', w / 2, 38);
+  var idxNow = state.starStep;
+  for (var i = 0; i < 14; i++) {
+    var row = i < 7 ? 0 : 1;
+    var col = i % 7;
+    var cx = 92 + col * 76, cy = row === 0 ? 96 : 156;
+    var done = i < idxNow;
+    var cur = i === idxNow && idxNow < 14;
+    if (cur) {
+      g.fillStyle = '#fef08a'; g.fillRect(cx - 28, cy - 30, 56, 52);
+      g.strokeStyle = '#ea580c'; g.lineWidth = 4; g.strokeRect(cx - 28, cy - 30, 56, 52);
+    } else if (done) {
+      g.fillStyle = '#dcfce7'; g.fillRect(cx - 26, cy - 28, 52, 48);
+    }
+    g.fillStyle = done ? '#15803d' : (cur ? '#c2410c' : '#334155');
+    g.font = 'bold 28px "Noto Sans SC",sans-serif';
+    g.fillText(String(STAR_MELODY[i]), cx, cy);
+    g.fillStyle = '#64748b'; g.font = 'bold 16px "Noto Sans SC",sans-serif';
+    g.fillText(STAR_LYRICS[i], cx, cy + 19);
+  }
+  scoreTex.needsUpdate = true;
+}
+
+// 站2 6 键校准完毕的小乐器台（排箫 & 水瓶双外观联动切换）
+var starBase = mesh(new THREE.BoxGeometry(5.1, 0.14, 1.35), toon('#78350f'));
+starBase.position.set(-0.78, 0.07, 0.35); stage2Grp.add(starBase);
+
+var starKeys = [];
+SCALE.forEach(function (sc, i) {
+  var kg = new THREE.Group();
+  var kx = -2.78 + i * 0.80;
+  kg.position.set(kx, 0.14, 0.35);
+  stage2Grp.add(kg);
+  var ring = makePulseRing(0.28, 0.38, '#facc15');
+  ring.position.y = 0.02; kg.add(ring);
+
+  // 排箫形态（长→短：1 do 最长，6 la 最短）
+  var pipeH = 1.44 - i * 0.15;
+  var pMesh = mesh(new THREE.CylinderGeometry(0.115, 0.115, pipeH, 16), toon(sc.col));
+  pMesh.position.y = pipeH / 2; kg.add(pMesh);
+
+  // 水瓶形态（水多→水少：1 do 最满，6 la 最少）
+  var bGrp = new THREE.Group(); bGrp.visible = false; kg.add(bGrp);
+  var fill = 0.86 - i * 0.13;
+  var bw = mesh(new THREE.CylinderGeometry(0.155, 0.155, 0.96 * fill, 16), toon(sc.col));
+  bw.position.y = 0.48 * fill + 0.02; bGrp.add(bw);
+  var bg = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.175, 1.05, 16), glassMat);
+  bg.position.y = 0.54; bGrp.add(bg);
+
+  var kt = ctex(96, 52, function (c, w, h) {
+    c.fillStyle = '#fffbeb'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = sc.col; c.lineWidth = 6; c.strokeRect(3, 3, w - 6, h - 6);
+    c.fillStyle = '#1e293b'; c.font = 'bold 26px "Noto Sans SC",sans-serif'; c.textAlign = 'center';
+    c.fillText(sc.note, w / 2, 35);
+  });
+  var lbl = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.24), new THREE.MeshBasicMaterial({ map: kt }));
+  lbl.position.set(0, 0.16, 0.32); kg.add(lbl);
+
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.65, 0.88), HIT_MAT);
+  hit.position.y = 0.78; hit.userData = { starNote: sc.id, idx: i }; kg.add(hit);
+  s2Hits.push(hit);
+  starKeys.push({ g: kg, pMesh: pMesh, bGrp: bGrp, ring: ring, vib: 0, x: kx, z: 0.35 });
+});
+
+// 3D 音色切换木牌（在排箫与水瓶琴之间一键切换，无额外 DOM 按钮）
+var modeGrp = new THREE.Group();
+modeGrp.position.set(2.10, 0.04, 0.85);
+stage2Grp.add(modeGrp);
+var modeTex = ctex(220, 108, function (c, w, h) {
+  c.fillStyle = '#fffbeb'; c.fillRect(0, 0, w, h);
+  c.strokeStyle = '#0284c7'; c.lineWidth = 10; c.strokeRect(5, 5, w - 10, h - 10);
+  c.fillStyle = '#0c4a6e'; c.font = 'bold 26px "Noto Sans SC",sans-serif'; c.textAlign = 'center';
+  c.fillText('切换乐器音色', w / 2, 48);
+  c.fillStyle = '#0284c7'; c.font = 'bold 20px "Noto Sans SC",sans-serif';
+  c.fillText('排箫 / 水瓶琴', w / 2, 84);
+});
+var modePlaque = mesh(new THREE.BoxGeometry(1.18, 0.56, 0.14), [toon('#0284c7'), toon('#0284c7'), toon('#0284c7'), toon('#0284c7'), new THREE.MeshBasicMaterial({ map: modeTex }), toon('#0284c7')]);
+modePlaque.position.y = 0.34; modePlaque.rotation.x = -0.32; modePlaque.rotation.y = -0.25; modeGrp.add(modePlaque);
+var modeHit = new THREE.Mesh(new THREE.BoxGeometry(1.30, 0.80, 0.65), HIT_MAT);
+modeHit.position.y = 0.38; modeHit.userData.toggleInst = true; modeGrp.add(modeHit);
+s2Hits.push(modeHit);
+
+var starHintTag = makeTag('🎶 按简谱高亮点击对应乐器键<div class="sub">奏出《小星星》</div>', 'ok');
+
+/* ========================================================
+   站 3：“同工异曲”横吹笛子 vs 竖吹箫 3D 空气柱长度对比（课本 P95）
+   ======================================================== */
+var stage3Grp = new THREE.Group();
+stage3Grp.visible = false;
+live.add(stage3Grp);
+var s3Hits = [];
+
+var dxStand = mesh(new THREE.BoxGeometry(5.6, 0.14, 1.95), toon('#78350f'));
+dxStand.position.set(-0.62, 0.07, 0.0); stage3Grp.add(dxStand);
+
+// 1. 横吹竹笛（短、细、水平横放、青色短空气柱高速振动）
+var diGrp = new THREE.Group();
+diGrp.position.set(-1.35, 1.32, 0.25);
+stage3Grp.add(diGrp);
+var diBody = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 2.35, 18), new THREE.MeshPhongMaterial({ color: '#eab308', transparent: true, opacity: 0.45, shininess: 90, depthWrite: false }));
+diBody.rotation.z = Math.PI / 2; diGrp.add(diBody);
+// 内部发光短空气柱！
+var diAir = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 2.05, 14), new THREE.MeshBasicMaterial({ color: '#22d3ee', transparent: true, opacity: 0.85 }));
+diAir.rotation.z = Math.PI / 2; diGrp.add(diAir);
+// 竹节与音孔
+[-0.85, -0.25, 0.35, 0.90].forEach(function (jx) {
+  var jt = mesh(new THREE.TorusGeometry(0.116, 0.018, 8, 16), toon('#a16207'));
+  jt.rotation.y = Math.PI / 2; jt.position.x = jx; diGrp.add(jt);
+});
+[-0.68, -0.38, -0.05, 0.14, 0.33, 0.52, 0.71].forEach(function (hx, hi) {
+  var hl = new THREE.Mesh(new THREE.CircleGeometry(hi === 0 ? 0.044 : 0.032, 12), new THREE.MeshBasicMaterial({ color: hi === 1 ? '#fef08a' : '#1e293b' }));
+  hl.position.set(hx, 0.04, 0.112); diGrp.add(hl);
+});
+// 红色中国结流苏
+var diTassel = mesh(new THREE.CylinderGeometry(0.03, 0.06, 0.42, 10), toon('#ef4444'));
+diTassel.position.set(-1.12, -0.26, 0); diGrp.add(diTassel);
+var diStandL = mesh(new THREE.BoxGeometry(0.12, 1.18, 0.18), toon('#92400e')); diStandL.position.set(-0.65, -0.62, 0); diGrp.add(diStandL);
+var diStandR = mesh(new THREE.BoxGeometry(0.12, 1.18, 0.18), toon('#92400e')); diStandR.position.set(0.65, -0.62, 0); diGrp.add(diStandR);
+var diHit = new THREE.Mesh(new THREE.BoxGeometry(2.65, 1.25, 0.90), HIT_MAT);
+diHit.userData.bambooId = 'di'; diGrp.add(diHit);
+s3Hits.push(diHit);
+
+// 2. 竖吹竹箫（明显更长、深紫竹色、竖直稍倾、蓝紫色长空气柱慢速振动）
+var xiaoGrp = new THREE.Group();
+xiaoGrp.position.set(1.15, 1.58, -0.25);
+xiaoGrp.rotation.z = -0.22; // 竖吹姿态
+stage3Grp.add(xiaoGrp);
+var xiaoBody = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.14, 3.35, 18), new THREE.MeshPhongMaterial({ color: '#78350f', transparent: true, opacity: 0.48, shininess: 85, depthWrite: false }));
+xiaoGrp.add(xiaoBody);
+// 内部发光长空气柱（明显比笛子长！）
+var xiaoAir = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.082, 3.08, 14), new THREE.MeshBasicMaterial({ color: '#818cf8', transparent: true, opacity: 0.85 }));
+xiaoGrp.add(xiaoAir);
+[-1.25, -0.60, 0.05, 0.70, 1.30].forEach(function (jy) {
+  var jt2 = mesh(new THREE.TorusGeometry(0.138, 0.02, 8, 16), toon('#451a03'));
+  jt2.rotation.x = Math.PI / 2; jt2.position.y = jy; xiaoGrp.add(jt2);
+});
+[-0.75, -0.45, -0.15, 0.15, 0.45].forEach(function (hy) {
+  var hl2 = new THREE.Mesh(new THREE.CircleGeometry(0.036, 12), new THREE.MeshBasicMaterial({ color: '#0f172a' }));
+  hl2.position.set(0, hy, 0.138); xiaoGrp.add(hl2);
+});
+var xiaoHit = new THREE.Mesh(new THREE.BoxGeometry(1.10, 3.55, 1.00), HIT_MAT);
+xiaoHit.userData.bambooId = 'xiao'; xiaoGrp.add(xiaoHit);
+s3Hits.push(xiaoHit);
+
+var diTag = makeTag('🎵 横吹竹笛（管短）<div class="sub">空气柱短·清脆明亮音高</div>', 'blue');
+var xiaoTag = makeTag('🎼 竖吹竹箫（管长）<div class="sub">空气柱长·低沉柔美音低</div>', 'amber');
+
+/* ===== 状态与进度 ===== */
+var resetGen = 0, demo = false, celebrated = false;
+var state = {
+  stage: 1,
+  selectedTune: 1, // 默认选中 2 re（偏长20cm，方便体验剪短 & 换长试错！）
+  tuneVals: TUNE_INIT.map(function (it) { return it.initVal; }),
+  tunedFlags: [false, false, false, false, false, false],
+  triedWrongLong: false,
+  starInst: 'pipe', // pipe | bottle
+  starStep: 0,
+  starDonePhrase: false,
+  heardDi: false,
+  heardXiao: false,
+  freePlayCount: 0
+};
+var stamps = { s1: false, s2: false, s3: false };
+var found = {};
+var urgentPos = null, urgentText = '', urgentUntil = 0;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v) {
+  var p = v.clone().project(camera);
+  return { x: (p.x * 0.5 + 0.5) * window.innerWidth, y: (-p.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(v3, text, cls) {
+  var p = projectToScreen(v3);
+  var el = document.createElement('div');
+  el.className = 'fword ' + (cls || '');
+  el.textContent = text;
+  el.style.left = Math.max(120, Math.min(window.innerWidth - 260, p.x)) + 'px';
+  el.style.top = Math.max(90, Math.min(window.innerHeight - 95, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2550);
+}
+function addDiscovery(key, stampId, html, speech) {
+  if (!found[key]) {
+    found[key] = true;
+    var el = document.createElement('div'); el.className = 'stk'; el.innerHTML = html;
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampId && !stamps[stampId]) {
+    stamps[stampId] = true;
+    $('#' + (stampId === 's1' ? 'st1' : (stampId === 's2' ? 'st2' : 'st3'))).classList.add('lit');
+    updateStageButtons();
+    beep([523, 659, 784], 0.18);
+  }
+  if (speech) speak(speech);
+  checkWin();
+}
+function checkWin() {
+  if (!celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, false);
+    updateStageButtons();
+    updateGuide(false);
+    safeDelay(function () {
+      burstConfetti();
+      beep([523, 659, 784, 1046], 0.24);
+      $('#winToast').classList.add('show');
+      speak('太棒啦！你已经掌握结构调音准、实奏小星星和笛箫空气柱的全部奥秘！快答对小测领小红花吧！', true);
+    }, 850);
+  }
+}
+
+function updateDataCard() {
+  var t = $('#dcTitle'), tag = $('#dcTag'), b = $('#dcBody');
+  if (state.stage === 1) {
+    var cnt = state.tunedFlags.filter(Boolean).length;
+    t.textContent = '🔧 6 支乐器校音进度';
+    tag.textContent = cnt + ' / 6 调准';
+    var sel = TUNE_INIT[state.selectedTune];
+    var sv = state.tuneVals[state.selectedTune];
+    var f = calcTuneFreq(sel, sv);
+    var status = Math.abs(sv - sel.targetVal) < 1 ? '已调准 ✓' : (f < sel.targetFreq ? '偏低(需升高)' : '偏高(需降低)');
+    b.innerHTML =
+      '<div class="dc-row ' + (Math.abs(sv - sel.targetVal) < 1 ? 'hi' : 'warn') + '"><span>当前：' + (sel.type === 'pipe' ? '排箫 ' : '水瓶 ') + sel.note + '</span><span class="dc-val">' + status + '</span></div>' +
+      '<div class="dc-row"><span>排箫规律(空气柱)</span><span class="dc-val">管短音高·管长音低</span></div>' +
+      '<div class="dc-row"><span>水瓶规律(瓶和水)</span><span class="dc-val">水少音高·水多音低</span></div>' +
+      '<div class="dc-row ' + (cnt === 6 ? 'hi' : '') + '"><span>已校准音阶</span><span class="dc-val">' + state.tunedFlags.map(function (ok, i) { return ok ? (i + 1) : '·'; }).join(' ') + '</span></div>';
+  } else if (state.stage === 2) {
+    t.textContent = '🎶 《小星星》实奏进度';
+    tag.textContent = Math.min(14, state.starStep) + ' / 14 音';
+    b.innerHTML =
+      '<div class="dc-row ' + (state.starStep >= 7 ? 'hi' : '') + '"><span>第一句：1 1 5 5 6 6 5</span><span class="dc-val">' + (state.starStep >= 7 ? '已奏成 ✓' : (state.starStep + '/7')) + '</span></div>' +
+      '<div class="dc-row ' + (state.starStep >= 14 ? 'hi' : '') + '"><span>第二句：4 4 3 3 2 2 1</span><span class="dc-val">' + (state.starStep >= 14 ? '全曲通关 ✓' : (Math.max(0, state.starStep - 7) + '/7')) + '</span></div>' +
+      '<div class="dc-row"><span>当前音色</span><span class="dc-val">' + (state.starInst === 'pipe' ? '🎵 简易排箫' : '🔔 玻璃水瓶琴') + '</span></div>';
+  } else {
+    t.textContent = '🎼 同工异曲 · 笛与箫(P95)';
+    tag.textContent = '空气柱对比';
+    b.innerHTML =
+      '<div class="dc-row ' + (state.heardDi ? 'hi' : '') + '"><span>横吹竹笛(管短)</span><span class="dc-val">' + (state.heardDi ? '空气柱短·清脆音高 ✓' : '待试听') + '</span></div>' +
+      '<div class="dc-row ' + (state.heardXiao ? 'hi' : '') + '"><span>竖吹竹箫(管长)</span><span class="dc-val">' + (state.heardXiao ? '空气柱长·低沉音低 ✓' : '待试听') + '</span></div>' +
+      '<div class="dc-row"><span>科学原理</span><span class="dc-val">空气柱越长→振动越慢→音越低</span></div>';
+  }
+}
+
+function updateStageButtons() {
+  [1, 2, 3].forEach(function (idx) {
+    var btn = $('#stageBtn' + idx);
+    var done = stamps['s' + idx];
+    btn.classList.toggle('active', state.stage === idx);
+    btn.classList.toggle('done-s', done);
+    var pulse = false;
+    if (!celebrated) {
+      if (idx === 2 && stamps.s1 && !stamps.s2 && state.stage === 1) pulse = true;
+      if (idx === 3 && stamps.s2 && !stamps.s3 && state.stage === 2) pulse = true;
+    }
+    btn.classList.toggle('pulse', pulse);
+  });
+}
+
+function updateGuide(doSpeak) {
+  var ico = $('#guideIco'), txt = $('#guideTxt'), gb = $('#guideBar'), pb = $('#phaseBadge');
+  gb.classList.remove('done', 'warn');
+  var msg = '';
+  if (celebrated) {
+    ico.textContent = '🏆'; gb.classList.add('done');
+    pb.textContent = '🎉 自由演奏模式 · 全部 3 站已完成';
+    msg = '改进小乐器全部通关！你可以继续调音、弹《小星星》或切换笛箫自由欣赏！';
+  } else if (state.stage === 1) {
+    ico.textContent = '🔧'; pb.textContent = '🔧 站 1/3：结构与功能调音台';
+    var cnt = state.tunedFlags.filter(Boolean).length;
+    if (cnt === 6) {
+      gb.classList.add('done');
+      msg = '6 支乐器全部调准啦！点下方「站2：实奏小星星」按简谱奏出动听旋律！';
+    } else {
+      var sel = TUNE_INIT[state.selectedTune];
+      var sv = state.tuneVals[state.selectedTune];
+      var f = calcTuneFreq(sel, sv);
+      if (sel.type === 'pipe') {
+        msg = f < sel.targetFreq
+          ? ('当前排箫 ' + sel.note + ' 管太长(' + sv + 'cm)音偏低！点桌前「剪短吸管」缩短空气柱让音变高！（也可点换长管试试走音后果）')
+          : ('当前排箫 ' + sel.note + ' 管太短(' + sv + 'cm)音偏高！点桌前「换长吸管」拉长空气柱让音变低！');
+      } else {
+        msg = f < sel.targetFreq
+          ? ('当前水瓶 ' + sel.note + ' 水太多(' + sv + '%)音偏低！点桌前「倒水减量」减少水量让振动变快、音变高！')
+          : ('当前水瓶 ' + sel.note + ' 水太少(' + sv + '%)音偏高！点桌前「水壶加水」增加水量让振动变慢、音变低！');
+      }
+    }
+  } else if (state.stage === 2) {
+    ico.textContent = '🎶'; pb.textContent = '🎶 站 2/3：按简谱实奏《小星星》';
+    if (state.starStep < 7) {
+      var nextN = STAR_MELODY[state.starStep];
+      msg = '看乐谱架高亮的音符「' + nextN + '」，点击下方对应的 ' + SCALE[nextN - 1].note + ' 乐器键奏出《小星星》！';
+    } else if (state.starStep < 14) {
+      gb.classList.add('done');
+      msg = '第一句《小星星》奏响啦！可以继续奏完第二句，或点下方「站3：横笛与竖箫」对比空气柱！';
+    } else {
+      gb.classList.add('done');
+      msg = '整首《小星星》完整奏响！点下方「站3：横笛与竖箫」探索笛和箫的奥秘！';
+    }
+  } else {
+    ico.textContent = '🎼'; pb.textContent = '🎼 站 3/3：同工异曲 · 横笛与竖箫';
+    if (!state.heardDi) msg = '先点击左侧「横吹竹笛」，观察短空气柱振动，听听它的声音高低与音色！';
+    else if (!state.heardXiao) msg = '竹笛空气柱短、清脆明亮！再点击右侧「竖吹竹箫」，对比更长空气柱的声音！';
+    else { gb.classList.add('done'); msg = '笛与箫的空气柱奥秘全掌握啦！'; }
+  }
+  txt.textContent = msg;
+  updateDataCard();
+  if (doSpeak) speak(msg, true);
+}
+
+function setupStage(num, doSpeak) {
+  state.stage = num;
+  stage1Grp.visible = (num === 1);
+  stage2Grp.visible = (num === 2);
+  stage3Grp.visible = (num === 3);
+  [tunePipeTag, tuneBottleTag].forEach(function (el) { el.style.display = (num === 1) ? 'block' : 'none'; });
+  starHintTag.style.display = (num === 2) ? 'block' : 'none';
+  [diTag, xiaoTag].forEach(function (el) { el.style.display = (num === 3) ? 'block' : 'none'; });
+  urgentPos = null;
+  if (num === 1) drawTunerDial(state.selectedTune);
+  if (num === 2) drawStarScore();
+  updateStageButtons();
+  updateGuide(doSpeak);
+}
+
+/* ===== 站 1 调音逻辑（含安全试错诊断！） ===== */
+function syncTuneVisuals() {
+  TUNE_INIT.forEach(function (it, i) {
+    var v = state.tuneVals[i], o = tuneObjs[i];
+    var tuned = Math.abs(v - it.targetVal) < 1;
+    state.tunedFlags[i] = tuned;
+    var f = calcTuneFreq(it, v);
+    o.led.material.color.set(tuned ? '#22c55e' : (f < it.targetFreq ? '#ef4444' : '#facc15'));
+    if (it.type === 'pipe') {
+      var h = 0.65 + (v - 10) * 0.072;
+      o.tube.scale.y = h;
+      o.tube.position.y = h / 2 + 0.02;
+    } else {
+      var wh = Math.max(0.10, (v / 100) * 0.96);
+      o.water.scale.y = wh;
+      o.water.position.y = wh / 2 + 0.03;
+    }
+  });
+}
+
+function selectTuneItem(idx) {
+  state.selectedTune = idx;
+  var it = TUNE_INIT[idx], v = state.tuneVals[idx], f = calcTuneFreq(it, v);
+  if (it.type === 'pipe') playPanpipe(f);
+  else playBottle(f);
+  tuneObjs[idx].vib = 1.0;
+  spawnSoundRing(tuneObjs[idx].x, 1.50, tuneObjs[idx].z, it.col);
+  drawTunerDial(idx);
+  updateGuide(false);
+}
+
+function applyTuneAction(actId) {
+  state.freePlayCount++;
+  var idx = state.selectedTune;
+  var it = TUNE_INIT[idx];
+  var v = state.tuneVals[idx];
+  var beforeF = calcTuneFreq(it, v);
+
+  // 跨乐器提醒：若选排箫却点水操作，自动切到待调水瓶；反之亦然！
+  if ((actId === 'act_cut' || actId === 'act_longer') && it.type !== 'pipe') {
+    var pIdx = state.tunedFlags.findIndex(function (ok, k) { return !ok && TUNE_INIT[k].type === 'pipe'; });
+    if (pIdx >= 0) { state.selectedTune = pIdx; idx = pIdx; it = TUNE_INIT[idx]; v = state.tuneVals[idx]; beforeF = calcTuneFreq(it, v); }
+    else { speak('排箫吸管都调准啦，现在请用「倒水减量」或「水壶加水」来调右侧的水瓶哦！'); return; }
+  }
+  if ((actId === 'act_add_water' || actId === 'act_pour_water') && it.type !== 'bottle') {
+    var bIdx = state.tunedFlags.findIndex(function (ok, k) { return !ok && TUNE_INIT[k].type === 'bottle'; });
+    if (bIdx >= 0) { state.selectedTune = bIdx; idx = bIdx; it = TUNE_INIT[idx]; v = state.tuneVals[idx]; beforeF = calcTuneFreq(it, v); }
+    else { speak('水瓶都调准啦，现在请用「剪短吸管」或「换长吸管」来调左侧的排箫哦！'); return; }
+  }
+
+  var obj = tuneObjs[idx];
+  if (actId === 'act_cut') {
+    // 剪短吸管 -> 空气柱变短 -> 音变高！
+    if (v <= it.targetVal && beforeF > it.targetFreq) {
+      // 误剪已经偏高的管
+      v = Math.max(it.min, v - it.step);
+      state.tuneVals[idx] = v;
+      var fW1 = calcTuneFreq(it, v);
+      playPanpipe(fW1);
+      floatWord(new THREE.Vector3(obj.x, 1.85, obj.z), '⚠️ 管越短音越高！已经偏高啦，要换长管哦！', 'warn');
+      urgentPos = new THREE.Vector3(ACT_TOOLS.act_longer.x, 0.85, ACT_TOOLS.act_longer.z);
+      urgentText = '📏 管越短音越高，点「换长吸管」降低音高！'; urgentUntil = performance.now() + 3800;
+      speak('管子越短空气柱越短、声音越高！这支已经偏高啦，要换更长的吸管让音变低哦！');
+    } else {
+      v = Math.max(it.min, v - it.step);
+      state.tuneVals[idx] = v;
+      var f1 = calcTuneFreq(it, v);
+      playPanpipe(f1);
+      floatWord(new THREE.Vector3(obj.x, 1.85, obj.z), '✂️ 剪短到 ' + v + 'cm → 空气柱变短、音变高！', '');
+    }
+  } else if (actId === 'act_longer') {
+    // 换长吸管 -> 空气柱变长 -> 音变低！
+    if (v >= it.targetVal && beforeF < it.targetFreq) {
+      // 核心安全试错分支：想让吸管音变高却误选换长管！
+      state.triedWrongLong = true;
+      v = Math.min(it.max, v + it.step);
+      state.tuneVals[idx] = v;
+      var fLow = calcTuneFreq(it, v);
+      playPanpipe(fLow);
+      obj.vib = 1.0;
+      floatWord(new THREE.Vector3(obj.x, 1.95, obj.z), '⚠️ 走音更低啦！管越长空气柱越长、音越低！', 'warn');
+      urgentPos = new THREE.Vector3(ACT_TOOLS.act_cut.x, 0.85, ACT_TOOLS.act_cut.z);
+      urgentText = '✂️ 空气柱越短音越高，快点「剪短吸管」纠偏！'; urgentUntil = performance.now() + 4500;
+      addDiscovery('s1_wrong_long', null, '<b>安全试错诊断：</b>吸管换更长后空气柱变长、振动更慢，声音反而更低沉走音！',
+        '哎呀，声音更低沉走音啦！管越长，空气柱越长，振动越慢，音越低！想让声音变高，要剪短才变高哦！快点左边绿色「剪短吸管」试试！');
+    } else {
+      v = Math.min(it.max, v + it.step);
+      state.tuneVals[idx] = v;
+      var f2 = calcTuneFreq(it, v);
+      playPanpipe(f2);
+      floatWord(new THREE.Vector3(obj.x, 1.85, obj.z), '📏 换长到 ' + v + 'cm → 空气柱变长、音变低！', 'gold');
+    }
+  } else if (actId === 'act_pour_water') {
+    // 倒水减量 -> 瓶和水总质量变小振动快 -> 音变高！
+    v = Math.max(it.min, v - it.step);
+    state.tuneVals[idx] = v;
+    var f3 = calcTuneFreq(it, v);
+    playBottle(f3);
+    floatWord(new THREE.Vector3(obj.x, 1.85, obj.z), '💧 倒水至 ' + v + '% → 水少振动快、音变高！', 'blue');
+  } else if (actId === 'act_add_water') {
+    // 水壶加水 -> 水量增多质量大振动慢 -> 音变低！
+    if (v >= it.targetVal && beforeF < it.targetFreq) {
+      v = Math.min(it.max, v + it.step);
+      state.tuneVals[idx] = v;
+      playBottle(calcTuneFreq(it, v));
+      floatWord(new THREE.Vector3(obj.x, 1.95, obj.z), '⚠️ 水越多音越低！已经偏低啦，要倒水减量哦！', 'warn');
+      urgentPos = new THREE.Vector3(ACT_TOOLS.act_pour_water.x, 0.85, ACT_TOOLS.act_pour_water.z);
+      urgentText = '💧 敲水瓶水少音高，点「倒水减量」纠偏！'; urgentUntil = performance.now() + 4000;
+      speak('敲水瓶时水量越多振动越慢、音越低！这只水瓶已经偏低啦，要倒出一点水才能让音变高哦！');
+    } else {
+      v = Math.min(it.max, v + it.step);
+      state.tuneVals[idx] = v;
+      playBottle(calcTuneFreq(it, v));
+      floatWord(new THREE.Vector3(obj.x, 1.85, obj.z), '💧 加水至 ' + v + '% → 水多振动慢、音变低！', 'gold');
+    }
+  }
+
+  obj.vib = 1.0;
+  spawnSoundRing(obj.x, 1.55, obj.z, it.col);
+  syncTuneVisuals();
+  drawTunerDial(idx);
+
+  if (state.tunedFlags[idx]) {
+    urgentPos = null;
+    floatWord(new THREE.Vector3(obj.x, 2.05, obj.z), '✅ ' + it.note + ' 校准落入绿区！', '');
+    var nextUntuned = state.tunedFlags.indexOf(false);
+    if (nextUntuned >= 0) {
+      state.selectedTune = nextUntuned;
+      drawTunerDial(nextUntuned);
+      speak(it.note + ' 调准啦！我们接着校准 ' + TUNE_INIT[nextUntuned].note + ' 吧！');
+    } else if (!stamps.s1) {
+      // 6 支全准，奏响上行音阶！
+      SCALE.forEach(function (sc, si) {
+        safeDelay(function () {
+          if (si < 3) playPanpipe(sc.freq, 0.30);
+          else playBottle(sc.freq, 0.40);
+        }, si * 150);
+      });
+      addDiscovery('s1_all', 's1', '<b>结构调音准通关：</b>改变吸管空气柱长短与水瓶水量，6 支乐器精准校准 1–6 音阶！',
+        '太厉害啦！6 支小乐器全部调准落入绿区！结构改变带来了准确音高，点下方站2用它演奏《小星星》吧！');
+    }
+  }
+  updateGuide(false);
+}
+
+/* ===== 站 2 实奏《小星星》 ===== */
+function toggleStarInst() {
+  state.starInst = state.starInst === 'pipe' ? 'bottle' : 'pipe';
+  starKeys.forEach(function (sk) {
+    sk.pMesh.visible = (state.starInst === 'pipe');
+    sk.bGrp.visible = (state.starInst === 'bottle');
+  });
+  drawStarScore();
+  beep([523, 659], 0.12);
+  floatWord(new THREE.Vector3(2.10, 1.05, 0.85), state.starInst === 'pipe' ? '🎵 已切到：校准排箫音色' : '🔔 已切到：校准水瓶琴音色', 'blue');
+  updateDataCard();
+}
+
+function playStarKey(noteId, idx) {
+  state.freePlayCount++;
+  var sc = SCALE[idx], sk = starKeys[idx];
+  if (state.starInst === 'pipe') playPanpipe(sc.freq, 0.45);
+  else playBottle(sc.freq, 0.60);
+  sk.vib = 1.0;
+  spawnSoundRing(sk.x, 1.45, sk.z, sc.col);
+
+  if (state.starStep < 14) {
+    var expected = STAR_MELODY[state.starStep];
+    if (noteId === expected) {
+      state.starStep++;
+      drawStarScore();
+      floatWord(new THREE.Vector3(sk.x, 1.72, sk.z), '🎶 ' + sc.note + ' · ' + STAR_LYRICS[state.starStep - 1], '');
+      if (state.starStep === 7 && !stamps.s2) {
+        state.starDonePhrase = true;
+        addDiscovery('s2_star', 's2', '<b>实奏《小星星》：</b>按课本 P94 简谱 1 1 5 5 6 6 5 精准奏响第一乐句！',
+          '一闪一闪亮晶晶！你用改进校准后的小乐器精准奏响了《小星星》！可以继续弹第二句，或者点下方站3对比横吹笛子和竖吹箫！');
+      } else if (state.starStep === 14) {
+        addDiscovery('s2_full', null, '<b>完整奏响《小星星》：</b>连奏 14 个音符，检验改进后的小乐器音准稳定动听！',
+          '满天都是小星星！整首《小星星》演奏得太棒啦！');
+      }
+    } else {
+      floatWord(new THREE.Vector3(sk.x, 1.72, sk.z), '🎵 奏出 ' + sc.note + '（简谱高亮的是 ' + expected + ' 哦）', 'gold');
+    }
+  } else {
+    floatWord(new THREE.Vector3(sk.x, 1.72, sk.z), '🎵 自由演奏 ' + sc.note, 'blue');
+  }
+  updateGuide(false);
+}
+
+/* ===== 站 3 横吹笛子 vs 竖吹箫 ===== */
+var diGlowT = 0, xiaoGlowT = 0;
+function playBamboo(id) {
+  state.freePlayCount++;
+  if (id === 'di') {
+    state.heardDi = true;
+    diGlowT = 1.4;
+    playBambooPhrase(true);
+    spawnSoundRing(-1.35, 1.55, 0.25, '#22d3ee');
+    floatWord(new THREE.Vector3(-1.35, 2.05, 0.25), '🎵 横吹竹笛：管短、空气柱短、振动快→清脆明亮音高！', 'blue');
+    addDiscovery('s3_di', state.heardXiao ? 's3' : null, '<b>横吹竹笛：</b>管短、空气柱短、空气振动快，声音清脆明亮、音高较高！',
+      '听！横吹竹笛管身较短，管内青色空气柱短、振动得很快，声音清脆明亮！再去听听右边更长的竖吹竹箫吧！');
+  } else {
+    state.heardXiao = true;
+    xiaoGlowT = 1.4;
+    playBambooPhrase(false);
+    spawnSoundRing(1.15, 2.55, -0.25, '#818cf8');
+    floatWord(new THREE.Vector3(1.15, 2.85, -0.25), '🎼 竖吹竹箫：管长、空气柱长、振动慢→低沉柔美音低！', 'gold');
+    addDiscovery('s3_xiao', state.heardDi ? 's3' : null, '<b>竖吹竹箫：</b>比笛子长，管内空气柱更长、振动较慢，声音低沉柔美！',
+      '听这低沉柔美的箫声！同样用竹子做，但箫比笛子更长，管内空气柱更长、振动较慢，所以声音更低沉，这就是同工异曲的笛与箫！');
+  }
+  if (state.heardDi && state.heardXiao && !stamps.s3) {
+    addDiscovery('s3_both', 's3', '<b>笛箫空气柱对比通关：</b>空气柱越短音越高（笛），空气柱越长音越低（箫）！', null);
+  }
+  updateGuide(false);
+}
+
+/* ===== 3D 交互（点击 + 拖拽双通道） ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+
+  if (state.stage === 1) {
+    var ah = ray.intersectObjects(s1ActionHits, false);
+    if (ah.length) { applyTuneAction(ah[0].object.userData.actId); return; }
+    var ih = ray.intersectObjects(s1ItemHits, false);
+    if (ih.length) { selectTuneItem(ih[0].object.userData.tuneIdx); return; }
+  } else if (state.stage === 2) {
+    var h2 = ray.intersectObjects(s2Hits, false);
+    if (h2.length) {
+      var u2 = h2[0].object.userData;
+      if (u2.toggleInst) toggleStarInst();
+      else playStarKey(u2.starNote, u2.idx);
+    }
+  } else if (state.stage === 3) {
+    var h3 = ray.intersectObjects(s3Hits, false);
+    if (h3.length) playBamboo(h3[0].object.userData.bambooId);
+  }
+});
+
+/* ===== 控件与自动演示 ===== */
+function resetAll() {
+  resetGen++; demo = false; stopVoice();
+  state = {
+    stage: 1,
+    selectedTune: 1,
+    tuneVals: TUNE_INIT.map(function (it) { return it.initVal; }),
+    tunedFlags: [false, false, false, false, false, false],
+    triedWrongLong: false,
+    starInst: 'pipe',
+    starStep: 0,
+    starDonePhrase: false,
+    heardDi: false,
+    heardXiao: false,
+    freePlayCount: 0
+  };
+  stamps = { s1: false, s2: false, s3: false }; found = {}; celebrated = false; urgentPos = null;
+  starKeys.forEach(function (sk) { sk.pMesh.visible = true; sk.bGrp.visible = false; });
+  syncTuneVisuals();
+  drawTunerDial(1);
+  drawStarScore();
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  setupStage(1, false);
+}
+
+$('#stageBtn1').addEventListener('click', function () { markInteracted(); setupStage(1, true); });
+$('#stageBtn2').addEventListener('click', function () { markInteracted(); setupStage(2, true); });
+$('#stageBtn3').addEventListener('click', function () { markInteracted(); setupStage(3, true); });
+$('#voiceBtn').addEventListener('click', function () { markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn); if (voiceOn) updateGuide(true); else stopVoice(); });
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () { var c = $('#notes').classList.toggle('collapsed'); this.textContent = c ? '展开' : '收起'; });
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt'); if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok'); $('#qFb').textContent = '🌸 答对啦！获得本课小红花！'; $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true); beep([523, 659, 784], 0.2); speak('答对啦！箫比笛子更长，管内空气柱更长、振动更慢，所以声音更低沉！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad'); var h = b.dataset.hint || '再想想哦！'; $('#qFb').textContent = h; $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18); speak(h, true);
+  }
+});
+
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted(); if (demo) return;
+  resetAll(); demo = true;
+  speak('演示开始：先调准 6 支排箫和水瓶，再按简谱奏响《小星星》，最后对比横吹笛子和竖吹箫的空气柱！', true);
+  safeDelay(function () { applyTuneAction('act_longer'); }, 700); // 演示试错
+  safeDelay(function () { applyTuneAction('act_cut'); }, 1700);
+  safeDelay(function () { applyTuneAction('act_cut'); }, 2300);
+  safeDelay(function () { applyTuneAction('act_cut'); }, 2900);
+  safeDelay(function () { applyTuneAction('act_longer'); }, 3500);
+  safeDelay(function () { applyTuneAction('act_longer'); }, 4100);
+  safeDelay(function () { applyTuneAction('act_cut'); }, 4700);
+  safeDelay(function () { applyTuneAction('act_pour_water'); }, 5300);
+  safeDelay(function () { applyTuneAction('act_add_water'); }, 5900);
+  safeDelay(function () { applyTuneAction('act_pour_water'); }, 6500);
+  safeDelay(function () { setupStage(2, false); }, 7400);
+  [1, 1, 5, 5, 6, 6, 5].forEach(function (n, idx) {
+    safeDelay(function () { playStarKey(n, n - 1); }, 8000 + idx * 420);
+  });
+  safeDelay(function () { setupStage(3, false); }, 11200);
+  safeDelay(function () { playBamboo('di'); }, 11800);
+  safeDelay(function () { playBamboo('xiao'); }, 12800);
+  safeDelay(function () { demo = false; resetAll(); speak('演示结束啦，轮到你亲自调音和弹奏《小星星》吧！', true); }, 14200);
+});
+
+/* ===== 标签防撞 + 帧循环 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit); fit();
+
+function placeTagsSafely(list) {
+  var W = window.innerWidth, H = window.innerHeight;
+  var items = [];
+  list.forEach(function (it) {
+    if (!it.vis) { it.el.style.display = 'none'; return; }
+    it.el.style.display = 'block';
+    var sp = projectToScreen(it.pos);
+    var maxX = sp.y < 320 ? W - 268 : W - 95;
+    var x = Math.max(92, Math.min(maxX, sp.x));
+    var y = Math.max(96, Math.min(H - 86, sp.y));
+    items.push({ el: it.el, x: x, y: y, w: Math.max(120, it.el.offsetWidth || 130) });
+  });
+  for (var pass = 0; pass < 2; pass++) {
+    for (var i = 0; i < items.length; i++) {
+      for (var j = i + 1; j < items.length; j++) {
+        var a = items[i], b = items[j];
+        if (Math.abs(a.x - b.x) < (a.w + b.w) * 0.50 && Math.abs(a.y - b.y) < 38) {
+          var shift = (38 - Math.abs(a.y - b.y)) * 0.55;
+          if (a.y <= b.y) { a.y = Math.max(96, a.y - shift); b.y = Math.min(H - 86, b.y + shift); }
+          else { b.y = Math.max(96, b.y - shift); a.y = Math.min(H - 86, a.y + shift); }
+        }
+      }
+    }
+  }
+  items.forEach(function (it) { it.el.style.left = it.x + 'px'; it.el.style.top = it.y + 'px'; });
+}
+
+function updateLabelsAndCue() {
+  var list = [];
+  if (state.stage === 1) {
+    list.push({ el: tunePipeTag, vis: true, pos: new THREE.Vector3(-1.95, 2.02, -0.42) });
+    list.push({ el: tuneBottleTag, vis: true, pos: new THREE.Vector3(0.92, 1.85, -0.42) });
+  } else if (state.stage === 2) {
+    list.push({ el: starHintTag, vis: true, pos: new THREE.Vector3(-0.78, 1.56, 0.35) });
+  } else {
+    diTag.className = 'item-tag ' + (state.heardDi ? 'ok' : 'blue');
+    xiaoTag.className = 'item-tag ' + (state.heardXiao ? 'ok' : 'amber');
+    list.push({ el: diTag, vis: true, pos: new THREE.Vector3(-1.35, 1.98, 0.25) });
+    list.push({ el: xiaoTag, vis: true, pos: new THREE.Vector3(1.15, 3.05, -0.25) });
+  }
+  placeTagsSafely(list);
+
+  if (celebrated || demo) { cueEl.classList.remove('show'); return; }
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentPos && performance.now() < urgentUntil) {
+    focusPos = urgentPos; focusTxt = urgentText; isUrgent = true;
+  } else if (state.stage === 1) {
+    if (!stamps.s1) {
+      var sel = TUNE_INIT[state.selectedTune], sv = state.tuneVals[state.selectedTune];
+      var f = calcTuneFreq(sel, sv);
+      if (sel.type === 'pipe') {
+        if (f < sel.targetFreq) { focusPos = new THREE.Vector3(ACT_TOOLS.act_cut.x, 0.85, ACT_TOOLS.act_cut.z); focusTxt = '✂️ 点「剪短吸管」让 ' + sel.note + ' 音变高'; }
+        else { focusPos = new THREE.Vector3(ACT_TOOLS.act_longer.x, 0.85, ACT_TOOLS.act_longer.z); focusTxt = '📏 点「换长吸管」让 ' + sel.note + ' 音变低'; }
+      } else {
+        if (f < sel.targetFreq) { focusPos = new THREE.Vector3(ACT_TOOLS.act_pour_water.x, 0.85, ACT_TOOLS.act_pour_water.z); focusTxt = '💧 点「倒水减量」让 ' + sel.note + ' 音变高'; }
+        else { focusPos = new THREE.Vector3(ACT_TOOLS.act_add_water.x, 0.85, ACT_TOOLS.act_add_water.z); focusTxt = '💧 点「水壶加水」让 ' + sel.note + ' 音变低'; }
+      }
+    } else if (!stamps.s2) {
+      cueEl.textContent = '👇 点下方「站2：实奏小星星」继续'; cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5) + 'px'; cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show'); return;
+    }
+  } else if (state.stage === 2) {
+    if (state.starStep < 7) {
+      var targetN = STAR_MELODY[state.starStep];
+      var sk = starKeys[targetN - 1];
+      focusPos = new THREE.Vector3(sk.x, 1.55, sk.z);
+      focusTxt = '🎶 点 ' + SCALE[targetN - 1].note + '（' + STAR_LYRICS[state.starStep] + '）';
+    } else if (!stamps.s3) {
+      cueEl.textContent = '👇 点下方「站3：横笛与竖箫」对比空气柱'; cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5 + 145) + 'px'; cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show'); return;
+    }
+  } else {
+    if (!state.heardDi) { focusPos = new THREE.Vector3(-1.35, 1.72, 0.25); focusTxt = '🎵 点左侧「横吹竹笛」听清脆高音'; }
+    else if (!state.heardXiao) { focusPos = new THREE.Vector3(1.15, 2.35, -0.25); focusTxt = '🎼 点右侧「竖吹竹箫」听低沉长空气柱'; }
+  }
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(150, Math.min(window.innerWidth - 280, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 96, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else cueEl.classList.remove('show');
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  live.scale.setScalar(0.01 + 0.99 * (1 - Math.pow(1 - pop, 3)));
+
+  if (stage1Grp.visible) {
+    tuneObjs.forEach(function (o, i) {
+      o.selRing.material.opacity = (i === state.selectedTune) ? (0.55 + Math.sin(tSec * 7) * 0.30) : 0;
+      if (o.vib > 0) {
+        o.vib = Math.max(0, o.vib - dt * 2.5);
+        o.g.rotation.z = Math.sin(tSec * 46) * 0.07 * o.vib;
+      } else o.g.rotation.z = 0;
+    });
+  }
+
+  if (stage2Grp.visible) {
+    var tgtNote = state.starStep < 14 ? STAR_MELODY[state.starStep] : -1;
+    starKeys.forEach(function (sk, i) {
+      sk.ring.material.opacity = (i + 1 === tgtNote) ? (0.55 + Math.sin(tSec * 7) * 0.32) : 0;
+      if (sk.vib > 0) {
+        sk.vib = Math.max(0, sk.vib - dt * 2.8);
+        sk.g.scale.setScalar(1 + Math.sin(tSec * 40) * 0.06 * sk.vib);
+      } else sk.g.scale.setScalar(1);
+    });
+  }
+
+  if (stage3Grp.visible) {
+    // 短空气柱高频脉动 vs 长空气柱低频脉动（视觉直觉呼应物理！）
+    var diSpeed = diGlowT > 0 ? 28 : 11;
+    var xiaoSpeed = xiaoGlowT > 0 ? 11 : 4.5;
+    if (diGlowT > 0) diGlowT = Math.max(0, diGlowT - dt);
+    if (xiaoGlowT > 0) xiaoGlowT = Math.max(0, xiaoGlowT - dt);
+    diAir.scale.set(1 + Math.sin(tSec * diSpeed) * 0.14, 1, 1 + Math.sin(tSec * diSpeed) * 0.14);
+    xiaoAir.scale.set(1 + Math.sin(tSec * xiaoSpeed) * 0.12, 1, 1 + Math.sin(tSec * xiaoSpeed) * 0.12);
+  }
+
+  for (var i = waveParts.length - 1; i >= 0; i--) {
+    var wp = waveParts[i]; wp.life -= dt; wp.s += dt * 3.8;
+    wp.m.position.y += wp.vy * dt; wp.m.scale.setScalar(wp.s);
+    wp.m.material.opacity = Math.max(0, wp.life * 1.1);
+    if (wp.life <= 0) { scene.remove(wp.m); waveParts.splice(i, 1); }
+  }
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: Object.assign({}, state),
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    if (key.indexOf('tune_') === 0) {
+      var ti = parseInt(key.split('_')[1], 10);
+      if (tuneObjs[ti]) return projectToScreen(new THREE.Vector3(tuneObjs[ti].x, 0.85, tuneObjs[ti].z));
+    }
+    if (ACT_TOOLS[key]) return projectToScreen(new THREE.Vector3(ACT_TOOLS[key].x, 0.36, ACT_TOOLS[key].z));
+    if (key.indexOf('star_') === 0) {
+      var sn = parseInt(key.split('_')[1], 10) - 1;
+      if (starKeys[sn]) return projectToScreen(new THREE.Vector3(starKeys[sn].x, 0.78, starKeys[sn].z));
+    }
+    if (key === 'mode_toggle') return projectToScreen(new THREE.Vector3(2.10, 0.36, 0.85));
+    if (key === 'inst_di') return projectToScreen(new THREE.Vector3(-1.35, 1.32, 0.25));
+    if (key === 'inst_xiao') return projectToScreen(new THREE.Vector3(1.15, 1.58, -0.25));
+    return null;
+  }
+};
+
+syncTuneVisuals();
+drawTunerDial(1);
+drawStarScore();
+setupStage(1, false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

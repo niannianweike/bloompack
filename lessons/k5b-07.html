@@ -1,0 +1,1684 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第7课 放大镜下的生物 · 凸透镜与双镜简易显微镜台</title>
+<style>
+:root{--accent:#0284c7;--accent-dark:#0369a1;--green:#15803d;--amber:#d97706;--ink:#1e293b;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#1e3a57;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#475569;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid #bae6fd;
+  box-shadow:0 4px 16px rgba(15,23,42,.28)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid #cbd5e1;color:#334155;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#475569;font-weight:700}
+
+/* 顶中分步引导 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(450px,calc(100vw - 660px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(240,249,255,.97);
+  border:2px solid #0284c7;box-shadow:0 6px 18px rgba(3,105,161,.24);
+  font-size:13.5px;font-weight:800;color:#0c4a6e;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid #cbd5e1;
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#334155;cursor:pointer;
+  box-shadow:0 3px 0 #94a3b8;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#e0f2fe;border:1.5px solid var(--accent);color:#075985;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(2,132,199,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上可收起发现板（原型 I 步进回放） */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:234px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid #bae6fd;box-shadow:0 6px 18px rgba(15,23,42,.26)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-size:11px;font-weight:800;color:#475569;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:11px;font-weight:800;
+  border:1.5px dashed #93c5fd;color:#64748b;background:#f0f9ff;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #dbeafe;border-left:3.5px solid #0284c7;
+  font-size:11.8px;font-weight:700;line-height:1.38;cursor:pointer;transition:all .15s;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk:hover{background:#f0f9ff;border-color:#0284c7;transform:translateX(-2px)}
+.stk b{color:#0369a1}
+.stk .rep{display:inline-block;margin-top:2px;font-size:10px;color:#0284c7;font-weight:900}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上阶段徽章 */
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #93c5fd;
+  font-size:12.5px;font-weight:900;color:#0c4a6e;box-shadow:0 4px 12px rgba(15,23,42,.22);pointer-events:none}
+
+/* 左下 280px 高清 2D 光学视野圆窗 + 量化对照（Say = See） */
+#dataPanel{position:fixed;left:14px;bottom:14px;z-index:5;width:280px;padding:10px 11px;border-radius:18px;
+  background:rgba(15,23,42,.93);border:1.5px solid rgba(125,211,252,.60);color:#f8fafc;
+  box-shadow:0 10px 26px rgba(15,23,42,.44);pointer-events:none}
+.dp-hdr{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:900;color:#7dd3fc;margin-bottom:6px}
+.dp-tag{padding:2px 8px;border-radius:99px;font-size:10.5px;font-weight:900;background:#0369a1;color:#e0f2fe}
+.dp-tag.ok{background:#15803d;color:#dcfce7}
+.dp-tag.warn{background:#dc2626;color:#fff}
+#scopeCv{display:block;width:214px;height:214px;margin:0 auto 7px;border-radius:50%;
+  background:#07111e;border:3px solid #38bdf8;box-shadow:inset 0 0 18px rgba(0,0,0,.7),0 0 12px rgba(56,189,248,.28)}
+#scopeCv.warn{border-color:#ef4444;box-shadow:0 0 14px rgba(239,68,68,.55)}
+#scopeCv.sharp{border-color:#22c55e;box-shadow:0 0 14px rgba(34,197,94,.5)}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:6px}
+.mcell{background:rgba(30,41,59,.88);border:1px solid rgba(148,163,184,.28);border-radius:9px;padding:4px 5px;text-align:center}
+.mcell .mk{font-size:10px;color:#94a3b8;font-weight:700}
+.mcell .mv{font-size:12.5px;color:#fde68a;font-weight:900;margin-top:1px}
+.dp-note{font-size:11px;color:#cbd5e1;line-height:1.38;text-align:center;min-height:30px}
+
+/* 3D 名称标签与引导 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.tag3d{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:11px;
+  background:rgba(15,23,42,.90);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(125,211,252,.72);box-shadow:0 3px 10px rgba(0,0,0,.28);text-align:center;line-height:1.3}
+.tag3d.active{background:rgba(2,132,199,.96);border-color:#fde047;box-shadow:0 0 0 2px rgba(250,204,21,.5)}
+.tag3d.done{background:rgba(21,128,61,.95);border-color:#86efac}
+.tag3d.gold{background:rgba(180,83,9,.95);border-color:#fde68a}
+.tag3d.warn{background:rgba(185,28,28,.95);border-color:#fca5a5}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.42)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13.5px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.3s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+.fword.blue{background:rgba(3,105,161,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}14%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-145%) scale(1)}100%{opacity:0;transform:translate(-50%,-185%) scale(.95)}}
+
+/* 底部两阶段切换胶囊 + 阶段2双镜镜距滑块（U7 仅2按钮） */
+#bottomDock{position:fixed;left:56%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;flex-direction:column;align-items:center;gap:8px}
+#focusTray{display:none;align-items:center;gap:10px;padding:7px 14px;border-radius:16px;
+  background:rgba(15,23,42,.92);border:1.5px solid #38bdf8;color:#f8fafc;
+  box-shadow:0 6px 20px rgba(15,23,42,.34);font-size:12.5px;font-weight:800}
+#focusTray.show{display:flex}
+#distSlider{width:170px;accent-color:#38bdf8;cursor:pointer}
+.dist-val{min-width:96px;text-align:center;padding:2px 8px;border-radius:99px;background:#1e293b;color:#fde68a;font-weight:900}
+.dist-val.ok{background:#15803d;color:#dcfce7}
+.dist-val.warn{background:#dc2626;color:#fff}
+
+#stageBar{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #93c5fd;box-shadow:0 8px 24px rgba(15,23,42,.28)}
+.sbtn{height:38px;padding:0 15px;border-radius:12px;border:1.5px solid #cbd5e1;
+  background:#fff;color:#334155;font-family:inherit;font-size:13.5px;font-weight:900;cursor:pointer;
+  box-shadow:0 3px 0 #cbd5e1;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #0369a1,0 0 0 0 rgba(2,132,199,.5)}50%{box-shadow:0 3px 0 #0369a1,0 0 0 8px rgba(2,132,199,0)}}
+
+/* 通关弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(15,23,42,.46);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(470px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(15,23,42,.38);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🔍 拖或点 3×/5×/10× 放大镜观察标本！</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè fàng dà jìng xià de shēng wù">第7课 放大镜下的生物</div>
+    <div class="hd-sub">活页 · 课本第 16–17 页「单镜比倍 × 双镜简易显微镜」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🔍</span>
+  <span id="guideTxt">第1步：拖动或点击桌上的 3×、5×、10× 凸透镜放大镜，依次对比放大倍数与视野范围！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🔍 阶段 1/2：单放大镜对比观察</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="dān jìng bǐ bèi">单镜比倍</span>
+    <span class="st" id="st2" data-py="shuāng jìng tiáo jiāo">双镜调焦</span>
+    <span class="st" id="st3" data-py="wēi jiè chéng xiàng">微界成像</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="dataPanel">
+  <div class="dp-hdr"><span>👁️ 2D 光学视野圆窗</span><span class="dp-tag" id="scopeBadge">肉眼 1×</span></div>
+  <canvas id="scopeCv" width="428" height="428"></canvas>
+  <div class="metrics">
+    <div class="mcell"><div class="mk">放大倍数</div><div class="mv" id="mMag">1×</div></div>
+    <div class="mcell"><div class="mk">视野直径</div><div class="mv" id="mFov">60mm</div></div>
+    <div class="mcell"><div class="mk">成像状态</div><div class="mv" id="mFocus">肉眼</div></div>
+  </div>
+  <div class="dp-note" id="scopeNote">观察标本：七星瓢虫 · 放上凸透镜对比细节与视野！</div>
+</div>
+
+<div id="bottomDock">
+  <div id="focusTray">
+    <span>📏 镜距调节</span>
+    <input id="distSlider" type="range" min="5" max="23" step="0.5" value="6">
+    <span class="dist-val warn" id="distBadge">6.0cm · 过近</span>
+  </div>
+  <div id="stageBar">
+    <button class="sbtn on" id="tabSingle" type="button">🔍 1.单镜比倍</button>
+    <button class="sbtn" id="tabDouble" type="button">🔬 2.双镜纸筒</button>
+  </div>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la fā xiàn xiǎn wēi jìng chú xíng ào mì la">太棒啦！发现显微镜雏形奥秘啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>放大镜是中央厚、边缘薄的<b>凸透镜</b>；凸度越大、放大倍数越高，看到的生物细节越清晰，但<b>视野范围反而越小</b>！将两块放大镜上下组合进纸筒并调准镜距，能二次放大达到 <b>30× 超级微界</b>（看清瓢虫微孔绒毛、蝴蝶瓦片鳞片与叶片气孔），这就是光学显微镜的雏形！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">把 3× 放大镜换成 10× 放大镜观察同一片树叶，视野会发生什么变化？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">🔍 看到的叶脉和细胞更清晰更大，但能看到的视野范围变小了</button>
+        <button class="qopt" type="button" data-hint="仔细对比刚才的量化数据哦！放大倍数升高时，画面局部被拉大，所以视野直径反而变小了！">🍃 看到的细节更清晰，而且视野范围也同时变大了</button>
+        <button class="qopt" type="button" data-hint="不对哦！凸度越大的放大镜放大能力越强，能看清更细小的结构！">📐 放大倍数变高不会改变清晰度，只是树叶颜色变深</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k5b'); } catch (e) {}
+
+var LESSON_ID = 'k5b-07';
+var BOOK_PROGRESS_KEY = 'xk_k5b_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+$('#backBtn').addEventListener('click', function () { try { sessionStorage.setItem('xk_last_vol', 'k5b'); } catch (e) {} });
+
+/* ===== 音效 + 豆包离线语音 ===== */
+var actx = null;
+function beep(freqs, dur) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.075);
+      g.gain.setValueAtTime(0.001, t + idx * 0.075);
+      g.gain.exponentialRampToValueAtTime(0.09, t + idx * 0.075 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.075 + (dur || 0.18));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.075); o.stop(t + idx * 0.075 + (dur || 0.20));
+    });
+  } catch (e) {}
+}
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#38bdf8', '#22c55e', '#f59e0b', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 86; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.28,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.25, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 光学观察实验台（去塑料感三光，严禁 Toon + sRGBEncoding） ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#1f3b58');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 80);
+camera.position.set(0.35, 5.4, 9.2);
+camera.lookAt(0.05, 0.72, 0.05);
+
+scene.add(new THREE.HemisphereLight(0xddeeff, 0x332211, 0.62));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.12);
+sunL.position.set(-5.2, 10.8, 5.6);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -8.5; sunL.shadow.camera.right = 8.5;
+sunL.shadow.camera.top = 7.5; sunL.shadow.camera.bottom = -7.5;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(6.0, 5.0, -4.5);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([108,108,108,255, 182,182,182,255, 232,232,232,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+// 背景实验室墙 + 深胡桃木桌 + 蓝黑防滑光学垫
+var wallTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#162d47'); gr.addColorStop(0.55, '#224568'); gr.addColorStop(1, '#2f5a82');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(186,230,253,0.06)'; g.lineWidth = 2;
+  for (var x = 0; x < w; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 0; y < h; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+});
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(30, 13), new THREE.MeshBasicMaterial({ map: wallTex }));
+backWall.position.set(0, 4.4, -4.2); scene.add(backWall);
+
+var walnutTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#4e311d'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 90; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(20,10,4,0.16)' : 'rgba(135,92,54,0.10)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+walnutTex.wrapS = walnutTex.wrapT = THREE.RepeatWrapping; walnutTex.repeat.set(3, 2);
+var deskFloor = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: walnutTex }));
+deskFloor.rotation.x = -Math.PI / 2; deskFloor.position.y = -0.10; deskFloor.receiveShadow = true;
+scene.add(deskFloor);
+
+var live = new THREE.Group();
+scene.add(live);
+
+var matTex = ctex(720, 440, function (g, w, h) {
+  g.fillStyle = '#12283d'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(125,211,252,0.11)'; g.lineWidth = 1.5;
+  for (var x = 36; x < w; x += 36) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 36; y < h; y += 36) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  g.strokeStyle = 'rgba(56,189,248,0.58)'; g.lineWidth = 5; g.strokeRect(10, 10, w - 20, h - 20);
+  g.strokeStyle = 'rgba(250,204,21,0.45)'; g.lineWidth = 2; g.beginPath(); g.arc(w * 0.5, h * 0.52, 74, 0, 6.28); g.stroke();
+  g.fillStyle = 'rgba(186,230,253,0.72)'; g.font = 'bold 16px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText('凸透镜与双镜光学观测台 · 拖动或点击道具开始观察', w / 2, h - 18);
+});
+var labMat = new THREE.Mesh(
+  new THREE.BoxGeometry(8.6, 0.08, 5.1),
+  [toon('#0d1f2e'), toon('#0d1f2e'), new THREE.MeshLambertMaterial({ map: matTex }), toon('#0d1f2e'), toon('#0d1f2e'), toon('#0d1f2e')]
+);
+labMat.position.set(0.15, -0.04, 0.15); labMat.receiveShadow = true;
+live.add(labMat);
+
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+
+/* ===== 生物标本数据（3种精细 3D 标本，课本 P16–17） ===== */
+var SPEC_CENTER = new THREE.Vector3(0.15, 0.06, 0.25);
+var SPEC_DEFS = {
+  ladybug: {
+    id: 'ladybug', name: '七星瓢虫', icon: '🐞', home: new THREE.Vector3(-1.85, 0.50, -1.70),
+    desc1: '红壳黑斑整体轮廓清晰，细小绒毛还看不清。',
+    desc3: '3×放大：背甲红亮黑点变大，视野30毫米，边缘隐约见细毛。',
+    desc5: '5×放大：鞘翅表面现微孔点纹，视野缩至18毫米！',
+    desc10: '10×放大：背甲微孔和细绒毛清晰可见，视野仅9毫米！',
+    desc30: '30×双镜微界：看清六角微刻纹与金黄刚毛毛囊基部！'
+  },
+  butterfly: {
+    id: 'butterfly', name: '凤蝶翅膀', icon: '🦋', home: new THREE.Vector3(0.15, 0.50, -1.70),
+    desc1: '蓝黑彩色花纹翅膀，表面看起来像光滑彩粉。',
+    desc3: '3×放大：翅脉变粗、彩斑颗粒感初显，视野30毫米。',
+    desc5: '5×放大：彩粉竟然排成一行行细小片状结构，视野18毫米！',
+    desc10: '10×放大：清晰的屋顶瓦片状彩鳞层层叠叠，视野仅9毫米！',
+    desc30: '30×双镜微界：每片鳞片上的精细纵脊与虹彩折光一览无遗！'
+  },
+  leaf: {
+    id: 'leaf', name: '绿色叶片', icon: '🍃', home: new THREE.Vector3(2.15, 0.50, -1.70),
+    desc1: '翠绿树叶可见粗主脉，细微结构肉眼难辨。',
+    desc3: '3×放大：羽状侧脉变得清楚，视野30毫米。',
+    desc5: '5×放大：细密网状叶脉交织成格，视野缩至18毫米！',
+    desc10: '10×放大：叶面呈现多边形表皮细胞格网，视野仅9毫米！',
+    desc30: '30×双镜微界：清晰看见成对肾形保卫细胞围成的气孔与叶绿体！'
+  }
+};
+var SPEC_ORDER = ['ladybug', 'butterfly', 'leaf'];
+
+// 后排木质标本展架
+var specShelf = mesh(new THREE.BoxGeometry(6.2, 0.48, 1.15), toon('#78350f'));
+specShelf.position.set(0.15, 0.24, -1.70); live.add(specShelf);
+
+// 中央圆形标本观测基座
+var stagePad = mesh(new THREE.CylinderGeometry(0.95, 1.08, 0.12, 32), toon('#1e293b'));
+stagePad.position.set(SPEC_CENTER.x, 0.06, SPEC_CENTER.z); live.add(stagePad);
+var stageRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.98, 1.12, 32),
+  new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false })
+);
+stageRing.rotation.x = -Math.PI / 2; stageRing.position.set(SPEC_CENTER.x, 0.025, SPEC_CENTER.z); live.add(stageRing);
+
+var SPEC_OBJS = {};
+var specHits = [];
+
+function buildSpecimenModel(id) {
+  var g = new THREE.Group();
+  var dish = mesh(new THREE.CylinderGeometry(0.62, 0.66, 0.07, 24), toon('#f8fafc'));
+  dish.position.y = 0.035; g.add(dish);
+  var rim = mesh(new THREE.TorusGeometry(0.62, 0.025, 8, 28), toon('#94a3b8'));
+  rim.rotation.x = Math.PI / 2; rim.position.y = 0.07; g.add(rim);
+
+  if (id === 'ladybug') {
+    var body = mesh(new THREE.SphereGeometry(0.36, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), toon('#e11d48'));
+    body.scale.set(1.0, 0.85, 1.18); body.position.set(0, 0.08, 0.04); g.add(body);
+    var head = mesh(new THREE.SphereGeometry(0.16, 12, 10), toon('#0f172a'));
+    head.position.set(0, 0.16, -0.34); g.add(head);
+    var seam = mesh(new THREE.BoxGeometry(0.02, 0.25, 0.66), toon('#0f172a'));
+    seam.position.set(0, 0.24, 0.07); g.add(seam);
+    var spots = [[0,0.34,-0.06],[-0.19,0.28,-0.02],[0.19,0.28,-0.02],[-0.21,0.23,0.20],[0.21,0.23,0.20],[-0.11,0.26,0.33],[0.11,0.26,0.33]];
+    spots.forEach(function (sp) {
+      var dot = mesh(new THREE.SphereGeometry(0.052, 8, 6), toon('#0f172a'));
+      dot.position.set(sp[0], sp[1], sp[2]); g.add(dot);
+    });
+    for (var li = -1; li <= 1; li++) {
+      var l1 = mesh(new THREE.BoxGeometry(0.18, 0.025, 0.03), toon('#1e293b'));
+      l1.position.set(-0.34, 0.10, li * 0.18); l1.rotation.z = 0.25; g.add(l1);
+      var l2 = mesh(new THREE.BoxGeometry(0.18, 0.025, 0.03), toon('#1e293b'));
+      l2.position.set(0.34, 0.10, li * 0.18); l2.rotation.z = -0.25; g.add(l2);
+    }
+  } else if (id === 'butterfly') {
+    var wingTex = ctex(256, 256, function (c, w, h) {
+      c.fillStyle = '#0f172a'; c.fillRect(0, 0, w, h);
+      var grd = c.createRadialGradient(w * 0.45, h * 0.45, 16, w * 0.5, h * 0.5, 125);
+      grd.addColorStop(0, '#38bdf8'); grd.addColorStop(0.55, '#2563eb'); grd.addColorStop(0.85, '#1e1b4b'); grd.addColorStop(1, '#0f172a');
+      c.fillStyle = grd; c.fillRect(10, 10, w - 20, h - 20);
+      c.strokeStyle = '#0f172a'; c.lineWidth = 6;
+      for (var i = 0; i < 6; i++) { c.beginPath(); c.moveTo(0, h * 0.5); c.lineTo(w, i * 48); c.stroke(); }
+      c.fillStyle = '#fde047';
+      for (var j = 0; j < 5; j++) { c.beginPath(); c.arc(w - 28, 34 + j * 46, 10, 0, 6.28); c.fill(); }
+    });
+    var wMat = new THREE.MeshLambertMaterial({ map: wingTex, side: THREE.DoubleSide });
+    var wL = mesh(new THREE.PlaneGeometry(0.46, 0.52), wMat);
+    wL.rotation.x = -Math.PI / 2; wL.rotation.y = 0.14; wL.position.set(-0.26, 0.16, 0); g.add(wL);
+    var wR = mesh(new THREE.PlaneGeometry(0.46, 0.52), wMat);
+    wR.rotation.x = -Math.PI / 2; wR.rotation.y = -0.14; wR.scale.x = -1; wR.position.set(0.26, 0.16, 0); g.add(wR);
+    var thorax = mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.44, 10), toon('#1e293b'));
+    thorax.rotation.x = Math.PI / 2; thorax.position.set(0, 0.16, 0); g.add(thorax);
+  } else {
+    var leafTex = ctex(256, 256, function (c, w, h) {
+      c.fillStyle = '#16a34a'; c.fillRect(0, 0, w, h);
+      c.strokeStyle = '#bbf7d0'; c.lineWidth = 7;
+      c.beginPath(); c.moveTo(w / 2, 10); c.lineTo(w / 2, h - 10); c.stroke();
+      c.lineWidth = 3.5;
+      for (var k = 0; k < 6; k++) {
+        var yy = 36 + k * 34;
+        c.beginPath(); c.moveTo(w / 2, yy); c.lineTo(28, yy - 24); c.stroke();
+        c.beginPath(); c.moveTo(w / 2, yy); c.lineTo(w - 28, yy - 24); c.stroke();
+      }
+    });
+    var blade = mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.04, 18), new THREE.MeshLambertMaterial({ map: leafTex }));
+    blade.scale.set(0.86, 1, 1.38); blade.position.set(0, 0.13, 0); g.add(blade);
+    var stem = mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.25, 8), toon('#15803d'));
+    stem.rotation.x = Math.PI / 2; stem.position.set(0, 0.12, 0.48); g.add(stem);
+  }
+  return g;
+}
+
+SPEC_ORDER.forEach(function (sid) {
+  var def = SPEC_DEFS[sid];
+  var g = buildSpecimenModel(sid);
+  var startPos = sid === 'ladybug' ? new THREE.Vector3(SPEC_CENTER.x, 0.12, SPEC_CENTER.z) : def.home.clone();
+  g.position.copy(startPos);
+  live.add(g);
+
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.95, 1.38), HIT_MAT);
+  hit.position.y = 0.35; hit.userData.specId = sid; g.add(hit);
+  specHits.push(hit);
+
+  var tag = document.createElement('div');
+  tag.className = 'tag3d';
+  $('#nameTags').appendChild(tag);
+
+  SPEC_OBJS[sid] = { def: def, g: g, goal: startPos.clone(), tagEl: tag };
+});
+
+/* ============================================================
+   阶段 1 舞台：3× / 5× / 10× 凸透镜放大镜（真实凸度递进）
+   ============================================================ */
+var singleStage = new THREE.Group();
+live.add(singleStage);
+
+var LENS_DEFS = [
+  { id: 'lens3',  mag: 3,  fov: '30mm', col: '#38bdf8', bulge: 0.11, home: new THREE.Vector3(-1.95, 0.08, 1.12), label: '🔍 3× 放大镜' },
+  { id: 'lens5',  mag: 5,  fov: '18mm', col: '#f59e0b', bulge: 0.17, home: new THREE.Vector3( 0.15, 0.08, 1.82), label: '🔍 5× 放大镜' },
+  { id: 'lens10', mag: 10, fov: '9mm',  col: '#10b981', bulge: 0.25, home: new THREE.Vector3( 2.20, 0.08, 1.12), label: '🔍 10× 放大镜' }
+];
+var LENSES = {};
+var singleLensVis = [], singleLensHits = [];
+
+LENS_DEFS.forEach(function (ld) {
+  var g = new THREE.Group(); g.position.copy(ld.home); singleStage.add(g);
+  var frame = mesh(new THREE.TorusGeometry(0.46, 0.065, 12, 28), toon(ld.col));
+  frame.rotation.x = Math.PI / 2; frame.position.y = 0.20; g.add(frame);
+  var glass = new THREE.Mesh(
+    new THREE.SphereGeometry(0.45, 18, 12),
+    new THREE.MeshPhongMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.46, shininess: 150 })
+  );
+  glass.scale.set(1, ld.bulge / 0.45, 1); glass.position.y = 0.20; g.add(glass);
+  var handle = mesh(new THREE.CylinderGeometry(0.055, 0.068, 0.72, 12), toon('#334155'));
+  handle.rotation.z = Math.PI / 2; handle.rotation.y = -0.35; handle.position.set(0.72, 0.18, 0.24); g.add(handle);
+
+  var pulse = new THREE.Mesh(
+    new THREE.RingGeometry(0.54, 0.66, 26),
+    new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })
+  );
+  pulse.rotation.x = -Math.PI / 2; pulse.position.set(ld.home.x, 0.02, ld.home.z); singleStage.add(pulse);
+
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.95, 1.35), HIT_MAT);
+  hit.position.set(0.18, 0.32, 0.05); hit.userData.isHit = true; g.add(hit);
+
+  var tag = document.createElement('div');
+  tag.className = 'tag3d'; tag.textContent = ld.label;
+  $('#nameTags').appendChild(tag);
+
+  var rec = { def: ld, g: g, home: ld.home.clone(), goal: ld.home.clone(), pulse: pulse, tagEl: tag };
+  g.traverse(function (ch) {
+    if (ch.isMesh) {
+      ch.userData.lensRef = rec;
+      if (ch.userData.isHit) singleLensHits.push(ch);
+      else singleLensVis.push(ch);
+    }
+  });
+  LENSES[ld.id] = rec;
+});
+
+// 单镜聚焦柔和光锥
+var singleCone = new THREE.Mesh(
+  new THREE.ConeGeometry(0.54, 1.15, 22, 1, true),
+  new THREE.MeshBasicMaterial({ color: '#7dd3fc', transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })
+);
+singleCone.position.set(SPEC_CENTER.x, 0.72, SPEC_CENTER.z);
+singleCone.visible = false;
+singleStage.add(singleCone);
+
+/* ============================================================
+   阶段 2 舞台：课本 P17 双镜组合纸筒简易显微镜 + 发光光路
+   ============================================================ */
+var doubleStage = new THREE.Group();
+doubleStage.visible = false;
+live.add(doubleStage);
+
+var dblLensVis = [], dblLensHits = [], upperTubeHits = [];
+
+// 支架底座 + 外纸筒（带透明观察剖视窗）
+var tubeAssembly = new THREE.Group();
+tubeAssembly.position.set(SPEC_CENTER.x, 0.12, SPEC_CENTER.z);
+doubleStage.add(tubeAssembly);
+
+var standPole = mesh(new THREE.CylinderGeometry(0.06, 0.07, 2.95, 12), toon('#475569'));
+standPole.position.set(-0.98, 1.45, 0); tubeAssembly.add(standPole);
+var standClamp = mesh(new THREE.BoxGeometry(0.95, 0.14, 0.20), toon('#64748b'));
+standClamp.position.set(-0.52, 1.25, 0); tubeAssembly.add(standClamp);
+
+// 外纸筒（牛皮纸质感 + 前方开放透视窗，看清内部两片放大镜与发光绿光路！）
+var outerTube = mesh(
+  new THREE.CylinderGeometry(0.56, 0.56, 1.15, 24, 1, true, 0.65, Math.PI * 1.58),
+  toon('#d97706', { side: THREE.DoubleSide })
+);
+outerTube.position.y = 1.28; tubeAssembly.add(outerTube);
+var outerRimB = mesh(new THREE.TorusGeometry(0.56, 0.04, 10, 28), toon('#92400e'));
+outerRimB.rotation.x = Math.PI / 2; outerRimB.position.y = 0.72; tubeAssembly.add(outerRimB);
+var outerRimT = mesh(new THREE.TorusGeometry(0.56, 0.04, 10, 28), toon('#92400e'));
+outerRimT.rotation.x = Math.PI / 2; outerRimT.position.y = 1.85; tubeAssembly.add(outerRimT);
+
+// 下镜（物镜 10×）槽位装入态
+var lowerLensMounted = new THREE.Group(); lowerLensMounted.position.y = 0.78; lowerLensMounted.visible = false;
+tubeAssembly.add(lowerLensMounted);
+lowerLensMounted.add(mesh(new THREE.TorusGeometry(0.50, 0.055, 10, 24), toon('#10b981')).rotateX(Math.PI / 2));
+var lmGlass = new THREE.Mesh(new THREE.SphereGeometry(0.49, 16, 10), new THREE.MeshPhongMaterial({ color: '#a7f3d0', transparent: true, opacity: 0.52, shininess: 150 }));
+lmGlass.scale.set(1, 0.34, 1); lowerLensMounted.add(lmGlass);
+
+// 可上下抽拉的内纸筒（目镜筒）
+var upperTubeGrp = new THREE.Group();
+upperTubeGrp.position.y = 1.38;
+tubeAssembly.add(upperTubeGrp);
+var innerTube = mesh(
+  new THREE.CylinderGeometry(0.48, 0.48, 0.95, 24, 1, true, 0.65, Math.PI * 1.58),
+  toon('#f59e0b', { side: THREE.DoubleSide })
+);
+innerTube.position.y = 0.45; upperTubeGrp.add(innerTube);
+var innerRimT = mesh(new THREE.TorusGeometry(0.51, 0.055, 10, 28), toon('#0284c7'));
+innerRimT.rotation.x = Math.PI / 2; innerRimT.position.y = 0.92; upperTubeGrp.add(innerRimT);
+var gripRing = mesh(new THREE.TorusGeometry(0.53, 0.045, 10, 24), toon('#fde047'));
+gripRing.rotation.x = Math.PI / 2; gripRing.position.y = 0.72; upperTubeGrp.add(gripRing);
+
+var upperLensMounted = new THREE.Group(); upperLensMounted.position.y = 0.88; upperLensMounted.visible = false;
+upperTubeGrp.add(upperLensMounted);
+upperLensMounted.add(mesh(new THREE.TorusGeometry(0.46, 0.05, 10, 24), toon('#38bdf8')).rotateX(Math.PI / 2));
+var umGlass = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 10), new THREE.MeshPhongMaterial({ color: '#bae6fd', transparent: true, opacity: 0.55, shininess: 150 }));
+umGlass.scale.set(1, 0.30, 1); upperLensMounted.add(umGlass);
+
+var upTubeHit = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.35, 16), HIT_MAT);
+upTubeHit.position.y = 0.55; upTubeHit.userData.isUpperTube = true;
+upperTubeGrp.add(upTubeHit); upperTubeHits.push(upTubeHit);
+
+// 发光绿色双级折射光路（装好两片镜后亮起，合焦时最亮绿、虚焦时橙红！）
+var beamMat1 = new THREE.MeshBasicMaterial({ color: '#4ade80', transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false });
+var beamLower = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.16, 0.72, 16, 1, true), beamMat1);
+beamLower.position.y = 0.42; beamLower.visible = false; tubeAssembly.add(beamLower);
+var beamMid = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.42, 1.0, 16, 1, true), beamMat1);
+beamMid.position.y = 1.45; beamMid.visible = false; tubeAssembly.add(beamMid);
+
+// 待装入纸筒的两枚放大镜道具（左侧物镜 10×、右侧目镜 5×）
+var DBL_PARTS = {};
+[
+  { id: 'objLens', name: '下镜（物镜 10×）', col: '#10b981', home: new THREE.Vector3(-2.15, 0.10, 0.95) },
+  { id: 'eyeLens', name: '上镜（目镜 5×）',  col: '#38bdf8', home: new THREE.Vector3( 2.25, 0.10, 0.95) }
+].forEach(function (pd) {
+  var g = new THREE.Group(); g.position.copy(pd.home); doubleStage.add(g);
+  var f = mesh(new THREE.TorusGeometry(0.44, 0.06, 10, 26), toon(pd.col));
+  f.rotation.x = Math.PI / 2; f.position.y = 0.22; g.add(f);
+  var gl = new THREE.Mesh(new THREE.SphereGeometry(0.43, 16, 10), new THREE.MeshPhongMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.50, shininess: 140 }));
+  gl.scale.set(1, 0.34, 1); gl.position.y = 0.22; g.add(gl);
+  var pulse = new THREE.Mesh(
+    new THREE.RingGeometry(0.52, 0.65, 24),
+    new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })
+  );
+  pulse.rotation.x = -Math.PI / 2; pulse.position.set(pd.home.x, 0.02, pd.home.z); doubleStage.add(pulse);
+
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.95, 1.35), HIT_MAT);
+  hit.position.y = 0.35; hit.userData.isHit = true; g.add(hit);
+  var tag = document.createElement('div'); tag.className = 'tag3d gold'; tag.style.display = 'none'; tag.textContent = '🔍 装入：' + pd.name;
+  $('#nameTags').appendChild(tag);
+
+  var rec = { def: pd, g: g, home: pd.home.clone(), goal: pd.home.clone(), pulse: pulse, tagEl: tag, mounted: false };
+  g.traverse(function (ch) {
+    if (ch.isMesh) {
+      ch.userData.dblRef = rec;
+      if (ch.userData.isHit) dblLensHits.push(ch);
+      else dblLensVis.push(ch);
+    }
+  });
+  DBL_PARTS[pd.id] = rec;
+});
+
+var tubeTagEl = document.createElement('div');
+tubeTagEl.className = 'tag3d active'; tubeTagEl.style.display = 'none';
+$('#nameTags').appendChild(tubeTagEl);
+
+/* ============================================================
+   核心状态机 + 280px 高清 2D 光学视野圆窗渲染（Say = See）
+   ============================================================ */
+var state = {
+  view: 'single',          // 'single' | 'double'
+  activeSpec: 'ladybug',
+  activeLens: null,        // null | 'lens3' | 'lens5' | 'lens10'
+  usedLenses: { lens3: false, lens5: false, lens10: false },
+  objMounted: false,
+  eyeMounted: false,
+  distCm: 6.0,             // 合焦区间：13.0 ~ 15.0 cm
+  blurTooClose: 0,
+  blurTooFar: 0,
+  doubleFocused: false,
+  microSeen: { ladybug: false, butterfly: false, leaf: false }
+};
+var found = {}, stamps = { s1: false, s2: false, s3: false };
+var celebrated = false, demo = false, resetGen = 0;
+var curGuideSpeech = '';
+var urgentTarget = null, urgentText = '', urgentUntil = 0;
+var lastBlurWarn = '';
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(worldPos, text, cls) {
+  var p = projectToScreen(worldPos);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(320, Math.min(window.innerWidth - 275, p.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 110, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2320);
+}
+function setUrgent(targetKey, txt) {
+  urgentTarget = targetKey; urgentText = txt; urgentUntil = performance.now() + 4500;
+  $('#guideBar').classList.add('warn');
+  safeDelay(function () { $('#guideBar').classList.remove('warn'); }, 3000);
+}
+
+/* ===== 原型 I：可点击回放的实验发现记录 ===== */
+function applyReplay(snap) {
+  if (!snap) return;
+  markInteracted();
+  if (snap.view) setView(snap.view, true);
+  if (snap.spec) selectSpecimen(snap.spec, true);
+  if (snap.view === 'single' && snap.lens) {
+    applySingleLens(snap.lens, true);
+  } else if (snap.view === 'double') {
+    if (!state.objMounted) mountDoubleLens('objLens', true);
+    if (!state.eyeMounted) mountDoubleLens('eyeLens', true);
+    if (typeof snap.dist === 'number') setDistCm(snap.dist, true);
+  }
+  beep([520, 700], 0.14);
+  floatWord(new THREE.Vector3(SPEC_CENTER.x, 1.9, SPEC_CENTER.z), '↺ 已回放当时的观测状态！', 'blue');
+}
+
+function addDiscovery(key, stampKey, html, spoken, replaySnap) {
+  if (!found[key]) {
+    found[key] = true;
+    var el = document.createElement('div');
+    el.className = 'stk';
+    el.innerHTML = html + (replaySnap ? '<br><span class="rep">↺ 点击回看</span>' : '');
+    if (replaySnap) {
+      el.addEventListener('click', function () { applyReplay(replaySnap); });
+    }
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    var sEl = $('#' + stampKey.replace('s', 'st'));
+    if (sEl) sEl.classList.add('lit');
+  }
+  if (!demo && !celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, true);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.24);
+    $('#winToast').classList.add('show');
+    speak('太棒啦！你不仅比出放大倍数越高视野越小的规律，还组装调焦出30倍双镜显微镜，看清了三种生物的超级微观结构！快来答题领小红花吧！', true);
+    updateGuide(false);
+    return;
+  }
+  updateGuide(false);
+  if (spoken && !demo) speak(spoken);
+}
+
+/* ===== 280px 高清 2D 光学视野圆窗绘制（七星瓢虫 / 凤蝶翅膀 / 绿色叶片 真实结构） ===== */
+var scopeCv = $('#scopeCv'), sCtx = scopeCv.getContext('2d');
+
+function getOpticalState() {
+  if (state.view === 'single') {
+    if (!state.activeLens) return { mag: 1, fov: '60mm', blurPx: 0, status: '肉眼', cls: '', note: SPEC_DEFS[state.activeSpec].desc1 };
+    var ld = LENSES[state.activeLens].def;
+    var dKey = 'desc' + ld.mag;
+    return { mag: ld.mag, fov: ld.fov, blurPx: 0, status: '清晰', cls: 'ok', note: SPEC_DEFS[state.activeSpec][dKey] };
+  }
+  if (!state.objMounted || !state.eyeMounted) {
+    return { mag: 1, fov: '60mm', blurPx: 2, status: '待装镜', cls: '', note: '把物镜(10×)和目镜(5×)装入纸筒，准备双镜合焦！' };
+  }
+  var d = state.distCm;
+  if (d >= 13.0 && d <= 15.0) {
+    return { mag: 30, fov: '2.5mm', blurPx: 0, status: '合焦锐利', cls: 'ok', note: SPEC_DEFS[state.activeSpec].desc30 };
+  }
+  var delta = d < 13.0 ? (13.0 - d) : (d - 15.0);
+  var bpx = Math.min(13, 3.2 + delta * 1.4);
+  var dirTxt = d < 13.0 ? '镜距过近 · 虚焦！拉高上镜筒' : '镜距过远 · 虚焦！下移上镜筒';
+  return { mag: 30, fov: '2.5mm', blurPx: bpx, status: d < 13.0 ? '过近虚焦' : '过远虚焦', cls: 'warn', note: '⚠️ ' + dirTxt };
+}
+
+function drawLadybugView(g, w, h, mag, tSec) {
+  var cx = w / 2, cy = h / 2;
+  g.fillStyle = '#0f172a'; g.fillRect(0, 0, w, h);
+  if (mag <= 5) {
+    var r = mag === 1 ? 74 : (mag === 3 ? 132 : 178);
+    // 瓢虫红亮背甲
+    var gr = g.createRadialGradient(cx - r * 0.25, cy - r * 0.25, r * 0.1, cx, cy, r);
+    gr.addColorStop(0, '#fb7185'); gr.addColorStop(0.55, '#e11d48'); gr.addColorStop(1, '#881337');
+    g.fillStyle = gr;
+    g.beginPath(); g.ellipse(cx, cy + r * 0.06, r * 0.86, r, 0, 0, 6.28); g.fill();
+    // 黑头与中缝
+    g.fillStyle = '#0f172a';
+    g.beginPath(); g.ellipse(cx, cy - r * 0.84, r * 0.48, r * 0.26, 0, 0, 6.28); g.fill();
+    g.strokeStyle = '#0f172a'; g.lineWidth = mag === 1 ? 3 : 5;
+    g.beginPath(); g.moveTo(cx, cy - r * 0.6); g.lineTo(cx, cy + r * 1.04); g.stroke();
+    // 七星黑斑
+    var pts = [[0,-0.40],[-0.42,-0.16],[0.42,-0.16],[-0.45,0.34],[0.45,0.34],[-0.20,0.68],[0.20,0.68]];
+    pts.forEach(function (p) {
+      g.beginPath(); g.arc(cx + p[0] * r, cy + p[1] * r, r * 0.15, 0, 6.28); g.fill();
+    });
+    if (mag >= 5) {
+      // 5× 出现细微点纹与边缘绒毛
+      g.fillStyle = 'rgba(255,228,230,0.34)';
+      for (var i = 0; i < 60; i++) {
+        var a = i * 2.39, rr = Math.sqrt(i / 60) * r * 0.85;
+        g.beginPath(); g.arc(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, 2.2, 0, 6.28); g.fill();
+      }
+      g.strokeStyle = '#fde68a'; g.lineWidth = 1.6;
+      for (var k = 0; k < 24; k++) {
+        var ka = (k / 24) * 6.28;
+        g.beginPath(); g.moveTo(cx + Math.cos(ka) * r * 0.84, cy + Math.sin(ka) * r * 0.96);
+        g.lineTo(cx + Math.cos(ka) * (r * 0.92), cy + Math.sin(ka) * (r * 1.04)); g.stroke();
+      }
+    }
+  } else if (mag === 10) {
+    // 10× 鞘翅特写：红黑斑界 + 致密凹孔 + 金黄细绒毛
+    g.fillStyle = '#be123c'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#0f172a'; g.beginPath(); g.arc(cx + 88, cy - 35, 118, 0, 6.28); g.fill();
+    for (var y = 26; y < h; y += 30) {
+      for (var x = 26; x < w; x += 30) {
+        var ox = x + ((y / 30) % 2) * 14;
+        g.fillStyle = 'rgba(255,228,230,0.22)'; g.beginPath(); g.arc(ox, y, 6, 0, 6.28); g.fill();
+        g.fillStyle = 'rgba(69,10,10,0.45)'; g.beginPath(); g.arc(ox + 1.5, y + 1.5, 4, 0, 6.28); g.fill();
+        g.strokeStyle = '#fde047'; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(ox, y); g.lineTo(ox - 10, y - 16); g.stroke();
+      }
+    }
+  } else {
+    // 30× 双镜超微界：六角微刻纹网 + 硕大毛囊基部 + 金黄刚毛
+    g.fillStyle = '#9f1239'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(254,205,211,0.38)'; g.lineWidth = 2.5;
+    var step = 54;
+    for (var gy = -step; gy < h + step; gy += step * 0.86) {
+      for (var gx = -step; gx < w + step; gx += step) {
+        var sx = gx + (Math.round(gy / (step * 0.86)) % 2) * (step / 2);
+        g.beginPath();
+        for (var s = 0; s < 6; s++) {
+          var ang = s * Math.PI / 3;
+          var px = sx + Math.cos(ang) * 28, py = gy + Math.sin(ang) * 28;
+          if (s === 0) g.moveTo(px, py); else g.lineTo(px, py);
+        }
+        g.closePath(); g.stroke();
+      }
+    }
+    // 清晰刚毛与毛囊基座
+    var hairs = [[110,130],[275,115],[180,245],[315,285],[115,330],[230,350]];
+    hairs.forEach(function (hp, idx) {
+      g.fillStyle = '#4c0519'; g.beginPath(); g.arc(hp[0], hp[1], 14, 0, 6.28); g.fill();
+      g.strokeStyle = '#fda4af'; g.lineWidth = 3; g.stroke();
+      var sway = Math.sin(tSec * 2 + idx) * 2;
+      g.strokeStyle = '#fef08a'; g.lineWidth = 5; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(hp[0], hp[1]); g.quadraticCurveTo(hp[0] - 26, hp[1] - 34, hp[0] - 46 + sway, hp[1] - 68); g.stroke();
+    });
+    // 标尺与微界注释
+    g.fillStyle = 'rgba(15,23,42,0.72)'; g.fillRect(102, h - 54, 224, 30);
+    g.fillStyle = '#fef08a'; g.font = 'bold 17px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('鞘翅微刻纹 + 感觉刚毛', cx, h - 33);
+  }
+}
+
+function drawButterflyView(g, w, h, mag) {
+  var cx = w / 2, cy = h / 2;
+  g.fillStyle = '#0b1120'; g.fillRect(0, 0, w, h);
+  if (mag <= 5) {
+    var sc = mag === 1 ? 0.52 : (mag === 3 ? 0.92 : 1.32);
+    g.save(); g.translate(cx, cy); g.scale(sc, sc);
+    var gr = g.createRadialGradient(-30, -20, 14, 0, 0, 175);
+    gr.addColorStop(0, '#38bdf8'); gr.addColorStop(0.55, '#2563eb'); gr.addColorStop(0.88, '#1e1b4b'); gr.addColorStop(1, '#020617');
+    g.fillStyle = gr; g.beginPath(); g.ellipse(-70, 0, 115, 130, -0.18, 0, 6.28); g.fill();
+    g.beginPath(); g.ellipse(70, 0, 115, 130, 0.18, 0, 6.28); g.fill();
+    g.strokeStyle = '#0f172a'; g.lineWidth = 7;
+    for (var i = -2; i <= 2; i++) {
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(-165, i * 48); g.stroke();
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(165, i * 48); g.stroke();
+    }
+    g.fillStyle = '#fde047';
+    for (var j = -2; j <= 2; j++) {
+      g.beginPath(); g.arc(-140, j * 38, 12, 0, 6.28); g.fill();
+      g.beginPath(); g.arc(140, j * 38, 12, 0, 6.28); g.fill();
+    }
+    if (mag >= 5) {
+      g.strokeStyle = 'rgba(224,242,254,0.35)'; g.lineWidth = 2;
+      for (var r = -120; r <= 120; r += 16) {
+        g.beginPath(); g.moveTo(-160, r); g.lineTo(160, r); g.stroke();
+      }
+    }
+    g.restore();
+  } else if (mag === 10) {
+    // 10× 清晰瓦片状鳞片阵列
+    var sw = 38, sh = 46;
+    for (var row = 0; row < 11; row++) {
+      for (var col = -1; col < 13; col++) {
+        var sx = col * sw + (row % 2) * (sw / 2);
+        var sy = row * 38;
+        var isGold = (col + row) % 5 === 0;
+        g.fillStyle = isGold ? '#facc15' : (row % 2 === 0 ? '#0284c7' : '#1d4ed8');
+        g.beginPath(); g.roundRect(sx, sy, sw - 3, sh, [5, 5, 14, 14]); g.fill();
+        g.strokeStyle = '#0f172a'; g.lineWidth = 2; g.stroke();
+      }
+    }
+  } else {
+    // 30× 双镜超微：硕大瓦片状鳞片 + 清晰纵向细脊纹 + 折光高光
+    var bw = 82, bh = 104;
+    for (var ry = 0; ry < 6; ry++) {
+      for (var rx = -1; rx < 7; rx++) {
+        var x0 = rx * bw + (ry % 2) * (bw / 2);
+        var y0 = ry * 78;
+        var gold = (rx + ry) % 4 === 1;
+        var lg = g.createLinearGradient(x0, y0, x0, y0 + bh);
+        if (gold) { lg.addColorStop(0, '#fef08a'); lg.addColorStop(1, '#ca8a04'); }
+        else { lg.addColorStop(0, '#38bdf8'); lg.addColorStop(0.55, '#2563eb'); lg.addColorStop(1, '#1e3a8a'); }
+        g.fillStyle = lg;
+        g.beginPath(); g.moveTo(x0 + 10, y0); g.lineTo(x0 + bw - 14, y0);
+        g.lineTo(x0 + bw - 6, y0 + bh - 16);
+        g.lineTo(x0 + bw * 0.72, y0 + bh); g.lineTo(x0 + bw * 0.5, y0 + bh - 12);
+        g.lineTo(x0 + bw * 0.28, y0 + bh); g.lineTo(x0 + 6, y0 + bh - 16);
+        g.closePath(); g.fill();
+        g.strokeStyle = '#0f172a'; g.lineWidth = 3; g.stroke();
+        // 纵脊细纹
+        g.strokeStyle = 'rgba(255,255,255,0.42)'; g.lineWidth = 2;
+        for (var l = 14; l < bw - 14; l += 11) {
+          g.beginPath(); g.moveTo(x0 + l, y0 + 6); g.lineTo(x0 + l, y0 + bh - 14); g.stroke();
+        }
+      }
+    }
+    g.fillStyle = 'rgba(15,23,42,0.76)'; g.fillRect(96, h - 54, 236, 30);
+    g.fillStyle = '#7dd3fc'; g.font = 'bold 17px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('瓦片状鳞片 + 纵脊微纹', cx, h - 33);
+  }
+}
+
+function drawLeafView(g, w, h, mag, tSec) {
+  var cx = w / 2, cy = h / 2;
+  g.fillStyle = '#052e16'; g.fillRect(0, 0, w, h);
+  if (mag <= 5) {
+    var r = mag === 1 ? 82 : (mag === 3 ? 148 : 205);
+    g.fillStyle = '#16a34a';
+    g.beginPath(); g.ellipse(cx, cy, r * 0.74, r, 0, 0, 6.28); g.fill();
+    g.strokeStyle = '#bbf7d0'; g.lineWidth = mag === 1 ? 5 : 8;
+    g.beginPath(); g.moveTo(cx, cy - r * 0.92); g.lineTo(cx, cy + r * 0.96); g.stroke();
+    g.lineWidth = mag === 1 ? 2.5 : 4;
+    for (var i = -3; i <= 3; i++) {
+      var yy = cy + i * r * 0.24;
+      g.beginPath(); g.moveTo(cx, yy); g.lineTo(cx - r * 0.62, yy - r * 0.18); g.stroke();
+      g.beginPath(); g.moveTo(cx, yy); g.lineTo(cx + r * 0.62, yy - r * 0.18); g.stroke();
+    }
+    if (mag >= 5) {
+      g.strokeStyle = 'rgba(220,252,231,0.42)'; g.lineWidth = 1.5;
+      for (var k = 0; k < 24; k++) {
+        g.beginPath(); g.moveTo(k * 20, 0); g.lineTo(k * 20 - 80, h); g.stroke();
+        g.beginPath(); g.moveTo(0, k * 20); g.lineTo(w, k * 20 + 60); g.stroke();
+      }
+    }
+  } else if (mag === 10) {
+    // 10× 清晰表皮细胞网脉
+    g.fillStyle = '#15803d'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#86efac'; g.lineWidth = 2.5;
+    for (var y = 0; y < h; y += 44) {
+      for (var x = 0; x < w; x += 52) {
+        var ox = x + ((y / 44) % 2) * 24;
+        g.strokeRect(ox, y, 50, 42);
+      }
+    }
+    g.strokeStyle = '#dcfce7'; g.lineWidth = 7;
+    g.beginPath(); g.moveTo(0, h * 0.65); g.lineTo(w, h * 0.32); g.stroke();
+  } else {
+    // 30× 双镜超微：叶片表皮细胞 + 成对肾形保卫细胞气孔 + 绿色叶绿体
+    g.fillStyle = '#14532d'; g.fillRect(0, 0, w, h);
+    // 不规则表皮细胞边界
+    g.strokeStyle = '#4ade80'; g.lineWidth = 3;
+    for (var r2 = 0; r2 < 5; r2++) {
+      for (var c2 = 0; c2 < 5; c2++) {
+        g.beginPath();
+        g.roundRect(c2 * 96 - 18 + (r2 % 2) * 32, r2 * 88 - 10, 92, 82, 22);
+        g.stroke();
+      }
+    }
+    // 3 组清晰气孔（一对肾形保卫细胞 + 呼吸开合孔隙 + 亮绿叶绿体）
+    var pores = [[145, 140, 0.25], [292, 205, -0.35], [168, 298, 0.15]];
+    var openW = 7 + Math.sin(tSec * 2.2) * 2.2;
+    pores.forEach(function (pr) {
+      g.save(); g.translate(pr[0], pr[1]); g.rotate(pr[2]);
+      // 保卫细胞（左右肾形）
+      g.fillStyle = '#22c55e'; g.strokeStyle = '#dcfce7'; g.lineWidth = 3;
+      g.beginPath(); g.ellipse(-18, 0, 17, 36, 0, 0, 6.28); g.fill(); g.stroke();
+      g.beginPath(); g.ellipse(18, 0, 17, 36, 0, 0, 6.28); g.fill(); g.stroke();
+      // 中央深色气孔孔隙
+      g.fillStyle = '#052e16';
+      g.beginPath(); g.ellipse(0, 0, openW, 24, 0, 0, 6.28); g.fill();
+      // 叶绿体颗粒
+      g.fillStyle = '#bef264';
+      [[-20,-16],[-16,12],[18,-14],[16,15]].forEach(function (cp) {
+        g.beginPath(); g.arc(cp[0], cp[1], 4.2, 0, 6.28); g.fill();
+      });
+      g.restore();
+    });
+    g.fillStyle = 'rgba(15,23,42,0.78)'; g.fillRect(88, h - 54, 252, 30);
+    g.fillStyle = '#86efac'; g.font = 'bold 17px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('保卫细胞 + 气孔 + 叶绿体', cx, h - 33);
+  }
+}
+
+function drawScopeWindow(tSec) {
+  var g = sCtx, w = scopeCv.width, h = scopeCv.height;
+  var opt = getOpticalState();
+  g.save();
+  g.clearRect(0, 0, w, h);
+  g.beginPath(); g.arc(w / 2, h / 2, w / 2 - 4, 0, 6.28); g.clip();
+
+  if (opt.blurPx > 0.2) g.filter = 'blur(' + opt.blurPx.toFixed(1) + 'px)';
+  else g.filter = 'none';
+
+  if (state.activeSpec === 'ladybug') drawLadybugView(g, w, h, opt.mag, tSec);
+  else if (state.activeSpec === 'butterfly') drawButterflyView(g, w, h, opt.mag);
+  else drawLeafView(g, w, h, opt.mag, tSec);
+
+  g.filter = 'none';
+
+  // 虚焦半透明警戒蒙层
+  if (opt.cls === 'warn') {
+    g.fillStyle = 'rgba(153,27,27,0.22)'; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(15,23,42,0.82)'; g.fillRect(48, h / 2 - 26, w - 96, 52);
+    g.fillStyle = '#fca5a5'; g.font = 'bold 21px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText(state.distCm < 13 ? '⚠️ 镜距太近 · 虚焦模糊' : '⚠️ 镜距太远 · 虚焦模糊', w / 2, h / 2 + 7);
+  }
+
+  // 精细光学镜筒暗角与十字微刻
+  var vig = g.createRadialGradient(w / 2, h / 2, w * 0.36, w / 2, h / 2, w * 0.5);
+  vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(2,6,23,0.58)');
+  g.fillStyle = vig; g.fillRect(0, 0, w, h);
+
+  g.strokeStyle = 'rgba(186,230,253,0.25)'; g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(w / 2 - 18, h / 2); g.lineTo(w / 2 + 18, h / 2); g.stroke();
+  g.beginPath(); g.moveTo(w / 2, h / 2 - 18); g.lineTo(w / 2, h / 2 + 18); g.stroke();
+  g.restore();
+
+  // 更新左下读数
+  $('#scopeBadge').textContent = (state.view === 'double' && state.objMounted && state.eyeMounted) ? ('双镜 30×') : (opt.mag === 1 ? '肉眼 1×' : (opt.mag + '× 凸透镜'));
+  $('#scopeBadge').className = 'dp-tag ' + opt.cls;
+  scopeCv.className = opt.cls === 'warn' ? 'warn' : (opt.mag === 30 && opt.cls === 'ok' ? 'sharp' : '');
+  $('#mMag').textContent = opt.mag + '×';
+  $('#mFov').textContent = opt.fov;
+  $('#mFocus').textContent = opt.status;
+  $('#scopeNote').textContent = opt.note;
+}
+
+/* ===== 业务交互函数 ===== */
+function updateGuide(speakIt) {
+  var bar = $('#guideBar'), pb = $('#phaseBadge');
+  $('#tabSingle').classList.toggle('on', state.view === 'single');
+  $('#tabDouble').classList.toggle('on', state.view === 'double');
+  $('#tabDouble').classList.remove('pulse');
+  $('#focusTray').classList.toggle('show', state.view === 'double' && state.objMounted && state.eyeMounted);
+
+  if (celebrated) {
+    pb.textContent = '🏆 全部通关 · 自由探索微界';
+    curGuideSpeech = '太棒啦！放大镜比倍和双镜简易显微镜全通关啦！可以自由换标本、调镜距继续探索！';
+    $('#guideIco').textContent = '🏆';
+  } else if (state.view === 'single') {
+    var cnt = (state.usedLenses.lens3 ? 1 : 0) + (state.usedLenses.lens5 ? 1 : 0) + (state.usedLenses.lens10 ? 1 : 0);
+    pb.textContent = '🔍 阶段 1/2：单放大镜对比（已测 ' + cnt + '/3 档）';
+    if (!stamps.s1) {
+      curGuideSpeech = '拖动或点击桌上的 3×、5×、10× 放大镜到标本上方，对比倍数升高时视野怎样变化！';
+      $('#guideIco').textContent = '🔍';
+    } else {
+      curGuideSpeech = '单镜比倍完成！点下方「2.双镜纸筒」，组装两块放大镜挑战 30× 超级微界吧！';
+      $('#guideIco').textContent = '🔬';
+      $('#tabDouble').classList.add('pulse');
+    }
+  } else {
+    pb.textContent = '🔬 阶段 2/2：双镜纸筒简易显微镜 POE';
+    if (!state.objMounted || !state.eyeMounted) {
+      curGuideSpeech = '拖动或点击左右两块放大镜，分别装入纸筒下端物镜位和上端目镜位！';
+      $('#guideIco').textContent = '🔬';
+    } else if (!stamps.s2) {
+      curGuideSpeech = '上下拖动黄色上镜筒或调镜距滑块！注意过近或过远都会虚焦模糊，精准调到 13 至 15 厘米合焦！';
+      $('#guideIco').textContent = '📏';
+    } else {
+      var seenCnt = (state.microSeen.ladybug ? 1 : 0) + (state.microSeen.butterfly ? 1 : 0) + (state.microSeen.leaf ? 1 : 0);
+      curGuideSpeech = '30×超级微界已清晰成像！再点击后排其他标本托盘，观察完3种生物（' + seenCnt + '/3）吧！';
+      $('#guideIco').textContent = '🦋';
+    }
+  }
+  bar.classList.toggle('done', celebrated);
+  $('#guideTxt').textContent = curGuideSpeech;
+  if (speakIt) speak(curGuideSpeech, true);
+}
+
+function setView(v, silent) {
+  state.view = v;
+  singleStage.visible = (v === 'single');
+  doubleStage.visible = (v === 'double');
+  urgentTarget = null;
+  if (!silent && v === 'double' && !state.objMounted) {
+    speak('来到课本第17页双镜纸筒实验！把下镜和上镜依次装进纸筒，看看能否把放大倍数继续升高！');
+  }
+  updateGuide(false);
+}
+
+function selectSpecimen(sid, silent) {
+  if (!SPEC_DEFS[sid]) return;
+  state.activeSpec = sid;
+  SPEC_ORDER.forEach(function (k) {
+    SPEC_OBJS[k].goal.copy(k === sid ? new THREE.Vector3(SPEC_CENTER.x, 0.12, SPEC_CENTER.z) : SPEC_DEFS[k].home);
+  });
+  if (!silent) {
+    beep([480, 640], 0.14);
+    floatWord(new THREE.Vector3(SPEC_CENTER.x, 1.45, SPEC_CENTER.z), SPEC_DEFS[sid].icon + ' 切换标本：' + SPEC_DEFS[sid].name, 'blue');
+  }
+  checkMicroSeen(silent);
+  updateGuide(false);
+}
+
+function applySingleLens(lensId, silent) {
+  var rec = LENSES[lensId];
+  if (!rec) return;
+  Object.keys(LENSES).forEach(function (k) {
+    LENSES[k].goal.copy(k === lensId ? new THREE.Vector3(SPEC_CENTER.x, 1.24, SPEC_CENTER.z) : LENSES[k].home);
+  });
+  state.activeLens = lensId;
+  state.usedLenses[lensId] = true;
+  singleCone.visible = true;
+  urgentTarget = null;
+
+  var ld = rec.def;
+  if (!silent) {
+    beep([520, 680 + ld.mag * 20], 0.15);
+    floatWord(new THREE.Vector3(SPEC_CENTER.x, 1.95, SPEC_CENTER.z), '🔍 ' + ld.mag + '× 放大：视野 ' + ld.fov + '，细节更清！', '');
+  }
+  var all3 = state.usedLenses.lens3 && state.usedLenses.lens5 && state.usedLenses.lens10;
+  var noteTxt = '<b>' + ld.mag + '×放大镜(' + SPEC_DEFS[state.activeSpec].name + ')：</b>视野' + ld.fov + '，' + (ld.mag === 3 ? '范围最大' : (ld.mag === 5 ? '视野缩小、纹理显露' : '细节最清、视野最小'));
+  var spoken = ld.mag === 3
+    ? '3倍放大镜视野宽达30毫米，能看全标本但细节还不算细。'
+    : (ld.mag === 5
+      ? '5倍放大镜凸度更大，纹理显现出来，但视野缩小到18毫米啦！'
+      : '10倍放大镜凸度最大，微孔和鳞片很清晰，视野只剩9毫米！');
+  if (all3 && !stamps.s1) {
+    addDiscovery('s1_all', 's1', '<b>单镜规律：</b>倍数越高细节越清，但视野范围越小(30→18→9mm)！',
+      '太棒啦！你验证了重要规律：放大镜凸度越大倍数越高，细节越清晰，但视野范围反而越小！快点下方进入双镜纸筒挑战吧！',
+      { view: 'single', spec: state.activeSpec, lens: lensId });
+  } else {
+    addDiscovery('lens_' + ld.mag, null, noteTxt, silent ? '' : spoken, { view: 'single', spec: state.activeSpec, lens: lensId });
+  }
+}
+
+function mountDoubleLens(pid, silent) {
+  var rec = DBL_PARTS[pid];
+  if (!rec || rec.mounted) return;
+  rec.mounted = true;
+  rec.g.visible = false;
+  if (pid === 'objLens') { state.objMounted = true; lowerLensMounted.visible = true; }
+  if (pid === 'eyeLens') { state.eyeMounted = true; upperLensMounted.visible = true; }
+  if (!silent) {
+    beep([540, 720], 0.16);
+    floatWord(new THREE.Vector3(SPEC_CENTER.x, 2.3, SPEC_CENTER.z), '✅ 已装入' + rec.def.name, '');
+  }
+  if (state.objMounted && state.eyeMounted) {
+    beamLower.visible = true;
+    beamMid.visible = true;
+    setDistCm(6.0, silent);
+    if (!silent) {
+      setUrgent('upper_tube', '⚠️ 镜距太近虚焦啦！拉高上镜筒或滑块调焦！');
+      speak('两片放大镜都装进纸筒啦！可是现在镜距只有6厘米太近了，视野一片模糊！上下拖动上镜筒或调节下方镜距滑块找到清晰合焦位置吧！');
+    }
+  } else if (!silent) {
+    speak('装好一片啦！把另一片放大镜也装进纸筒里吧！');
+  }
+  updateGuide(false);
+}
+
+function setDistCm(val, silent) {
+  val = Math.max(5, Math.min(23, Math.round(val * 2) / 2));
+  state.distCm = val;
+  $('#distSlider').value = String(val);
+
+  // 映射到 3D 内筒高度：5cm -> y=1.18，23cm -> y=2.36
+  var norm = (val - 5) / 18;
+  upperTubeGrp.position.y = 1.18 + norm * 1.18;
+  var midH = Math.max(0.4, (upperTubeGrp.position.y + 0.85) - 0.78);
+  beamMid.scale.y = midH;
+  beamMid.position.y = 0.78 + midH / 2;
+
+  var db = $('#distBadge');
+  if (val >= 13.0 && val <= 15.0) {
+    db.textContent = val.toFixed(1) + 'cm · 合焦清晰!';
+    db.className = 'dist-val ok';
+    beamMat1.color.set('#22c55e');
+    beamMat1.opacity = 0.30;
+    urgentTarget = null;
+    lastBlurWarn = '';
+    if (!state.doubleFocused) {
+      state.doubleFocused = true;
+      if (!silent) {
+        beep([523, 659, 880], 0.20);
+        floatWord(new THREE.Vector3(SPEC_CENTER.x, 2.85, SPEC_CENTER.z), '✨ 精准合焦！30× 超级微界成像！', '');
+      }
+      addDiscovery('dbl_focus', 's2', '<b>双镜调焦：</b>镜距调至 ' + val.toFixed(1) + 'cm 精准合焦，实现 30× 二次放大！',
+        silent ? '' : '太厉害啦！两块放大镜调到约14厘米合焦位置，光线两次折射成像，放大到30倍超级微界！快点击后排不同标本看看它们的微观世界吧！',
+        { view: 'double', spec: state.activeSpec, dist: val });
+    }
+    checkMicroSeen(silent);
+  } else if (val < 13.0) {
+    db.textContent = val.toFixed(1) + 'cm · 过近虚焦';
+    db.className = 'dist-val warn';
+    beamMat1.color.set('#f97316');
+    beamMat1.opacity = 0.22;
+    if (!silent && state.objMounted && state.eyeMounted && lastBlurWarn !== 'close') {
+      lastBlurWarn = 'close';
+      state.blurTooClose++;
+      beep([260, 200], 0.16);
+      floatWord(new THREE.Vector3(SPEC_CENTER.x, 2.75, SPEC_CENTER.z), '⚠️ 镜距太近(' + val.toFixed(1) + 'cm)虚焦模糊！拉高上镜筒', 'warn');
+      setUrgent('upper_tube', '👆 镜距太近！把上镜筒往上拉到 13–15cm');
+      speak('镜距太近啦，两片放大镜还没形成清晰焦点，向上拉高上镜筒试试！');
+    }
+  } else {
+    db.textContent = val.toFixed(1) + 'cm · 过远虚焦';
+    db.className = 'dist-val warn';
+    beamMat1.color.set('#ef4444');
+    beamMat1.opacity = 0.18;
+    if (!silent && state.objMounted && state.eyeMounted && lastBlurWarn !== 'far') {
+      lastBlurWarn = 'far';
+      state.blurTooFar++;
+      beep([240, 185], 0.16);
+      floatWord(new THREE.Vector3(SPEC_CENTER.x, 2.75, SPEC_CENTER.z), '⚠️ 镜距太远(' + val.toFixed(1) + 'cm)虚焦变暗！下移上镜筒', 'warn');
+      setUrgent('upper_tube', '👇 镜距太远！把上镜筒往下调回 13–15cm');
+      speak('镜距拉得太远超过合焦区间，视野又变模糊啦！稍微往下推回13到15厘米之间吧！');
+    }
+  }
+}
+
+function checkMicroSeen(silent) {
+  if (state.view === 'double' && state.objMounted && state.eyeMounted && state.distCm >= 13.0 && state.distCm <= 15.0) {
+    var sid = state.activeSpec;
+    if (!state.microSeen[sid]) {
+      state.microSeen[sid] = true;
+      var def = SPEC_DEFS[sid];
+      var allSeen = state.microSeen.ladybug && state.microSeen.butterfly && state.microSeen.leaf;
+      var noteHtml = '<b>30×' + def.name + '：</b>' + (sid === 'ladybug' ? '看清鞘翅六角微纹与金黄刚毛' : (sid === 'butterfly' ? '看清瓦片状鳞片与纵脊折光' : '看清肾形保卫细胞与气孔'));
+      var spoken = sid === 'ladybug'
+        ? '在30倍双镜下，七星瓢虫背甲上布满微刻纹和金色感觉刚毛！'
+        : (sid === 'butterfly'
+          ? '哇！30倍双镜下，蝴蝶翅膀上的彩色粉末原来是带纵脊的瓦片状鳞片！'
+          : '太神奇啦！30倍双镜下看清了绿叶上的成对保卫细胞和呼吸气孔！');
+      addDiscovery('micro_' + sid, allSeen ? 's3' : null, noteHtml, silent ? '' : spoken,
+        { view: 'double', spec: sid, dist: state.distCm });
+    }
+  }
+}
+
+/* ===== 3D 拖拽 + 单点双通道（U8） ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+var dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.15);
+var dragPt = new THREE.Vector3();
+var dragState = null;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+  if (state.view === 'single') {
+    var lh = ray.intersectObjects(singleLensVis, false);
+    if (!lh.length) lh = ray.intersectObjects(singleLensHits, false);
+    if (lh.length) {
+      var rec = lh[0].object.userData.lensRef;
+      if (rec) {
+        dragState = { kind: 'singleLens', rec: rec, sx: e.clientX, sy: e.clientY, moved: false };
+        cv.classList.add('grabbing'); cv.setPointerCapture(e.pointerId);
+        return;
+      }
+    }
+  } else {
+    // 双镜模式：未装完时优先点/拖两枚放大镜
+    var dh = ray.intersectObjects(dblLensVis, false);
+    if (!dh.length) dh = ray.intersectObjects(dblLensHits, false);
+    if (dh.length) {
+      var drec = dh[0].object.userData.dblRef;
+      if (drec && !drec.mounted) {
+        dragState = { kind: 'dblLens', rec: drec, sx: e.clientX, sy: e.clientY, moved: false };
+        cv.classList.add('grabbing'); cv.setPointerCapture(e.pointerId);
+        return;
+      }
+    }
+    // 装好双镜后，直接上下拖动上镜筒调节镜距！
+    if (state.objMounted && state.eyeMounted) {
+      var th = ray.intersectObjects(upperTubeHits, false);
+      if (th.length) {
+        dragState = { kind: 'tubeDrag', sx: e.clientX, sy: e.clientY, startDist: state.distCm, moved: false };
+        cv.classList.add('grabbing'); cv.setPointerCapture(e.pointerId);
+        return;
+      }
+    }
+  }
+  // 后排与中央标本切换命中
+  var sh = ray.intersectObjects(specHits, false);
+  if (sh.length) {
+    selectSpecimen(sh[0].object.userData.specId, false);
+  }
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!dragState) return;
+  if (Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy) > 14) dragState.moved = true;
+  if (!dragState.moved) return;
+
+  if (dragState.kind === 'tubeDrag') {
+    var dy = dragState.sy - e.clientY; // 向上拖为正 -> 增大镜距
+    setDistCm(dragState.startDist + dy * 0.085, false);
+    return;
+  }
+  setRay(e);
+  if (ray.ray.intersectPlane(dragPlane, dragPt)) {
+    dragState.rec.goal.set(Math.max(-3.3, Math.min(3.3, dragPt.x)), 1.15, Math.max(-1.6, Math.min(2.3, dragPt.z)));
+    dragState.rec.g.position.copy(dragState.rec.goal);
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!dragState) return;
+  var ds = dragState; dragState = null;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+
+  if (ds.kind === 'singleLens') {
+    if (!ds.moved) {
+      applySingleLens(ds.rec.def.id, false);
+    } else {
+      var d = Math.hypot(ds.rec.g.position.x - SPEC_CENTER.x, ds.rec.g.position.z - SPEC_CENTER.z);
+      if (d < 1.85) applySingleLens(ds.rec.def.id, false);
+      else ds.rec.goal.copy(ds.rec.home);
+    }
+  } else if (ds.kind === 'dblLens') {
+    if (!ds.moved) {
+      mountDoubleLens(ds.rec.def.id, false);
+    } else {
+      var d2 = Math.hypot(ds.rec.g.position.x - SPEC_CENTER.x, ds.rec.g.position.z - SPEC_CENTER.z);
+      if (d2 < 2.15) mountDoubleLens(ds.rec.def.id, false);
+      else ds.rec.goal.copy(ds.rec.home);
+    }
+  } else if (ds.kind === 'tubeDrag' && !ds.moved) {
+    // 单点上镜筒自动阶梯微调向合焦位置靠近（U8双通道）
+    var nextD = state.distCm < 13 ? 14.0 : (state.distCm > 15 ? 14.0 : 20.5);
+    setDistCm(nextD, false);
+  }
+});
+
+$('#distSlider').addEventListener('input', function () {
+  markInteracted();
+  setDistCm(parseFloat(this.value), false);
+});
+
+/* ===== 顶部控件 + 自动演示 ===== */
+function resetAll() {
+  resetGen++; demo = false; stopVoice();
+  state = {
+    view: 'single', activeSpec: 'ladybug', activeLens: null,
+    usedLenses: { lens3: false, lens5: false, lens10: false },
+    objMounted: false, eyeMounted: false, distCm: 6.0,
+    blurTooClose: 0, blurTooFar: 0, doubleFocused: false,
+    microSeen: { ladybug: false, butterfly: false, leaf: false }
+  };
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false; urgentTarget = null; lastBlurWarn = '';
+  singleCone.visible = false;
+  lowerLensMounted.visible = false; upperLensMounted.visible = false;
+  beamLower.visible = false; beamMid.visible = false;
+  upperTubeGrp.position.y = 1.24;
+  $('#distSlider').value = '6';
+  SPEC_ORDER.forEach(function (k) {
+    var pos = k === 'ladybug' ? new THREE.Vector3(SPEC_CENTER.x, 0.12, SPEC_CENTER.z) : SPEC_DEFS[k].home;
+    SPEC_OBJS[k].goal.copy(pos); SPEC_OBJS[k].g.position.copy(pos);
+  });
+  Object.keys(LENSES).forEach(function (k) {
+    LENSES[k].goal.copy(LENSES[k].home); LENSES[k].g.position.copy(LENSES[k].home);
+  });
+  Object.keys(DBL_PARTS).forEach(function (k) {
+    DBL_PARTS[k].mounted = false; DBL_PARTS[k].g.visible = true;
+    DBL_PARTS[k].goal.copy(DBL_PARTS[k].home); DBL_PARTS[k].g.position.copy(DBL_PARTS[k].home);
+  });
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  setView('single', true);
+}
+
+$('#tabSingle').addEventListener('click', function () { markInteracted(); setView('single', false); });
+$('#tabDouble').addEventListener('click', function () { markInteracted(); setView('double', false); });
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt'); if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok'); $('#qFb').textContent = '🌸 答对啦！获得本课小红花！'; $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true); beep([523, 659, 784], 0.2); speak('答对啦！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad'); var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h; $('#qFb').classList.remove('ok'); beep([260, 210], 0.18); speak(h, true);
+  }
+});
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted(); if (demo) return;
+  resetAll(); demo = true;
+  speak('演示第7课：先用3倍、5倍、10倍放大镜对比视野变化，再组装双镜纸筒调焦到30倍看超级微界！', true);
+  safeDelay(function () { applySingleLens('lens3', false); }, 500);
+  safeDelay(function () { applySingleLens('lens5', false); }, 1800);
+  safeDelay(function () { applySingleLens('lens10', false); }, 3100);
+  safeDelay(function () { setView('double', true); }, 4500);
+  safeDelay(function () { mountDoubleLens('objLens', false); }, 5200);
+  safeDelay(function () { mountDoubleLens('eyeLens', false); }, 6100);
+  safeDelay(function () { setDistCm(14.0, false); }, 7400);
+  safeDelay(function () { selectSpecimen('butterfly', false); }, 8800);
+  safeDelay(function () { selectSpecimen('leaf', false); }, 10000);
+  safeDelay(function () { demo = false; resetAll(); speak('演示结束啦，轮到你亲手对比放大镜并调焦双镜纸筒吧！', true); }, 11600);
+});
+
+/* ===== 渲染主循环与防重叠标签/焦点更新 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+function updateLabelsAndCue() {
+  var isSingle = (state.view === 'single');
+  SPEC_ORDER.forEach(function (sid) {
+    var so = SPEC_OBJS[sid];
+    var isActive = (state.activeSpec === sid);
+    var p = projectToScreen(new THREE.Vector3(so.g.position.x, so.g.position.y + (isActive ? 0.62 : 0.72), so.g.position.z));
+    so.tagEl.style.left = p.x + 'px'; so.tagEl.style.top = p.y + 'px';
+    var seen30 = state.microSeen[sid];
+    so.tagEl.className = 'tag3d' + (isActive ? ' active' : (seen30 ? ' done' : ''));
+    so.tagEl.textContent = so.def.icon + ' ' + so.def.name + (seen30 ? ' ✅' : '');
+  });
+
+  Object.keys(LENSES).forEach(function (k) {
+    var rec = LENSES[k];
+    rec.tagEl.style.display = isSingle ? 'block' : 'none';
+    if (isSingle) {
+      var lp = projectToScreen(new THREE.Vector3(rec.g.position.x, rec.g.position.y + 0.56, rec.g.position.z));
+      rec.tagEl.style.left = lp.x + 'px'; rec.tagEl.style.top = lp.y + 'px';
+      rec.tagEl.className = 'tag3d' + (state.activeLens === k ? ' active' : (state.usedLenses[k] ? ' done' : ' gold'));
+      rec.tagEl.textContent = rec.def.label + (state.usedLenses[k] ? ' ✅' : '');
+    }
+  });
+
+  Object.keys(DBL_PARTS).forEach(function (k) {
+    var rec = DBL_PARTS[k];
+    rec.tagEl.style.display = (!isSingle && !rec.mounted) ? 'block' : 'none';
+    if (!isSingle && !rec.mounted) {
+      var dp = projectToScreen(new THREE.Vector3(rec.g.position.x, rec.g.position.y + 0.62, rec.g.position.z));
+      rec.tagEl.style.left = dp.x + 'px'; rec.tagEl.style.top = dp.y + 'px';
+    }
+  });
+
+  tubeTagEl.style.display = !isSingle ? 'block' : 'none';
+  if (!isSingle) {
+    var tp = projectToScreen(new THREE.Vector3(SPEC_CENTER.x, upperTubeGrp.position.y + 1.15, SPEC_CENTER.z));
+    tubeTagEl.style.left = tp.x + 'px'; tubeTagEl.style.top = tp.y + 'px';
+    if (!state.objMounted || !state.eyeMounted) {
+      tubeTagEl.className = 'tag3d'; tubeTagEl.textContent = '🔬 纸筒（请装入上下放大镜）';
+    } else if (state.distCm >= 13 && state.distCm <= 15) {
+      tubeTagEl.className = 'tag3d done'; tubeTagEl.textContent = '✨ 合焦 ' + state.distCm.toFixed(1) + 'cm · 30×清晰';
+    } else {
+      tubeTagEl.className = 'tag3d warn'; tubeTagEl.textContent = '↕ 上下拖上镜筒调焦（' + state.distCm.toFixed(1) + 'cm）';
+    }
+  }
+
+  if (celebrated || dragState || demo) { cueEl.classList.remove('show'); return; }
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentTarget && performance.now() < urgentUntil) {
+    isUrgent = true; focusTxt = urgentText;
+    focusPos = new THREE.Vector3(SPEC_CENTER.x, upperTubeGrp.position.y + 1.12, SPEC_CENTER.z);
+  } else if (isSingle) {
+    var nextL = ['lens3', 'lens5', 'lens10'].find(function (k) { return !state.usedLenses[k]; });
+    if (nextL) {
+      var lr = LENSES[nextL];
+      focusPos = new THREE.Vector3(lr.home.x, 0.85, lr.home.z);
+      focusTxt = '👆 拖或点 ' + lr.def.mag + '× 放大镜对比观察！';
+    } else {
+      cueEl.textContent = '👇 点下方「2.双镜纸筒」挑战 30× 微界！';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.56 + 75) + 'px';
+      cueEl.style.top = (window.innerHeight - 72) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  } else {
+    if (!state.objMounted) {
+      focusPos = new THREE.Vector3(DBL_PARTS.objLens.home.x, 0.90, DBL_PARTS.objLens.home.z);
+      focusTxt = '👆 拖或点装入下镜（物镜 10×）';
+    } else if (!state.eyeMounted) {
+      focusPos = new THREE.Vector3(DBL_PARTS.eyeLens.home.x, 0.90, DBL_PARTS.eyeLens.home.z);
+      focusTxt = '👆 拖或点装入上镜（目镜 5×）';
+    } else if (!stamps.s2) {
+      focusPos = new THREE.Vector3(SPEC_CENTER.x + 0.1, upperTubeGrp.position.y + 1.05, SPEC_CENTER.z);
+      focusTxt = '↕ 上下拖上镜筒或滑块调到 13–15cm 合焦！';
+    } else {
+      var nextSp = SPEC_ORDER.find(function (sid) { return !state.microSeen[sid]; });
+      if (nextSp) {
+        var spDef = SPEC_DEFS[nextSp];
+        focusPos = new THREE.Vector3(spDef.home.x, 1.15, spDef.home.z);
+        focusTxt = '👆 点「' + spDef.name + '」看 30× 超级微界！';
+      }
+    }
+  }
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(335, Math.min(window.innerWidth - 280, sc.x)) + 'px';
+    cueEl.style.top = Math.max(98, Math.min(window.innerHeight - 118, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  SPEC_ORDER.forEach(function (k) {
+    SPEC_OBJS[k].g.position.lerp(SPEC_OBJS[k].goal, Math.min(1, dt * 9));
+  });
+  Object.keys(LENSES).forEach(function (k) {
+    var rec = LENSES[k];
+    if (!dragState || dragState.rec !== rec) rec.g.position.lerp(rec.goal, Math.min(1, dt * 9));
+    rec.pulse.material.opacity = (!celebrated && !demo && state.view === 'single' && !state.usedLenses[k])
+      ? (0.32 + Math.sin(tSec * 5.2 + rec.def.mag) * 0.22) : 0;
+  });
+  Object.keys(DBL_PARTS).forEach(function (k) {
+    var rec = DBL_PARTS[k];
+    if (!dragState || dragState.rec !== rec) rec.g.position.lerp(rec.goal, Math.min(1, dt * 9));
+    rec.pulse.material.opacity = (!celebrated && !demo && state.view === 'double' && !rec.mounted)
+      ? (0.36 + Math.sin(tSec * 5.6) * 0.24) : 0;
+  });
+
+  stageRing.material.opacity = 0.28 + Math.sin(tSec * 3.8) * 0.14;
+
+  drawScopeWindow(tSec);
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: {
+        view: state.view,
+        activeSpec: state.activeSpec,
+        activeLens: state.activeLens,
+        usedLenses: Object.assign({}, state.usedLenses),
+        objMounted: state.objMounted,
+        eyeMounted: state.eyeMounted,
+        distCm: state.distCm,
+        blurTooClose: state.blurTooClose,
+        blurTooFar: state.blurTooFar,
+        doubleFocused: state.doubleFocused,
+        microSeen: Object.assign({}, state.microSeen)
+      },
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    if (key === 'stage') return projectToScreen(new THREE.Vector3(SPEC_CENTER.x, 0.35, SPEC_CENTER.z));
+    if (SPEC_OBJS[key]) return projectToScreen(new THREE.Vector3(SPEC_OBJS[key].g.position.x, SPEC_OBJS[key].g.position.y + 0.28, SPEC_OBJS[key].g.position.z));
+    if (LENSES[key]) return projectToScreen(new THREE.Vector3(LENSES[key].g.position.x, LENSES[key].g.position.y + 0.26, LENSES[key].g.position.z));
+    if (DBL_PARTS[key]) return projectToScreen(new THREE.Vector3(DBL_PARTS[key].g.position.x, DBL_PARTS[key].g.position.y + 0.28, DBL_PARTS[key].g.position.z));
+    if (key === 'upper_tube') return projectToScreen(new THREE.Vector3(SPEC_CENTER.x, upperTubeGrp.position.y + 0.65, SPEC_CENTER.z));
+    return null;
+  }
+};
+
+updateGuide(false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

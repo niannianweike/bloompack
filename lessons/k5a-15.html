@@ -1,0 +1,1559 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第15课 化石 · 发掘推理与成石时光轴</title>
+<style>
+:root{--accent:#0284c7;--accent-dark:#0369a1;--green:#15803d;--ink:#1e293b;--line:#cbd5e1;--card:rgba(255,253,249,.96)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#1e3a5f;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#64748b;font-weight:600}
+body.no-py rt{display:none}
+
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(15,23,42,.24)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#334155;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#475569;font-weight:700}
+
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(465px,calc(100vw - 635px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(240,249,255,.97);
+  border:2px solid #0284c7;box-shadow:0 6px 18px rgba(15,23,42,.22);
+  font-size:13px;font-weight:800;color:#0c4a6e;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#334155;cursor:pointer;
+  box-shadow:0 3px 0 #94a3b8;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#e0f2fe;border:1.5px solid var(--accent);color:#0369a1;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(2,132,199,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:230px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(15,23,42,.24)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#475569;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:11px;font-weight:800;
+  border:1.5px dashed #94a3b8;color:#64748b;background:#f1f5f9;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#dcfce7;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:148px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #cbd5e1;font-size:11.8px;font-weight:700;
+  line-height:1.36;animation:pop .32s cubic-bezier(.2,1.4,.4,1);cursor:pointer;transition:border-color .15s,background .15s}
+.stk:hover{border-color:#0284c7;background:#f0f9ff}
+.stk b{color:#15803d}
+.stk .rep-tag{display:inline-block;margin-left:4px;padding:0 5px;border-radius:6px;background:#e0f2fe;color:#0369a1;font-size:10px;font-weight:900}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:6px;
+  padding:5px 12px;border-radius:99px;background:rgba(255,253,249,.95);border:1.5px solid #7dd3fc;
+  font-size:12px;font-weight:900;color:#0c4a6e;box-shadow:0 4px 12px rgba(15,23,42,.18);pointer-events:none}
+
+#dataBox{position:fixed;left:14px;bottom:14px;z-index:5;width:246px;padding:8px 10px;border-radius:15px;
+  background:rgba(15,23,42,.93);border:1.5px solid rgba(56,189,248,.58);
+  box-shadow:0 8px 22px rgba(8,15,28,.38);color:#e2e8f0;pointer-events:none}
+.db-hd{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:900;color:#7dd3fc;margin-bottom:5px}
+.db-sub{font-size:10.5px;color:#fde68a;font-weight:800}
+.db-tbl{width:100%;border-collapse:collapse;font-size:10.8px}
+.db-tbl th,.db-tbl td{padding:3px 4px;border-bottom:1px solid rgba(148,163,184,.24);text-align:left;line-height:1.3}
+.db-tbl th{color:#93c5fd;font-weight:800}
+.db-tbl td.ok{color:#4ade80;font-weight:800}
+.db-tbl td.warn{color:#f87171;font-weight:800}
+.db-tbl tr:last-child td{border-bottom:none}
+
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.tag3d{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:10px;
+  background:rgba(15,23,42,.92);color:#f8fafc;font-size:11.2px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(125,211,252,.68);box-shadow:0 3px 10px rgba(0,0,0,.3);text-align:center;line-height:1.32}
+.tag3d.ok{background:rgba(21,128,61,.95);border-color:#86efac}
+.tag3d.warn{background:rgba(185,28,28,.95);border-color:#fca5a5}
+.tag3d.gold{background:rgba(180,83,9,.95);border-color:#fde68a}
+.tag3d.sel{border-color:#facc15;box-shadow:0 0 0 2px rgba(250,204,21,.65),0 4px 12px rgba(0,0,0,.35)}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:12.8px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.45)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.30);animation:popFloat 2.35s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}14%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-148%) scale(1)}100%{opacity:0;transform:translate(-50%,-188%) scale(.95)}}
+
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,249,.96);border:2px solid #93c5fd;box-shadow:0 8px 24px rgba(15,23,42,.28)}
+.sbtn{height:38px;padding:0 13px;border-radius:12px;border:1.5px solid #cbd5e1;background:#fff;
+  font-family:inherit;font-size:13px;font-weight:900;color:#334155;cursor:pointer;
+  box-shadow:0 3px 0 #94a3b8;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.active{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.done-s{border-color:#15803d;color:#14532d;background:#ecfdf5}
+.sbtn.active.done-s{background:#15803d;border-color:#166534;color:#fff;box-shadow:0 3px 0 #14532d}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #0369a1,0 0 0 0 rgba(2,132,199,.52)}50%{box-shadow:0 3px 0 #0369a1,0 0 0 8px rgba(2,132,199,0)}}
+
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(15,23,42,.48);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(476px,100%);max-height:86vh;overflow-y:auto;background:#fffdf9;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(15,23,42,.38);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #cbd5e1;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #cbd5e1;background:#fff;
+  font-family:inherit;font-size:13.2px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🖌️ 点岩块上的化石点，刷土发掘！</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè huà shí">第15课 化石</div>
+    <div class="hd-sub">活页 · 课本第 60–63 页「发掘推理与成石时光轴」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🖌️</span>
+  <span id="guideTxt">阶段1：用考古毛刷刷开岩块上的浮土，发掘 4 件课本化石，再逐一放大推理古生物的信息！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🦕 阶段 1/3：化石发掘推理台</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="fā jué tuī lǐ">发掘推理</span>
+    <span class="st" id="st2" data-py="chéng shí shí guāng">成石时光</span>
+    <span class="st" id="st3" data-py="chéng jiāng bǎo kù">澄江宝库</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="dataBox">
+  <div class="db-hd"><span id="dbTitle">📋 化石发掘记录表</span><span class="db-sub" id="dbSub">发掘 0/4</span></div>
+  <table class="db-tbl" id="dbTbl"></table>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn active" id="stageBtn1" type="button">🖌️ 1.发掘推理</button>
+  <button class="sbtn" id="stageBtn2" type="button">⏳ 2.成石时光</button>
+  <button class="sbtn" id="stageBtn3" type="button">🌊 3.澄江宝库</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la dú dǒng huà shí mì mǎ">太棒啦！读懂化石密码！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>化石保留了古生物的<b>遗体、遗物或遗迹</b>，科学家能据此推断古生物的体型、食性和繁殖方式。化石形成极为苛刻：遗体要<b>迅速被泥沙掩埋</b>，避免腐烂分解，再经<b>上万年乃至上亿年堆叠挤压</b>硬化成石，最后随地壳抬升暴露才能被发现。云南<b>澄江生物群</b>是世界上古生物门类最多的化石宝库！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.2px;font-weight:800;margin-bottom:8px">古生物活动时留下的「人类脚印化石」，按照课本分类属于哪一类？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-hint="再想想哦！脚印不是生物的身体部分，遗体化石一般指骨骼、牙齿、茎叶等。">🦴 遗体化石</button>
+        <button class="qopt" type="button" data-ok="1">👣 遗迹化石</button>
+        <button class="qopt" type="button" data-hint="不对哦！化石是跟石头一样的东西，但它可不是岩浆冷却形成的岩石哦。">🌋 岩浆岩</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k5a'); } catch (e) {}
+
+var LESSON_ID = 'k5a-15';
+var BOOK_PROGRESS_KEY = 'xk_k5a_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k5a'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线豆包语音 ===== */
+var actx = null;
+function beep(freqs, dur, type) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.075);
+      g.gain.setValueAtTime(0.001, t + idx * 0.075);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.075 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.075 + (dur || 0.2));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.075); o.stop(t + idx * 0.075 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#38bdf8', '#22c55e', '#f59e0b', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 84; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.28,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 场景 ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#244363');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 80);
+camera.position.set(0.15, 4.95, 9.65);
+camera.lookAt(-0.48, 1.12, 0.0);
+
+scene.add(new THREE.HemisphereLight(0xeef6ff, 0x3b2919, 0.62));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.10);
+sunL.position.set(-5.2, 10.6, 6.0);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -7.8; sunL.shadow.camera.right = 7.8;
+sunL.shadow.camera.top = 7.2; sunL.shadow.camera.bottom = -7.2;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(6.0, 5.2, -4.6);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([108,108,108,255, 178,178,178,255, 232,232,232,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+function smoothstep(x, e0, e1) {
+  var t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+  return t * t * (3 - 2 * t);
+}
+
+// 古生物研究所背景墙
+var wallTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#183454');
+  gr.addColorStop(0.6, '#2a567c');
+  gr.addColorStop(1, '#3b6d8c');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(186,230,253,0.12)'; g.lineWidth = 2;
+  for (var x = 48; x < w; x += 48) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 48; y < h; y += 48) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+});
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(26, 12), new THREE.MeshBasicMaterial({ map: wallTex }));
+backWall.position.set(-0.2, 4.4, -3.6);
+scene.add(backWall);
+
+var woodTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#4e311d'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 85; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(22,11,4,0.15)' : 'rgba(135,88,48,0.09)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.repeat.set(3, 2);
+var tableFloor = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: woodTex }));
+tableFloor.rotation.x = -Math.PI / 2; tableFloor.position.y = -0.10; tableFloor.receiveShadow = true;
+scene.add(tableFloor);
+
+var live = new THREE.Group();
+scene.add(live);
+
+var matTex = ctex(760, 440, function (g, w, h) {
+  g.fillStyle = '#2a2118'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(217,180,120,0.10)'; g.lineWidth = 1.5;
+  for (var x = 38; x < w; x += 38) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 38; y < h; y += 38) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  g.strokeStyle = 'rgba(217,180,120,0.52)'; g.lineWidth = 5; g.strokeRect(10, 10, w - 20, h - 20);
+  g.fillStyle = 'rgba(253,230,190,0.72)'; g.font = 'bold 16px "Microsoft YaHei",sans-serif'; g.textAlign = 'right';
+  g.fillText('化石发掘与成石过程探究台 · 五年级上册第15课', w - 22, h - 18);
+});
+var labMat = new THREE.Mesh(
+  new THREE.BoxGeometry(8.5, 0.08, 4.9),
+  [toon('#1d150e'), toon('#1d150e'), new THREE.MeshLambertMaterial({ map: matTex }), toon('#1d150e'), toon('#1d150e'), toon('#1d150e')]
+);
+labMat.position.set(-0.62, -0.04, 0.28); labMat.receiveShadow = true;
+live.add(labMat);
+
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+var hitItems = [];
+function regHit(m, stage, kind, id) {
+  m.userData.hitInfo = { stage: stage, kind: kind, id: id };
+  hitItems.push(m);
+}
+function makeTag(txt, cls) {
+  var el = document.createElement('div');
+  el.className = 'tag3d' + (cls ? ' ' + cls : '');
+  el.textContent = txt;
+  $('#nameTags').appendChild(el);
+  return el;
+}
+
+/* =====================================================================
+ * 阶段 1：岩块刷土发掘与古生物推理台（课本 P61）
+ * ===================================================================== */
+var s1Group = new THREE.Group();
+live.add(s1Group);
+
+// 发掘岩块沙盘
+var siteGrp = new THREE.Group();
+siteGrp.position.set(-0.5, 0.02, -0.3);
+s1Group.add(siteGrp);
+var siteBase = mesh(new THREE.BoxGeometry(4.6, 0.3, 2.6), toon('#6b5334'));
+siteBase.position.y = 0.15; siteGrp.add(siteBase);
+var siteSandTex = ctex(256, 128, function (g, w, h) {
+  g.fillStyle = '#c9a86a'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 200; i++) {
+    g.fillStyle = i % 2 ? 'rgba(120,90,50,0.4)' : 'rgba(240,220,180,0.35)';
+    g.fillRect(Math.random() * w, Math.random() * h, 4, 4);
+  }
+});
+var siteSand = mesh(new THREE.BoxGeometry(4.4, 0.16, 2.4), new THREE.MeshLambertMaterial({ map: siteSandTex }));
+siteSand.position.y = 0.34; siteGrp.add(siteSand);
+
+// 4 件课本化石（浮土层覆盖，刷开显现）
+function fossilTex(kind) {
+  return ctex(200, 140, function (g, w, h) {
+    g.fillStyle = '#d8cdb5'; g.fillRect(0, 0, w, h);
+    for (var i = 0; i < 60; i++) {
+      g.fillStyle = 'rgba(150,130,100,0.3)';
+      g.fillRect(Math.random() * w, Math.random() * h, 4, 4);
+    }
+    g.strokeStyle = '#5a4632';
+    if (kind === 'tri') { // 三角龙头骨+颈盾
+      g.lineWidth = 5;
+      g.beginPath(); g.arc(w * 0.42, h * 0.52, 26, 0, 6.29); g.stroke();
+      g.beginPath(); g.arc(w * 0.42, h * 0.52, 40, 0.6, 5.7); g.stroke();
+      g.lineWidth = 6;
+      g.beginPath(); g.moveTo(w * 0.62, h * 0.62); g.lineTo(w * 0.85, h * 0.68); g.stroke();
+      g.beginPath(); g.moveTo(w * 0.62, h * 0.62); g.lineTo(w * 0.86, h * 0.56); g.stroke();
+    } else if (kind === 'leaf') { // 银杏叶
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(w * 0.5, h * 0.8);
+      g.bezierCurveTo(w * 0.25, h * 0.55, w * 0.28, h * 0.25, w * 0.5, h * 0.2);
+      g.bezierCurveTo(w * 0.72, h * 0.25, w * 0.75, h * 0.55, w * 0.5, h * 0.8);
+      g.stroke();
+      for (var vi = 0; vi < 7; vi++) {
+        g.lineWidth = 1.6;
+        g.beginPath();
+        g.moveTo(w * 0.5, h * 0.78);
+        g.lineTo(w * (0.32 + vi * 0.06), h * (0.34 + (vi % 2) * 0.05));
+        g.stroke();
+      }
+      g.beginPath(); g.moveTo(w * 0.5, h * 0.8); g.lineTo(w * 0.5, h * 0.92); g.stroke();
+    } else if (kind === 'print') { // 人类脚印
+      g.lineWidth = 4;
+      [[0.42, 0.35], [0.6, 0.55]].forEach(function (pp, pi) {
+        g.beginPath();
+        g.ellipse(w * pp[0], h * pp[1], 16, 26, pi ? 0.15 : -0.1, 0, 6.29);
+        g.stroke();
+        for (var ti = 0; ti < 5; ti++) {
+          g.beginPath();
+          g.arc(w * (pp[0] - 0.09) + ti * 4.4, h * pp[1] - 22 - (pi ? 2 : 0), 3.2, 0, 6.29);
+          g.stroke();
+        }
+      });
+    } else { // 兽脚类恐龙胚胎（蜷曲于蛋中）
+      g.lineWidth = 4;
+      g.beginPath(); g.ellipse(w * 0.5, h * 0.52, 30, 40, 0, 0, 6.29); g.stroke();
+      g.lineWidth = 3.4;
+      g.beginPath(); g.arc(w * 0.5, h * 0.38, 11, 0.4, 5.5); g.stroke();
+      g.beginPath(); g.moveTo(w * 0.42, h * 0.46);
+      g.bezierCurveTo(w * 0.34, h * 0.6, w * 0.55, h * 0.66, w * 0.6, h * 0.52);
+      g.stroke();
+      g.beginPath(); g.moveTo(w * 0.58, h * 0.42); g.lineTo(w * 0.66, h * 0.3); g.stroke();
+    }
+  });
+}
+var FOSSILS = [
+  { id: 'tri', x: -1.3, z: -0.55, name: '三角龙化石', kind: '遗体化石', cls: '', infer: '头盾与角→大型植食恐龙', info: '头盾宽厚、头角锋利，可推断它体型庞大、以植物为食' },
+  { id: 'leaf', x: 1.35, z: -0.5, name: '银杏叶化石', kind: '遗体化石', cls: 'gold', infer: '叶片脉络→植物遗体', info: '扇形叶片脉络清晰，是植物遗体化石，可推断当时已生长银杏' },
+  { id: 'print', x: 1.15, z: 0.75, name: '人类脚印化石', kind: '遗迹化石', cls: '', infer: '脚印形态→活动痕迹', info: '脚印反映身高步幅，是遗迹化石，可推断古人类的行动方式' },
+  { id: 'embryo', x: -1.2, z: 0.8, name: '恐龙胚胎化石', kind: '遗体化石', cls: 'gold', infer: '蛋中蜷曲→繁殖证据', info: '胚胎蜷曲于蛋内，是繁殖方式的珍贵证据，属兽脚类恐龙' }
+];
+var fossilMap = {};
+// 浮土层（刷开前覆盖）
+var dustGrp = new THREE.Group();
+siteGrp.add(dustGrp);
+FOSSILS.forEach(function (fd) {
+  var slab = mesh(new THREE.BoxGeometry(1.0, 0.1, 0.72), new THREE.MeshLambertMaterial({ map: fossilTex(fd.id) }));
+  slab.position.set(fd.x, 0.44, fd.z);
+  slab.rotation.y = (fd.x > 0 ? -0.16 : 0.16);
+  slab.visible = false;
+  siteGrp.add(slab);
+  var dust = mesh(new THREE.BoxGeometry(1.06, 0.14, 0.78), toon('#b3905c'));
+  dust.position.copy(slab.position);
+  dust.position.y += 0.02;
+  siteGrp.add(dust);
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.75, 1.1), HIT_MAT);
+  hit.position.set(fd.x, 0.5, fd.z);
+  siteGrp.add(hit);
+  regHit(hit, 1, 's1Fossil', fd.id);
+  fossilMap[fd.id] = { def: fd, slab: slab, dust: dust, tag: makeTag('🗿 覆土化石点', '') };
+});
+
+// 考古毛刷道具
+var brushGrp = new THREE.Group();
+brushGrp.position.set(2.6, 0.04, 1.2);
+s1Group.add(brushGrp);
+var bPad = mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.07, 20), toon('#334155'));
+bPad.position.y = 0.035; brushGrp.add(bPad);
+var bHandle = mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.44, 10), toon('#b45309'));
+bHandle.rotation.z = 0.9; bHandle.position.y = 0.3; brushGrp.add(bHandle);
+var bBristle = mesh(new THREE.BoxGeometry(0.3, 0.09, 0.14), toon('#fde047'));
+bBristle.rotation.z = 0.9; bBristle.position.set(-0.24, 0.16, 0); brushGrp.add(bBristle);
+var brushHit = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.0, 0.95), HIT_MAT);
+brushHit.position.y = 0.4; brushGrp.add(brushHit);
+regHit(brushHit, 1, 's1Brush', 'brush');
+var brushTag = makeTag('🖌️ 考古毛刷（拖到化石点或直接点化石）', 'gold');
+
+// 刷尘粒子
+var dustParts = [];
+function spawnDust(wx, wz) {
+  for (var i = 0; i < 12; i++) {
+    var d = mesh(new THREE.BoxGeometry(0.05, 0.05, 0.05), toon('#caa15f'));
+    d.position.set(wx + (Math.random() - 0.5) * 0.5, 0.55, wz + (Math.random() - 0.5) * 0.4);
+    s1Group.add(d);
+    dustParts.push({ m: d, vx: (Math.random() - 0.5) * 1.4, vy: 1.6 + Math.random(), vz: (Math.random() - 0.5) * 1.2 });
+  }
+}
+
+/* =====================================================================
+ * 阶段 2：千万年化石形成时光轴（安全试错：暴露腐烂 vs 迅速掩埋）
+ * ===================================================================== */
+var s2Group = new THREE.Group();
+s2Group.visible = false;
+live.add(s2Group);
+
+var TIMELINE = [
+  { id: 'expose', x: -2.55, z: 0.7, title: '暴露地表', sub: '不掩埋会怎样？', color: '#f87171' },
+  { id: 'bury', x: -0.85, z: 0.7, title: '迅速掩埋', sub: '泥沙盖住遗体', color: '#4ade80' },
+  { id: 'rock', x: 0.85, z: 0.7, title: '挤压岩化', sub: '亿万年的等待', color: '#38bdf8' },
+  { id: 'uplift', x: 2.55, z: 0.7, title: '抬升出露', sub: '被发现与发掘', color: '#f59e0b' }
+];
+var stepMap = {};
+var stepOrder = { bury: 1, rock: 2, uplift: 3 };
+TIMELINE.forEach(function (td) {
+  var g = new THREE.Group();
+  g.position.set(td.x, 0.04, td.z);
+  s2Group.add(g);
+  var pad = mesh(new THREE.BoxGeometry(1.45, 0.07, 0.85), toon('#0f172a'));
+  pad.position.y = 0.035; g.add(pad);
+  var faceMat = new THREE.MeshBasicMaterial({ map: (function () {
+    return ctex(300, 150, function (cg, w, h) {
+      cg.fillStyle = '#1e293b'; cg.fillRect(0, 0, w, h);
+      cg.strokeStyle = td.color; cg.lineWidth = 8; cg.strokeRect(6, 6, w - 12, h - 12);
+      cg.fillStyle = '#fde68a'; cg.font = 'bold 32px "Microsoft YaHei",sans-serif'; cg.textAlign = 'center';
+      cg.fillText(td.title, w / 2, 66);
+      cg.fillStyle = '#e2e8f0'; cg.font = 'bold 21px "Microsoft YaHei",sans-serif';
+      cg.fillText(td.sub, w / 2, 114);
+    });
+  })() });
+  var card = mesh(new THREE.BoxGeometry(1.35, 0.7, 0.06), [
+    toon('#334155'), toon('#334155'), toon('#334155'), toon('#334155'), faceMat, toon('#334155')
+  ]);
+  card.position.y = 0.44; card.rotation.x = -0.2; g.add(card);
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.95, 0.95), HIT_MAT);
+  hit.position.y = 0.45; g.add(hit);
+  regHit(hit, 2, 's2Step', td.id);
+  stepMap[td.id] = { def: td, g: g, tag: makeTag('⏳ ' + td.title + '：' + td.sub, '') };
+});
+
+// 时光轴主舞台：小鱼遗骸 → 掩埋层 → 岩板 → 抬升
+var stage2Grp = new THREE.Group();
+stage2Grp.position.set(0, 0.02, -0.75);
+s2Group.add(stage2Grp);
+var tlBase = mesh(new THREE.BoxGeometry(5.6, 0.12, 1.4), toon('#3a2e20'));
+tlBase.position.y = 0.06; stage2Grp.add(tlBase);
+
+// 鱼遗骸（暴露后腐烂变白骨）
+var fishGrp = new THREE.Group();
+fishGrp.position.set(-2.55, 0.16, -0.75);
+stage2Grp.add(fishGrp);
+var fishBody = mesh(new THREE.SphereGeometry(0.3, 16, 12), toon('#7aa5c9'));
+fishBody.scale.set(1.5, 0.62, 0.5); fishGrp.add(fishBody);
+var fishTail = mesh(new THREE.ConeGeometry(0.16, 0.3, 8), toon('#6b96ba'));
+fishTail.rotation.z = Math.PI / 2; fishTail.position.set(-0.52, 0.02, 0); fishGrp.add(fishTail);
+var fishBoneMat = toon('#e8e4d8');
+var fishBone = new THREE.Group();
+var bSpine = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.9, 8), fishBoneMat);
+bSpine.rotation.z = Math.PI / 2; fishBone.add(bSpine);
+for (var rb = 0; rb < 6; rb++) {
+  var rib = mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 6), fishBoneMat);
+  rib.rotation.x = Math.PI / 2;
+  rib.position.set(-0.36 + rb * 0.14, 0, 0);
+  rib.position.y = 0;
+  fishBone.add(rib);
+}
+fishBone.visible = false;
+fishGrp.add(fishBone);
+
+// 掩埋泥沙层（逐层堆上）
+var buryLayers = [];
+[[-0.85, '#caa15f'], [-0.85, '#b3905c'], [-0.85, '#9c7c4c']].forEach(function (p, i) {
+  var ly = mesh(new THREE.BoxGeometry(1.2 - i * 0.08, 0.09, 0.85 - i * 0.05), toon(p[1]));
+  ly.position.set(p[0], 0.16 + i * 0.1, -0.75);
+  ly.visible = false;
+  stage2Grp.add(ly);
+  buryLayers.push(ly);
+});
+
+// 岩化岩板（含鱼化石印）
+var rockSlab = mesh(new THREE.BoxGeometry(1.3, 0.2, 0.95), toon('#7c7264'));
+rockSlab.position.set(0.85, 0.2, -0.75);
+rockSlab.visible = false;
+stage2Grp.add(rockSlab);
+var imprint = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.55), new THREE.MeshBasicMaterial({
+  map: fossilTex('fish2')
+}));
+imprint.rotation.x = -Math.PI / 2;
+imprint.position.set(0.85, 0.31, -0.75);
+imprint.visible = false;
+stage2Grp.add(imprint);
+
+// 抬升露头（岩板斜立露出地面）
+var outcropGrp = new THREE.Group();
+outcropGrp.position.set(2.55, 0.18, -0.75);
+outcropGrp.visible = false;
+stage2Grp.add(outcropGrp);
+var ocSlab = mesh(new THREE.BoxGeometry(0.9, 0.36, 0.7), toon('#8d8375'));
+ocSlab.rotation.z = 0.5;
+outcropGrp.add(ocSlab);
+var ocImprint = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.3), new THREE.MeshBasicMaterial({ map: fossilTex('fish2'), transparent: true }));
+ocImprint.position.set(0.1, 0.12, 0.36);
+ocImprint.rotation.z = 0.5;
+outcropGrp.add(ocImprint);
+
+// 特例彩蛋卡：琥珀蛙 / 冻土猛犸象
+var SPEC_CARDS = [
+  { id: 'amber', x: -1.5, z: 1.55, title: '琥珀蛙', sub: '密封琥珀保留软体', color: '#fbbf24', label: '🍯 特例卡：琥珀蛙' },
+  { id: 'mammoth', x: 1.5, z: 1.55, title: '冻土猛犸象', sub: '冰冻保存完整遗体', color: '#7dd3fc', label: '❄️ 特例卡：猛犸象' }
+];
+var specMap = {};
+SPEC_CARDS.forEach(function (sd) {
+  var g = new THREE.Group();
+  g.position.set(sd.x, 0.04, sd.z);
+  s2Group.add(g);
+  var pad = mesh(new THREE.BoxGeometry(1.35, 0.07, 0.8), toon('#0f172a'));
+  pad.position.y = 0.035; g.add(pad);
+  var faceMat = new THREE.MeshBasicMaterial({ map: (function () {
+    return ctex(300, 150, function (cg, w, h) {
+      cg.fillStyle = '#1e293b'; cg.fillRect(0, 0, w, h);
+      cg.strokeStyle = sd.color; cg.lineWidth = 8; cg.strokeRect(6, 6, w - 12, h - 12);
+      cg.fillStyle = '#fde68a'; cg.font = 'bold 34px "Microsoft YaHei",sans-serif'; cg.textAlign = 'center';
+      cg.fillText(sd.title, w / 2, 68);
+      cg.fillStyle = '#e2e8f0'; cg.font = 'bold 21px "Microsoft YaHei",sans-serif';
+      cg.fillText(sd.sub, w / 2, 114);
+    });
+  })() });
+  var card = mesh(new THREE.BoxGeometry(1.25, 0.66, 0.06), [
+    toon('#334155'), toon('#334155'), toon('#334155'), toon('#334155'), faceMat, toon('#334155')
+  ]);
+  card.position.y = 0.42; card.rotation.x = -0.2; g.add(card);
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 0.9), HIT_MAT);
+  hit.position.y = 0.42; g.add(hit);
+  regHit(hit, 2, 's2Spec', sd.id);
+  specMap[sd.id] = { def: sd, g: g, tag: makeTag(sd.label, 'gold') };
+});
+
+/* =====================================================================
+ * 阶段 3：中国澄江生物群探秘（帽天山化石复原展台）
+ * ===================================================================== */
+var s3Group = new THREE.Group();
+s3Group.visible = false;
+live.add(s3Group);
+
+var mtBase = mesh(new THREE.BoxGeometry(5.2, 0.16, 2.2), toon('#4a3423'));
+mtBase.position.set(0, 0.08, -0.6);
+s3Group.add(mtBase);
+var mtSign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.6), new THREE.MeshBasicMaterial({
+  map: ctex(512, 120, function (g, w, h) {
+    g.fillStyle = '#0c4a6e'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#fde68a'; g.lineWidth = 5; g.strokeRect(6, 6, w - 12, h - 12);
+    g.fillStyle = '#fde68a'; g.font = 'bold 34px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('云南澄江帽天山 · 澄江生物群', w / 2, 52);
+    g.fillStyle = '#bfdbfe'; g.font = 'bold 22px "Microsoft YaHei",sans-serif';
+    g.fillText('世界古生物门类最多的化石群', w / 2, 96);
+  })
+}));
+mtSign.position.set(0, 2.6, -1.6);
+s3Group.add(mtSign);
+var mtPoleL = mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.2, 8), toon('#334155'));
+mtPoleL.position.set(-1.2, 2.0, -1.6); s3Group.add(mtPoleL);
+var mtPoleR = mtPoleL.clone(); mtPoleR.position.x = 1.2; s3Group.add(mtPoleR);
+
+// 水母化石板 → 点亮复原水母
+var jellySlab = mesh(new THREE.BoxGeometry(1.5, 0.16, 1.1), new THREE.MeshLambertMaterial({ map: fossilTex('jelly') }));
+jellySlab.position.set(-1.5, 0.3, -0.5);
+s3Group.add(jellySlab);
+var jellyHit = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.3, 1.3), HIT_MAT);
+jellyHit.position.set(-1.5, 0.55, -0.5);
+s3Group.add(jellyHit);
+regHit(jellyHit, 3, 's3Exhibit', 'jelly');
+var jellyTag = makeTag('🎐 八瓣帽天囊水母化石（点我复原）', 'gold');
+
+// 奇虾化石板 → 点亮复原奇虾
+var shrimpSlab = mesh(new THREE.BoxGeometry(1.6, 0.16, 1.1), new THREE.MeshLambertMaterial({ map: fossilTex('shrimp') }));
+shrimpSlab.position.set(1.55, 0.3, -0.5);
+s3Group.add(shrimpSlab);
+var shrimpHit = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.3, 1.3), HIT_MAT);
+shrimpHit.position.set(1.55, 0.55, -0.5);
+s3Group.add(shrimpHit);
+regHit(shrimpHit, 3, 's3Exhibit', 'shrimp');
+var shrimpTag = makeTag('🦐 奇虾化石（点我复原）', 'gold');
+
+// 复原水母（半透明伞盖 + 8 瓣裙边 + 触手）
+var jellyLive = new THREE.Group();
+jellyLive.position.set(-1.5, 1.7, -0.5);
+jellyLive.visible = false;
+s3Group.add(jellyLive);
+var jellyBell = new THREE.Mesh(
+  new THREE.SphereGeometry(0.42, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.55),
+  new THREE.MeshPhongMaterial({ color: '#f0abfc', transparent: true, opacity: 0.55, shininess: 100, depthWrite: false })
+);
+jellyLive.add(jellyBell);
+for (var jl = 0; jl < 8; jl++) {
+  var petal = mesh(new THREE.SphereGeometry(0.16, 10, 8), toon('#e879f9', { transparent: true, opacity: true }));
+  petal.material = new THREE.MeshPhongMaterial({ color: '#e879f9', transparent: true, opacity: 0.6, shininess: 80 });
+  var pa = (jl / 8) * Math.PI * 2;
+  petal.position.set(Math.cos(pa) * 0.4, -0.02, Math.sin(pa) * 0.4);
+  petal.scale.set(0.7, 0.3, 1.0);
+  petal.rotation.y = -pa;
+  jellyLive.add(petal);
+}
+for (var jt = 0; jt < 6; jt++) {
+  var tent = mesh(new THREE.CylinderGeometry(0.012, 0.02, 0.5, 6), toon('#c084fc'));
+  var ta = (jt / 6) * Math.PI * 2;
+  tent.position.set(Math.cos(ta) * 0.22, -0.3, Math.sin(ta) * 0.22);
+  jellyLive.add(tent);
+}
+
+// 复原奇虾（大螯 + 扇状游泳叶）
+var shrimpLive = new THREE.Group();
+shrimpLive.position.set(1.55, 1.55, -0.5);
+shrimpLive.visible = false;
+s3Group.add(shrimpLive);
+var shBody = mesh(new THREE.SphereGeometry(0.34, 16, 12), toon('#f87171'));
+shBody.scale.set(1.7, 0.6, 0.7);
+shrimpLive.add(shBody);
+var shHead = mesh(new THREE.SphereGeometry(0.2, 14, 10), toon('#ef4444'));
+shHead.position.set(0.62, 0.02, 0);
+shrimpLive.add(shHead);
+[-1, 1].forEach(function (sd) {
+  var claw = mesh(new THREE.ConeGeometry(0.06, 0.42, 8), toon('#fbbf24'));
+  claw.rotation.z = 1.9; claw.rotation.x = sd * 0.4;
+  claw.position.set(0.78, 0.14, sd * 0.16);
+  shrimpLive.add(claw);
+  var fin = mesh(new THREE.SphereGeometry(0.14, 10, 8), toon('#fca5a5', { transparent: true, opacity: true }));
+  fin.material = new THREE.MeshPhongMaterial({ color: '#fca5a5', transparent: true, opacity: 0.66, shininess: 70 });
+  fin.scale.set(1.15, 0.28, 0.75);
+  fin.position.set(-0.28 - (sd > 0 ? 0.28 : 0), 0.06, sd * 0.3);
+  shrimpLive.add(fin);
+  var eye = mesh(new THREE.SphereGeometry(0.05, 8, 8), toon('#1e293b'));
+  eye.position.set(0.68, 0.1, sd * 0.1);
+  shrimpLive.add(eye);
+});
+var shTail = mesh(new THREE.ConeGeometry(0.1, 0.24, 8), toon('#ef4444'));
+shTail.rotation.z = Math.PI / 2; shTail.position.set(-0.72, 0, 0);
+shrimpLive.add(shTail);
+
+/* =====================================================================
+ * 核心状态机
+ * ===================================================================== */
+var state = {
+  stage: 1,
+  brushed: { tri: false, leaf: false, print: false, embryo: false },
+  examined: { tri: false, leaf: false, print: false, embryo: false },
+  rotErrCount: 0,
+  tlStep: 0, // 0 未开始；1 掩埋；2 岩化；3 抬升
+  amberSeen: false,
+  mammothSeen: false,
+  jellyDone: false,
+  shrimpDone: false
+};
+var found = {}, stamps = { s1: false, s2: false, s3: false };
+var celebrated = false, demo = false, resetGen = 0;
+var curGuideSpeech = '';
+var urgentTarget = null, urgentText = '', urgentUntil = 0;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(worldPos, text, cls) {
+  var p = projectToScreen(worldPos);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(150, Math.min(window.innerWidth - 270, p.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 105, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2380);
+}
+function setUrgent(targetVec, txt) {
+  urgentTarget = targetVec;
+  urgentText = txt;
+  urgentUntil = performance.now() + 4600;
+  $('#guideBar').classList.add('warn');
+  safeDelay(function () { $('#guideBar').classList.remove('warn'); }, 3600);
+}
+
+var replayActions = {};
+function addDiscovery(key, stampKey, html, spoken, replayFn) {
+  if (!found[key]) {
+    found[key] = true;
+    replayActions[key] = replayFn || null;
+    var el = document.createElement('div');
+    el.className = 'stk';
+    el.dataset.rkey = key;
+    el.innerHTML = html + (replayFn ? '<span class="rep-tag">回放</span>' : '');
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    var sEl = $('#' + stampKey.replace('s', 'st'));
+    if (sEl) sEl.classList.add('lit');
+  }
+  updateStageButtons();
+  if (!demo && !celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, true);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.24);
+    $('#winToast').classList.add('show');
+    speak('太棒啦！化石发掘推理、成石时光轴和澄江宝库全部通关！快来答一题领小红花吧！', true);
+    updateGuide(false);
+    return;
+  }
+  updateGuide(false);
+  if (spoken && !demo) speak(spoken);
+}
+
+$('#ntList').addEventListener('click', function (e) {
+  var card = e.target.closest('.stk');
+  if (!card) return;
+  var fn = replayActions[card.dataset.rkey];
+  if (fn) {
+    markInteracted();
+    beep([520, 680], 0.12);
+    fn();
+  }
+});
+
+function updateStageButtons() {
+  [1, 2, 3].forEach(function (n) {
+    var b = $('#stageBtn' + n);
+    b.classList.toggle('active', state.stage === n);
+    b.classList.toggle('done-s', !!stamps['s' + n]);
+    b.classList.remove('pulse');
+  });
+  if (!celebrated) {
+    if (state.stage === 1 && stamps.s1 && !stamps.s2) $('#stageBtn2').classList.add('pulse');
+    if (state.stage === 2 && stamps.s2 && !stamps.s3) $('#stageBtn3').classList.add('pulse');
+  }
+}
+
+function renderDataBox() {
+  var tbl = $('#dbTbl');
+  if (state.stage === 1) {
+    $('#dbTitle').textContent = '📋 化石发掘记录表';
+    var n = FOSSILS.filter(function (fd) { return state.brushed[fd.id]; }).length;
+    $('#dbSub').textContent = '发掘 ' + n + '/4 · 推理 ' + FOSSILS.filter(function (fd) { return state.examined[fd.id]; }).length + '/4';
+    tbl.innerHTML =
+      '<tr><th>化石</th><th>类别</th><th>状态</th></tr>' +
+      FOSSILS.map(function (fd) {
+        var b = state.brushed[fd.id], e = state.examined[fd.id];
+        return '<tr><td>' + fd.name.slice(0, 5) + '</td><td class="' + (b ? 'ok' : '') + '">' + (b ? fd.kind : '覆土') + '</td><td class="' + (e ? 'ok' : '') + '">' + (e ? '✅ 已推理' : b ? '可点击推理' : '待发掘') + '</td></tr>';
+      }).join('');
+  } else if (state.stage === 2) {
+    $('#dbTitle').textContent = '⏳ 成石四步时光轴';
+    var stepNames = ['未开始', '①掩埋完成', '②岩化完成', '③抬升完成'];
+    $('#dbSub').textContent = '进度：' + stepNames[state.tlStep] + (state.rotErrCount ? ' · 试错 ' + state.rotErrCount : '');
+    tbl.innerHTML =
+      '<tr><th>命运选择</th><th>结果</th></tr>' +
+      '<tr><td>❌ 暴露地表</td><td class="warn">' + (state.rotErrCount ? '腐烂分解·难成化石' : '试错看看') + '</td></tr>' +
+      '<tr><td>✅ 迅速掩埋</td><td class="' + (state.tlStep >= 1 ? 'ok' : '') + '">' + (state.tlStep >= 1 ? '泥沙隔绝氧气' : '第一步') + '</td></tr>' +
+      '<tr><td>✅ 挤压岩化</td><td class="' + (state.tlStep >= 2 ? 'ok' : '') + '">' + (state.tlStep >= 2 ? '亿万年后变岩石' : '待推进') + '</td></tr>' +
+      '<tr><td>✅ 抬升出露</td><td class="' + (state.tlStep >= 3 ? 'ok' : '') + '">' + (state.tlStep >= 3 ? '被科学家发掘' : '待推进') + '</td></tr>';
+  } else {
+    $('#dbTitle').textContent = '🌊 澄江生物群展台';
+    $('#dbSub').textContent = '复原 ' + (state.jellyDone ? 1 : 0) + '/2 · ' + (state.shrimpDone ? 1 : 0) + '/2';
+    tbl.innerHTML =
+      '<tr><th>展品</th><th>化石</th><th>复原</th></tr>' +
+      '<tr><td>八瓣帽天囊水母</td><td class="ok">帽天山出土</td><td class="' + (state.jellyDone ? 'ok' : '') + '">' + (state.jellyDone ? '✅ 已复原' : '点化石板复原') + '</td></tr>' +
+      '<tr><td>奇虾</td><td class="ok">寒武纪霸主</td><td class="' + (state.shrimpDone ? 'ok' : '') + '">' + (state.shrimpDone ? '✅ 已复原' : '点化石板复原') + '</td></tr>';
+  }
+}
+
+function updateGuide(speakIt) {
+  var bar = $('#guideBar');
+  var pb = $('#phaseBadge');
+  if (state.stage === 1) {
+    pb.textContent = '🦕 阶段 1/3：化石发掘推理台';
+    var nB = FOSSILS.filter(function (fd) { return state.brushed[fd.id]; }).length;
+    var nE = FOSSILS.filter(function (fd) { return state.examined[fd.id]; }).length;
+    if (nB < 4) {
+      $('#guideIco').textContent = '🖌️';
+      curGuideSpeech = '阶段1：点沙盘里覆盖浮土的化石点，用毛刷刷开泥土，发掘 4 件课本化石！';
+    } else if (nE < 4) {
+      $('#guideIco').textContent = '🔍';
+      curGuideSpeech = '4 件化石全部出土！继续点击它们放大观察，推理古生物的体型、食性和繁殖方式！';
+    } else {
+      $('#guideIco').textContent = '✅';
+      curGuideSpeech = '发掘推理全部完成！化石真实记录了古生物的信息！点下方阶段2，看化石怎么历经千万年形成！';
+    }
+  } else if (state.stage === 2) {
+    pb.textContent = '⏳ 阶段 2/3：成石四步时光轴';
+    if (state.tlStep === 0) {
+      $('#guideIco').textContent = '⏳';
+      curGuideSpeech = '阶段2：古生物死亡后命运不同！先点「暴露地表」看看不掩埋的下场，再点「迅速掩埋」开始正确的成石之路！';
+    } else if (state.tlStep === 1) {
+      $('#guideIco').textContent = '⏳';
+      curGuideSpeech = '遗体被泥沙盖住保住了！继续点「挤压岩化」，看亿万年的堆叠挤压！';
+    } else if (state.tlStep === 2) {
+      $('#guideIco').textContent = '⏳';
+      curGuideSpeech = '遗体硬化成含化石的岩石啦！最后点「抬升出露」，看化石怎么重新露面被发掘！';
+    } else {
+      $('#guideIco').textContent = '✅';
+      curGuideSpeech = '成石四步走完啦！再点下方琥珀蛙和冻土猛犸象特例卡，看软体生物的幸运保存！';
+    }
+  } else {
+    pb.textContent = '🌊 阶段 3/3：澄江生物群展台';
+    if (!state.jellyDone || !state.shrimpDone) {
+      $('#guideIco').textContent = '🌊';
+      curGuideSpeech = '阶段3：点击帽天山展台的水母化石板和奇虾化石板，让两件澄江宝贝活起来！';
+    } else {
+      $('#guideIco').textContent = '🏆';
+      curGuideSpeech = '澄江宝库探秘完成！保存软体的完整化石极其珍贵，澄江水母化石填补了我国古生物研究空白！';
+    }
+  }
+  bar.classList.toggle('done', celebrated);
+  $('#guideTxt').textContent = curGuideSpeech;
+  if (speakIt) speak(curGuideSpeech, true);
+}
+
+function setupStage(stageNum, announce) {
+  resetGen++;
+  state.stage = stageNum;
+  urgentTarget = null;
+  s1Group.visible = (stageNum === 1);
+  s2Group.visible = (stageNum === 2);
+  s3Group.visible = (stageNum === 3);
+
+  FOSSILS.forEach(function (fd) {
+    var rec = fossilMap[fd.id];
+    rec.tag.textContent = state.brushed[fd.id] ? (fd.kind === '遗迹化石' ? '👣 ' : '🦴 ') + fd.name : '🗿 覆土化石点';
+    rec.tag.style.display = stageNum === 1 ? 'block' : 'none';
+  });
+  brushTag.style.display = stageNum === 1 ? 'block' : 'none';
+  TIMELINE.forEach(function (td) { stepMap[td.id].tag.style.display = stageNum === 2 ? 'block' : 'none'; });
+  SPEC_CARDS.forEach(function (sd) { specMap[sd.id].tag.style.display = stageNum === 2 ? 'block' : 'none'; });
+  jellyTag.style.display = stageNum === 3 ? 'block' : 'none';
+  shrimpTag.style.display = stageNum === 3 ? 'block' : 'none';
+
+  renderDataBox();
+  updateStageButtons();
+  updateGuide(!!announce);
+}
+
+/* ===== 阶段 1 逻辑 ===== */
+function brushFossil(fid, fromDrag) {
+  var rec = fossilMap[fid];
+  var fd = rec.def;
+  if (!state.brushed[fid]) {
+    state.brushed[fid] = true;
+    rec.slab.visible = true;
+    rec.dust.visible = false;
+    spawnDust(fd.x - 0.5, fd.z - 0.3);
+    beep([480, 560, 640], 0.14);
+    rec.tag.textContent = (fd.kind === '遗迹化石' ? '👣 ' : '🦴 ') + fd.name;
+    floatWord(new THREE.Vector3(fd.x - 0.5, 0.75, fd.z), '🖌️ 出土：' + fd.name + '！', 'gold');
+    var nB = FOSSILS.filter(function (f2) { return state.brushed[f2.id]; }).length;
+    if (nB >= 4) {
+      addDiscovery('s1_brush', null, '<b>发掘完成：</b>三角龙、银杏叶、人类脚印与恐龙胚胎化石全部出土！', null,
+        function () { setupStage(1, false); floatWord(new THREE.Vector3(-0.5, 0.9, -0.3), '🖌️ 回放：四大化石出土！', 'gold'); });
+      speak('四大化石全部出土啦！再依次点击它们，放大观察并推理古生物的体型、食性和繁殖方式！');
+    } else {
+      speak('刷出来一件' + fd.name + '！继续刷开其余的覆土化石点！');
+    }
+    renderDataBox();
+    updateGuide(false);
+    return;
+  }
+  // 已出土 → 点按放大推理
+  if (!state.examined[fid]) {
+    state.examined[fid] = true;
+    rec.slab.position.y += 0.12;
+    beep([540, 700, 860], 0.16);
+    floatWord(new THREE.Vector3(fd.x - 0.5, 0.95, fd.z), '🔍 ' + fd.name + '：' + fd.kind, '');
+    addDiscovery('s1_inf_' + fid, null, '<b>化石推理：</b>' + fd.name + '（' + fd.kind + '）——' + fd.info + '！', fd.name + '属于' + fd.kind + '！' + fd.info + '！',
+      function () { setupStage(1, false); floatWord(new THREE.Vector3(fd.x - 0.5, 0.95, fd.z), '🔍 回放：' + fd.name + '——' + fd.kind, ''); });
+    var nE = FOSSILS.filter(function (f2) { return state.examined[f2.id]; }).length;
+    if (nE >= 4) {
+      addDiscovery('s1', 's1', '<b>发掘推理：</b>化石记录古生物的遗体、遗物或遗迹，据此可推断体型、食性与繁殖方式！',
+        '推理完成！化石真实记录了古生物的信息，科学家正是靠它推断过去存在的物种及其形态特征和生活习性！点下方阶段2！',
+        function () { setupStage(1, false); floatWord(new THREE.Vector3(-0.5, 1.0, -0.3), '🔍 回放：化石会说话！', 'gold'); });
+    }
+    renderDataBox();
+    updateGuide(false);
+  } else {
+    floatWord(new THREE.Vector3(fd.x - 0.5, 0.9, fd.z), '✅ 已推理过：' + fd.kind, '');
+  }
+}
+
+/* ===== 阶段 2 逻辑 ===== */
+function timelineClick(stepId) {
+  if (stepId === 'expose') {
+    state.rotErrCount++;
+    fishBody.visible = false;
+    fishBone.visible = true;
+    fishGrp.rotation.z = 0.18;
+    beep([240, 180, 140], 0.26, 'sawtooth');
+    floatWord(new THREE.Vector3(-2.55, 0.75, -0.75), '💀 遗体暴露在外，很快腐烂分解，只剩白骨难成化石！', 'warn');
+    setUrgent(new THREE.Vector3(-0.85, 0.9, 0.7), '💡 点「迅速掩埋」保住遗体！');
+    speak('安全试错！遗体暴露在地表，绝大多数会很快腐烂分解，只有极少数能幸运地被掩埋！快点「迅速掩埋」，给遗体盖上泥沙被子！');
+    addDiscovery('s2_rot', null, '<b>成石试错：</b>暴露地表的遗体很快腐烂分解，迅速掩埋才能有机会成化石！', null,
+      function () { setupStage(2, false); fishBody.visible = false; fishBone.visible = true; floatWord(new THREE.Vector3(-2.55, 0.75, -0.75), '💀 回放：暴露腐烂难成化石！', 'warn'); });
+    renderDataBox();
+    updateGuide(false);
+    return;
+  }
+  var need = stepOrder[stepId];
+  if (state.tlStep + 1 !== need) {
+    if (state.tlStep >= need) {
+      floatWord(new THREE.Vector3(stepMap[stepId].def.x, 0.95, 0.7), '✅ 这一步已完成！', '');
+    } else {
+      speak('要按顺序来哦！先掩埋、再挤压岩化、最后抬升出露！');
+      setUrgent(new THREE.Vector3(TIMELINE[state.tlStep === 0 ? 1 : state.tlStep + 1].x, 0.9, 0.7), '💡 先点这一步！');
+    }
+    return;
+  }
+  state.tlStep = need;
+  beep([520, 660, 780], 0.16);
+  if (stepId === 'bury') {
+    fishBody.visible = true;
+    fishBone.visible = false;
+    buryLayers.forEach(function (ly, i) {
+      safeDelay(function () { ly.visible = true; }, i * 300);
+    });
+    floatWord(new THREE.Vector3(-0.85, 0.8, -0.75), '🏖️ 泥沙迅速掩埋遗体！', 'gold');
+    speak('第一步完成！遗体迅速被淤泥和泥沙掩埋，隔绝了空气，躲过了腐烂分解！');
+  } else if (stepId === 'rock') {
+    rockSlab.visible = true;
+    imprint.visible = true;
+    floatWord(new THREE.Vector3(0.85, 0.85, -0.75), '🗿 亿万年堆叠挤压，硬化成岩！', 'gold');
+    speak('第二步完成！经过上万年乃至上亿年的堆叠挤压，遗体慢慢硬化，变成了跟石头一样的东西——化石！');
+  } else {
+    outcropGrp.visible = true;
+    floatWord(new THREE.Vector3(2.55, 0.95, -0.75), '⛰️ 地壳抬升，化石露面被发掘！', 'gold');
+    speak('第三步完成！随着时间推移，掩埋在地下的岩层随地壳抬升，化石暴露于地表浅层，被人们发现，为科学家打开了解地质历史的窗户！');
+    addDiscovery('s2', 's2', '<b>成石时光：</b>迅速掩埋→亿万 年挤压岩化→抬升出露；暴露腐烂则难成化石！',
+      '化石形成四步全部走完！注意成石条件极其苛刻，所以化石非常珍贵稀少！再点琥珀蛙和猛犸象特例卡看看幸运的软体保存！',
+      function () { setupStage(2, false); outcropGrp.visible = true; floatWord(new THREE.Vector3(2.55, 0.95, -0.75), '⛰️ 回放：抬升出露被发掘！', 'gold'); });
+  }
+  renderDataBox();
+  updateGuide(false);
+}
+
+function specCardClick(id) {
+  var sd = specMap[id].def;
+  if (id === 'amber' && !state.amberSeen) {
+    state.amberSeen = true;
+    beep([700, 880], 0.16);
+    floatWord(new THREE.Vector3(sd.x, 0.9, sd.z), '🍯 琥珀蛙：密封于琥珀，软体完好！', 'gold');
+    speak('特例一：琥珀蛙！密封在琥珀里的昆虫和蛙，软体部分被完整保存，是极为特殊条件下形成的完整化石！');
+    addDiscovery('s2_amber', null, '<b>幸运特例：</b>密封于琥珀内的蛙与昆虫，软体保存完整！', null,
+      function () { setupStage(2, false); floatWord(new THREE.Vector3(sd.x, 0.9, sd.z), '🍯 回放：琥珀封存软体！', 'gold'); });
+  } else if (id === 'mammoth' && !state.mammothSeen) {
+    state.mammothSeen = true;
+    beep([700, 880], 0.16);
+    floatWord(new THREE.Vector3(sd.x, 0.9, sd.z), '❄️ 冻土猛犸象：冰冻万年皮肉犹存！', 'gold');
+    speak('特例二：冻土猛犸象！埋在寒冷冻土中的猛犸象，连皮毛和肌肉都被完好冻结保存，令人惊叹！');
+    addDiscovery('s2_mammoth', null, '<b>幸运特例：</b>冻土中的猛犸象连皮肉都被完整保存！', null,
+      function () { setupStage(2, false); floatWord(new THREE.Vector3(sd.x, 0.9, sd.z), '❄️ 回放：冻土冰封万年！', 'gold'); });
+  } else {
+    floatWord(new THREE.Vector3(sd.x, 0.9, sd.z), '✅ 特例已解锁！', '');
+  }
+  renderDataBox();
+  updateGuide(false);
+}
+
+/* ===== 阶段 3 逻辑 ===== */
+function exhibitClick(id) {
+  if (id === 'jelly') {
+    if (!state.jellyDone) {
+      state.jellyDone = true;
+      jellyLive.visible = true;
+      beep([660, 820, 980], 0.2);
+      floatWord(new THREE.Vector3(-1.5, 2.35, -0.5), '🎐 八瓣帽天囊水母复原！', 'gold');
+      speak('复原成功！这是云南帽天山出土的八瓣帽天囊水母，它的软体组织竟能保存五亿多年，填补了我国古生物研究的空白！');
+      addDiscovery('s3_jelly', null, '<b>澄江宝库：</b>八瓣帽天囊水母——软体化石保存五亿年！', null,
+        function () { setupStage(3, false); jellyLive.visible = true; floatWord(new THREE.Vector3(-1.5, 2.35, -0.5), '🎐 回放：水母复原！', 'gold'); });
+    } else {
+      floatWord(new THREE.Vector3(-1.5, 2.3, -0.5), '🎐 水母已在畅游！', '');
+    }
+  } else {
+    if (!state.shrimpDone) {
+      state.shrimpDone = true;
+      shrimpLive.visible = true;
+      beep([660, 820, 980], 0.2);
+      floatWord(new THREE.Vector3(1.55, 2.2, -0.5), '🦐 奇虾复原！寒武纪大霸主！', 'gold');
+      speak('复原成功！这是奇虾，寒武纪海洋里的顶级捕食者，一对大螯威风凛凛！澄江生物群还保存了大量软体生物化石！');
+      addDiscovery('s3_shrimp', null, '<b>澄江宝库：</b>奇虾——寒武纪海洋顶级捕食者！', null,
+        function () { setupStage(3, false); shrimpLive.visible = true; floatWord(new THREE.Vector3(1.55, 2.2, -0.5), '🦐 回放：奇虾游弋！', 'gold'); });
+    } else {
+      floatWord(new THREE.Vector3(1.55, 2.2, -0.5), '🦐 奇虾正在巡游！', '');
+    }
+  }
+  if (state.jellyDone && state.shrimpDone) {
+    addDiscovery('s3', 's3', '<b>澄江宝库：</b>云南澄江帽天山是古生物门类最多的化石群，水母化石填补我国空白！',
+      '澄江生物群探秘完成！除了澄江生物群，我国还有瓮安、凯里、关岭、热河等世界著名化石群，等你长大后去探索！',
+      function () { setupStage(3, false); jellyLive.visible = true; shrimpLive.visible = true; floatWord(new THREE.Vector3(0, 2.5, -0.5), '🌊 回放：澄江宝库！', 'gold'); });
+  }
+  renderDataBox();
+  updateGuide(false);
+}
+
+/* ===== 射线拾取 + 毛刷拖拽（U8 双通道） ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+var downInfo = null;
+var dragState = null;
+var camYaw = 0, camYawTarget = 0;
+var dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.04);
+var dragPt = new THREE.Vector3();
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+  if (state.stage === 1) {
+    var hb = ray.intersectObjects([brushHit], false);
+    if (hb.length) {
+      dragState = { kind: 'brush', sx: e.clientX, sy: e.clientY, moved: false };
+      cv.classList.add('grabbing');
+      try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+      return;
+    }
+    return;
+  }
+  downInfo = { sx: e.clientX, sy: e.clientY, yaw0: camYawTarget, moved: false };
+});
+cv.addEventListener('pointermove', function (e) {
+  if (dragState) {
+    if (Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy) > 15) dragState.moved = true;
+    if (dragState.moved) {
+      setRay(e);
+      if (ray.ray.intersectPlane(dragPlane, dragPt)) {
+        var px = Math.max(-3.2, Math.min(3.0, dragPt.x));
+        var pz = Math.max(-1.5, Math.min(1.7, dragPt.z));
+        brushGrp.position.set(px, 0.04, pz);
+      }
+    }
+    return;
+  }
+  if (!downInfo) return;
+  if (Math.hypot(e.clientX - downInfo.sx, e.clientY - downInfo.sy) > 15) downInfo.moved = true;
+  if (downInfo.moved) {
+    camYawTarget = Math.max(-0.34, Math.min(0.34, downInfo.yaw0 - (e.clientX - downInfo.sx) * 0.0022));
+  }
+});
+cv.addEventListener('pointerup', function (e) {
+  if (dragState) {
+    var ds = dragState;
+    dragState = null;
+    cv.classList.remove('grabbing');
+    try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+    if (ds.moved) {
+      // 拖拽毛刷 → 找最近化石点
+      var bestF = null, bestD = 1.15;
+      FOSSILS.forEach(function (fd) {
+        var dist = Math.hypot(brushGrp.position.x - (fd.x - 0.5), brushGrp.position.z - fd.z);
+        if (dist < bestD) { bestD = dist; bestF = fd.id; }
+      });
+      if (bestF) brushFossil(bestF, true);
+      else safeDelay(function () { brushGrp.position.set(2.6, 0.04, 1.2); }, 150);
+    } else {
+      // 单点双通道：自动刷下一块未发掘化石
+      var nextF = FOSSILS.filter(function (fd) { return !state.brushed[fd.id]; })[0];
+      if (nextF) brushFossil(nextF.id, false);
+      else floatWord(new THREE.Vector3(2.6, 0.9, 1.2), '🖌️ 四件化石已全部出土！', '');
+    }
+    return;
+  }
+  if (!downInfo) return;
+  var moved = downInfo.moved;
+  downInfo = null;
+  if (moved || demo) return;
+
+  setRay(e);
+  var activeHits = hitItems.filter(function (m) { return m.userData.hitInfo.stage === state.stage; });
+  var hits = ray.intersectObjects(activeHits, false);
+  if (!hits.length) return;
+  var info = hits[0].object.userData.hitInfo;
+  if (info.kind === 's1Fossil') brushFossil(info.id, false);
+  else if (info.kind === 's2Step') timelineClick(info.id);
+  else if (info.kind === 's2Spec') specCardClick(info.id);
+  else if (info.kind === 's3Exhibit') exhibitClick(info.id);
+});
+
+/* ===== 顶部控件、重置与自动演示 ===== */
+function resetAll() {
+  resetGen++;
+  demo = false;
+  stopVoice();
+  state = {
+    stage: 1,
+    brushed: { tri: false, leaf: false, print: false, embryo: false },
+    examined: { tri: false, leaf: false, print: false, embryo: false },
+    rotErrCount: 0, tlStep: 0, amberSeen: false, mammothSeen: false,
+    jellyDone: false, shrimpDone: false
+  };
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false;
+  replayActions = {}; urgentTarget = null; camYawTarget = 0;
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  FOSSILS.forEach(function (fd) {
+    var rec = fossilMap[fd.id];
+    rec.slab.visible = false;
+    rec.slab.position.y = 0.44;
+    rec.dust.visible = true;
+    rec.tag.textContent = '🗿 覆土化石点';
+  });
+  brushGrp.position.set(2.6, 0.04, 1.2);
+  fishBody.visible = true;
+  fishBone.visible = false;
+  fishGrp.rotation.z = 0;
+  buryLayers.forEach(function (ly) { ly.visible = false; });
+  rockSlab.visible = false;
+  imprint.visible = false;
+  outcropGrp.visible = false;
+  jellyLive.visible = false;
+  shrimpLive.visible = false;
+  setupStage(1, false);
+}
+
+$('#stageBtn1').addEventListener('click', function () { markInteracted(); setupStage(1, true); });
+$('#stageBtn2').addEventListener('click', function () { markInteracted(); setupStage(2, true); });
+$('#stageBtn3').addEventListener('click', function () { markInteracted(); setupStage(3, true); });
+
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted();
+  voiceOn = !voiceOn;
+  this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted();
+  if (demo) return;
+  resetAll();
+  demo = true;
+  speak('开始演示化石探秘：先刷土发掘四大化石并推理信息，再走成石四步时光轴，最后复原澄江宝库！', true);
+  safeDelay(function () { brushFossil('tri', false); }, 600);
+  safeDelay(function () { brushFossil('leaf', false); }, 1500);
+  safeDelay(function () { brushFossil('print', false); }, 2400);
+  safeDelay(function () { brushFossil('embryo', false); }, 3300);
+  safeDelay(function () { brushFossil('tri', false); }, 4200);
+  safeDelay(function () { brushFossil('leaf', false); }, 5000);
+  safeDelay(function () { brushFossil('print', false); }, 5800);
+  safeDelay(function () { brushFossil('embryo', false); }, 6600);
+  safeDelay(function () {
+    setupStage(2, false);
+    timelineClick('expose');
+  }, 7800);
+  safeDelay(function () { timelineClick('bury'); }, 8800);
+  safeDelay(function () { timelineClick('rock'); }, 9800);
+  safeDelay(function () { timelineClick('uplift'); }, 10800);
+  safeDelay(function () {
+    setupStage(3, false);
+    exhibitClick('jelly');
+  }, 11800);
+  safeDelay(function () { exhibitClick('shrimp'); }, 12700);
+  safeDelay(function () {
+    demo = false;
+    resetAll();
+    speak('演示结束啦，轮到你亲手发掘化石、走时光轴并复原澄江宝贝吧！', true);
+  }, 13600);
+});
+
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt');
+  if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok');
+    $('#qFb').textContent = '🌸 答对啦！获得本课小红花！';
+    $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true);
+    beep([523, 659, 784], 0.2);
+    speak('答对啦！脚印是古生物活动留下的痕迹，属于遗迹化石！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad');
+    var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h;
+    $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18);
+    speak(h, true);
+  }
+});
+
+/* ===== 帧循环 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+function updateLabelsAndCue() {
+  if (state.stage === 1) {
+    FOSSILS.forEach(function (fd) {
+      var rec = fossilMap[fd.id];
+      var sp = projectToScreen(new THREE.Vector3(fd.x - 0.5, 0.75, fd.z));
+      rec.tag.style.left = sp.x + 'px'; rec.tag.style.top = sp.y + 'px';
+    });
+    var bp = projectToScreen(new THREE.Vector3(2.6, 0.8, 1.2));
+    brushTag.style.left = bp.x + 'px'; brushTag.style.top = bp.y + 'px';
+  } else if (state.stage === 2) {
+    TIMELINE.forEach(function (td) {
+      var sp = projectToScreen(new THREE.Vector3(td.x, 0.9, td.z));
+      stepMap[td.id].tag.style.left = sp.x + 'px'; stepMap[td.id].tag.style.top = sp.y + 'px';
+    });
+    SPEC_CARDS.forEach(function (sd) {
+      var sp = projectToScreen(new THREE.Vector3(sd.x, 0.85, sd.z));
+      specMap[sd.id].tag.style.left = sp.x + 'px'; specMap[sd.id].tag.style.top = sp.y + 'px';
+    });
+  } else {
+    var jp = projectToScreen(new THREE.Vector3(-1.5, 0.95, -0.5));
+    jellyTag.style.left = jp.x + 'px'; jellyTag.style.top = jp.y + 'px';
+    var sp2 = projectToScreen(new THREE.Vector3(1.55, 0.95, -0.5));
+    shrimpTag.style.left = sp2.x + 'px'; shrimpTag.style.top = sp2.y + 'px';
+  }
+
+  if (celebrated || demo) { cueEl.classList.remove('show'); return; }
+
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentTarget && performance.now() < urgentUntil) {
+    focusPos = urgentTarget; focusTxt = urgentText; isUrgent = true;
+  } else if (state.stage === 1) {
+    var nextF = FOSSILS.filter(function (fd) { return !state.brushed[fd.id]; })[0];
+    if (nextF) {
+      focusPos = new THREE.Vector3(nextF.x - 0.5, 0.6, nextF.z); focusTxt = '🖌️ 刷开「' + nextF.name + '」的覆土';
+    } else {
+      var nextE = FOSSILS.filter(function (fd) { return !state.examined[fd.id]; })[0];
+      if (nextE) {
+        focusPos = new THREE.Vector3(nextE.x - 0.5, 0.7, nextE.z); focusTxt = '🔍 点「' + nextE.name + '」放大推理';
+      } else if (!stamps.s2) {
+        cueEl.textContent = '👇 点下方「2.成石时光」继续';
+        cueEl.classList.remove('urgent');
+        cueEl.style.left = (window.innerWidth * 0.5 + 135) + 'px';
+        cueEl.style.top = (window.innerHeight - 76) + 'px';
+        cueEl.classList.add('show');
+        return;
+      }
+    }
+  } else if (state.stage === 2) {
+    if (state.tlStep === 0) {
+      focusPos = new THREE.Vector3(-0.85, 0.8, 0.7); focusTxt = '⏳ 先点「迅速掩埋」（或先试「暴露地表」）';
+    } else if (state.tlStep === 1) {
+      focusPos = new THREE.Vector3(0.85, 0.8, 0.7); focusTxt = '⏳ 点「挤压岩化」推进';
+    } else if (state.tlStep === 2) {
+      focusPos = new THREE.Vector3(2.55, 0.8, 0.7); focusTxt = '⏳ 点「抬升出露」收尾';
+    } else if (!state.amberSeen || !state.mammothSeen) {
+      focusPos = new THREE.Vector3(state.amberSeen ? 1.5 : -1.5, 0.7, 1.55);
+      focusTxt = state.amberSeen ? '❄️ 点猛犸象特例卡' : '🍯 点琥珀蛙特例卡';
+    } else if (!stamps.s3) {
+      cueEl.textContent = '👇 点下方「3.澄江宝库」继续';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5 + 135) + 'px';
+      cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  } else {
+    if (!state.jellyDone) {
+      focusPos = new THREE.Vector3(-1.5, 0.75, -0.5); focusTxt = '🎐 点水母化石板复原';
+    } else if (!state.shrimpDone) {
+      focusPos = new THREE.Vector3(1.55, 0.75, -0.5); focusTxt = '🦐 点奇虾化石板复原';
+    }
+  }
+
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(155, Math.min(window.innerWidth - 280, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 102, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (document.hidden) return;
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  camYaw += (camYawTarget - camYaw) * Math.min(1, dt * 8);
+  var dist = 9.68;
+  camera.position.set(0.15 + Math.sin(camYaw) * dist, 4.95, Math.cos(camYaw) * dist);
+  camera.lookAt(-0.48, 1.12, 0.0);
+
+  // 刷尘粒子
+  for (var i = dustParts.length - 1; i >= 0; i--) {
+    var d = dustParts[i];
+    d.vy -= 4.5 * dt;
+    d.m.position.x += d.vx * dt;
+    d.m.position.y += d.vy * dt;
+    d.m.position.z += d.vz * dt;
+    if (d.m.position.y < 0.4) { s1Group.remove(d.m); dustParts.splice(i, 1); }
+  }
+  // 复原生物动画
+  if (jellyLive.visible) {
+    jellyLive.position.y = 1.7 + Math.sin(tSec * 1.6) * 0.12;
+    var bellS = 1 + Math.sin(tSec * 2.2) * 0.08;
+    jellyBell.scale.set(bellS, 1, bellS);
+    jellyLive.rotation.y = tSec * 0.4;
+  }
+  if (shrimpLive.visible) {
+    shrimpLive.position.y = 1.55 + Math.sin(tSec * 1.8 + 1) * 0.1;
+    shrimpLive.rotation.y = Math.sin(tSec * 0.9) * 0.5;
+    shTail.rotation.y = Math.sin(tSec * 6) * 0.4;
+  }
+  // 时光轴掩埋层微动
+  if (state.stage === 2 && rockSlab.visible) {
+    imprint.material.opacity = 0.75 + Math.sin(tSec * 2.4) * 0.25;
+  }
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: {
+        stage: state.stage,
+        brushed: Object.assign({}, state.brushed),
+        examined: Object.assign({}, state.examined),
+        rotErrCount: state.rotErrCount,
+        tlStep: state.tlStep,
+        amberSeen: state.amberSeen,
+        mammothSeen: state.mammothSeen,
+        jellyDone: state.jellyDone,
+        shrimpDone: state.shrimpDone
+      },
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    var v = null;
+    if (key === 's1_brush') v = new THREE.Vector3(2.6, 0.4, 1.2);
+    else if (key.indexOf('s1_fossil_') === 0) {
+      var fid = key.slice(10);
+      var fd = FOSSILS.filter(function (f) { return f.id === fid; })[0];
+      if (fd) v = new THREE.Vector3(fd.x - 0.5, 0.5, fd.z);
+    } else if (key.indexOf('s2_step_') === 0) {
+      var sid = key.slice(8);
+      var td = TIMELINE.filter(function (t) { return t.id === sid; })[0];
+      if (td) v = new THREE.Vector3(td.x, 0.45, td.z);
+    } else if (key === 's2_amber') v = new THREE.Vector3(-1.5, 0.4, 1.55);
+    else if (key === 's2_mammoth') v = new THREE.Vector3(1.5, 0.4, 1.55);
+    else if (key === 's3_jelly') v = new THREE.Vector3(-1.5, 0.5, -0.5);
+    else if (key === 's3_shrimp') v = new THREE.Vector3(1.55, 0.5, -0.5);
+    return v ? projectToScreen(v) : null;
+  }
+};
+
+setupStage(1, false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1438 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第12课 物体的变化 · 双料变形工坊与棉花糖变身实验台</title>
+<style>
+:root{--accent:#ea580c;--accent-dark:#c2410c;--green:#15803d;--ink:#292524;--line:#e7d7c1;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#3a4a58;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#78716c;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(28,25,23,.24)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#57534e;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5;color:#1c1917}
+.hd-sub{font-size:11.5px;color:#78716c;font-weight:700}
+
+/* 顶中分步小助手 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(470px,calc(100vw - 630px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,247,237,.97);
+  border:2px solid #ea580c;box-shadow:0 6px 18px rgba(194,65,12,.22);
+  font-size:13.5px;font-weight:800;color:#7c2d12;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#44403c;cursor:pointer;
+  box-shadow:0 3px 0 #cbb89d;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid var(--accent);color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(234,88,12,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上可收起窄版发现栏（D3防遮挡） */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:228px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(28,25,23,.24)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#78716c;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 1px;border-radius:8px;font-size:9.5px;font-weight:800;white-space:nowrap;
+  border:1.5px dashed #d6c5ae;color:#a8a29e;background:#faf5ee;transition:all .2s;line-height:1.35}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #ece0ce;font-size:12px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#c2410c}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上纯读数阶段卡 */
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #fdba74;
+  font-size:12.5px;font-weight:900;color:#9a3412;box-shadow:0 4px 12px rgba(28,25,23,.18);pointer-events:none}
+
+/* 左下 280px 5×物质检验特写窗（纯展示） */
+#lensPanel{position:fixed;left:14px;bottom:14px;z-index:5;width:274px;padding:8px 10px;border-radius:16px;
+  background:rgba(24,33,44,.94);border:2px solid #f59e0b;color:#fef3c7;
+  box-shadow:0 8px 24px rgba(15,23,42,.38);pointer-events:none}
+.lp-hd{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11.5px;font-weight:900;margin-bottom:5px;color:#fde68a;white-space:nowrap}
+#lensCv{width:100%;height:112px;border-radius:10px;background:#101924;border:1px solid #334155;display:block}
+.lp-desc{margin-top:5px;font-size:11.5px;font-weight:800;color:#fed7aa;line-height:1.36}
+.lp-chips{display:flex;gap:4px;margin-top:5px}
+.lp-chip{flex:1;text-align:center;padding:3px 2px;border-radius:7px;font-size:10.5px;font-weight:800;
+  background:rgba(51,65,85,.72);color:#cbd5e1;border:1px solid rgba(251,191,36,.26)}
+.lp-chip.done{background:rgba(21,128,61,.65);color:#dcfce7;border-color:#4ade80}
+
+/* 3D 标签与单焦点引导气泡 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.prop-tag{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:99px;
+  background:rgba(24,33,44,.90);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(253,186,116,.65);box-shadow:0 3px 10px rgba(0,0,0,.28);text-align:center}
+.prop-tag.done{background:rgba(21,128,61,.94);border-color:#86efac}
+.prop-tag.warn{background:rgba(185,28,28,.94);border-color:#fca5a5}
+.prop-tag.tool{background:rgba(194,65,12,.92);border-color:#fed7aa}
+.prop-tag.pink{background:rgba(190,24,93,.92);border-color:#fbcfe8}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.40)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13.5px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.15s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+.fword.pink{background:rgba(190,24,93,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}16%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-145%) scale(1)}100%{opacity:0;transform:translate(-50%,-185%) scale(.95)}}
+
+/* 底部极简 2 键物质判定卡（U7红线：仅2个可见按钮 <= 4） */
+#poeBar{position:fixed;left:58%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:9px;padding:8px 14px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #f59e0b;box-shadow:0 8px 24px rgba(15,23,42,.28)}
+#poeBar.done{border-color:#15803d;background:rgba(240,253,244,.96)}
+.poe-q{font-size:12.5px;font-weight:900;color:#78350f;white-space:nowrap}
+.poe-btn{height:36px;padding:0 12px;border-radius:11px;border:1.5px solid #d97706;background:#fffbeb;
+  color:#92400e;font-family:inherit;font-size:12.5px;font-weight:900;cursor:pointer;
+  box-shadow:0 2px 0 #d97706;transition:all .14s;white-space:nowrap}
+.poe-btn:hover{background:#fef3c7}
+.poe-btn.chosen{background:#15803d;border-color:#166534;color:#fff;box-shadow:0 2px 0 #166534}
+.poe-btn.bad{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 2px 0 #dc2626}
+.poe-btn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 2px 0 #d97706,0 0 0 0 rgba(217,119,6,.5)}50%{box-shadow:0 2px 0 #d97706,0 0 0 7px rgba(217,119,6,0)}}
+
+/* 通关彩带 + 结论巩固弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(28,25,23,.45);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(468px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(28,25,23,.36);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #cbd5e1;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #cbd5e1;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">👆 拖或点安全切刀、压块、拉夹给橡皮泥变形</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè wù tǐ de biàn huà">第12课 物体的变化</div>
+    <div class="hd-sub">活页 · 课本第 48–51 页「双料变形 · 棉花糖变身」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🔪</span>
+  <span id="guideTxt">第1步：拖或点前方安全切刀、压块和拉夹，对橡皮泥进行切割、挤压和拉伸（也可点左侧换彩纸）！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🔬 探究 1/3：切割、挤压与拉伸变形</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="qiē gē jǐ yā lā shēn">切割挤压拉伸</span>
+    <span class="st" id="st2" data-py="fàng dà yàn wù zhì">放大验物质</span>
+    <span class="st" id="st3" data-py="mián hua táng biàn shēn">棉花糖变身</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="lensPanel">
+  <div class="lp-hd">
+    <span>🔍 5× 物质检验放大镜</span>
+    <span id="lensTarget">待检验</span>
+  </div>
+  <canvas id="lensCv" width="280" height="120"></canvas>
+  <div class="lp-desc" id="lensDesc">提示：用5×放大镜对比变形前后的物质构成</div>
+  <div class="lp-chips">
+    <span class="lp-chip" id="chCut">切割</span>
+    <span class="lp-chip" id="chPress">挤压</span>
+    <span class="lp-chip" id="chStretch">拉伸</span>
+    <span class="lp-chip" id="chCandy">糖丝</span>
+  </div>
+</div>
+
+<div id="poeBar">
+  <span class="poe-q" id="poeQ">🔍 5×放大检验判断：变形后物质变了吗？</span>
+  <button class="poe-btn" id="ansSame" type="button">✅ 还是原来的物质</button>
+  <button class="poe-btn" id="ansNew" type="button">❌ 变成了全新物质</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la jiē kāi wù tǐ biàn huà ào mì la">太棒啦！揭开物体变化奥秘啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>橡皮泥和彩纸经过<b>切割、挤压、拉伸</b>后，只是形状或大小发生了变化，<b>构成它们的物质没有改变</b>！白砂糖融成糖浆再喷丝绕成棉花糖，形态虽大变，本质上依然是甜白砂糖！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">颗粒状的白砂糖经过棉花糖机加热融化、喷丝缠绕变成蓬松的棉花糖，构成它的物质改变了吗？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">🍬 没有改变，蓬松的糖丝本质上仍然是白砂糖</button>
+        <button class="qopt" type="button" data-hint="不对哦！棉花糖只是名字像棉花，5倍放大检验发现它依然是甜甜的固态白砂糖丝，没有变成棉花纤维！">☁️ 改变了，白砂糖变成了真的棉花纤维</button>
+        <button class="qopt" type="button" data-hint="再想想哦！白砂糖只是从颗粒变成液态糖浆再凝成固态糖丝，并没有生成新物质！">🧪 改变了，加热后变成了全新的透明金属</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k3a'); } catch (e) {}
+
+var LESSON_ID = 'k3a-12';
+var BOOK_PROGRESS_KEY = 'xk_k3a_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k3a'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线语音 ===== */
+var actx = null;
+function beep(freqs, dur) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.08);
+      g.gain.setValueAtTime(0.001, t + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + (dur || 0.2));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#f97316', '#22c55e', '#facc15', '#ec4899', '#38bdf8', '#a855f7'];
+  cfParts = [];
+  for (var i = 0; i < 82; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 场景：深胡桃木工坊台 + 墨绿防反光垫（去塑料感三光 Toon） ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#2c3e50');
+var camera = new THREE.PerspectiveCamera(34, 16 / 9, 0.1, 80);
+camera.position.set(0.32, 5.55, 10.35);
+camera.lookAt(-0.18, 0.85, 0.16);
+
+// 去塑料感三光配方
+scene.add(new THREE.HemisphereLight(0xfff4e0, 0x3b2a1a, 0.64));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.06);
+sunL.position.set(-5.2, 10.5, 6.2);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -8.5; sunL.shadow.camera.right = 8.5;
+sunL.shadow.camera.top = 7.5; sunL.shadow.camera.bottom = -7.5;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(6.0, 5.4, -4.6);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([108,108,108,255, 178,178,178,255, 232,232,232,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+// 温暖深青灰工坊背墙（烘托白色白砂糖与亮粉棉花糖！）
+var wallTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#1e2c3a'); gr.addColorStop(1, '#30475e');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(254,243,199,0.07)'; g.lineWidth = 2;
+  for (var x = 36; x < w; x += 48) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+});
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(26, 12), new THREE.MeshBasicMaterial({ map: wallTex }));
+backWall.position.set(-0.2, 4.2, -3.5);
+scene.add(backWall);
+
+// 深胡桃木实验桌
+var woodTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#523420'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 100; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(24,12,4,0.16)' : 'rgba(148,96,52,0.10)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.repeat.set(3, 2);
+var tableTop = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: woodTex }));
+tableTop.rotation.x = -Math.PI / 2; tableTop.position.y = -0.10; tableTop.receiveShadow = true;
+scene.add(tableTop);
+
+var live = new THREE.Group();
+scene.add(live);
+
+// 深墨绿手工+棉花糖实验垫（整体略偏左，避开右上 #notes！）
+var matTex = ctex(760, 440, function (g, w, h) {
+  g.fillStyle = '#153835'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(167,243,208,0.09)'; g.lineWidth = 1.5;
+  for (var x = 38; x < w; x += 38) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 38; y < h; y += 38) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  g.strokeStyle = 'rgba(251,191,36,0.58)'; g.lineWidth = 5; g.strokeRect(10, 10, w - 20, h - 20);
+  g.setLineDash([8, 6]); g.strokeStyle = 'rgba(253,186,116,0.45)'; g.lineWidth = 2.5;
+  g.beginPath(); g.moveTo(415, 22); g.lineTo(415, h - 22); g.stroke();
+  g.setLineDash([]);
+  g.fillStyle = 'rgba(254,243,199,0.74)'; g.font = 'bold 16px "Microsoft YaHei",sans-serif'; g.textAlign = 'left';
+  g.fillText('① 橡皮泥 & 彩纸变形工坊', 26, 40);
+  g.fillText('② 3D 棉花糖变身实演台', 436, 40);
+});
+var labMat = new THREE.Mesh(
+  new THREE.BoxGeometry(9.2, 0.08, 5.1),
+  [toon('#0d2422'), toon('#0d2422'), new THREE.MeshLambertMaterial({ map: matTex }), toon('#0d2422'), toon('#0d2422'), toon('#0d2422')]
+);
+labMat.position.set(-0.62, -0.04, 0.34); labMat.receiveShadow = true;
+live.add(labMat);
+
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+var dragHitList = [];
+var staticHitList = [];
+var tagEls = {};
+function makeTag(id, text, cls) {
+  var el = document.createElement('div');
+  el.className = 'prop-tag' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  $('#nameTags').appendChild(el);
+  tagEls[id] = el;
+  return el;
+}
+
+/* ===== 左侧区域 1：双料切换托盘 + 中央加工垫（橡皮泥 / 彩纸） ===== */
+// 原料盘 1A：珊瑚橙橡皮泥备料（x=-3.55, z=-1.05）
+var trayClayGrp = new THREE.Group();
+trayClayGrp.position.set(-3.55, 0.02, -1.05);
+live.add(trayClayGrp);
+trayClayGrp.add(mesh(new THREE.CylinderGeometry(0.46, 0.42, 0.08, 20), toon('#334155')));
+var tcBlock = mesh(new THREE.BoxGeometry(0.56, 0.24, 0.38), toon('#f97316'));
+tcBlock.position.y = 0.16; trayClayGrp.add(tcBlock);
+var tcHit = new THREE.Mesh(new THREE.CylinderGeometry(0.50, 0.48, 0.44, 12), HIT_MAT);
+tcHit.position.y = 0.22; tcHit.userData.actionId = 'pickClay';
+trayClayGrp.add(tcHit); staticHitList.push(tcHit);
+makeTag('pickClay', '🟠 换橡皮泥', '');
+
+// 原料盘 1B：明黄彩纸备料（x=-3.55, z=0.20）
+var trayPaperGrp = new THREE.Group();
+trayPaperGrp.position.set(-3.55, 0.02, 0.20);
+live.add(trayPaperGrp);
+trayPaperGrp.add(mesh(new THREE.CylinderGeometry(0.46, 0.42, 0.08, 20), toon('#334155')));
+for (var pi = 0; pi < 3; pi++) {
+  var ps = mesh(new THREE.BoxGeometry(0.56, 0.03, 0.56), toon(pi === 2 ? '#facc15' : '#eab308'));
+  ps.position.y = 0.07 + pi * 0.032; ps.rotation.y = pi * 0.08;
+  trayPaperGrp.add(ps);
+}
+var tpHit = new THREE.Mesh(new THREE.CylinderGeometry(0.50, 0.48, 0.38, 12), HIT_MAT);
+tpHit.position.y = 0.19; tpHit.userData.actionId = 'pickPaper';
+trayPaperGrp.add(tpHit); staticHitList.push(tpHit);
+makeTag('pickPaper', '📄 换彩纸', '');
+
+// 中央加工垫（x=-1.68, z=-0.38）
+var craftGrp = new THREE.Group();
+craftGrp.position.set(-1.68, 0.02, -0.38);
+live.add(craftGrp);
+var board = mesh(new THREE.BoxGeometry(2.15, 0.10, 1.56), toon('#1e293b'));
+board.position.y = 0.05; craftGrp.add(board);
+var boardRim = new THREE.Mesh(
+  new THREE.RingGeometry(0.86, 0.94, 32),
+  new THREE.MeshBasicMaterial({ color: '#f59e0b', transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false })
+);
+boardRim.rotation.x = -Math.PI / 2; boardRim.position.y = 0.11; craftGrp.add(boardRim);
+
+// 橡皮泥 3 段组（完整 / 切割分3块 / 挤压成扁饼 / 拉伸成长条！）
+var clayGrp = new THREE.Group();
+clayGrp.position.y = 0.34; craftGrp.add(clayGrp);
+var clayMat = toon('#f97316');
+var clayParts = [];
+for (var ci = 0; ci < 3; ci++) {
+  var cp = mesh(new THREE.BoxGeometry(0.46, 0.46, 0.72), clayMat);
+  cp.position.x = (ci - 1) * 0.46;
+  clayGrp.add(cp);
+  clayParts.push(cp);
+}
+
+// 彩纸 2 半张组（完整方纸 / 切割分两半 / 挤压折叠皱 / 拉伸展长！）
+var paperGrp = new THREE.Group();
+paperGrp.position.y = 0.16; paperGrp.visible = false; craftGrp.add(paperGrp);
+var paperMat = toon('#facc15');
+var paperLeft = mesh(new THREE.BoxGeometry(0.66, 0.04, 1.04), paperMat);
+paperLeft.position.x = -0.33; paperGrp.add(paperLeft);
+var paperRight = mesh(new THREE.BoxGeometry(0.66, 0.04, 1.04), paperMat);
+paperRight.position.x = 0.33; paperGrp.add(paperRight);
+
+var craftHit = new THREE.Mesh(new THREE.BoxGeometry(2.25, 1.15, 1.70), HIT_MAT);
+craftHit.position.y = 0.55; craftHit.userData.actionId = 'craft';
+craftGrp.add(craftHit); staticHitList.push(craftHit);
+makeTag('craft', '🟠 完整橡皮泥块', '');
+
+/* ===== 前排 4 件可拖可点 3D 变形/检验工具 ===== */
+function makeTool(id, grp, homePos, hitW, tagTxt, tagCls) {
+  grp.position.copy(homePos);
+  live.add(grp);
+  var h = new THREE.Mesh(new THREE.BoxGeometry(hitW, 1.05, 1.05), HIT_MAT);
+  h.position.y = 0.45; h.userData.actionId = id;
+  grp.add(h);
+  dragHitList.push(h);
+  makeTag(id, tagTxt, tagCls);
+  return { id: id, g: grp, home: homePos.clone(), goal: homePos.clone() };
+}
+
+var TOOLS = {};
+// 1) 安全切刀
+(function () {
+  var g = new THREE.Group();
+  var handle = mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.58, 14), toon('#eab308'));
+  handle.rotation.z = Math.PI / 2; handle.position.set(-0.22, 0.28, 0); g.add(handle);
+  var guard = mesh(new THREE.BoxGeometry(0.08, 0.28, 0.16), toon('#ef4444'));
+  guard.position.set(0.06, 0.28, 0); g.add(guard);
+  var blade = mesh(new THREE.BoxGeometry(0.56, 0.20, 0.04), toon('#e2e8f0'));
+  blade.position.set(0.36, 0.26, 0); g.add(blade);
+  TOOLS.cutter = makeTool('cutter', g, new THREE.Vector3(-2.12, 0.04, 1.32), 1.05, '🔪 安全切刀', 'tool');
+})();
+
+// 2) 压块
+(function () {
+  var g = new THREE.Group();
+  var plate = mesh(new THREE.BoxGeometry(0.76, 0.16, 0.54), toon('#14b8a6'));
+  plate.position.y = 0.12; g.add(plate);
+  var grip = mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.40, 14), toon('#0f766e'));
+  grip.position.y = 0.36; g.add(grip);
+  var knob = mesh(new THREE.SphereGeometry(0.12, 12, 10), toon('#2dd4bf'));
+  knob.position.y = 0.56; g.add(knob);
+  TOOLS.press = makeTool('press', g, new THREE.Vector3(-1.18, 0.04, 1.48), 1.0, '🖐️ 压块（挤压）', 'tool');
+})();
+
+// 3) 双向拉夹
+(function () {
+  var g = new THREE.Group();
+  var bar = mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.80, 12), toon('#94a3b8'));
+  bar.rotation.z = Math.PI / 2; bar.position.y = 0.28; g.add(bar);
+  [-0.36, 0.36].forEach(function (ox) {
+    var jaw = mesh(new THREE.BoxGeometry(0.18, 0.38, 0.30), toon('#ef4444'));
+    jaw.position.set(ox, 0.26, 0); g.add(jaw);
+  });
+  TOOLS.stretch = makeTool('stretch', g, new THREE.Vector3(-0.24, 0.04, 1.48), 1.0, '↔️ 拉夹（拉伸）', 'tool');
+})();
+
+// 4) 5× 物质检验放大镜
+(function () {
+  var g = new THREE.Group();
+  var ring = mesh(new THREE.TorusGeometry(0.30, 0.055, 12, 24), toon('#f59e0b'));
+  ring.rotation.x = Math.PI / 2; ring.position.set(0, 0.34, -0.06); g.add(ring);
+  var lens = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.04, 22), new THREE.MeshPhongMaterial({
+    color: '#bae6fd', transparent: true, opacity: 0.52, shininess: 160, specular: '#ffffff'
+  }));
+  lens.position.set(0, 0.34, -0.06); g.add(lens);
+  var handle = mesh(new THREE.CylinderGeometry(0.06, 0.075, 0.52, 12), toon('#78350f'));
+  handle.rotation.x = Math.PI / 2; handle.position.set(0, 0.34, 0.44); g.add(handle);
+  TOOLS.mag = makeTool('mag', g, new THREE.Vector3(0.68, 0.04, 1.48), 1.0, '🔍 5× 检验镜', 'tool');
+})();
+
+/* ===== 右中区域 2：3D 棉花糖机 + 白砂糖罐 + 卷糖木签（清清爽爽避开 #notes！） ===== */
+var machineGrp = new THREE.Group();
+machineGrp.position.set(1.22, 0.02, -0.34);
+live.add(machineGrp);
+
+// 复古粉红底座
+var mBase = mesh(new THREE.CylinderGeometry(0.76, 0.92, 0.64, 24), toon('#ec4899'));
+mBase.position.y = 0.32; machineGrp.add(mBase);
+var mTrim = mesh(new THREE.TorusGeometry(0.84, 0.04, 10, 26), toon('#fbcfe8'));
+mTrim.rotation.x = Math.PI / 2; mTrim.position.y = 0.16; machineGrp.add(mTrim);
+// 正面开关指示灯
+var ledMat = new THREE.MeshBasicMaterial({ color: '#94a3b8' });
+var ledBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 16), ledMat);
+ledBtn.rotation.x = Math.PI / 2; ledBtn.position.set(0, 0.34, 0.84); machineGrp.add(ledBtn);
+
+// 金属接糖大碗（LatheGeometry 精致弧碗！）
+var bowlPts = [
+  new THREE.Vector2(0.02, 0.62), new THREE.Vector2(0.78, 0.62),
+  new THREE.Vector2(1.16, 0.94), new THREE.Vector2(1.22, 1.24),
+  new THREE.Vector2(1.14, 1.24), new THREE.Vector2(1.06, 0.96),
+  new THREE.Vector2(0.70, 0.68), new THREE.Vector2(0.02, 0.68)
+];
+var mBowl = mesh(new THREE.LatheGeometry(bowlPts, 28), toon('#64748b'));
+machineGrp.add(mBowl);
+
+// 中心高速加热转头（倒入白砂糖→橙红熔成糖浆→高速旋转喷出糖丝！）
+var headGrp = new THREE.Group();
+headGrp.position.y = 0.84; machineGrp.add(headGrp);
+var headMat = toon('#94a3b8');
+var headBody = mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.28, 20), headMat);
+headGrp.add(headBody);
+// 转头内部白砂糖堆 / 液态糖浆
+var syrupMat = new THREE.MeshPhongMaterial({ color: '#f8fafc', emissive: '#f59e0b', emissiveIntensity: 0.0, shininess: 140 });
+var sugarMound = mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.16, 18), syrupMat);
+sugarMound.position.y = 0.10; sugarMound.visible = false; headGrp.add(sugarMound);
+
+// 高速旋转喷出的柔和糖丝环（高对比粉白糖丝，在深钢碗内清晰可见！）
+var webGrp = new THREE.Group();
+webGrp.position.y = 0.98; webGrp.visible = false; machineGrp.add(webGrp);
+var webMat = new THREE.MeshBasicMaterial({ color: '#f9a8d4', transparent: true, opacity: 0.88 });
+for (var wi = 0; wi < 5; wi++) {
+  var ringW = new THREE.Mesh(new THREE.TorusGeometry(0.55 + wi * 0.11, 0.024, 8, 28), webMat);
+  ringW.rotation.x = Math.PI / 2 + (wi % 2 === 0 ? 0.14 : -0.14);
+  ringW.position.y = (wi - 2) * 0.04;
+  webGrp.add(ringW);
+}
+
+var machineHit = new THREE.Mesh(new THREE.CylinderGeometry(1.24, 1.00, 1.48, 16), HIT_MAT);
+machineHit.position.y = 0.76; machineHit.userData.actionId = 'machine';
+machineGrp.add(machineHit); staticHitList.push(machineHit);
+makeTag('machine', '🌀 棉花糖机（点加热喷丝）', 'pink');
+
+// 白砂糖罐（右前中 x=0.92, z=1.54，可拖可点舀糖入转头！）
+(function () {
+  var g = new THREE.Group();
+  var jar = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.56, 20), new THREE.MeshPhongMaterial({
+    color: '#e0f2fe', transparent: true, opacity: 0.55, shininess: 150, specular: '#ffffff'
+  }));
+  jar.position.y = 0.30; g.add(jar);
+  var fill = mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.38, 18), toon('#f8fafc'));
+  fill.position.y = 0.22; g.add(fill);
+  var lid = mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.08, 20), toon('#f472b6'));
+  lid.position.y = 0.60; g.add(lid);
+  // 小勺柄
+  var sp = mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.50, 8), toon('#e2e8f0'));
+  sp.rotation.z = -0.45; sp.position.set(0.22, 0.58, 0); g.add(sp);
+  TOOLS.sugar = makeTool('sugar', g, new THREE.Vector3(1.56, 0.02, 1.48), 0.96, '🍬 白砂糖罐', 'pink');
+})();
+
+// 卷糖木签 + 蓬松棉花糖云（右前 x=1.96, z=1.54，卷好后变大棉花糖！）
+var candyCloudGrp = new THREE.Group();
+(function () {
+  var g = new THREE.Group();
+  var base = mesh(new THREE.CylinderGeometry(0.26, 0.30, 0.08, 18), toon('#334155'));
+  base.position.y = 0.04; g.add(base);
+  var stickMesh = mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.96, 10), toon('#d97706'));
+  stickMesh.position.y = 0.52; g.add(stickMesh);
+
+  // 蓬松多层棉花糖云（初始隐藏，卷好后放大弹出！）
+  candyCloudGrp.position.y = 0.86;
+  candyCloudGrp.scale.setScalar(0.001);
+  var cMat = toon('#fbcfe8');
+  [[0, 0, 0, 0.34], [0.16, 0.14, 0.10, 0.24], [-0.18, 0.12, -0.06, 0.25], [0.04, 0.24, -0.10, 0.23], [-0.08, -0.10, 0.16, 0.22], [0.14, -0.08, -0.14, 0.22]].forEach(function (c) {
+    var puff = mesh(new THREE.SphereGeometry(c[3], 14, 12), cMat);
+    puff.position.set(c[0], c[1], c[2]);
+    candyCloudGrp.add(puff);
+  });
+  g.add(candyCloudGrp);
+  TOOLS.stick = makeTool('stick', g, new THREE.Vector3(2.48, 0.02, 1.38), 1.0, '🍭 卷糖木签', 'pink');
+})();
+
+/* ===== 280px 5× 物质检验特写 Canvas（左前 vs 右后同物质对比！） ===== */
+var lCv = $('#lensCv'), lCtx = lCv.getContext('2d');
+function drawLens(tSec) {
+  var w = lCv.width, h = lCv.height;
+  lCtx.clearRect(0, 0, w, h);
+  lCtx.fillStyle = '#0f172a'; lCtx.fillRect(0, 0, w, h);
+
+  var mode = state.lensView; // 'none' | 'clay' | 'paper' | 'candy'
+  if (mode === 'none') {
+    lCtx.fillStyle = '#94a3b8'; lCtx.font = 'bold 13px "Microsoft YaHei",sans-serif'; lCtx.textAlign = 'center';
+    lCtx.fillText('用 5× 检验放大镜观察变形前后物质', w / 2, h / 2 + 5);
+    return;
+  }
+
+  // 左右双圆镜：左侧「变化前」 vs 右侧「变化后」
+  var centers = [[74, 58, mode === 'candy' ? '颗粒白砂糖' : '变形前'], [206, 58, mode === 'candy' ? '棉花糖糖丝' : '变形后']];
+  centers.forEach(function (c, idx) {
+    lCtx.save();
+    lCtx.beginPath(); lCtx.arc(c[0], c[1], 44, 0, 6.28); lCtx.clip();
+    if (mode === 'clay') {
+      lCtx.fillStyle = '#c2410c'; lCtx.fillRect(c[0] - 46, c[1] - 46, 92, 92);
+      for (var i = 0; i < 36; i++) {
+        var gx = c[0] - 36 + ((i * 23) % 72);
+        var gy = c[1] - 36 + ((i * 31) % 72);
+        lCtx.fillStyle = i % 2 === 0 ? '#fb923c' : '#fed7aa';
+        lCtx.beginPath(); lCtx.arc(gx, gy, 3.6, 0, 6.28); lCtx.fill();
+      }
+    } else if (mode === 'paper') {
+      lCtx.fillStyle = '#fef08a'; lCtx.fillRect(c[0] - 46, c[1] - 46, 92, 92);
+      lCtx.strokeStyle = '#ca8a04'; lCtx.lineWidth = 2.0;
+      for (var j = 0; j < 18; j++) {
+        var x1 = c[0] - 42 + ((j * 17) % 84);
+        var y1 = c[1] - 42 + ((j * 29) % 84);
+        lCtx.beginPath(); lCtx.moveTo(x1, y1); lCtx.lineTo(x1 + 22, y1 + (j % 2 === 0 ? 16 : -14)); lCtx.stroke();
+      }
+    } else if (mode === 'candy') {
+      lCtx.fillStyle = '#3b0764'; lCtx.fillRect(c[0] - 46, c[1] - 46, 92, 92);
+      if (idx === 0) {
+        // 颗粒白砂糖晶体
+        for (var k = 0; k < 22; k++) {
+          var sx = c[0] - 34 + ((k * 19) % 68);
+          var sy = c[1] - 32 + ((k * 23) % 64);
+          lCtx.fillStyle = '#ffffff'; lCtx.fillRect(sx, sy, 8, 8);
+          lCtx.strokeStyle = '#fbcfe8'; lCtx.lineWidth = 1.2; lCtx.strokeRect(sx, sy, 8, 8);
+        }
+      } else {
+        // 细长结晶糖丝（同色同质白色甜糖晶！）
+        lCtx.strokeStyle = '#fdf2f8'; lCtx.lineWidth = 2.4;
+        for (var s = 0; s < 14; s++) {
+          var yy = c[1] - 36 + s * 5.6;
+          lCtx.beginPath();
+          lCtx.moveTo(c[0] - 42, yy);
+          lCtx.quadraticCurveTo(c[0], yy + Math.sin(tSec * 2 + s) * 6, c[0] + 42, yy - 3);
+          lCtx.stroke();
+        }
+      }
+    }
+    lCtx.restore();
+    lCtx.strokeStyle = '#f59e0b'; lCtx.lineWidth = 2.5;
+    lCtx.beginPath(); lCtx.arc(c[0], c[1], 44, 0, 6.28); lCtx.stroke();
+    lCtx.fillStyle = '#fef3c7'; lCtx.font = 'bold 11px "Microsoft YaHei",sans-serif'; lCtx.textAlign = 'center';
+    lCtx.fillText(c[2], c[0], 115);
+  });
+  // 中间绿色等号：同一种物质！
+  lCtx.fillStyle = '#4ade80'; lCtx.font = 'bold 24px "Microsoft YaHei",sans-serif'; lCtx.textAlign = 'center';
+  lCtx.fillText('=', w / 2, 66);
+}
+
+/* ===== 核心实验状态机 ===== */
+var state = {
+  material: 'clay', // 'clay' | 'paper'
+  shape: 'raw',     // 'raw' | 'cut' | 'press' | 'stretch'
+  didCut: false,
+  didPress: false,
+  didStretch: false,
+  didPaper: false,
+  magnifiedCraft: false,
+  answeredSame: false,
+  wrongAnswerCount: 0,
+  emptySpinCount: 0,
+  sugarIn: false,
+  spinning: false,
+  candyReady: false,
+  magnifiedCandy: false,
+  lensView: 'none'
+};
+var found = {}, stamps = { s1: false, s2: false, s3: false };
+var celebrated = false, demo = false, resetGen = 0;
+var curGuideSpeech = '';
+var urgentTarget = null, urgentText = '', urgentUntil = 0;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(worldPos, text, cls) {
+  var p = projectToScreen(worldPos);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(150, Math.min(window.innerWidth - 270, p.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 105, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2180);
+}
+function setUrgent(targetKey, txt) {
+  urgentTarget = targetKey;
+  urgentText = txt;
+  urgentUntil = performance.now() + 4500;
+  $('#guideBar').classList.add('warn');
+  safeDelay(function () { $('#guideBar').classList.remove('warn'); }, 3200);
+}
+
+function addDiscovery(key, stampKey, html, spoken) {
+  if (!found[key]) {
+    found[key] = true;
+    var el = document.createElement('div');
+    el.className = 'stk';
+    el.innerHTML = html;
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    var sEl = $('#' + stampKey.replace('s', 'st'));
+    if (sEl) sEl.classList.add('lit');
+  }
+  if (!demo && !celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, true);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.24);
+    $('#winToast').classList.add('show');
+    speak('太棒啦！切割挤压拉伸和棉花糖变身全部通关！物体的形状大小变了，构成它的物质没有改变！快来答对小测领小红花吧！', true);
+    updateGuide(false);
+    return;
+  }
+  updateGuide(false);
+  if (spoken && !demo) speak(spoken);
+}
+
+function updateChipsAndLabels() {
+  $('#chCut').classList.toggle('done', state.didCut);
+  $('#chPress').classList.toggle('done', state.didPress);
+  $('#chStretch').classList.toggle('done', state.didStretch);
+  $('#chCandy').classList.toggle('done', state.magnifiedCandy);
+  var matName = state.material === 'clay' ? '橡皮泥' : '彩纸';
+  var shMap = { raw: '完整', cut: '已切割', press: '已挤压', stretch: '已拉伸' };
+  tagEls.craft.textContent = (state.material === 'clay' ? '🟠 ' : '📄 ') + matName + '（' + shMap[state.shape] + '）';
+  tagEls.craft.classList.toggle('done', stamps.s1);
+  tagEls.pickClay.classList.toggle('done', state.material === 'clay');
+  tagEls.pickPaper.classList.toggle('done', state.material === 'paper');
+  tagEls.stick.textContent = state.candyReady ? '🍭 蓬松棉花糖（可检验）' : '🍭 卷糖木签';
+  tagEls.stick.classList.toggle('done', state.magnifiedCandy);
+}
+
+function updateGuide(speakIt) {
+  var pb = $('#phaseBadge'), bar = $('#guideBar');
+  $('#ansSame').classList.remove('pulse');
+  $('#ansNew').classList.remove('pulse');
+
+  if (!stamps.s1) {
+    pb.textContent = '🔬 探究 1/3：切割、挤压与拉伸变形';
+    if (!state.didCut) {
+      $('#guideIco').textContent = '🔪';
+      curGuideSpeech = '第1步：拖或点安全切刀，把工作台上的橡皮泥切开看看发生什么变化！';
+    } else if (!state.didPress) {
+      $('#guideIco').textContent = '🖐️';
+      curGuideSpeech = '再拖或点绿色压块，挤压看看形状和大小怎么变！';
+    } else {
+      $('#guideIco').textContent = '↔️';
+      curGuideSpeech = '再拖或点红色双向拉夹拉伸一次，也可点最左侧切换彩纸体验！';
+    }
+  } else if (!stamps.s2) {
+    pb.textContent = '🔍 探究 2/3：5×放大镜检验物质构成';
+    $('#guideIco').textContent = '🔍';
+    if (!state.magnifiedCraft) {
+      curGuideSpeech = '第2步：拖或点5倍物质检验放大镜放到变形物体上，观察微观物质变没变！';
+    } else {
+      curGuideSpeech = '放大看清啦！点下方按钮做出科学判断：变形后它还是原来的物质吗？';
+      $('#ansSame').classList.add('pulse');
+      $('#ansNew').classList.add('pulse');
+    }
+  } else if (!stamps.s3) {
+    pb.textContent = '🍬 探究 3/3：3D 棉花糖变身实演';
+    $('#guideIco').textContent = '🍬';
+    if (!state.sugarIn) {
+      curGuideSpeech = '第3步：拖或点白砂糖罐，舀一勺白砂糖倒进右侧棉花糖机中心加热转头！';
+    } else if (!state.spinning && !state.candyReady) {
+      curGuideSpeech = '白砂糖倒好啦！点击棉花糖机中心转头，加热融成糖浆并高速旋转喷出糖丝！';
+    } else if (!state.candyReady) {
+      curGuideSpeech = '哇！糖丝满碗飞舞啦！拖或点卷糖木签放进碗里，把糖丝卷成蓬松棉花糖！';
+    } else {
+      curGuideSpeech = '棉花糖卷好啦！用5倍检验放大镜照一照棉花糖，验证它本质是不是白砂糖！';
+    }
+  } else {
+    pb.textContent = '🏆 全部通关 · 自由探索模式';
+    $('#guideIco').textContent = '🏆';
+    curGuideSpeech = '太棒啦！全部物理变化探究通关！通关后可自由切换彩纸和橡皮泥或再做一团棉花糖！';
+  }
+  bar.classList.toggle('done', celebrated);
+  $('#guideTxt').textContent = curGuideSpeech;
+  if (speakIt) speak(curGuideSpeech, true);
+}
+
+/* ===== 动作函数 ===== */
+function switchMaterial(mat) {
+  state.material = mat;
+  state.shape = 'raw';
+  if (mat === 'paper') state.didPaper = true;
+  clayGrp.visible = (mat === 'clay');
+  paperGrp.visible = (mat === 'paper');
+  beep([480, 620], 0.14);
+  floatWord(new THREE.Vector3(-1.68, 1.05, -0.38), mat === 'clay' ? '🟠 已换上完整橡皮泥块！' : '📄 已换上完整黄彩纸！', 'gold');
+  updateChipsAndLabels();
+}
+
+function applyDeform(kind) {
+  urgentTarget = null;
+  var tool = TOOLS[kind];
+  if (tool) tool.goal.set(-1.68, 0.72, -0.38);
+  beep([440, 580], 0.14);
+  safeDelay(function () {
+    state.shape = kind;
+    if (kind === 'cutter') { state.shape = 'cut'; state.didCut = true; }
+    if (kind === 'press') { state.shape = 'press'; state.didPress = true; }
+    if (kind === 'stretch') { state.shape = 'stretch'; state.didStretch = true; }
+    updateChipsAndLabels();
+    var mName = state.material === 'clay' ? '橡皮泥' : '彩纸';
+    if (state.shape === 'cut') {
+      floatWord(new THREE.Vector3(-1.68, 1.25, -0.38), '🔪 切割：' + mName + '分成小块，形状大小改变！', 'gold');
+    } else if (state.shape === 'press') {
+      floatWord(new THREE.Vector3(-1.68, 1.25, -0.38), '🖐️ 挤压：' + mName + '压扁变宽，形状改变！', 'gold');
+    } else {
+      floatWord(new THREE.Vector3(-1.68, 1.25, -0.38), '↔️ 拉伸：' + mName + '拉长变细，形状改变！', 'gold');
+    }
+    if (!stamps.s1 && state.didCut && state.didPress && state.didStretch) {
+      addDiscovery('def3', 's1', '<b>切割挤压拉伸：</b>橡皮泥/彩纸形状和大小明显改变了', '切割、挤压和拉伸都体验完啦！物体的形状和大小明显变了，接下来用5倍检验放大镜照一照，看看里面的物质变没变吧！');
+    } else {
+      updateGuide(false);
+    }
+  }, 340);
+  safeDelay(function () { if (tool) tool.goal.copy(tool.home); }, 880);
+}
+
+function useMagnifierOn(target) {
+  urgentTarget = null;
+  var mag = TOOLS.mag;
+  if (target === 'candy') {
+    if (!state.candyReady) {
+      beep([260, 210], 0.18);
+      floatWord(new THREE.Vector3(1.22, 1.65, -0.34), '🍬 先做好棉花糖再用放大镜检验糖丝！', 'warn');
+      speak('棉花糖还没做好呢！先放白砂糖、启动转头喷丝，再用木签卷成棉花糖吧！');
+      mag.goal.copy(mag.home);
+      return;
+    }
+    mag.goal.set(TOOLS.stick.home.x, 1.25, TOOLS.stick.home.z);
+    beep([540, 720, 880], 0.15);
+    safeDelay(function () {
+      state.lensView = 'candy';
+      state.magnifiedCandy = true;
+      $('#lensTarget').textContent = '棉花糖 5×';
+      $('#lensDesc').textContent = '✅ 糖丝仍是白砂糖结晶，只是形态变蓬松！';
+      updateChipsAndLabels();
+      floatWord(new THREE.Vector3(1.96, 1.65, 1.54), '🔍 检验完毕：蓬松糖丝本质仍是甜白砂糖！', '');
+      addDiscovery('candy', 's3', '<b>棉花糖变身：</b>白砂糖→糖浆→糖丝，形态大变但物质仍是白砂糖', '太棒啦！5倍放大镜证实蓬松棉花糖本质上还是白砂糖，物质没有改变！');
+    }, 360);
+    safeDelay(function () { mag.goal.copy(mag.home); }, 980);
+    return;
+  }
+
+  // 默认检验左侧加工台橡皮泥/彩纸
+  if (state.shape === 'raw' && !stamps.s1 && !demo) {
+    beep([260, 210], 0.18);
+    floatWord(new THREE.Vector3(-1.68, 1.25, -0.38), '🔪 先切割、挤压或拉伸变形后再检验对比！', 'gold');
+    speak('先用切刀、压块和拉夹给橡皮泥变形，再来用放大镜对比变形前后是不是同一种物质吧！');
+    mag.goal.copy(mag.home);
+    return;
+  }
+  mag.goal.set(-1.68, 0.92, -0.38);
+  beep([520, 680], 0.15);
+  safeDelay(function () {
+    state.lensView = state.material;
+    state.magnifiedCraft = true;
+    $('#lensTarget').textContent = state.material === 'clay' ? '橡皮泥 5×' : '彩纸纤维 5×';
+    $('#lensDesc').textContent = state.material === 'clay'
+      ? '🔍 变形前后橡皮泥微粒和颜色完全一致！'
+      : '🔍 变形前后纸张植物纤维交织完全一致！';
+    floatWord(new THREE.Vector3(-1.68, 1.35, -0.38), '🔍 快看左下角 5× 放大对比！微粒一模一样！', '');
+    if (!stamps.s2 && !demo) {
+      speak('看左下角5倍放大镜！变形前和变形后的微粒一模一样！快点下方按钮判断一下，它还是原来的物质吗？');
+    }
+    updateGuide(false);
+  }, 360);
+  safeDelay(function () { mag.goal.copy(mag.home); }, 980);
+}
+
+function answerMatterCheck(isSame) {
+  if (!state.magnifiedCraft && !demo) {
+    beep([260, 210], 0.18);
+    floatWord(new THREE.Vector3(-0.02, 1.05, 1.54), '🔍 先用5倍检验放大镜观察证据再判断！', 'gold');
+    setUrgent('mag', '👆 先点或拖5倍检验镜照一照！');
+    speak('先用桌上的5倍检验放大镜照一照变形后的物体，看过微观证据再下结论更科学哦！');
+    return;
+  }
+  if (!isSame) {
+    // 安全试错：科学迷思纠偏！
+    state.wrongAnswerCount++;
+    $('#ansNew').classList.add('bad');
+    beep([260, 195], 0.22);
+    floatWord(new THREE.Vector3(-1.68, 1.45, -0.38), '⚠️ 再看5×镜！颜色手感和微粒完全没变哦！', 'warn');
+    setUrgent('craft', '🔍 看左下角5×镜：变形前后完全是同种物质！');
+    speak('再仔细看左下角5倍放大镜哦！虽然橡皮泥和彩纸被切小、压扁、拉长了，但放大后颜色、手感和微粒排列一模一样，还是原来的物质！');
+    return;
+  }
+  urgentTarget = null;
+  state.answeredSame = true;
+  $('#ansSame').classList.add('chosen');
+  $('#ansNew').classList.remove('bad');
+  $('#poeBar').classList.add('done');
+  $('#poeQ').textContent = '✅ 科学结论正确：';
+  beep([523, 659, 784], 0.18);
+  addDiscovery('matterSame', 's2', '<b>放大验物质：</b>5×检验微粒不变，切割挤压拉伸未改变物质', '判断完全正确！切割、挤压、拉伸只改变形状和大小，构成物体的物质没有改变！接下来试试右侧的棉花糖机吧！');
+}
+
+/* ===== 棉花糖机四步流程（含空转安全试错） ===== */
+function pourSugar() {
+  if (state.candyReady && celebrated) {
+    // 通关后自由探索：重置棉花糖机再做一团！
+    state.sugarIn = false; state.spinning = false; state.candyReady = false;
+    sugarMound.visible = false; webGrp.visible = false;
+    syrupMat.emissiveIntensity = 0; ledMat.color.set('#94a3b8');
+    updateChipsAndLabels();
+  }
+  urgentTarget = null;
+  TOOLS.sugar.goal.set(1.22, 1.38, -0.34);
+  beep([480, 600, 720], 0.14);
+  safeDelay(function () {
+    state.sugarIn = true;
+    sugarMound.visible = true;
+    syrupMat.color.set('#f8fafc');
+    syrupMat.emissiveIntensity = 0;
+    floatWord(new THREE.Vector3(1.22, 1.65, -0.34), '🍬 已倒入颗粒状白砂糖！点转头加热喷丝', 'pink');
+    if (!demo) speak('白砂糖倒进加热转头啦！现在点击棉花糖机中心转头，看白砂糖怎么变身吧！');
+    updateGuide(false);
+  }, 380);
+  safeDelay(function () { TOOLS.sugar.goal.copy(TOOLS.sugar.home); }, 920);
+}
+
+function spinMachine() {
+  // 安全试错：没倒白砂糖就开机空转！
+  if (!state.sugarIn) {
+    state.emptySpinCount++;
+    beep([260, 195], 0.22);
+    floatWord(new THREE.Vector3(1.22, 1.70, -0.34), '⚠️ 转头里没有白砂糖，空转喷不出糖丝哦！', 'warn');
+    setUrgent('sugar', '👆 先点或拖白砂糖罐倒糖进转头！');
+    speak('转头里还是空的呢，空转喷不出糖丝！先拖或点白砂糖罐，舀一勺颗粒白砂糖倒进中心加热转头！');
+    return;
+  }
+  if (state.spinning) {
+    floatWord(new THREE.Vector3(1.22, 1.75, -0.34), '🌀 糖丝正在飞舞！快拿木签来卷棉花糖！', 'pink');
+    return;
+  }
+  urgentTarget = null;
+  state.spinning = true;
+  ledMat.color.set('#f97316');
+  syrupMat.color.set('#fde68a');
+  syrupMat.emissiveIntensity = 0.65;
+  beep([400, 520, 660, 820], 0.16);
+  floatWord(new THREE.Vector3(1.22, 1.78, -0.34), '🔥 白砂糖融成液态糖浆，高速喷出固态糖丝！', 'pink');
+  safeDelay(function () {
+    webGrp.visible = true;
+    ledMat.color.set('#22c55e');
+    if (!demo) speak('哇！白砂糖受热融成液态糖浆，高速旋转从小孔喷出变成满碗糖丝啦！快拖或点卷糖木签来卷成棉花糖吧！');
+    updateGuide(false);
+  }, 560);
+}
+
+function windCottonCandy() {
+  if (!state.spinning) {
+    beep([260, 210], 0.18);
+    if (!state.sugarIn) {
+      floatWord(new THREE.Vector3(1.22, 1.65, -0.34), '🍬 先倒白砂糖再启动棉花糖机！', 'warn');
+      setUrgent('sugar', '👆 先放白砂糖进转头！');
+      speak('还没倒白砂糖呢！先倒白砂糖并点击棉花糖机加热喷丝，再用木签来卷哦！');
+    } else {
+      floatWord(new THREE.Vector3(1.22, 1.65, -0.34), '🔥 先点棉花糖机加热喷出糖丝！', 'gold');
+      setUrgent('machine', '👆 先点棉花糖机加热喷丝！');
+      speak('白砂糖还没加热融化喷丝呢！先点击棉花糖机中心转头开始喷丝吧！');
+    }
+    return;
+  }
+  urgentTarget = null;
+  TOOLS.stick.goal.set(1.22, 1.12, -0.34);
+  beep([523, 659, 784], 0.16);
+  safeDelay(function () {
+    state.candyReady = true;
+    state.spinning = false;
+    webGrp.visible = false;
+    ledMat.color.set('#94a3b8');
+    updateChipsAndLabels();
+    floatWord(new THREE.Vector3(1.22, 1.85, -0.34), '🍭 卷好蓬松棉花糖啦！用5×放大镜验验糖丝！', 'pink');
+    if (!demo) speak('好大一团蓬松棉花糖卷好啦！快用5倍检验放大镜照一照它，看看糖丝本质是不是白砂糖！');
+    updateGuide(false);
+  }, 580);
+  safeDelay(function () { TOOLS.stick.goal.copy(TOOLS.stick.home); }, 1080);
+}
+
+/* ===== 3D 拖拽 + 单点双通道（U8 纯 Mesh 优先级射线表） ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+var dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.78);
+var dragPt = new THREE.Vector3();
+var dragState = null;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+  var hits = ray.intersectObjects(dragHitList, false);
+  if (!hits.length) hits = ray.intersectObjects(staticHitList, false);
+  if (!hits.length) return;
+  var id = hits[0].object.userData.actionId;
+  if (!id) return;
+  dragState = { id: id, sx: e.clientX, sy: e.clientY, moved: false };
+  cv.classList.add('grabbing');
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!dragState) return;
+  if (Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy) > 15) dragState.moved = true;
+  if (!dragState.moved) return;
+  var tool = TOOLS[dragState.id];
+  if (!tool) return;
+  setRay(e);
+  if (ray.ray.intersectPlane(dragPlane, dragPt)) {
+    tool.goal.set(Math.max(-3.8, Math.min(2.4, dragPt.x)), 0.72, Math.max(-1.4, Math.min(2.2, dragPt.z)));
+    tool.g.position.copy(tool.goal);
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!dragState) return;
+  var ds = dragState;
+  dragState = null;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+
+  if (!ds.moved) {
+    if (ds.id === 'pickClay') switchMaterial('clay');
+    else if (ds.id === 'pickPaper') switchMaterial('paper');
+    else if (ds.id === 'cutter' || ds.id === 'press' || ds.id === 'stretch') applyDeform(ds.id);
+    else if (ds.id === 'craft') {
+      if (!state.didCut) applyDeform('cutter');
+      else if (!state.didPress) applyDeform('press');
+      else if (!state.didStretch) applyDeform('stretch');
+      else useMagnifierOn('craft');
+    } else if (ds.id === 'mag') {
+      if (state.candyReady && !state.magnifiedCandy) useMagnifierOn('candy');
+      else if (stamps.s2 && state.candyReady) useMagnifierOn('candy');
+      else useMagnifierOn('craft');
+    } else if (ds.id === 'sugar') pourSugar();
+    else if (ds.id === 'machine') spinMachine();
+    else if (ds.id === 'stick') {
+      if (state.candyReady && !state.magnifiedCandy) useMagnifierOn('candy');
+      else windCottonCandy();
+    }
+    return;
+  }
+
+  // 拖拽松手判定
+  var tool = TOOLS[ds.id];
+  if (!tool) return;
+  var dCraft = Math.hypot(tool.g.position.x - craftGrp.position.x, tool.g.position.z - craftGrp.position.z);
+  var dMach = Math.hypot(tool.g.position.x - machineGrp.position.x, tool.g.position.z - machineGrp.position.z);
+  var dStick = Math.hypot(tool.g.position.x - TOOLS.stick.home.x, tool.g.position.z - TOOLS.stick.home.z);
+
+  if (ds.id === 'cutter' || ds.id === 'press' || ds.id === 'stretch') {
+    if (dCraft < 1.85) applyDeform(ds.id);
+    else tool.goal.copy(tool.home);
+  } else if (ds.id === 'mag') {
+    if (dStick < 1.45 || (dMach < 1.55 && state.candyReady)) useMagnifierOn('candy');
+    else if (dCraft < 1.95) useMagnifierOn('craft');
+    else tool.goal.copy(tool.home);
+  } else if (ds.id === 'sugar') {
+    if (dMach < 1.85) pourSugar();
+    else tool.goal.copy(tool.home);
+  } else if (ds.id === 'stick') {
+    if (dMach < 1.85) windCottonCandy();
+    else tool.goal.copy(tool.home);
+  }
+});
+
+/* ===== 顶部控件、POE 按钮、演示与重置 ===== */
+$('#ansSame').addEventListener('click', function () { markInteracted(); answerMatterCheck(true); });
+$('#ansNew').addEventListener('click', function () { markInteracted(); answerMatterCheck(false); });
+
+function resetAll() {
+  resetGen++;
+  demo = false;
+  stopVoice();
+  state = {
+    material: 'clay', shape: 'raw', didCut: false, didPress: false, didStretch: false, didPaper: false,
+    magnifiedCraft: false, answeredSame: false, wrongAnswerCount: 0, emptySpinCount: 0,
+    sugarIn: false, spinning: false, candyReady: false, magnifiedCandy: false, lensView: 'none'
+  };
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false;
+  urgentTarget = null;
+  clayGrp.visible = true; paperGrp.visible = false;
+  sugarMound.visible = false; webGrp.visible = false;
+  syrupMat.emissiveIntensity = 0; ledMat.color.set('#94a3b8');
+  candyCloudGrp.scale.setScalar(0.001);
+  Object.keys(TOOLS).forEach(function (k) { TOOLS[k].goal.copy(TOOLS[k].home); TOOLS[k].g.position.copy(TOOLS[k].home); });
+  $('#lensTarget').textContent = '待检验';
+  $('#lensDesc').textContent = '提示：用5×放大镜对比变形前后的物质构成';
+  $('#poeBar').classList.remove('done');
+  $('#poeQ').textContent = '🔍 5×放大检验判断：变形后物质变了吗？';
+  $('#ansSame').classList.remove('chosen', 'pulse');
+  $('#ansNew').classList.remove('bad', 'pulse');
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  updateChipsAndLabels();
+  updateGuide(false);
+}
+
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted();
+  voiceOn = !voiceOn;
+  this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted();
+  if (demo) return;
+  resetAll();
+  demo = true;
+  speak('演示物体的变化实验：对橡皮泥切割、挤压、拉伸并用5倍镜验物质不变，再把白砂糖做成棉花糖检验！', true);
+  safeDelay(function () { applyDeform('cutter'); }, 450);
+  safeDelay(function () { applyDeform('press'); }, 1550);
+  safeDelay(function () { applyDeform('stretch'); }, 2650);
+  safeDelay(function () { useMagnifierOn('craft'); }, 3750);
+  safeDelay(function () { answerMatterCheck(true); }, 4850);
+  safeDelay(function () { pourSugar(); }, 5700);
+  safeDelay(function () { spinMachine(); }, 6800);
+  safeDelay(function () { windCottonCandy(); }, 7900);
+  safeDelay(function () { useMagnifierOn('candy'); }, 9200);
+  safeDelay(function () {
+    demo = false;
+    resetAll();
+    speak('演示结束啦，轮到你亲手体验物体的奇妙变化吧！', true);
+  }, 11000);
+});
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt');
+  if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok');
+    $('#qFb').textContent = '🌸 答对啦！获得本课小红花！';
+    $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true);
+    beep([523, 659, 784], 0.2);
+    speak('答对啦！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad');
+    var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h;
+    $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18);
+    speak(h, true);
+  }
+});
+
+/* ===== 帧循环与变形动画 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+function getAnchorWorld(key) {
+  if (key === 'pickClay') return new THREE.Vector3(-3.55, 0.22, -1.05);
+  if (key === 'pickPaper') return new THREE.Vector3(-3.55, 0.18, 0.20);
+  if (key === 'craft') return new THREE.Vector3(-1.68, 0.48, -0.38);
+  if (key === 'machine') return new THREE.Vector3(1.22, 0.95, -0.34);
+  if (TOOLS[key]) return TOOLS[key].g.position.clone().add(new THREE.Vector3(0, 0.45, 0));
+  return null;
+}
+
+function updateLabelsAndCue() {
+  var pairs = [
+    ['pickClay', new THREE.Vector3(-3.55, 0.62, -1.05)],
+    ['pickPaper', new THREE.Vector3(-3.55, 0.56, 0.20)],
+    ['craft', new THREE.Vector3(-1.68, 1.05, -0.38)],
+    ['machine', new THREE.Vector3(1.22, 1.65, -0.34)],
+    ['cutter', TOOLS.cutter.g.position.clone().add(new THREE.Vector3(0, 0.80, 0))],
+    ['press', TOOLS.press.g.position.clone().add(new THREE.Vector3(0, 0.90, 0))],
+    ['stretch', TOOLS.stretch.g.position.clone().add(new THREE.Vector3(0, 0.80, 0))],
+    ['mag', TOOLS.mag.g.position.clone().add(new THREE.Vector3(0, 0.85, 0))],
+    ['sugar', TOOLS.sugar.g.position.clone().add(new THREE.Vector3(0, 1.05, 0))],
+    ['stick', TOOLS.stick.g.position.clone().add(new THREE.Vector3(0, state.candyReady ? 1.55 : 1.20, 0))]
+  ];
+  pairs.forEach(function (it) {
+    var sp = projectToScreen(it[1]);
+    var el = tagEls[it[0]];
+    if (el) {
+      el.style.left = Math.max(85, Math.min(window.innerWidth - 260, sp.x)) + 'px';
+      el.style.top = Math.max(86, Math.min(window.innerHeight - 75, sp.y)) + 'px';
+    }
+  });
+
+  if (celebrated || dragState || demo) {
+    cueEl.classList.remove('show');
+    return;
+  }
+  var focusKey = null, focusTxt = '', isUrgent = false;
+  if (urgentTarget && performance.now() < urgentUntil) {
+    focusKey = urgentTarget; focusTxt = urgentText; isUrgent = true;
+  } else if (!stamps.s1) {
+    if (!state.didCut) { focusKey = 'cutter'; focusTxt = '🔪 点或拖安全切刀切开看看'; }
+    else if (!state.didPress) { focusKey = 'press'; focusTxt = '🖐️ 点或拖压块压扁试试'; }
+    else { focusKey = 'stretch'; focusTxt = '↔️ 点或拖拉夹拉长试试'; }
+  } else if (!stamps.s2) {
+    if (!state.magnifiedCraft) {
+      focusKey = 'mag'; focusTxt = '🔍 点或拖5倍检验镜照变形物体';
+    } else {
+      cueEl.textContent = '👇 点下方判断：还是原来的物质吗？';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.58) + 'px';
+      cueEl.style.top = (window.innerHeight - 72) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  } else if (!stamps.s3) {
+    if (!state.sugarIn) { focusKey = 'sugar'; focusTxt = '🍬 点或拖白砂糖倒进转头'; }
+    else if (!state.spinning && !state.candyReady) { focusKey = 'machine'; focusTxt = '🔥 点棉花糖机加热喷丝'; }
+    else if (!state.candyReady) { focusKey = 'stick'; focusTxt = '🍭 点或拖木签卷成棉花糖'; }
+    else { focusKey = 'mag'; focusTxt = '🔍 用5倍检验镜照棉花糖'; }
+  }
+  if (focusKey) {
+    var wp = getAnchorWorld(focusKey);
+    if (wp) {
+      wp.y += 0.65;
+      var sc = projectToScreen(wp);
+      cueEl.textContent = focusTxt;
+      cueEl.classList.toggle('urgent', isUrgent);
+      cueEl.style.left = Math.max(150, Math.min(window.innerWidth - 280, sc.x)) + 'px';
+      cueEl.style.top = Math.max(98, Math.min(window.innerHeight - 92, sc.y)) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  }
+  cueEl.classList.remove('show');
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  // 橡皮泥平滑变形插值
+  var gap = state.shape === 'cut' ? 0.66 : 0.455;
+  var csx = state.shape === 'press' ? 1.24 : (state.shape === 'stretch' ? 1.38 : 1.0);
+  var csy = state.shape === 'press' ? 0.34 : (state.shape === 'stretch' ? 0.56 : 1.0);
+  var csz = state.shape === 'press' ? 1.36 : (state.shape === 'stretch' ? 0.52 : 1.0);
+  clayParts.forEach(function (cp, idx) {
+    var tx = (idx - 1) * gap * (state.shape === 'stretch' ? 1.32 : (state.shape === 'press' ? 1.15 : 1.0));
+    cp.position.x += (tx - cp.position.x) * Math.min(1, dt * 8);
+    cp.scale.lerp(new THREE.Vector3(csx, csy, csz), Math.min(1, dt * 8));
+  });
+  clayGrp.position.y += ((state.shape === 'press' ? 0.20 : 0.34) - clayGrp.position.y) * Math.min(1, dt * 8);
+
+  // 彩纸平滑变形插值
+  var pGap = state.shape === 'cut' ? 0.48 : 0.33;
+  var pScaleX = state.shape === 'press' ? 0.62 : (state.shape === 'stretch' ? 1.32 : 1.0);
+  var pScaleY = state.shape === 'press' ? 3.2 : 1.0;
+  var pRotZ = state.shape === 'press' ? 0.28 : 0;
+  paperLeft.position.x += (-pGap * pScaleX - paperLeft.position.x) * Math.min(1, dt * 8);
+  paperRight.position.x += (pGap * pScaleX - paperRight.position.x) * Math.min(1, dt * 8);
+  paperLeft.scale.lerp(new THREE.Vector3(pScaleX, pScaleY, 1), Math.min(1, dt * 8));
+  paperRight.scale.lerp(new THREE.Vector3(pScaleX, pScaleY, 1), Math.min(1, dt * 8));
+  paperLeft.rotation.z += (pRotZ - paperLeft.rotation.z) * Math.min(1, dt * 8);
+  paperRight.rotation.z += (-pRotZ - paperRight.rotation.z) * Math.min(1, dt * 8);
+
+  // 棉花糖机旋转与蓬松云缩放
+  if (state.spinning) {
+    headGrp.rotation.y += dt * 16;
+    webGrp.rotation.y -= dt * 7;
+    webGrp.scale.setScalar(0.95 + Math.sin(tSec * 12) * 0.06);
+  }
+  var targetCandy = state.candyReady ? 1.0 : 0.001;
+  var curC = candyCloudGrp.scale.x;
+  candyCloudGrp.scale.setScalar(curC + (targetCandy - curC) * Math.min(1, dt * 7));
+
+  // 工具归位平滑
+  Object.keys(TOOLS).forEach(function (k) {
+    if (!dragState || dragState.id !== k) {
+      TOOLS[k].g.position.lerp(TOOLS[k].goal, Math.min(1, dt * 8.5));
+    }
+  });
+
+  drawLens(tSec);
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+function getScreenPos(id) {
+  var w = getAnchorWorld(id);
+  return w ? projectToScreen(w) : null;
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      stamps: Object.assign({}, stamps),
+      state: Object.assign({}, state)
+    };
+  },
+  screenPos: getScreenPos,
+  getScreenPos: getScreenPos
+};
+
+updateChipsAndLabels();
+updateGuide(false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

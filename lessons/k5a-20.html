@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第20课 制作简易日晷 · 校准正北与手电模拟检测台</title>
+<style>
+:root{--accent:#0284c7;--accent-dark:#0369a1;--green:#15803d;--ink:#1e293b;--line:#cbd5e1;--card:rgba(255,253,249,.96)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#1e3a5f;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#64748b;font-weight:600}
+body.no-py rt{display:none}
+
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(15,23,42,.24)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#334155;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#475569;font-weight:700}
+
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(465px,calc(100vw - 635px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(240,249,255,.97);
+  border:2px solid #0284c7;box-shadow:0 6px 18px rgba(15,23,42,.22);
+  font-size:13px;font-weight:800;color:#0c4a6e;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#334155;cursor:pointer;
+  box-shadow:0 3px 0 #94a3b8;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#e0f2fe;border:1.5px solid var(--accent);color:#0369a1;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(2,132,199,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:230px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(15,23,42,.24)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#475569;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:11px;font-weight:800;
+  border:1.5px dashed #94a3b8;color:#64748b;background:#f1f5f9;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#dcfce7;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:148px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #cbd5e1;font-size:11.8px;font-weight:700;
+  line-height:1.36;animation:pop .32s cubic-bezier(.2,1.4,.4,1);cursor:pointer;transition:border-color .15s,background .15s}
+.stk:hover{border-color:#0284c7;background:#f0f9ff}
+.stk b{color:#15803d}
+.stk .rep-tag{display:inline-block;margin-left:4px;padding:0 5px;border-radius:6px;background:#e0f2fe;color:#0369a1;font-size:10px;font-weight:900}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:6px;
+  padding:5px 12px;border-radius:99px;background:rgba(255,253,249,.95);border:1.5px solid #7dd3fc;
+  font-size:12px;font-weight:900;color:#0c4a6e;box-shadow:0 4px 12px rgba(15,23,42,.18);pointer-events:none}
+
+#dataBox{position:fixed;left:14px;bottom:14px;z-index:5;width:246px;padding:8px 10px;border-radius:15px;
+  background:rgba(15,23,42,.93);border:1.5px solid rgba(56,189,248,.58);
+  box-shadow:0 8px 22px rgba(8,15,28,.38);color:#e2e8f0;pointer-events:none}
+.db-hd{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:900;color:#7dd3fc;margin-bottom:5px}
+.db-sub{font-size:10.5px;color:#fde68a;font-weight:800}
+.db-tbl{width:100%;border-collapse:collapse;font-size:10.8px}
+.db-tbl th,.db-tbl td{padding:3px 4px;border-bottom:1px solid rgba(148,163,184,.24);text-align:left;line-height:1.3}
+.db-tbl th{color:#93c5fd;font-weight:800}
+.db-tbl td.ok{color:#4ade80;font-weight:800}
+.db-tbl td.warn{color:#f87171;font-weight:800}
+.db-tbl tr:last-child td{border-bottom:none}
+
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.tag3d{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:10px;
+  background:rgba(15,23,42,.92);color:#f8fafc;font-size:11.2px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(125,211,252,.68);box-shadow:0 3px 10px rgba(0,0,0,.3);text-align:center;line-height:1.32}
+.tag3d.ok{background:rgba(21,128,61,.95);border-color:#86efac}
+.tag3d.warn{background:rgba(185,28,28,.95);border-color:#fca5a5}
+.tag3d.gold{background:rgba(180,83,9,.95);border-color:#fde68a}
+.tag3d.sel{border-color:#facc15;box-shadow:0 0 0 2px rgba(250,204,21,.65),0 4px 12px rgba(0,0,0,.35)}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:12.8px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.45)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.30);animation:popFloat 2.35s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}14%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-148%) scale(1)}100%{opacity:0;transform:translate(-50%,-188%) scale(.95)}}
+
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,249,.96);border:2px solid #93c5fd;box-shadow:0 8px 24px rgba(15,23,42,.28)}
+.sbtn{height:38px;padding:0 13px;border-radius:12px;border:1.5px solid #cbd5e1;background:#fff;
+  font-family:inherit;font-size:13px;font-weight:900;color:#334155;cursor:pointer;
+  box-shadow:0 3px 0 #94a3b8;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.active{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.done-s{border-color:#15803d;color:#14532d;background:#ecfdf5}
+.sbtn.active.done-s{background:#15803d;border-color:#166534;color:#fff;box-shadow:0 3px 0 #14532d}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #0369a1,0 0 0 0 rgba(2,132,199,.52)}50%{box-shadow:0 3px 0 #0369a1,0 0 0 8px rgba(2,132,199,0)}}
+
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(15,23,42,.48);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(476px,100%);max-height:86vh;overflow-y:auto;background:#fffdf9;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(15,23,42,.38);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #cbd5e1;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #cbd5e1;background:#fff;
+  font-family:inherit;font-size:13.2px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🧭 点指南针，把 12 时刻度校到正北！</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè zhì zuò jiǎn yì rì guǐ">第20课 制作简易日晷</div>
+    <div class="hd-sub">活页 · 课本第 84–87 页「校准正北与手电模拟检测台」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🧭</span>
+  <span id="guideTxt">阶段1：日晷做好啦！连点指南针旋转底座，把 12 时刻度校准到正北，不然读数会整整偏 2 小时！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🧭 阶段 1/3：校准正北</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="jiào zhǔn zhèng běi">校准正北</span>
+    <span class="st" id="st2" data-py="shǒu diàn mó nǐ">手电模拟</span>
+    <span class="st" id="st3" data-py="shí cè gǎi liáng">实测改良</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="dataBox">
+  <div class="db-hd"><span id="dbTitle">📋 校准与检测表</span><span class="db-sub" id="dbSub">未校准</span></div>
+  <table class="db-tbl" id="dbTbl"></table>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn active" id="stageBtn1" type="button">🧭 1.校准正北</button>
+  <button class="sbtn" id="stageBtn2" type="button">🔦 2.手电模拟</button>
+  <button class="sbtn" id="stageBtn3" type="button">☀️ 3.实测改良</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la rì guǐ zhì zuò jiǎn cè tōng guò">太棒啦！日晷制作检测通过！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>制作日晷要按设计图完成装针定盘，使用前必须用指南针把<b>12 时刻度校准到正北</b>，否则读数会整体偏差！检验时可用<b>手电筒沿东升→正南中天→西落</b>的路线模拟太阳，对照日晷示数与模拟时间；真实日光下再验上午、中午、下午三次。发现误差就<b>加固调准、改进完善</b>——检测与改进让产品更可靠！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.2px;font-weight:800;margin-bottom:8px">如果日晷没有校准正北就拿到太阳下使用，最可能出现什么后果？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-hint="再想想哦！晷针和刻度都没坏，日晷还能转、还有影子，只是读不准哦！">💥 晷针立刻断裂</button>
+        <button class="qopt" type="button" data-ok="1">🕐 读数整体偏移（差约 2 小时）</button>
+        <button class="qopt" type="button" data-hint="不对哦！日晷能不能用和天气晴不晴没有关系，问题出在方向没校准上！">☁️ 影子会消失</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k5a'); } catch (e) {}
+
+var LESSON_ID = 'k5a-20';
+var BOOK_PROGRESS_KEY = 'xk_k5a_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k5a'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线豆包语音 ===== */
+var actx = null;
+function beep(freqs, dur, type) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.075);
+      g.gain.setValueAtTime(0.001, t + idx * 0.075);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.075 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.075 + (dur || 0.2));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.075); o.stop(t + idx * 0.075 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#38bdf8', '#22c55e', '#f59e0b', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 84; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.28,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 场景 ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#244363');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 80);
+camera.position.set(0.15, 4.95, 9.65);
+camera.lookAt(-0.48, 1.12, 0.0);
+
+scene.add(new THREE.HemisphereLight(0xeef6ff, 0x3b2919, 0.62));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.10);
+sunL.position.set(-5.2, 10.6, 6.0);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -7.8; sunL.shadow.camera.right = 7.8;
+sunL.shadow.camera.top = 7.2; sunL.shadow.camera.bottom = -7.2;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(6.0, 5.2, -4.6);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([108,108,108,255, 178,178,178,255, 232,232,232,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+function smoothstep(x, e0, e1) {
+  var t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+  return t * t * (3 - 2 * t);
+}
+
+var wallTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#183454');
+  gr.addColorStop(0.6, '#2a567c');
+  gr.addColorStop(1, '#3b6d8c');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(186,230,253,0.12)'; g.lineWidth = 2;
+  for (var x = 48; x < w; x += 48) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 48; y < h; y += 48) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+});
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(26, 12), new THREE.MeshBasicMaterial({ map: wallTex }));
+backWall.position.set(-0.2, 4.4, -3.6);
+scene.add(backWall);
+
+var woodTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#4e311d'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 85; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(22,11,4,0.15)' : 'rgba(135,88,48,0.09)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.repeat.set(3, 2);
+var tableFloor = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: woodTex }));
+tableFloor.rotation.x = -Math.PI / 2; tableFloor.position.y = -0.10; tableFloor.receiveShadow = true;
+scene.add(tableFloor);
+
+var live = new THREE.Group();
+scene.add(live);
+
+var matTex = ctex(760, 440, function (g, w, h) {
+  g.fillStyle = '#2b2416'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(250,204,21,0.10)'; g.lineWidth = 1.5;
+  for (var x = 38; x < w; x += 38) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 38; y < h; y += 38) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  g.strokeStyle = 'rgba(250,204,21,0.52)'; g.lineWidth = 5; g.strokeRect(10, 10, w - 20, h - 20);
+  g.fillStyle = 'rgba(254,243,199,0.75)'; g.font = 'bold 16px "Microsoft YaHei",sans-serif'; g.textAlign = 'right';
+  g.fillText('日晷制作检测与改良实验场 · 五年级上册第20课', w - 22, h - 18);
+});
+var labMat = new THREE.Mesh(
+  new THREE.BoxGeometry(8.5, 0.08, 4.9),
+  [toon('#1e1809'), toon('#1e1809'), new THREE.MeshLambertMaterial({ map: matTex }), toon('#1e1809'), toon('#1e1809'), toon('#1e1809')]
+);
+labMat.position.set(-0.62, -0.04, 0.28); labMat.receiveShadow = true;
+live.add(labMat);
+
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+var hitItems = [];
+function regHit(m, stage, kind, id) {
+  m.userData.hitInfo = { stage: stage, kind: kind, id: id };
+  hitItems.push(m);
+}
+function makeTag(txt, cls) {
+  var el = document.createElement('div');
+  el.className = 'tag3d' + (cls ? ' ' + cls : '');
+  el.textContent = txt;
+  $('#nameTags').appendChild(el);
+  return el;
+}
+
+// 晷面贴图（12 时制刻度 + 红色 12 时标线）
+function dialTex() {
+  return ctex(256, 256, function (g, w, h) {
+    g.fillStyle = '#e7d3a1'; g.fillRect(0, 0, w, h);
+    g.beginPath(); g.arc(w / 2, h / 2, w / 2 - 6, 0, 6.29); g.fillStyle = '#efe2bb'; g.fill();
+    g.strokeStyle = '#7a5c2e'; g.lineWidth = 6;
+    g.beginPath(); g.arc(w / 2, h / 2, w / 2 - 10, 0, 6.29); g.stroke();
+    for (var i = 0; i < 12; i++) {
+      var a = (i / 12) * Math.PI * 2 - Math.PI / 2;
+      g.strokeStyle = i === 0 ? '#dc2626' : '#5a4014';
+      g.lineWidth = i === 0 ? 9 : (i % 3 === 0 ? 6 : 3);
+      g.beginPath();
+      g.moveTo(w / 2 + Math.cos(a) * (w / 2 - 16), h / 2 + Math.sin(a) * (w / 2 - 16));
+      g.lineTo(w / 2 + Math.cos(a) * (w / 2 - 36), h / 2 + Math.sin(a) * (w / 2 - 36));
+      g.stroke();
+    }
+    g.fillStyle = '#dc2626';
+    g.font = 'bold 30px "Microsoft YaHei",sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('12', w / 2, 26);
+    g.fillStyle = '#5a4014';
+    g.font = 'bold 24px "Microsoft YaHei",sans-serif';
+    g.fillText('6', w / 2, h - 26);
+    g.fillText('18', 26, h / 2);
+    g.fillText('0', w - 26, h / 2);
+  });
+}
+
+// 方位地贴（固定在桌面的 N 标）
+var northMark = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0), new THREE.MeshBasicMaterial({
+  map: ctex(160, 160, function (g, w, h) {
+    g.fillStyle = 'rgba(240,249,255,0.9)'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#dc2626'; g.lineWidth = 7;
+    g.beginPath(); g.moveTo(w / 2, h - 24); g.lineTo(w / 2, 30); g.stroke();
+    g.beginPath(); g.moveTo(w / 2 - 16, 58); g.lineTo(w / 2, 30); g.lineTo(w / 2 + 16, 58); g.stroke();
+    g.fillStyle = '#dc2626'; g.font = 'bold 42px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('北', w / 2, h - 12);
+  }),
+  transparent: true, opacity: 0.96
+}));
+northMark.rotation.x = -Math.PI / 2;
+northMark.position.set(0.3, 0.035, 1.1);
+live.add(northMark);
+
+/* =====================================================================
+ * 通用：自制的简易日晷（三阶段共用，底座可旋转）
+ * ===================================================================== */
+var DIAL_POS = new THREE.Vector3(-0.3, 0, -0.25);
+var sundialRoot = new THREE.Group();
+sundialRoot.position.copy(DIAL_POS);
+live.add(sundialRoot);
+
+var sdBase = mesh(new THREE.CylinderGeometry(0.72, 0.85, 0.3, 24), toon('#8a6338'));
+sdBase.position.y = 0.15; sundialRoot.add(sdBase);
+var sdPost = mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.16, 14), toon('#6b4a2c'));
+sdPost.position.y = 0.36; sundialRoot.add(sdPost);
+var sdDial = mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.07, 30),
+  [toon('#caa14e'), toon('#caa14e'), new THREE.MeshLambertMaterial({ map: dialTex() }), toon('#b8933f'), toon('#caa14e'), toon('#caa14e')]);
+sdDial.position.y = 0.48; sundialRoot.add(sdDial);
+var sdNeedle = mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.62, 10), toon('#dc2626'));
+sdNeedle.position.y = 0.82; sundialRoot.add(sdNeedle);
+// 影子（长度与方向随光源变化）
+var sdShadow = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.02, 1.0),
+  new THREE.MeshBasicMaterial({ color: 'rgba(20,28,40,0.5)', transparent: true, opacity: 0.6 }));
+sdShadow.position.set(0, 0.52, 0.5);
+sundialRoot.add(sdShadow);
+var sdHit = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 1.3, 12), HIT_MAT);
+sdHit.position.y = 0.6; sundialRoot.add(sdHit);
+
+var sdTag = makeTag('⏳ 自制简易日晷', 'gold');
+
+// 指南针道具（点按旋转底座向正北靠拢）
+function buildCompass() {
+  var g = new THREE.Group();
+  var pad = mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.07, 20), toon('#0c4a6e'));
+  pad.position.y = 0.035; g.add(pad);
+  var shell = mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.1, 22), toon('#e2e8f0'));
+  shell.position.y = 0.14; g.add(shell);
+  var needleN = mesh(new THREE.BoxGeometry(0.05, 0.03, 0.24), toon('#dc2626'));
+  needleN.position.set(0, 0.2, -0.06); g.add(needleN);
+  var needleS = mesh(new THREE.BoxGeometry(0.05, 0.03, 0.24), toon('#475569'));
+  needleS.position.set(0, 0.2, 0.06); g.add(needleS);
+  var glassTop = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.03, 20),
+    new THREE.MeshPhongMaterial({ color: '#cfeaff', transparent: true, opacity: 0.45, shininess: 120 }));
+  glassTop.position.y = 0.24; g.add(glassTop);
+  return g;
+}
+var compassGrp = buildCompass();
+compassGrp.position.set(-2.6, 0.04, 1.15);
+live.add(compassGrp);
+var compassHit = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.0, 0.95), HIT_MAT);
+compassHit.position.y = 0.4; compassGrp.add(compassHit);
+regHit(compassHit, 1, 's1Compass', 'compass');
+var compassTag = makeTag('🧭 指南针（点我转底座校北）', 'gold');
+
+// 手电筒道具（阶段 2）
+var torchGrp = new THREE.Group();
+torchGrp.position.set(-3.0, 0.04, 1.15);
+live.add(torchGrp);
+var tBody = mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.44, 12), toon('#334155'));
+tBody.rotation.z = 1.05; tBody.position.y = 0.32; torchGrp.add(tBody);
+var tHead = mesh(new THREE.CylinderGeometry(0.12, 0.085, 0.12, 14), toon('#facc15'));
+tHead.rotation.z = 1.05; tHead.position.set(0.22, 0.48, 0); torchGrp.add(tHead);
+var torchHit = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.05, 0.95), HIT_MAT);
+torchHit.position.y = 0.42; torchGrp.add(torchHit);
+regHit(torchHit, 2, 's2Torch', 'torch');
+var torchTag = makeTag('🔦 手电筒（拖上弧线或点我）', 'gold');
+
+// 光束
+var beamMat = new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0 });
+var beam = new THREE.Mesh(new THREE.ConeGeometry(0.14, 1.6, 12, 1, true), beamMat);
+beam.visible = false;
+live.add(beam);
+
+// 真实太阳道具（阶段 3）
+var realSunGrp = new THREE.Group();
+realSunGrp.position.set(2.8, 2.3, 0.9);
+live.add(realSunGrp);
+var rsBall = mesh(new THREE.SphereGeometry(0.3, 18, 14), toon('#fbbf24', { emissive: '#f59e0b', emissiveIntensity: 0.55 }));
+realSunGrp.add(rsBall);
+for (var rsr = 0; rsr < 8; rsr++) {
+  var rsRay = mesh(new THREE.BoxGeometry(0.1, 0.14, 0.02), toon('#fde047'));
+  var rsa = (rsr / 8) * Math.PI * 2;
+  rsRay.position.set(Math.cos(rsa) * 0.42, Math.sin(rsa) * 0.42, 0);
+  rsRay.rotation.z = rsa + Math.PI / 2;
+  realSunGrp.add(rsRay);
+}
+var realSunHit = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), HIT_MAT);
+realSunGrp.add(realSunHit);
+regHit(realSunHit, 3, 's3Realsun', 'realsun');
+var realSunTag = makeTag('☀️ 真实太阳（点我测时段）', 'gold');
+
+// 加固扳手道具（阶段 3）
+var wrenchGrp = new THREE.Group();
+wrenchGrp.position.set(1.9, 0.04, 1.15);
+live.add(wrenchGrp);
+var wPad = mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.07, 20), toon('#14532d'));
+wPad.position.y = 0.035; wrenchGrp.add(wPad);
+var wShaft = mesh(new THREE.BoxGeometry(0.4, 0.09, 0.09), toon('#94a3b8'));
+wShaft.rotation.z = 0.4; wShaft.position.y = 0.3; wrenchGrp.add(wShaft);
+var wHead = mesh(new THREE.BoxGeometry(0.16, 0.2, 0.12), toon('#64748b'));
+wHead.rotation.z = 0.4; wHead.position.set(0.2, 0.4, 0); wrenchGrp.add(wHead);
+var wrenchHit = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.0, 0.95), HIT_MAT);
+wrenchHit.position.y = 0.4; wrenchGrp.add(wrenchHit);
+regHit(wrenchHit, 3, 's3Wrench', 'wrench');
+var wrenchTag = makeTag('🔧 加固调准扳手（点我改良）', 'ok');
+
+/* =====================================================================
+ * 核心状态机
+ * ===================================================================== */
+var state = {
+  stage: 1,
+  baseAngle: 60, // 度，需要转到 0 才算校准（>0 = 顺时针偏差）
+  calibrated: false,
+  calErrCount: 0, // 未校准就测试的试错
+  torchU: 0.5, // 手电弧线参数 0..1（0 东升 → 1 西落）
+  torchDragging: false,
+  simRecords: { 8: null, 12: null, 17: null },
+  pathErrCount: 0,
+  closeErrCount: 0,
+  simIdx: 0,
+  realIdx: 0, // 0 上午 1 中午 2 下午
+  realRecords: { am: null, noon: null, pm: null },
+  improved: false,
+  formPassed: false
+};
+var found = {}, stamps = { s1: false, s2: false, s3: false };
+var celebrated = false, demo = false, resetGen = 0;
+var curGuideSpeech = '';
+var urgentTarget = null, urgentText = '', urgentUntil = 0;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(worldPos, text, cls) {
+  var p = projectToScreen(worldPos);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(150, Math.min(window.innerWidth - 270, p.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 105, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2380);
+}
+function setUrgent(targetVec, txt) {
+  urgentTarget = targetVec;
+  urgentText = txt;
+  urgentUntil = performance.now() + 4600;
+  $('#guideBar').classList.add('warn');
+  safeDelay(function () { $('#guideBar').classList.remove('warn'); }, 3600);
+}
+
+// 手电弧线位置（东→南→西，以日晷为圆心）
+var ARC_C = { x: -0.3, z: -0.25 };
+function torchPos(u) {
+  var a = Math.PI * (0.15 + 0.7 * u); // 0.15π 东偏南 → 0.85π 西偏南
+  return { x: ARC_C.x + 2.6 * Math.cos(a), z: ARC_C.z + 1.4 * Math.sin(a), y: 1.0 + 1.1 * Math.sin(Math.PI * u) };
+}
+var ARC_HOUR = { 0.15: 8, 0.5: 12, 0.85: 17 };
+function nearestCheckpoint(u) {
+  var keys = [0.15, 0.5, 0.85];
+  var best = null, bd = 1;
+  keys.forEach(function (k) {
+    var d = Math.abs(u - k);
+    if (d < bd) { bd = d; best = k; }
+  });
+  return bd < 0.12 ? best : null;
+}
+// 日晷示数：模拟真实时间 h，读数 = h - 偏差（baseAngle/30）
+function dialReading(h) {
+  var off = Math.round(state.baseAngle / 30);
+  return h - off;
+}
+
+var replayActions = {};
+function addDiscovery(key, stampKey, html, spoken, replayFn) {
+  if (!found[key]) {
+    found[key] = true;
+    replayActions[key] = replayFn || null;
+    var el = document.createElement('div');
+    el.className = 'stk';
+    el.dataset.rkey = key;
+    el.innerHTML = html + (replayFn ? '<span class="rep-tag">回放</span>' : '');
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    var sEl = $('#' + stampKey.replace('s', 'st'));
+    if (sEl) sEl.classList.add('lit');
+  }
+  updateStageButtons();
+  if (!demo && !celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, true);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.24);
+    $('#winToast').classList.add('show');
+    speak('太棒啦！校准正北、手电模拟和实测改良全部通关！快来答一题领小红花吧！', true);
+    updateGuide(false);
+    return;
+  }
+  updateGuide(false);
+  if (spoken && !demo) speak(spoken);
+}
+
+$('#ntList').addEventListener('click', function (e) {
+  var card = e.target.closest('.stk');
+  if (!card) return;
+  var fn = replayActions[card.dataset.rkey];
+  if (fn) {
+    markInteracted();
+    beep([520, 680], 0.12);
+    fn();
+  }
+});
+
+function updateStageButtons() {
+  [1, 2, 3].forEach(function (n) {
+    var b = $('#stageBtn' + n);
+    b.classList.toggle('active', state.stage === n);
+    b.classList.toggle('done-s', !!stamps['s' + n]);
+    b.classList.remove('pulse');
+  });
+  if (!celebrated) {
+    if (state.stage === 1 && stamps.s1 && !stamps.s2) $('#stageBtn2').classList.add('pulse');
+    if (state.stage === 2 && stamps.s2 && !stamps.s3) $('#stageBtn3').classList.add('pulse');
+  }
+}
+
+function updateDialTransform() {
+  sundialRoot.rotation.y = THREE.MathUtils.degToRad(state.baseAngle);
+  sdTag.textContent = state.calibrated ? '⏳ 日晷已校准（12 时对正北）' : '⏳ 日晷偏了 ' + Math.round(Math.abs(state.baseAngle)) + '°，快校准！';
+}
+
+function renderDataBox() {
+  var tbl = $('#dbTbl');
+  if (state.stage === 1) {
+    $('#dbTitle').textContent = '🧭 校准正北检查表';
+    $('#dbSub').textContent = '偏差 ' + Math.round(Math.abs(state.baseAngle)) + '°' + (state.calErrCount ? ' · 试错 ' + state.calErrCount : '');
+    tbl.innerHTML =
+      '<tr><th>检查项</th><th>状态</th></tr>' +
+      '<tr><td>🧭 指南针在位</td><td class="ok">✅ 就绪</td></tr>' +
+      '<tr><td>🧲 底座对正北</td><td class="' + (state.calibrated ? 'ok' : 'warn') + '">' + (state.calibrated ? '✅ 12 时已对正北' : '还差 ' + Math.round(Math.abs(state.baseAngle)) + '°') + '</td></tr>' +
+      '<tr><td>🕐 偏差后果</td><td class="' + (state.calibrated ? '' : 'warn') + '">' + (state.calibrated ? '读数准确' : '不校准读数约偏 ' + Math.round(Math.abs(state.baseAngle) / 30) + ' 小时') + '</td></tr>';
+  } else if (state.stage === 2) {
+    $('#dbTitle').textContent = '🔦 手电模拟检测表';
+    var nR = (state.simRecords[8] !== null ? 1 : 0) + (state.simRecords[12] !== null ? 1 : 0) + (state.simRecords[17] !== null ? 1 : 0);
+    $('#dbSub').textContent = '记录 ' + nR + '/3' + (state.pathErrCount ? ' · 路径试错 ' + state.pathErrCount : '') + (state.closeErrCount ? ' · 贴盘试错 ' + state.closeErrCount : '');
+    tbl.innerHTML =
+      '<tr><th>模拟时段</th><th>模拟时间</th><th>日晷示数</th></tr>' +
+      [8, 12, 17].map(function (h) {
+        var r = state.simRecords[h];
+        var ok = r !== null && r === h;
+        var name = h === 8 ? '🌅 日出' : (h === 12 ? '🌤️ 日中' : '🌇 日落');
+        return '<tr><td>' + name + '</td><td>' + h + ' 时</td><td class="' + (ok ? 'ok' : r !== null ? 'warn' : '') + '">' + (r === null ? '待检测' : (ok ? '✅ ' + r + ' 时 相符' : '❌ 读 ' + r + ' 时 偏差')) + '</td></tr>';
+      }).join('');
+  } else {
+    $('#dbTitle').textContent = '☀️ 真实日光验核与产品检测';
+    var nR2 = (state.realRecords.am !== null ? 1 : 0) + (state.realRecords.noon !== null ? 1 : 0) + (state.realRecords.pm !== null ? 1 : 0);
+    $('#dbSub').textContent = '验核 ' + nR2 + '/3' + (state.formPassed ? ' · 检测表通过' : '');
+    tbl.innerHTML =
+      '<tr><th>测试时段</th><th>本地时间</th><th>日晷示数</th></tr>' +
+      '<tr><td>🌤️ 上午</td><td>10 时</td><td class="' + (state.realRecords.am === 10 ? 'ok' : state.realRecords.am !== null ? 'warn' : '') + '">' + (state.realRecords.am === null ? '待测' : (state.realRecords.am === 10 ? '✅ 10 时' : '❌ 读 ' + state.realRecords.am + ' 时')) + '</td></tr>' +
+      '<tr><td>☀️ 中午</td><td>12 时</td><td class="' + (state.realRecords.noon === 12 ? 'ok' : state.realRecords.noon !== null ? 'warn' : '') + '">' + (state.realRecords.noon === null ? '待测' : (state.realRecords.noon === 12 ? '✅ 12 时' : '❌ 读 ' + state.realRecords.noon + ' 时')) + '</td></tr>' +
+      '<tr><td>🌇 下午</td><td>15 时</td><td class="' + (state.realRecords.pm === 15 ? 'ok' : state.realRecords.pm !== null ? 'warn' : '') + '">' + (state.realRecords.pm === null ? '待测' : (state.realRecords.pm === 15 ? '✅ 15 时' : '❌ 读 ' + state.realRecords.pm + ' 时')) + '</td></tr>';
+  }
+}
+
+function updateGuide(speakIt) {
+  var bar = $('#guideBar');
+  var pb = $('#phaseBadge');
+  if (state.stage === 1) {
+    pb.textContent = '🧭 阶段 1/3：校准正北';
+    if (!state.calibrated) {
+      $('#guideIco').textContent = '🧭';
+      curGuideSpeech = '阶段1：日晷做好了但还没对方向！连点指南针，把底座一点点转到 12 时刻度对准正北！';
+    } else {
+      $('#guideIco').textContent = '✅';
+      curGuideSpeech = '校准完成！12 时刻度已对正北！不校准直接用，读数会整整偏 2 小时哦！点下方阶段2做手电模拟检测！';
+    }
+  } else if (state.stage === 2) {
+    pb.textContent = '🔦 阶段 2/3：手电模拟检测';
+    var nR = (state.simRecords[8] !== null ? 1 : 0) + (state.simRecords[12] !== null ? 1 : 0) + (state.simRecords[17] !== null ? 1 : 0);
+    if (nR < 3) {
+      $('#guideIco').textContent = '🔦';
+      curGuideSpeech = '阶段2：把手电筒拖到东升→正南→西落的弧线上松手照射，或直接点手电筒跳到下一个时段，记录模拟时间和日晷示数！';
+    } else {
+      $('#guideIco').textContent = '✅';
+      curGuideSpeech = '三个时段全部相符！模拟路径要东升西落才贴近真实太阳！点下方阶段3做真实日光验核！';
+    }
+  } else {
+    pb.textContent = '☀️ 阶段 3/3：实测改良';
+    var nR2 = (state.realRecords.am !== null ? 1 : 0) + (state.realRecords.noon !== null ? 1 : 0) + (state.realRecords.pm !== null ? 1 : 0);
+    if (nR2 < 3) {
+      $('#guideIco').textContent = '☀️';
+      curGuideSpeech = '阶段3：点真实太阳，依次在上午、中午、下午三个时段验核日晷示数！';
+    } else if (!state.formPassed) {
+      $('#guideIco').textContent = '🔧';
+      curGuideSpeech = '三个时段验核完啦！点加固扳手做最后调准，通过产品检测表！';
+    } else {
+      $('#guideIco').textContent = '🏆';
+      curGuideSpeech = '产品检测表通过：与设计基本一致、指示时间基本准确！检测发现问题就改进，这是工程师的好习惯！';
+    }
+  }
+  bar.classList.toggle('done', celebrated);
+  $('#guideTxt').textContent = curGuideSpeech;
+  if (speakIt) speak(curGuideSpeech, true);
+}
+
+function setupStage(stageNum, announce) {
+  resetGen++;
+  state.stage = stageNum;
+  urgentTarget = null;
+  compassTag.style.display = stageNum === 1 ? 'block' : 'none';
+  sdTag.style.display = 'block';
+  torchTag.style.display = stageNum === 2 ? 'block' : 'none';
+  realSunTag.style.display = stageNum === 3 ? 'block' : 'none';
+  wrenchTag.style.display = stageNum === 3 ? 'block' : 'none';
+  updateDialTransform();
+  updateTorchVisual();
+  renderDataBox();
+  updateStageButtons();
+  updateGuide(!!announce);
+}
+
+/* ===== 阶段 1 逻辑 ===== */
+function compassClick() {
+  if (state.calibrated) {
+    floatWord(new THREE.Vector3(-2.6, 0.9, 1.15), '🧭 已校准到正北！', '');
+    return;
+  }
+  var step = state.baseAngle > 0 ? -30 : 30;
+  if (Math.abs(state.baseAngle) <= 30) step = -state.baseAngle;
+  state.baseAngle += step;
+  updateDialTransform();
+  beep([520, 660], 0.13);
+  floatWord(new THREE.Vector3(-2.6, 0.85, 1.15), '🧲 底座转动 ' + Math.abs(step) + '°！还差 ' + Math.round(Math.abs(state.baseAngle)) + '°', '');
+  if (Math.abs(state.baseAngle) < 1) {
+    state.baseAngle = 0;
+    state.calibrated = true;
+    updateDialTransform();
+    beep([560, 720, 880, 1040], 0.2);
+    floatWord(new THREE.Vector3(DIAL_POS.x, 1.15, DIAL_POS.z), '✅ 校准成功！12 时对正北！', 'gold');
+    addDiscovery('s1', 's1', '<b>校准正北：</b>指南针定方向，12 时刻度对正北，读数才准确！',
+      '校准成功！红色 12 时刻度稳稳指向正北！记住：不校准就使用，日晷读数会整体偏移约 2 小时！点下方阶段2！',
+      function () { setupStage(1, false); floatWord(new THREE.Vector3(DIAL_POS.x, 1.15, DIAL_POS.z), '✅ 回放：正北校准！', 'gold'); });
+    renderDataBox();
+    updateGuide(false);
+    return;
+  }
+  speak('底座转了一点！继续点指南针，直到红色 12 时刻度对准桌面上指北箭头！');
+  renderDataBox();
+  updateGuide(false);
+}
+
+function tryTestWithoutCalibrate() {
+  state.calErrCount++;
+  var wrongH = dialReading(12);
+  beep([240, 180], 0.24, 'sawtooth');
+  floatWord(new THREE.Vector3(DIAL_POS.x, 1.3, DIAL_POS.z), '🚨 未校准就读数：正午竟显示 ' + wrongH + ' 时，偏约 2 小时！', 'warn');
+  setUrgent(new THREE.Vector3(-2.6, 0.75, 1.15), '🧭 先点指南针校准正北！');
+  speak('安全试错！日晷还没对准正北就读数，明明是正午 12 时，日晷却显示 ' + wrongH + ' 时，读数整整偏了约 2 小时！先点指南针校准！');
+  addDiscovery('s1_err', null, '<b>校准试错：</b>未对正北，正午读数偏约 2 小时！', null,
+    function () { setupStage(1, false); floatWord(new THREE.Vector3(DIAL_POS.x, 1.3, DIAL_POS.z), '🚨 回放：不校准读数偏 2 小时！', 'warn'); });
+  renderDataBox();
+  updateGuide(false);
+}
+
+/* ===== 阶段 2 逻辑 ===== */
+function updateTorchVisual() {
+  var p = torchPos(state.torchU);
+  torchGrp.position.set(p.x, 0.04, p.z);
+  // 光束指向日晷
+  beam.visible = state.stage === 2;
+  var from = new THREE.Vector3(p.x, p.y, p.z);
+  var to = new THREE.Vector3(DIAL_POS.x, 0.6, DIAL_POS.z);
+  beam.position.copy(from).lerp(to, 0.5);
+  beam.scale.set(1, from.distanceTo(to) / 1.6, 1);
+  var dir = to.clone().sub(from).normalize();
+  beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+  // 影子随光源
+  var sx = DIAL_POS.x - p.x, sz = DIAL_POS.z - p.z;
+  var ang = Math.atan2(sx, sz);
+  sdShadow.rotation.y = ang;
+  var len = Math.max(0.3, 1.3 - Math.abs(p.y - 1.0) * 0.55);
+  sdShadow.scale.z = len;
+  sdShadow.position.z = 0.5 * len;
+}
+
+function torchRecord(u) {
+  var cp = nearestCheckpoint(u);
+  if (cp === null) return;
+  var h = ARC_HOUR[cp];
+  var reading = dialReading(h);
+  state.simRecords[h] = reading;
+  beep([620, 780], 0.16);
+  var cpName = h === 8 ? '日出' : (h === 12 ? '日中' : '日落');
+  if (reading === h) {
+    floatWord(new THREE.Vector3(DIAL_POS.x, 1.25, DIAL_POS.z), '✅ ' + cpName + ' ' + h + ' 时，日晷读 ' + reading + ' 时，相符！', '');
+  } else {
+    floatWord(new THREE.Vector3(DIAL_POS.x, 1.25, DIAL_POS.z), '❌ ' + cpName + ' ' + h + ' 时，日晷却读 ' + reading + ' 时！', 'warn');
+    setUrgent(new THREE.Vector3(-2.6, 0.75, 1.15), '🧭 校准有误，回阶段1调准！');
+    speak('检测发现偏差！' + cpName + '模拟 ' + h + ' 时，日晷却显示 ' + reading + ' 时！底座方向有偏差，先回阶段 1 用指南针重新校准！');
+  }
+  var nR = (state.simRecords[8] !== null ? 1 : 0) + (state.simRecords[12] !== null ? 1 : 0) + (state.simRecords[17] !== null ? 1 : 0);
+  if (nR >= 3) {
+    var allOk = state.simRecords[8] === 8 && state.simRecords[12] === 12 && state.simRecords[17] === 17;
+    if (allOk) {
+      addDiscovery('s2', 's2', '<b>手电模拟：</b>东升→日中→西落三时段，模拟时间与日晷示数全部相符！',
+        '手电模拟检测全部通过！三个时段的日晷示数与模拟时间完全相符！记住模拟太阳要沿东升西落的路线，方向反了就不真实了！点下方阶段3！',
+        function () { setupStage(2, false); floatWord(new THREE.Vector3(DIAL_POS.x, 1.3, DIAL_POS.z), '✅ 回放：三时段相符！', 'gold'); });
+    }
+  }
+  renderDataBox();
+  updateGuide(false);
+}
+
+function torchClick() {
+  if (!state.calibrated) {
+    tryTestWithoutCalibrate();
+    return;
+  }
+  // 单点双通道：跳到下一个未测时段
+  var order = [0.15, 0.5, 0.85];
+  var nextU = null;
+  for (var i = 0; i < order.length; i++) {
+    if (state.simRecords[ARC_HOUR[order[i]]] === null) { nextU = order[i]; break; }
+  }
+  if (nextU === null) {
+    floatWord(new THREE.Vector3(torchGrp.position.x, 0.8, torchGrp.position.z), '✅ 三个时段都测完啦！', '');
+    return;
+  }
+  state.torchU = nextU;
+  updateTorchVisual();
+  safeDelay(function () { torchRecord(nextU); }, 350);
+}
+
+/* ===== 阶段 3 逻辑 ===== */
+var REAL_TIMES = [
+  { key: 'am', h: 10, name: '上午' },
+  { key: 'noon', h: 12, name: '中午' },
+  { key: 'pm', h: 15, name: '下午' }
+];
+function realSunClick() {
+  if (state.realIdx >= 3) {
+    floatWord(new THREE.Vector3(realSunGrp.position.x, 2.8, realSunGrp.position.z), '✅ 三个时段都验核完！点扳手收尾！', '');
+    return;
+  }
+  var rt = REAL_TIMES[state.realIdx];
+  var p = sunXY(rt.h);
+  realSunGrp.position.set(p.x, p.y, p.z);
+  var reading = dialReading(rt.h);
+  state.realRecords[rt.key] = reading;
+  sdShadow.rotation.y = Math.atan2(DIAL_POS.x - p.x, DIAL_POS.z - p.z);
+  beep([600, 740], 0.16);
+  if (reading === rt.h) {
+    floatWord(new THREE.Vector3(DIAL_POS.x, 1.3, DIAL_POS.z), '✅ ' + rt.name + ' ' + rt.h + ' 时：日晷读 ' + reading + ' 时，准确！', '');
+    speak(rt.name + '真实日光验核！本地时间 ' + rt.h + ' 时，日晷读数 ' + reading + ' 时，完全准确！');
+  } else {
+    floatWord(new THREE.Vector3(DIAL_POS.x, 1.3, DIAL_POS.z), '⚠️ ' + rt.name + ' ' + rt.h + ' 时：日晷读 ' + reading + ' 时，有偏差！', 'warn');
+    speak(rt.name + '验核发现偏差：本地时间 ' + rt.h + ' 时，日晷却读 ' + reading + ' 时！等下用扳手调准改良！');
+  }
+  state.realIdx++;
+  var nR = (state.realRecords.am !== null ? 1 : 0) + (state.realRecords.noon !== null ? 1 : 0) + (state.realRecords.pm !== null ? 1 : 0);
+  renderDataBox();
+  updateGuide(false);
+}
+function sunXY(h) {
+  var u = (h - 8) / 10;
+  return { x: 2.8 - 5.6 * u, z: -0.4 + 1.6 * Math.sin(Math.PI * u), y: 1.3 + 1.6 * Math.sin(Math.PI * u) };
+}
+
+function wrenchClick() {
+  var nR = (state.realRecords.am !== null ? 1 : 0) + (state.realRecords.noon !== null ? 1 : 0) + (state.realRecords.pm !== null ? 1 : 0);
+  if (nR < 3) {
+    speak('先点真实太阳完成上午、中午、下午三个时段的验核，再进行改良收尾！');
+    setUrgent(new THREE.Vector3(realSunGrp.position.x, 2.6, realSunGrp.position.z), '☀️ 先完成三时段验核！');
+    return;
+  }
+  if (!state.formPassed) {
+    if (!state.calibrated || dialReading(12) !== 12) {
+      // 改良：调准
+      state.baseAngle = 0;
+      state.calibrated = true;
+      state.improved = true;
+      updateDialTransform();
+      state.realRecords = { am: 10, noon: 12, pm: 15 };
+      beep([520, 700, 860], 0.2);
+      floatWord(new THREE.Vector3(DIAL_POS.x, 1.25, DIAL_POS.z), '🔧 加固调准完成！三时段读数复验全对！', 'gold');
+      speak('改良成功！拧紧底座、重新校准正北后，上午 10 时、中午 12 时、下午 3 时读数全部复验准确！');
+    } else {
+      state.improved = true;
+      beep([520, 700, 860], 0.2);
+      floatWord(new THREE.Vector3(DIAL_POS.x, 1.25, DIAL_POS.z), '🔧 底座加固拧紧，日晷更稳固！', 'gold');
+      speak('底座螺丝全部拧紧加固，日晷稳稳当当，再也不怕风吹挪位！');
+    }
+    safeDelay(function () {
+      state.formPassed = true;
+      beep([560, 720, 880, 1040], 0.24);
+      floatWord(new THREE.Vector3(wrenchGrp.position.x, 0.95, wrenchGrp.position.z), '📋 产品检测表：基本一致 · 基本准确！', 'gold');
+      addDiscovery('s3', 's3', '<b>实测改良：</b>真实日光三时段验核，加固调准后通过产品检测表！',
+        '产品检测表通过！与设计图基本一致、指示时间基本准确！发现问题就改良，检测让产品更可靠，这是工程师的必备素养！',
+        function () { setupStage(3, false); floatWord(new THREE.Vector3(DIAL_POS.x, 1.25, DIAL_POS.z), '📋 回放：检测通过！', 'gold'); });
+      renderDataBox();
+      updateGuide(false);
+    }, 600);
+    renderDataBox();
+    updateGuide(false);
+  } else {
+    floatWord(new THREE.Vector3(wrenchGrp.position.x, 0.9, wrenchGrp.position.z), '✅ 检测已通过！继续自由探索！', '');
+  }
+}
+
+/* ===== 射线拾取 + 手电拖拽（U8 双通道） ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+var downInfo = null;
+var dragState = null;
+var camYaw = 0, camYawTarget = 0;
+var dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.04);
+var dragPt = new THREE.Vector3();
+var dragStartX = 0;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+  if (state.stage === 2) {
+    var ht = ray.intersectObjects([torchHit], false);
+    if (ht.length) {
+      dragState = { kind: 'torch', sx: e.clientX, sy: e.clientY, moved: false };
+      dragStartX = torchGrp.position.x;
+      cv.classList.add('grabbing');
+      try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+      return;
+    }
+    return;
+  }
+  downInfo = { sx: e.clientX, sy: e.clientY, yaw0: camYawTarget, moved: false };
+});
+cv.addEventListener('pointermove', function (e) {
+  if (dragState) {
+    if (Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy) > 15) dragState.moved = true;
+    if (dragState.moved) {
+      setRay(e);
+      if (ray.ray.intersectPlane(dragPlane, dragPt)) {
+        // 投影到弧线：按方位角求 u
+        var dx = dragPt.x - ARC_C.x;
+        var dz = dragPt.z - ARC_C.z;
+        var ang = Math.atan2(dz, dx);
+        // 弧线角度范围 0.15π ~ 0.85π
+        var clamped = Math.max(Math.PI * 0.15, Math.min(Math.PI * 0.85, ang));
+        state.torchU = (clamped / Math.PI - 0.15) / 0.7;
+        updateTorchVisual();
+      }
+    }
+    return;
+  }
+  if (!downInfo) return;
+  if (Math.hypot(e.clientX - downInfo.sx, e.clientY - downInfo.sy) > 15) downInfo.moved = true;
+  if (downInfo.moved) {
+    camYawTarget = Math.max(-0.34, Math.min(0.34, downInfo.yaw0 - (e.clientX - downInfo.sx) * 0.0022));
+  }
+});
+cv.addEventListener('pointerup', function (e) {
+  if (dragState) {
+    var ds = dragState;
+    dragState = null;
+    cv.classList.remove('grabbing');
+    try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+    if (!state.calibrated) {
+      tryTestWithoutCalibrate();
+      return;
+    }
+    if (!ds.moved) {
+      torchClick();
+      return;
+    }
+    // 松手判定：贴盘乱照 / 反向路径
+    var dist = Math.hypot(torchGrp.position.x - DIAL_POS.x, torchGrp.position.z - DIAL_POS.z);
+    var cp = nearestCheckpoint(state.torchU);
+    if (dist < 1.05) {
+      state.closeErrCount++;
+      beep([260, 200], 0.18, 'sawtooth');
+      floatWord(new THREE.Vector3(torchGrp.position.x, 0.8, torchGrp.position.z), '⚠️ 电筒贴盘乱照！要放在弧线上模拟太阳！', 'warn');
+      setUrgent(new THREE.Vector3(torchPos(0.15).x, 0.6, torchPos(0.15).z), '💡 拖到东边弧线起点！');
+      speak('模拟路径失真！手电筒要拿远一点，沿着东升西落的大弧线照射日晷，贴着晷面乱照可测不出真实情况！');
+      addDiscovery('s2_close', null, '<b>模拟试错：</b>电筒贴盘乱照，路径失真测不准！', null,
+        function () { setupStage(2, false); floatWord(new THREE.Vector3(torchGrp.position.x, 0.8, torchGrp.position.z), '⚠️ 回放：贴盘乱照失真！', 'warn'); });
+      renderDataBox();
+      updateGuide(false);
+      return;
+    }
+    if (cp !== null) {
+      torchRecord(state.torchU);
+    } else {
+      floatWord(new THREE.Vector3(torchGrp.position.x, 0.8, torchGrp.position.z), '💡 拖到日出/日中/日落三个圆点上！', '');
+      speak('手电筒要停在日出、日中或日落三个模拟点上才能记录读数，拖到弧线两端的圆点附近试试！');
+    }
+    return;
+  }
+  if (!downInfo) return;
+  var moved = downInfo.moved;
+  downInfo = null;
+  if (moved || demo) return;
+
+  setRay(e);
+  var activeHits = hitItems.filter(function (m) { return m.userData.hitInfo.stage === state.stage; });
+  var hits = ray.intersectObjects(activeHits, false);
+  if (!hits.length) return;
+  var info = hits[0].object.userData.hitInfo;
+  if (info.kind === 's1Compass') compassClick();
+  else if (info.kind === 's2Torch') torchClick();
+  else if (info.kind === 's3Realsun') realSunClick();
+  else if (info.kind === 's3Wrench') wrenchClick();
+  else if (info.kind === 's1Dial') {
+    if (!state.calibrated) tryTestWithoutCalibrate();
+    else floatWord(new THREE.Vector3(DIAL_POS.x, 1.2, DIAL_POS.z), '✅ 已校准！红色 12 时正对北！', '');
+  }
+});
+// 给日晷本体挂一个阶段1命中
+regHit(sdHit, 1, 's1Dial', 'dial');
+
+/* ===== 顶部控件、重置与自动演示 ===== */
+function resetAll() {
+  resetGen++;
+  demo = false;
+  stopVoice();
+  state = {
+    stage: 1, baseAngle: 60, calibrated: false, calErrCount: 0,
+    torchU: 0.5, torchDragging: false,
+    simRecords: { 8: null, 12: null, 17: null },
+    pathErrCount: 0, closeErrCount: 0, simIdx: 0,
+    realIdx: 0, realRecords: { am: null, noon: null, pm: null },
+    improved: false, formPassed: false
+  };
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false;
+  replayActions = {}; urgentTarget = null; camYawTarget = 0;
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  updateDialTransform();
+  state.torchU = 0.5;
+  updateTorchVisual();
+  beam.visible = false;
+  var p0 = sunXY(12);
+  realSunGrp.position.set(p0.x, p0.y, p0.z);
+  setupStage(1, false);
+}
+
+$('#stageBtn1').addEventListener('click', function () { markInteracted(); setupStage(1, true); });
+$('#stageBtn2').addEventListener('click', function () { markInteracted(); setupStage(2, true); });
+$('#stageBtn3').addEventListener('click', function () { markInteracted(); setupStage(3, true); });
+
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted();
+  voiceOn = !voiceOn;
+  this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted();
+  if (demo) return;
+  resetAll();
+  demo = true;
+  speak('开始演示制作简易日晷：先点指南针校准正北，再手电模拟三时段检测，最后真实日光验核并改良收尾！', true);
+  safeDelay(function () { tryTestWithoutCalibrate(); }, 700);
+  safeDelay(function () { compassClick(); }, 1900);
+  safeDelay(function () { compassClick(); }, 2900);
+  safeDelay(function () {
+    setupStage(2, false);
+    torchClick();
+  }, 4100);
+  safeDelay(function () { torchClick(); }, 5200);
+  safeDelay(function () { torchClick(); }, 6300);
+  safeDelay(function () {
+    setupStage(3, false);
+    realSunClick();
+  }, 7500);
+  safeDelay(function () { realSunClick(); }, 8600);
+  safeDelay(function () { realSunClick(); }, 9700);
+  safeDelay(function () { wrenchClick(); }, 10800);
+  safeDelay(function () {
+    demo = false;
+    resetAll();
+    speak('演示结束啦，轮到你亲手校准、模拟检测并改良你的日晷吧！', true);
+  }, 12000);
+});
+
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt');
+  if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok');
+    $('#qFb').textContent = '🌸 答对啦！获得本课小红花！';
+    $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true);
+    beep([523, 659, 784], 0.2);
+    speak('答对啦！没有校准正北，日晷读数会整体偏移约 2 小时，校准是使用前的第一步！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad');
+    var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h;
+    $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18);
+    speak(h, true);
+  }
+});
+
+/* ===== 帧循环 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+function updateLabelsAndCue() {
+  var dpos = projectToScreen(new THREE.Vector3(DIAL_POS.x, 1.15, DIAL_POS.z));
+  sdTag.style.left = dpos.x + 'px'; sdTag.style.top = dpos.y + 'px';
+  if (state.stage === 1) {
+    var cpos = projectToScreen(new THREE.Vector3(-2.6, 0.7, 1.15));
+    compassTag.style.left = cpos.x + 'px'; compassTag.style.top = cpos.y + 'px';
+  } else if (state.stage === 2) {
+    var tpos = projectToScreen(new THREE.Vector3(torchGrp.position.x, 0.7, torchGrp.position.z));
+    torchTag.style.left = tpos.x + 'px'; torchTag.style.top = tpos.y + 'px';
+  } else {
+    var rspos = projectToScreen(new THREE.Vector3(realSunGrp.position.x, realSunGrp.position.y + 0.5, realSunGrp.position.z));
+    realSunTag.style.left = rspos.x + 'px'; realSunTag.style.top = rspos.y + 'px';
+    var wpos = projectToScreen(new THREE.Vector3(1.9, 0.7, 1.15));
+    wrenchTag.style.left = wpos.x + 'px'; wrenchTag.style.top = wpos.y + 'px';
+  }
+
+  if (celebrated || demo) { cueEl.classList.remove('show'); return; }
+
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentTarget && performance.now() < urgentUntil) {
+    focusPos = urgentTarget; focusTxt = urgentText; isUrgent = true;
+  } else if (state.stage === 1) {
+    if (!state.calibrated) {
+      focusPos = new THREE.Vector3(-2.6, 0.6, 1.15); focusTxt = '🧭 连点指南针校准正北';
+    } else if (!stamps.s2) {
+      cueEl.textContent = '👇 点下方「2.手电模拟」继续';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5) + 'px';
+      cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  } else if (state.stage === 2) {
+    var nR = (state.simRecords[8] !== null ? 1 : 0) + (state.simRecords[12] !== null ? 1 : 0) + (state.simRecords[17] !== null ? 1 : 0);
+    if (nR < 3) {
+      focusPos = new THREE.Vector3(torchGrp.position.x, 0.6, torchGrp.position.z);
+      focusTxt = '🔦 点手电跳时段（或拖上弧线）';
+    } else if (!stamps.s3) {
+      cueEl.textContent = '👇 点下方「3.实测改良」继续';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5 + 135) + 'px';
+      cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  } else {
+    if (state.realIdx < 3) {
+      focusPos = new THREE.Vector3(realSunGrp.position.x, realSunGrp.position.y + 0.4, realSunGrp.position.z);
+      focusTxt = '☀️ 点真实太阳测下一时段';
+    } else if (!state.formPassed) {
+      focusPos = new THREE.Vector3(1.9, 0.55, 1.15); focusTxt = '🔧 点扳手加固调准收尾';
+    }
+  }
+
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(155, Math.min(window.innerWidth - 280, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 102, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (document.hidden) return;
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  camYaw += (camYawTarget - camYaw) * Math.min(1, dt * 8);
+  var dist = 9.68;
+  camera.position.set(0.15 + Math.sin(camYaw) * dist, 4.95, Math.cos(camYaw) * dist);
+  camera.lookAt(-0.48, 1.12, 0.0);
+
+  realSunGrp.rotation.y = tSec * 0.6;
+  // 光束闪烁
+  if (state.stage === 2) {
+    beamMat.opacity = 0.32 + Math.sin(tSec * 5) * 0.08;
+  }
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: {
+        stage: state.stage,
+        baseAngle: Math.round(state.baseAngle),
+        calibrated: state.calibrated,
+        calErrCount: state.calErrCount,
+        simRecords: Object.assign({}, state.simRecords),
+        pathErrCount: state.pathErrCount,
+        closeErrCount: state.closeErrCount,
+        realIdx: state.realIdx,
+        realRecords: Object.assign({}, state.realRecords),
+        improved: state.improved,
+        formPassed: state.formPassed
+      },
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    var v = null;
+    if (key === 's1_compass') v = new THREE.Vector3(-2.6, 0.3, 1.15);
+    else if (key === 's1_dial') v = new THREE.Vector3(DIAL_POS.x, 0.7, DIAL_POS.z);
+    else if (key === 's2_torch') v = new THREE.Vector3(torchGrp.position.x, 0.4, torchGrp.position.z);
+    else if (key === 's3_realsun') v = new THREE.Vector3(realSunGrp.position.x, realSunGrp.position.y, realSunGrp.position.z);
+    else if (key === 's3_wrench') v = new THREE.Vector3(1.9, 0.35, 1.15);
+    return v ? projectToScreen(v) : null;
+  }
+};
+
+setupStage(1, false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

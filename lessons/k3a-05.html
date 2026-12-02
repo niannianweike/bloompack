@@ -1,0 +1,1397 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第5课 植物的叶 · 剪叶对照与叶镶嵌测光台</title>
+<style>
+:root{--accent:#d97706;--accent-dark:#b45309;--green:#15803d;--ink:#2a2218;--line:#e3d3b6;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#689db9;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#72614b;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(34,26,14,.20)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#5c4b34;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#6e5e48;font-weight:700}
+
+/* 顶中分步小助手 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(460px,calc(100vw - 640px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,250,238,.97);
+  border:2px solid #d97706;box-shadow:0 6px 18px rgba(120,62,12,.20);
+  font-size:13px;font-weight:800;color:#78350f;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#4a3c28;cursor:pointer;
+  box-shadow:0 3px 0 #cdbca0;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid var(--accent);color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(217,119,6,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上可收起窄版发现栏 */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:230px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(34,26,14,.20)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#6c5c45;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:10.5px;font-weight:800;
+  border:1.5px dashed #d7c5a4;color:#9b8a70;background:#faf4e8;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #ece0c9;font-size:11.8px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#15803d}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上叶镶嵌受光率实时仪表（纯读数） */
+#lightMeter{position:fixed;left:14px;top:76px;z-index:5;width:236px;padding:8px 12px;border-radius:14px;
+  background:rgba(20,38,44,.92);border:1.5px solid #f59e0b;color:#f8fafc;
+  box-shadow:0 4px 14px rgba(10,16,20,.26);pointer-events:none}
+.lm-row{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;font-weight:900}
+.lm-val{font-size:16px;color:#fde047}
+.lm-val.ok{color:#4ade80}
+.lm-bar{height:8px;border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden;margin:5px 0 4px}
+.lm-fill{height:100%;width:17%;background:linear-gradient(90deg,#f97316,#facc15,#22c55e);transition:width .25s}
+.lm-sub{font-size:11px;color:#cbd5e1;font-weight:700}
+
+/* 3D 浮标与名称标签 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.p-tag{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:10px;
+  background:rgba(20,35,40,.90);color:#f8fafc;font-size:11px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(253,230,138,.60);box-shadow:0 3px 10px rgba(0,0,0,.24);text-align:center;line-height:1.3}
+.p-tag.lit{background:rgba(21,128,61,.94);border-color:#86efac}
+.p-tag.active{border-color:#facc15;box-shadow:0 0 0 2px rgba(250,204,21,.55)}
+.t-tag{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:99px;
+  background:rgba(180,83,9,.94);color:#fff;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid #fde68a;box-shadow:0 3px 10px rgba(0,0,0,.25)}
+.t-tag.red{background:rgba(185,28,28,.92);border-color:#fecaca}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.40)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.2s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}16%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-145%) scale(1)}100%{opacity:0;transform:translate(-50%,-185%) scale(.95)}}
+
+/* 底部紧凑7天对照条（U7：最多3个操作按钮） */
+#timeBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #dfcaa4;box-shadow:0 8px 24px rgba(26,20,10,.26)}
+.tb-meta{display:flex;flex-direction:column;min-width:96px}
+.tb-day{font-size:13.5px;font-weight:900;color:#78350f}
+.tb-sub{font-size:11px;font-weight:800;color:#15803d}
+.tb-range{display:flex;flex-direction:column;gap:2px;width:168px}
+#daySlider{width:100%;accent-color:#d97706;cursor:pointer;height:8px}
+.tb-ticks{display:flex;justify-content:space-between;font-size:10.5px;font-weight:800;color:#786751}
+.tb-pred{display:none;align-items:center;gap:6px}
+.tb-pred.show{display:flex}
+.eb-btn{height:36px;padding:0 13px;border-radius:11px;border:1.5px solid #b45309;
+  background:#d97706;color:#fff;font-family:inherit;font-size:13px;font-weight:900;cursor:pointer;
+  box-shadow:0 3px 0 #92400e;transition:all .14s;white-space:nowrap}
+.eb-btn:hover{background:#c26205}
+.eb-btn:active{transform:translateY(2px);box-shadow:0 1px 0 #92400e}
+.eb-btn.alt{background:#fff;color:#78350f;border-color:#d97706;box-shadow:0 3px 0 #d6b685}
+.eb-btn.alt.picked{background:#fef3c7;border-color:#b45309}
+.eb-btn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #92400e,0 0 0 0 rgba(217,119,6,.5)}50%{box-shadow:0 3px 0 #92400e,0 0 0 8px rgba(217,119,6,0)}}
+
+/* 通关彩带 + 结论巩固弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(28,20,10,.42);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(468px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(24,20,10,.34);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(420px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">✂️ 拖或点剪刀剪掉乙幼苗的叶子</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè zhí wù de yè">第5课 植物的叶</div>
+    <div class="hd-sub">活页 · 课本第 18–21 页「剪叶对照 · 调整叶镶嵌 · 多角度测光」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">✂️</span>
+  <span id="guideTxt">第1步：拖或点左侧剪刀，只剪掉乙幼苗的叶子（保留甲幼苗做对照）！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="lightMeter">
+  <div class="lm-row"><span>☀️ 右侧纸叶受光率</span><span class="lm-val" id="lmVal">17%</span></div>
+  <div class="lm-bar"><div class="lm-fill" id="lmFill"></div></div>
+  <div class="lm-sub" id="lmSub">🔦 光照方向：正上方（叶片严重重叠遮挡！）</div>
+</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="jiǎn yè duì zhào">剪叶对照</span>
+    <span class="st" id="st2" data-py="tiáo zhěng yè xiāng qiàn">调整叶镶嵌</span>
+    <span class="st" id="st3" data-py="duō jiǎo dù cè guāng">多角度测光</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="timeBar">
+  <div class="tb-meta">
+    <span class="tb-day" id="tbDay">📅 第 1 天</span>
+    <span class="tb-sub" id="tbSub">两株初始同高 6cm</span>
+  </div>
+  <div class="tb-range">
+    <input id="daySlider" type="range" min="1" max="7" step="1" value="1" aria-label="7天剪叶对照滑块">
+    <div class="tb-ticks"><span>第1天</span><span>第3天</span><span>第5天</span><span>第7天</span></div>
+  </div>
+  <div class="tb-pred" id="predWrap">
+    <button class="eb-btn alt" id="predDiffBtn" type="button">🌿 猜甲茂盛乙变弱</button>
+    <button class="eb-btn alt" id="predSameBtn" type="button">🌱 猜长得一样快</button>
+  </div>
+  <button class="eb-btn" id="runBtn" type="button">⏱️ 推进7天</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la jiē kāi yè xiāng qiàn ào mì">太棒啦！揭开叶镶嵌奥秘！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>植物的叶能利用<b>阳光</b>制造生长所需的<b>养分</b>（剪掉叶子幼苗会生长停滞）；自然界中叶子通过<b>互生、对生、轮生</b>等<b>叶镶嵌</b>排列方式互不遮挡，从多角度获得更多阳光！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">为什么自然界中植物的叶子在茎上总是错开排列，很少上下完全重叠？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">☀️ 形成“叶镶嵌”互不遮挡，让更多叶子照到阳光制造养分</button>
+        <button class="qopt" type="button" data-hint="再想想哦！叶子错开排列最主要的目的是吸收充足阳光来制造养分，而不是为了挡风。">🌬️ 这样排起来风吹不落叶子</button>
+        <button class="qopt" type="button" data-hint="不对哦！实验已经证明，没有叶子的幼苗长不高、逐渐变黄变弱，叶子对植物非常关键！">🌱 叶子对植物生长没有影响，只是随便长的</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k3a'); } catch (e) {}
+
+var LESSON_ID = 'k3a-05';
+var BOOK_PROGRESS_KEY = 'xk_k3a_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k3a'); } catch (e) {}
+});
+
+/* ===== 音效与语音 ===== */
+var actx = null;
+function beep(freqs, dur) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.075);
+      g.gain.setValueAtTime(0.001, t + idx * 0.075);
+      g.gain.exponentialRampToValueAtTime(0.10, t + idx * 0.075 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.075 + (dur || 0.19));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.075); o.stop(t + idx * 0.075 + (dur || 0.21));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#f59e0b', '#22c55e', '#38bdf8', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 82; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 三光去塑料感实验室（Toon 色彩保真） ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#689db9');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 80);
+camera.position.set(0.32, 5.25, 9.75);
+camera.lookAt(-0.35, 0.96, 0.10);
+
+scene.add(new THREE.HemisphereLight(0xfff7ea, 0x3b281a, 0.65));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.04);
+sunL.position.set(-5.2, 10.6, 5.6);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -8.4; sunL.shadow.camera.right = 8.4;
+sunL.shadow.camera.top = 7.4; sunL.shadow.camera.bottom = -7.4;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(5.6, 5.0, -4.4);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([108,108,108,255, 178,178,178,255, 232,232,232,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+// 窗外日光天空背景与木窗框
+var bgTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#5a94b8'); gr.addColorStop(0.62, '#9bcce4'); gr.addColorStop(1, '#dcecd8');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(255,255,255,0.68)';
+  [[100,66,38],[140,62,28],[355,58,44],[398,64,30]].forEach(function (c) {
+    g.beginPath(); g.arc(c[0], c[1], c[2], 0, 6.28); g.fill();
+  });
+});
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(25, 11.5), new THREE.MeshBasicMaterial({ map: bgTex }));
+backWall.position.set(-0.3, 4.1, -3.3); scene.add(backWall);
+
+var frameMat = toon('#784f2e');
+var winBar = mesh(new THREE.BoxGeometry(17, 0.28, 0.24), frameMat); winBar.position.set(-0.3, 5.0, -2.6); scene.add(winBar);
+[-4.6, -0.5, 3.6].forEach(function (vx) {
+  var post = mesh(new THREE.BoxGeometry(0.18, 6.0, 0.22), frameMat); post.position.set(vx, 2.4, -2.6); scene.add(post);
+});
+
+// 深胡桃木实验桌 + 深海青高对比实验垫（略偏左避开右上 #notes）
+var walnutTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#56351f'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 110; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(24,12,4,0.14)' : 'rgba(145,96,55,0.08)';
+    g.fillRect(0, Math.random() * h, w, 2 + Math.random() * 5);
+  }
+});
+walnutTex.wrapS = walnutTex.wrapT = THREE.RepeatWrapping; walnutTex.repeat.set(3, 2);
+var desk = new THREE.Mesh(new THREE.PlaneGeometry(44, 34), new THREE.MeshLambertMaterial({ map: walnutTex }));
+desk.rotation.x = -Math.PI / 2; desk.position.y = -0.10; desk.receiveShadow = true;
+scene.add(desk);
+
+var live = new THREE.Group();
+scene.add(live);
+
+var matTex = ctex(720, 440, function (g, w, h) {
+  g.fillStyle = '#15383e'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(153,246,228,0.08)'; g.lineWidth = 1.5;
+  for (var x = 36; x < w; x += 36) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 36; y < h; y += 36) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  g.strokeStyle = 'rgba(253,224,71,0.55)'; g.lineWidth = 5; g.strokeRect(10, 10, w - 20, h - 20);
+  g.strokeStyle = 'rgba(253,230,138,0.42)'; g.lineWidth = 2.5; g.setLineDash([10, 8]);
+  g.beginPath(); g.moveTo(w * 0.455, 22); g.lineTo(w * 0.455, h - 22); g.stroke();
+  g.setLineDash([]);
+  g.fillStyle = 'rgba(254,240,138,0.74)'; g.font = 'bold 16px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText('① 剪叶对照实验台（7天观察）', w * 0.225, 34);
+  g.fillText('② “叶镶嵌”纸叶模型与多角度测光台', w * 0.725, 34);
+});
+var labMat = new THREE.Mesh(
+  new THREE.BoxGeometry(8.9, 0.08, 5.1),
+  [toon('#0d2429'), toon('#0d2429'), new THREE.MeshLambertMaterial({ map: matTex }), toon('#0d2429'), toon('#0d2429'), toon('#0d2429')]
+);
+labMat.position.set(-0.62, -0.04, 0.36); labMat.receiveShadow = true;
+live.add(labMat);
+
+/* ===== ① 左侧：两盆相同幼苗对照台（甲保留叶 / 乙剪掉叶）+ 3D 剪刀 ===== */
+var POTS = {};
+var potHitMeshes = [];
+var POT_DEFS = [
+  { id: 'potA', name: '甲幼苗', sub: '保留叶片', x: -3.28, z: -0.15 },
+  { id: 'potB', name: '乙幼苗', sub: '待剪叶片', x: -1.68, z: -0.15 }
+];
+
+POT_DEFS.forEach(function (d) {
+  var g = new THREE.Group();
+  g.position.set(d.x, 0.02, d.z);
+  var potBody = mesh(new THREE.CylinderGeometry(0.56, 0.42, 0.66, 20), toon('#c2613a'));
+  potBody.position.y = 0.33; g.add(potBody);
+  var potRim = mesh(new THREE.CylinderGeometry(0.61, 0.58, 0.12, 20), toon('#d4734a'));
+  potRim.position.y = 0.65; g.add(potRim);
+  var soil = mesh(new THREE.CylinderGeometry(0.53, 0.53, 0.04, 18), toon('#4b301d'));
+  soil.position.y = 0.72; g.add(soil);
+
+  // 幼苗茎与6片叶（动态生长/枯弱/剪除）
+  var plantG = new THREE.Group();
+  plantG.position.y = 0.72;
+  g.add(plantG);
+  var stemMat = toon('#22c55e');
+  var stem = mesh(new THREE.CylinderGeometry(0.055, 0.072, 0.92, 12), stemMat);
+  stem.position.y = 0.46; plantG.add(stem);
+
+  var leaves = [];
+  for (var i = 0; i < 6; i++) {
+    var ang = i * Math.PI * 2 / 3 + (i >= 3 ? 0.52 : 0);
+    var ly = 0.36 + (i % 3) * 0.22 + (i >= 3 ? 0.14 : 0);
+    var lg = new THREE.Group();
+    lg.position.set(0, ly, 0);
+    lg.rotation.y = ang;
+    var lm = toon('#22c55e');
+    var blade = mesh(new THREE.SphereGeometry(0.24, 10, 8), lm);
+    blade.scale.set(1.25, 0.16, 0.72);
+    blade.position.set(0.26, 0.05, 0);
+    blade.rotation.z = 0.28;
+    lg.add(blade);
+    plantG.add(lg);
+    leaves.push({ g: lg, mat: lm, baseY: ly });
+  }
+  // 额外新芽（甲幼苗第4-7天冒出茂盛新叶）
+  var topCrown = new THREE.Group();
+  topCrown.position.y = 0.92;
+  for (var k = 0; k < 4; k++) {
+    var ka = k * Math.PI / 2 + 0.4;
+    var nl = mesh(new THREE.SphereGeometry(0.22, 10, 8), toon('#4ade80'));
+    nl.scale.set(1.2, 0.16, 0.72);
+    nl.position.set(Math.cos(ka) * 0.24, 0.08, Math.sin(ka) * 0.24);
+    nl.rotation.y = -ka;
+    topCrown.add(nl);
+  }
+  topCrown.scale.setScalar(0.01);
+  plantG.add(topCrown);
+
+  var ring = new THREE.Mesh(new THREE.RingGeometry(0.64, 0.76, 24), new THREE.MeshBasicMaterial({ color: '#fde047', side: THREE.DoubleSide, transparent: true, opacity: 0 }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.015; g.add(ring);
+
+  var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 2.2, 14), new THREE.MeshBasicMaterial({ visible: false }));
+  hit.position.y = 1.05; hit.userData.potId = d.id; g.add(hit);
+  potHitMeshes.push(hit);
+  live.add(g);
+
+  var tag = document.createElement('div');
+  tag.className = 'p-tag';
+  tag.innerHTML = d.name + '<br><span style="color:#fde68a;font-size:10px">' + d.sub + '</span>';
+  $('#nameTags').appendChild(tag);
+
+  POTS[d.id] = { id: d.id, name: d.name, x: d.x, z: d.z, g: g, plantG: plantG, stem: stem, stemMat: stemMat, leaves: leaves, topCrown: topCrown, ring: ring, tagEl: tag };
+});
+
+// 3D 园艺剪刀（可拖拽/单点剪掉乙幼苗叶子）
+var scissorsG = new THREE.Group();
+var scHome = new THREE.Vector3(-2.48, 0.06, 1.66);
+scissorsG.position.copy(scHome);
+live.add(scissorsG);
+var scBladeA = mesh(new THREE.BoxGeometry(0.62, 0.04, 0.11), new THREE.MeshPhongMaterial({ color: '#e2e8f0', shininess: 100 }));
+scBladeA.position.set(0.24, 0.12, 0.04); scBladeA.rotation.y = 0.22; scissorsG.add(scBladeA);
+var scBladeB = mesh(new THREE.BoxGeometry(0.62, 0.04, 0.11), new THREE.MeshPhongMaterial({ color: '#cbd5e1', shininess: 100 }));
+scBladeB.position.set(0.24, 0.14, -0.04); scBladeB.rotation.y = -0.22; scissorsG.add(scBladeB);
+var scGripA = mesh(new THREE.TorusGeometry(0.14, 0.04, 8, 16), toon('#dc2626'));
+scGripA.rotation.x = Math.PI / 2; scGripA.position.set(-0.24, 0.13, 0.15); scissorsG.add(scGripA);
+var scGripB = mesh(new THREE.TorusGeometry(0.14, 0.04, 8, 16), toon('#dc2626'));
+scGripB.rotation.x = Math.PI / 2; scGripB.position.set(-0.24, 0.13, -0.15); scissorsG.add(scGripB);
+var scPulse = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.56, 24), new THREE.MeshBasicMaterial({ color: '#fde047', side: THREE.DoubleSide, transparent: true, opacity: 0 }));
+scPulse.rotation.x = -Math.PI / 2; scPulse.position.y = -0.03; scissorsG.add(scPulse);
+var scHit = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.72, 0.85), new THREE.MeshBasicMaterial({ visible: false }));
+scHit.position.y = 0.25; scissorsG.add(scHit);
+
+var scissors = { id: 'scissors', g: scissorsG, home: scHome.clone(), goal: scHome.clone(), pulse: scPulse, animT: 0, snipping: false };
+scHit.userData.dragKind = 'scissors';
+scissorsG.traverse(function (ch) { if (ch.isMesh && ch !== scPulse) ch.userData.dragKind = 'scissors'; });
+var scTag = document.createElement('div');
+scTag.className = 't-tag red'; scTag.textContent = '✂️ 园艺剪刀';
+$('#nameTags').appendChild(scTag);
+
+var snippedLeaves = [];
+
+/* ===== ② 右中区：“叶镶嵌”纸叶模型 + 3D 弧轨手电筒 + 3 块天然排列木牌 ===== */
+var mosaicCenter = new THREE.Vector3(0.95, 0.02, 0.12);
+var mosaicG = new THREE.Group();
+mosaicG.position.copy(mosaicCenter);
+live.add(mosaicG);
+
+// 深炭灰投影底盘（高对比呈现手电筒光斑与树叶阴影）
+var shadowDisc = mesh(new THREE.CylinderGeometry(1.36, 1.42, 0.06, 32), toon('#1e293b'));
+shadowDisc.position.y = 0.03; mosaicG.add(shadowDisc);
+var discRim = mesh(new THREE.TorusGeometry(1.36, 0.035, 8, 36), toon('#f59e0b'));
+discRim.rotation.x = Math.PI / 2; discRim.position.y = 0.06; mosaicG.add(discRim);
+// 橡皮泥底座与垂直“茎”
+var clayBase = mesh(new THREE.CylinderGeometry(0.28, 0.38, 0.18, 18), toon('#d97706'));
+clayBase.position.y = 0.14; mosaicG.add(clayBase);
+var clayStem = mesh(new THREE.CylinderGeometry(0.08, 0.11, 1.88, 16), toon('#ea580c'));
+clayStem.position.y = 1.06; mosaicG.add(clayStem);
+
+// 6 片可独立拖拽/轻点旋转的纸叶片（初始全部重叠在 0° 方向，受光率仅 17%！）
+var PAPER_LEAVES = [];
+var leafHitMeshes = [];
+var leafVisMeshes = [];
+for (var li = 0; li < 6; li++) {
+  var nodeY = 0.42 + li * 0.28;
+  var pivot = new THREE.Group();
+  pivot.position.set(0, nodeY, 0);
+  mosaicG.add(pivot);
+
+  var petiole = mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.24, 8), toon('#65a30d'));
+  petiole.rotation.z = -Math.PI / 2; petiole.position.set(0.14, 0, 0); pivot.add(petiole);
+
+  var leafMat = toon('#22c55e');
+  var blade = mesh(new THREE.CylinderGeometry(0.32, 0.30, 0.035, 16), leafMat);
+  blade.scale.set(1.38, 1, 0.82);
+  blade.position.set(0.56, 0, 0);
+  pivot.add(blade);
+  // 白色纸叶主叶脉
+  var vein = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.042, 0.03), new THREE.MeshBasicMaterial({ color: '#dcfce7' }));
+  vein.position.set(0.54, 0.005, 0); pivot.add(vein);
+
+  // 宽大透明碰撞盒，确保每片叶轻松点中/拖转
+  var lHit = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.26, 0.65), new THREE.MeshBasicMaterial({ visible: false }));
+  lHit.position.set(0.54, 0, 0);
+  pivot.add(lHit);
+
+  // 地面光影投影圆片（直观显示阴影重叠与散开！）
+  var shMat = new THREE.MeshBasicMaterial({ color: '#090d16', transparent: true, opacity: 0.42, depthWrite: false });
+  var shDisk = new THREE.Mesh(new THREE.CircleGeometry(0.32, 16), shMat);
+  shDisk.rotation.x = -Math.PI / 2; shDisk.scale.set(1.32, 0.82, 1);
+  shDisk.position.y = 0.072 + li * 0.002;
+  mosaicG.add(shDisk);
+
+  var rec = { idx: li, y: nodeY, angle: 0, targetAngle: 0, pivot: pivot, mat: leafMat, shDisk: shDisk, litRatio: li === 5 ? 1 : 0 };
+  lHit.userData.leafRef = rec;
+  blade.userData.leafRef = rec;
+  leafHitMeshes.push(lHit);
+  leafVisMeshes.push(blade);
+  PAPER_LEAVES.push(rec);
+}
+
+// 3 块天然“叶镶嵌”排列木牌（课本P21：互生/对生/轮生，纯 3D 点击不占底部按钮！）
+var PRESET_DEFS = [
+  { id: 'alt', name: '🍃 互生排列', plant: '簕杜鹃', x: 0.02, z: 1.66, angles: [0, 2.2, 4.4, 0.8, 3.0, 5.2],
+    voice: '互生排列！像簕杜鹃一样，叶片螺旋错开着生在茎上，互不遮挡，照到更多阳光！' },
+  { id: 'opp', name: '🌿 对生排列', plant: '华灰莉', x: 0.96, z: 1.78, angles: [0, Math.PI, Math.PI * 0.5, Math.PI * 1.5, Math.PI * 0.25, Math.PI * 1.25],
+    voice: '对生排列！像华灰莉一样，相邻两对叶片十字交错排列，上下互不遮挡！' },
+  { id: 'whorl', name: '🌼 轮生排列', plant: '夹竹桃', x: 1.90, z: 1.66, angles: [0, 2.09, 4.19, 1.05, 3.14, 5.24],
+    voice: '轮生排列！像夹竹桃一样，上下两层三片叶错位排布，形成漂亮的叶镶嵌！' }
+];
+var PRESETS = {};
+var presetHitMeshes = [];
+PRESET_DEFS.forEach(function (d) {
+  var pg = new THREE.Group();
+  pg.position.set(d.x, 0.02, d.z);
+  var base = mesh(new THREE.BoxGeometry(0.84, 0.13, 0.38), toon('#92400e'));
+  base.position.y = 0.065; pg.add(base);
+  var face = mesh(new THREE.BoxGeometry(0.74, 0.03, 0.30), toon('#fef3c7'));
+  face.position.y = 0.14; pg.add(face);
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.48, 0.56), new THREE.MeshBasicMaterial({ visible: false }));
+  hit.position.y = 0.20; hit.userData.presetId = d.id; pg.add(hit);
+  presetHitMeshes.push(hit);
+  live.add(pg);
+
+  var tg = document.createElement('div');
+  tg.className = 'p-tag';
+  tg.innerHTML = d.name + '<br><span style="color:#fde68a;font-size:10px">' + d.plant + '</span>';
+  $('#nameTags').appendChild(tg);
+  PRESETS[d.id] = { def: d, g: pg, face: face, tagEl: tg };
+});
+
+// 3D 可移动手电筒 + 弧形测光轨道（严格避开右上 #notes！）
+var arcPoints = [];
+var arcR = 2.05;
+for (var ai = -12; ai <= 10; ai++) {
+  var rad = (ai / 12) * 0.82; // -47° ~ +39°（右侧不过度伸入右上 #notes）
+  arcPoints.push(new THREE.Vector3(mosaicCenter.x + Math.sin(rad) * arcR, 1.08 + Math.cos(rad) * arcR, mosaicCenter.z));
+}
+var arcRail = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arcPoints), 28, 0.032, 8, false), toon('#b45309'));
+live.add(arcRail);
+
+var torchG = new THREE.Group();
+var torchBody = mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.62, 16), toon('#f59e0b'));
+torchG.add(torchBody);
+var torchHead = mesh(new THREE.CylinderGeometry(0.22, 0.14, 0.20, 16), toon('#475569'));
+torchHead.position.y = -0.36; torchG.add(torchHead);
+var torchLens = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.04, 16), new THREE.MeshBasicMaterial({ color: '#fef08a' }));
+torchLens.position.y = -0.46; torchG.add(torchLens);
+// 半透明金色手电筒光束锥
+var beamMat = new THREE.MeshBasicMaterial({ color: '#fef08a', transparent: true, opacity: 0.20, side: THREE.DoubleSide, depthWrite: false });
+var beamCone = new THREE.Mesh(new THREE.ConeGeometry(1.18, 2.45, 22, 1, true), beamMat);
+beamCone.position.y = -1.68; torchG.add(beamCone);
+
+var torchHit = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.95, 14), new THREE.MeshBasicMaterial({ visible: false }));
+torchHit.userData.dragKind = 'torch';
+torchG.add(torchHit);
+torchG.traverse(function (ch) { if (ch.isMesh && ch !== beamCone) ch.userData.dragKind = 'torch'; });
+live.add(torchG);
+
+var torchTag = document.createElement('div');
+torchTag.className = 't-tag'; torchTag.textContent = '🔦 移动手电筒';
+$('#nameTags').appendChild(torchTag);
+
+/* ===== 状态与科学模拟逻辑 ===== */
+var state = {
+  prunedB: false,
+  prediction: null,
+  day: 1,
+  targetDay: 1,
+  evolved7: false,
+  lightAngle: 0,       // 弧度：0=正上方, -0.68=左侧上方, +0.58=右侧上方
+  targetLightAngle: 0,
+  sunPct: 17,
+  mosaicDone: false,
+  testedTop: false,
+  testedSide: false,
+  failTriggered: false
+};
+var found = {}, stamps = { s1: false, s2: false, s3: false }, celebrated = false, demo = false;
+var resetGen = 0, urgentTarget = null, urgentText = '', urgentUntil = 0;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v) {
+  var p = v.clone().project(camera);
+  return { x: (p.x * 0.5 + 0.5) * window.innerWidth, y: (-p.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(v3, text, cls) {
+  var sp = projectToScreen(v3);
+  var el = document.createElement('div');
+  el.className = 'fword ' + (cls || '');
+  el.textContent = text;
+  el.style.left = Math.max(120, Math.min(window.innerWidth - 260, sp.x)) + 'px';
+  el.style.top = Math.max(88, Math.min(window.innerHeight - 95, sp.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { if (el.parentNode) el.remove(); }, 2250);
+}
+function setUrgent(key, text) {
+  urgentTarget = key; urgentText = text; urgentUntil = performance.now() + 4500;
+}
+
+function addDiscovery(id, stampKey, html, voiceText) {
+  if (!found[id]) {
+    found[id] = true;
+    var item = document.createElement('div');
+    item.className = 'stk';
+    item.innerHTML = html;
+    $('#ntList').prepend(item);
+    $('#ntCnt').textContent = String(Object.keys(found).length);
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    $('#' + stampKey.replace('s', 'st')).classList.add('lit');
+    beep([523, 659, 784], 0.16);
+  }
+  if (voiceText) speak(voiceText);
+  if (!celebrated && !demo && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, false);
+    safeDelay(function () {
+      burstConfetti();
+      beep([523, 659, 784, 1046], 0.24);
+      $('#winToast').classList.add('show');
+      speak('太棒啦！你完成了剪叶对照实验，还用纸叶和手电筒揭开了叶镶嵌多角度采光的秘密！快来答对题目领小红花吧！', true);
+    }, 900);
+  }
+  updateGuide(false);
+}
+
+function updateGuide(alsoSpeak) {
+  var g = $('#guideBar'), ico = $('#guideIco'), txt = $('#guideTxt');
+  g.classList.remove('done', 'warn');
+  var msg = '', spk = '';
+  if (celebrated) {
+    g.classList.add('done'); ico.textContent = '🏆';
+    msg = '全部探究完成！继续自由拖动纸叶、切换排列方式或转动手电筒玩吧！';
+    spk = '全部探究完成啦！你可以继续自由转动纸叶和手电筒，探索更多采光角度！';
+  } else if (!state.prunedB) {
+    ico.textContent = '✂️';
+    msg = '第1步：拖或点左侧剪刀，只剪掉乙幼苗的叶子（甲幼苗保留做对照）！';
+    spk = '第一步，拖或点左侧园艺剪刀，把乙幼苗的叶子剪掉，保留甲幼苗做对照！';
+  } else if (!state.prediction) {
+    ico.textContent = '🤔';
+    msg = '先预测：过7天后两株幼苗会怎样？点下方按钮锁定你的猜想！';
+    spk = '剪好叶子啦！先猜一猜，过七天后甲幼苗和乙幼苗会长得一样吗？点下方选出猜想吧！';
+  } else if (!state.evolved7) {
+    ico.textContent = '⏱️';
+    msg = '第2步：点击下方「推进7天」，对比有叶与无叶幼苗的生长变化！';
+    spk = '点击下方推进七天，对比看看留叶子的甲幼苗和剪掉叶子的乙幼苗有什么不同！';
+  } else if (!state.mosaicDone) {
+    ico.textContent = '🍃';
+    msg = '第3步：拖转或轻点右侧6片纸叶（或点排列木牌），做成互不遮挡的叶镶嵌（受光率≥85%）！';
+    spk = '现在来看右边的纸叶模型！叶片全叠在一起晒不到太阳，拖动或轻点纸叶，或者点下面的排列木牌，把它们错开让受光率达到百分之八十五以上吧！';
+  } else {
+    ico.textContent = '🔦';
+    msg = '最后一步：拖或点上方黄色「手电筒」，从正上方和侧上方多角度照射测光！';
+    spk = '受光率大大提高啦！现在拖或点上方黄色手电筒，换到侧上方照射，测一测多角度采光效果吧！';
+  }
+  txt.textContent = msg;
+
+  $('#predWrap').classList.toggle('show', state.prunedB && !state.evolved7 && !state.prediction);
+  $('#runBtn').classList.toggle('pulse', state.prunedB && !!state.prediction && !state.evolved7);
+  if (!state.prunedB) $('#tbSub').textContent = '两株初始同高 6cm';
+  else if (!state.evolved7) $('#tbSub').textContent = state.prediction ? '可推进7天对比' : '请先锁定预测';
+  else $('#tbSub').textContent = '甲茂盛 14cm · 乙枯弱 6.5cm';
+
+  if (alsoSpeak) speak(spk, true);
+}
+
+/* ===== ① 剪叶对照实验逻辑 + 安全试错 ===== */
+function prunePot(potId) {
+  if (potId === 'potA') {
+    // 安全试错：不能把甲幼苗也剪掉！
+    state.failTriggered = true;
+    beep([250, 190], 0.22);
+    floatWord(new THREE.Vector3(POTS.potA.x, 1.95, POTS.potA.z), '⚠️ 保留甲幼苗做对照！请剪乙幼苗的叶子！', 'warn');
+    setUrgent('potB', '✂️ 剪掉乙幼苗的叶子（保留甲幼苗）');
+    speak('对照实验要保留甲幼苗的叶子当正常对照哦！请用剪刀只剪掉乙幼苗的叶子！');
+    scissors.goal.copy(scissors.home);
+    return;
+  }
+  if (state.prunedB) {
+    floatWord(new THREE.Vector3(POTS.potB.x, 1.9, POTS.potB.z), '✂️ 乙幼苗的叶子已经剪干净啦！', '');
+    scissors.goal.copy(scissors.home);
+    return;
+  }
+  urgentTarget = null;
+  scissors.goal.set(POTS.potB.x + 0.45, 1.28, POTS.potB.z + 0.35);
+  scissors.snipping = true; scissors.animT = 0;
+  safeDelay(function () {
+    state.prunedB = true;
+    beep([580, 420, 620], 0.14);
+    // 生成飘落小叶片粒子
+    POTS.potB.leaves.forEach(function (lf) {
+      lf.g.visible = false;
+      var drop = mesh(new THREE.SphereGeometry(0.18, 8, 6), toon('#22c55e'));
+      drop.scale.set(1.2, 0.15, 0.7);
+      drop.position.set(POTS.potB.x + (Math.random() - 0.5) * 0.55, 1.1 + Math.random() * 0.4, POTS.potB.z + (Math.random() - 0.5) * 0.45);
+      scene.add(drop);
+      snippedLeaves.push({ m: drop, vy: -0.9 - Math.random() * 0.6, vx: (Math.random() - 0.5) * 0.7, life: 1.1 });
+    });
+    POTS.potB.tagEl.innerHTML = '乙幼苗<br><span style="color:#fca5a5;font-size:10px">已剪掉叶子</span>';
+    floatWord(new THREE.Vector3(POTS.potB.x, 1.95, POTS.potB.z), '✂️ 乙幼苗叶子剪好啦！快先猜猜7天后变化', 'gold');
+    speak('乙幼苗的叶子剪好啦！先点击下方按钮猜一猜，过七天后两株幼苗会长得怎么样吧！');
+    updateGuide(false);
+  }, 380);
+  safeDelay(function () { scissors.goal.copy(scissors.home); scissors.snipping = false; }, 960);
+}
+
+function updateSeedlingsVisual(dayVal, tSec) {
+  $('#tbDay').textContent = '📅 第 ' + Math.round(dayVal) + ' 天';
+  var t = Math.max(0, Math.min(1, (dayVal - 1) / 6));
+  // 甲幼苗（保留叶片）：茁壮长高 1.0 -> 1.78，叶片变大翠绿，长出新叶冠
+  var pA = POTS.potA;
+  pA.plantG.scale.set(1 + 0.22 * t, 1 + 0.72 * t, 1 + 0.22 * t);
+  pA.plantG.rotation.z = Math.sin(tSec * 1.6) * 0.035;
+  pA.topCrown.scale.setScalar(Math.max(0.01, t * 1.15));
+  var gColor = new THREE.Color('#22c55e').lerp(new THREE.Color('#16a34a'), t);
+  pA.stemMat.color.copy(gColor);
+
+  // 乙幼苗（剪掉叶片）：无法造养分，高度停滞、茎变细微弯泛黄
+  var pB = POTS.potB;
+  if (state.prunedB) {
+    pB.plantG.scale.set(1 - 0.14 * t, 1 + 0.06 * t, 1 - 0.14 * t);
+    pB.plantG.rotation.z = -0.22 * t + Math.sin(tSec * 1.2) * 0.02;
+    pB.stemMat.color.copy(new THREE.Color('#22c55e').lerp(new THREE.Color('#ca8a04'), t));
+  } else {
+    pB.plantG.scale.set(1, 1, 1);
+    pB.plantG.rotation.z = Math.sin(tSec * 1.5 + 1) * 0.03;
+    pB.stemMat.color.set('#22c55e');
+  }
+}
+
+function launch7Days() {
+  if (celebrated) {
+    state.targetDay = state.targetDay >= 7 ? 1 : 7;
+    $('#daySlider').value = String(state.targetDay);
+    return;
+  }
+  if (!state.prunedB) {
+    state.failTriggered = true;
+    beep([250, 195], 0.22);
+    floatWord(new THREE.Vector3(POTS.potB.x, 2.0, POTS.potB.z), '⚠️ 还没剪乙幼苗的叶子，没有形成对照！', 'warn');
+    setUrgent('scissors', '✂️ 先用剪刀剪掉乙幼苗的叶子！');
+    speak('两株幼苗现在都留着叶子，没有形成对照！先用剪刀剪掉乙幼苗的叶子吧！');
+    return;
+  }
+  if (!state.prediction) {
+    beep([320, 420], 0.16);
+    floatWord(new THREE.Vector3(-2.45, 2.0, -0.15), '🤔 先在下方点出你的猜想！', 'gold');
+    speak('开始七天观察前，先点下面按钮猜猜哪株幼苗长得更好吧！');
+    return;
+  }
+  if (state.evolved7) {
+    floatWord(new THREE.Vector3(mosaicCenter.x, 2.2, mosaicCenter.z), '🍃 快去右侧调整纸叶排列吧！', 'gold');
+    speak('剪叶对照完成啦，现在去右边调整六片纸叶做成互不遮挡的叶镶嵌吧！');
+    return;
+  }
+  state.targetDay = 7;
+  $('#daySlider').value = '7';
+  beep([440, 554, 659, 880], 0.18);
+  safeDelay(function () {
+    state.evolved7 = true;
+    POTS.potA.tagEl.classList.add('lit');
+    POTS.potA.tagEl.innerHTML = '甲幼苗 (14cm)<br><span style="color:#bbf7d0;font-size:10px">🌿 茂盛翠绿</span>';
+    POTS.potB.tagEl.innerHTML = '乙幼苗 (6.5cm)<br><span style="color:#fca5a5;font-size:10px">🥀 停滞发黄</span>';
+    floatWord(new THREE.Vector3(-2.45, 2.35, -0.15), '🌿 第7天揭晓：留叶甲苗茂盛，无叶乙苗停滞发黄！', 'gold');
+    var spk = state.prediction === 'diff'
+      ? '你猜对啦！留着叶子的甲幼苗长得高大茂盛，剪掉叶子的乙幼苗缺少养分停滞发黄！接下来去右边调整纸叶做成叶镶嵌吧！'
+      : '快看结果吧！留着叶子的甲幼苗长得高大茂盛，剪掉叶子的乙幼苗缺少叶造养分变得发黄细弱！接下来去右边调整纸叶吧！';
+    addDiscovery('prune7', 's1', '<b>剪叶对照：</b>叶能制造养分；留叶甲苗茂盛，无叶乙苗生长停滞变黄', spk);
+  }, 1150);
+}
+
+/* ===== ② 叶镶嵌真实几何光照计算 + 手电筒多角度测光 ===== */
+function computeIllumination() {
+  var angL = state.lightAngle;
+  // 光线来向单位向量（从手电筒指向中心，垂直方向分量向下）
+  var sx = Math.sin(angL), sy = Math.cos(angL);
+  // 对每片叶计算其在垂直光线平面上的中心投影点 (u, v)
+  var projs = PAPER_LEAVES.map(function (lf) {
+    var lx = Math.cos(lf.angle) * 0.56;
+    var lz = Math.sin(lf.angle) * 0.56;
+    var ly = lf.y;
+    // 沿光线方向投射到地面 y = 0.072 的阴影中心（用于渲染地面影子和判定上层遮挡）
+    var tGround = (ly - 0.072) / Math.max(0.25, sy);
+    var gx = lx - sx * tGround;
+    var gz = lz;
+    lf.shDisk.position.x = Math.max(-1.12, Math.min(1.12, gx));
+    lf.shDisk.position.z = Math.max(-1.12, Math.min(1.12, gz));
+    lf.shDisk.rotation.z = -lf.angle;
+    // 垂直于光线平面的投影坐标 u = lx*cos(angL) - ly*sin(angL), v = lz
+    var u = lx * sy - ly * sx;
+    var v = lz;
+    // 沿光线距离（越小越靠近手电筒，即越在上游挡住下游叶片）
+    var depth = -(lx * sx + ly * sy);
+    return { lf: lf, u: u, v: v, depth: depth };
+  });
+
+  // 按 depth 从小到大（从离光源最近到最远）排序判定遮挡
+  var sorted = projs.slice().sort(function (a, b) { return a.depth - b.depth; });
+  var totalLit = 0;
+  for (var i = 0; i < sorted.length; i++) {
+    var cur = sorted[i];
+    var shade = 0;
+    for (var j = 0; j < i; j++) {
+      var up = sorted[j];
+      var d = Math.hypot(cur.u - up.u, cur.v - up.v);
+      // 叶片等效覆盖半径约 0.54
+      if (d < 0.54) {
+        shade = Math.min(1, shade + (1 - d / 0.54) * 1.15);
+      }
+    }
+    var lit = Math.max(0.05, 1 - shade);
+    cur.lf.litRatio = lit;
+    totalLit += lit;
+    // 视觉上被光照到的叶呈明亮翠绿，被遮挡的叶暗淡墨绿
+    var c = new THREE.Color('#193f33').lerp(new THREE.Color('#4ade80'), lit);
+    cur.lf.mat.color.copy(c);
+  }
+
+  var pct = Math.round((totalLit / PAPER_LEAVES.length) * 100);
+  // 初始全部 0° 正上方严格映射为 17%（1/6）
+  if (Math.abs(angL) < 0.06 && PAPER_LEAVES.every(function (l) { return Math.abs(Math.sin(l.angle)) < 0.12 && Math.cos(l.angle) > 0.9; })) {
+    pct = 17;
+  }
+  state.sunPct = pct;
+  $('#lmVal').textContent = pct + '%';
+  $('#lmVal').classList.toggle('ok', pct >= 85);
+  $('#lmFill').style.width = pct + '%';
+
+  var dirName = Math.abs(angL) < 0.18 ? '正上方' : (angL < 0 ? '左侧上方' : '右侧上方');
+  var statusTxt = pct >= 85 ? '✨ 互不遮挡，采光极佳！' : (pct >= 55 ? '🌤️ 部分错开，还能更分散！' : '🌑 叶片重叠严重遮挡！');
+  $('#lmSub').textContent = '🔦 光照方向：' + dirName + '（' + statusTxt + '）';
+}
+
+function checkMosaicProgress(fromTorch) {
+  computeIllumination();
+  if (!state.mosaicDone && state.sunPct >= 85) {
+    urgentTarget = null;
+    state.mosaicDone = true;
+    state.testedTop = true;
+    floatWord(new THREE.Vector3(mosaicCenter.x, 2.35, mosaicCenter.z), '☀️ 受光率 ' + state.sunPct + '%！叶镶嵌挑战成功！', 'gold');
+    addDiscovery('mosaic', 's2', '<b>调整叶镶嵌：</b>叶片在茎上互不遮挡排列，受光率从 17% 跃升至 ' + state.sunPct + '%！',
+      '太棒啦！把纸叶片错开排列成叶镶嵌，受光率一下子升到百分之八十五以上！现在拖或点上面的手电筒，换到侧上方测一测多角度采光吧！');
+    return;
+  }
+  if (state.mosaicDone && fromTorch) {
+    if (Math.abs(state.targetLightAngle) >= 0.35) state.testedSide = true;
+    else state.testedTop = true;
+    if (state.testedTop && state.testedSide && !stamps.s3) {
+      floatWord(new THREE.Vector3(mosaicCenter.x, 2.55, mosaicCenter.z), '🔦 多角度测光通过！上下侧光都能充分采光！', 'gold');
+      addDiscovery('angles', 's3', '<b>多角度测光：</b>无论是正上方还是侧上方光照，叶镶嵌都能让叶子充分受光！',
+        '多角度测光完成！无论太阳从正上方还是侧上方照来，叶镶嵌排列都能让更多叶片得到充足阳光！');
+    }
+  }
+}
+
+function applyPreset(presetId) {
+  var pr = PRESETS[presetId];
+  if (!pr) return;
+  urgentTarget = null;
+  PRESET_DEFS.forEach(function (d) {
+    PRESETS[d.id].tagEl.classList.toggle('active', d.id === presetId);
+    PRESETS[d.id].face.material.color.set(d.id === presetId ? '#bbf7d0' : '#fef3c7');
+  });
+  pr.def.angles.forEach(function (ang, i) {
+    PAPER_LEAVES[i].targetAngle = ang;
+    PAPER_LEAVES[i].angle = ang;
+    PAPER_LEAVES[i].pivot.rotation.y = ang;
+  });
+  beep([480, 620, 760], 0.14);
+  floatWord(new THREE.Vector3(mosaicCenter.x, 2.25, mosaicCenter.z), pr.def.name + '（' + pr.def.plant + '）', '');
+  var wasDone = state.mosaicDone;
+  checkMosaicProgress(false);
+  if (wasDone) speak(pr.def.voice);
+}
+
+function cycleTorchAngle(targetAng) {
+  // 安全试错：叶片还重叠时换侧角度测光，温和提醒先调叶镶嵌！
+  if (!state.mosaicDone && state.sunPct < 65) {
+    state.failTriggered = true;
+    beep([250, 195], 0.22);
+    floatWord(new THREE.Vector3(mosaicCenter.x, 2.45, mosaicCenter.z), '⚠️ 叶片重叠太严重！先拨转叶片错开再测光！', 'warn');
+    setUrgent('leaf', '🍃 先拖动或轻点纸叶错开排列！');
+    speak('现在纸叶片还上下重叠在一起，受光率太低啦！先拖动或轻点纸叶，把它们错开排成叶镶嵌再多角度测光吧！');
+    return;
+  }
+  urgentTarget = null;
+  if (typeof targetAng === 'number') {
+    state.targetLightAngle = Math.max(-0.76, Math.min(0.62, targetAng));
+  } else {
+    // 单点手电筒在 正上方(0) -> 左侧上方(-0.68) -> 右侧上方(+0.56) 间切换
+    if (Math.abs(state.targetLightAngle) < 0.20) state.targetLightAngle = -0.68;
+    else if (state.targetLightAngle < 0) state.targetLightAngle = 0.56;
+    else state.targetLightAngle = 0;
+  }
+  state.lightAngle = state.targetLightAngle;
+  beep([520, 680], 0.14);
+  var dirLabel = Math.abs(state.lightAngle) < 0.18 ? '正上方' : (state.lightAngle < 0 ? '左侧上方' : '右侧上方');
+  floatWord(new THREE.Vector3(mosaicCenter.x, 2.5, mosaicCenter.z), '🔦 切换至' + dirLabel + '照射！', 'gold');
+  checkMosaicProgress(true);
+}
+
+/* ===== 绑定底部预测、滑块与按钮 ===== */
+$('#predDiffBtn').addEventListener('click', function () {
+  markInteracted();
+  state.prediction = 'diff';
+  this.classList.add('picked'); $('#predSameBtn').classList.remove('picked');
+  beep([520, 660], 0.14);
+  floatWord(new THREE.Vector3(-2.45, 2.05, -0.15), '🤔 猜想：留叶甲苗茂盛，无叶乙苗变弱！', 'gold');
+  speak('你预测留着叶子的甲幼苗长得茂盛，剪掉叶子的乙幼苗会变弱！点推进七天验证吧！');
+  updateGuide(false);
+});
+$('#predSameBtn').addEventListener('click', function () {
+  markInteracted();
+  state.prediction = 'same';
+  this.classList.add('picked'); $('#predDiffBtn').classList.remove('picked');
+  beep([520, 660], 0.14);
+  floatWord(new THREE.Vector3(-2.45, 2.05, -0.15), '🤔 猜想：两株长得一样快！', 'gold');
+  speak('你预测两株幼苗长得一样快！点推进七天看看实际结果吧！');
+  updateGuide(false);
+});
+$('#runBtn').addEventListener('click', function () { markInteracted(); launch7Days(); });
+$('#daySlider').addEventListener('input', function () {
+  markInteracted();
+  var v = Number(this.value);
+  if (celebrated) { state.targetDay = v; state.day = v; return; }
+  if (!state.prunedB || !state.prediction) { this.value = '1'; launch7Days(); return; }
+  if (!state.evolved7 && v >= 6) launch7Days();
+  else { state.targetDay = v; state.day = v; }
+});
+
+/* ===== 3D 拖拽 + 单点双通道（U8 纯 Mesh 优先级 hitList） ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+var dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.0);
+var dragPt = new THREE.Vector3();
+var dragState = null;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+
+  // 1) 优先检测手电筒
+  var tHits = ray.intersectObjects([torchHit, torchBody, torchHead], false);
+  if (tHits.length) {
+    dragState = { kind: 'torch', sx: e.clientX, sy: e.clientY, startAng: state.targetLightAngle, moved: false };
+    cv.classList.add('grabbing');
+    cv.setPointerCapture(e.pointerId);
+    return;
+  }
+  // 2) 检测 3D 园艺剪刀
+  var scHits = ray.intersectObjects([scHit, scBladeA, scBladeB, scGripA, scGripB], false);
+  if (scHits.length) {
+    dragState = { kind: 'scissors', sx: e.clientX, sy: e.clientY, moved: false };
+    cv.classList.add('grabbing');
+    cv.setPointerCapture(e.pointerId);
+    return;
+  }
+  // 3) 检测 6 片纸叶片（可拖转，也可轻点错开！）
+  var lHits = ray.intersectObjects(leafVisMeshes, false);
+  if (!lHits.length) lHits = ray.intersectObjects(leafHitMeshes, false);
+  if (lHits.length && lHits[0].object.userData.leafRef) {
+    var lf = lHits[0].object.userData.leafRef;
+    dragState = { kind: 'leaf', leaf: lf, sx: e.clientX, sy: e.clientY, startAng: lf.angle, moved: false };
+    cv.classList.add('grabbing');
+    cv.setPointerCapture(e.pointerId);
+    return;
+  }
+  // 4) 检测 3 块天然排列木牌
+  var prHits = ray.intersectObjects(presetHitMeshes, false);
+  if (prHits.length && prHits[0].object.userData.presetId) {
+    applyPreset(prHits[0].object.userData.presetId);
+    return;
+  }
+  // 5) 检测左右幼苗花盆（单点便捷操作）
+  var pHits = ray.intersectObjects(potHitMeshes, false);
+  if (pHits.length) {
+    var pid = pHits[0].object.userData.potId;
+    if (!state.prunedB) prunePot(pid);
+    else if (state.evolved7) {
+      floatWord(new THREE.Vector3(POTS[pid].x, 2.0, POTS[pid].z),
+        pid === 'potA' ? '🌿 甲幼苗有叶造养分，长得高大茂盛！' : '🥀 乙幼苗缺叶造养分，生长停滞发黄！', '');
+      speak(pid === 'potA' ? '甲幼苗保留着绿叶，利用阳光制造养分，长得高大茂盛！' : '乙幼苗剪掉了叶子，缺少养分，长得又矮又黄！');
+    }
+  }
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!dragState) return;
+  if (Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy) > 14) dragState.moved = true;
+  if (!dragState.moved) return;
+
+  if (dragState.kind === 'scissors') {
+    setRay(e);
+    if (ray.ray.intersectPlane(dragPlane, dragPt)) {
+      scissors.goal.set(Math.max(-3.9, Math.min(-0.6, dragPt.x)), 1.15, Math.max(-1.0, Math.min(2.0, dragPt.z)));
+      scissors.g.position.copy(scissors.goal);
+    }
+  } else if (dragState.kind === 'leaf') {
+    var dx = e.clientX - dragState.sx;
+    var na = dragState.startAng + dx * 0.022;
+    dragState.leaf.angle = na;
+    dragState.leaf.targetAngle = na;
+    dragState.leaf.pivot.rotation.y = na;
+    computeIllumination();
+  } else if (dragState.kind === 'torch') {
+    var tx = e.clientX - dragState.sx;
+    var nta = Math.max(-0.76, Math.min(0.62, dragState.startAng + tx * 0.0055));
+    state.targetLightAngle = nta;
+    state.lightAngle = nta;
+    computeIllumination();
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!dragState) return;
+  var ds = dragState;
+  dragState = null;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+
+  if (ds.kind === 'scissors') {
+    if (!ds.moved) {
+      prunePot('potB');
+    } else {
+      var dA = Math.hypot(scissors.g.position.x - POTS.potA.x, scissors.g.position.z - POTS.potA.z);
+      var dB = Math.hypot(scissors.g.position.x - POTS.potB.x, scissors.g.position.z - POTS.potB.z);
+      if (dA < 1.15 && dA < dB) prunePot('potA');
+      else if (dB < 1.25) prunePot('potB');
+      else scissors.goal.copy(scissors.home);
+    }
+  } else if (ds.kind === 'leaf') {
+    if (!ds.moved) {
+      // 单点纸叶：自动错开旋转到互不遮挡的黄金角位
+      var ideal = (ds.leaf.idx * 2.15) % (Math.PI * 2);
+      if (Math.abs(ds.leaf.angle - ideal) < 0.25) ideal = ds.leaf.angle + 1.05;
+      ds.leaf.targetAngle = ideal;
+      ds.leaf.angle = ideal;
+      ds.leaf.pivot.rotation.y = ideal;
+      beep([500 + ds.leaf.idx * 45], 0.12);
+    }
+    checkMosaicProgress(false);
+  } else if (ds.kind === 'torch') {
+    if (!ds.moved) cycleTorchAngle();
+    else cycleTorchAngle(state.targetLightAngle);
+  }
+});
+
+/* ===== 顶部控件、重置与自动演示 ===== */
+function resetAll() {
+  resetGen++;
+  demo = false;
+  stopVoice();
+  state = { prunedB: false, prediction: null, day: 1, targetDay: 1, evolved7: false, lightAngle: 0, targetLightAngle: 0, sunPct: 17, mosaicDone: false, testedTop: false, testedSide: false, failTriggered: false };
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false; urgentTarget = null;
+  POTS.potB.leaves.forEach(function (lf) { lf.g.visible = true; });
+  POTS.potA.tagEl.classList.remove('lit');
+  POTS.potA.tagEl.innerHTML = '甲幼苗<br><span style="color:#fde68a;font-size:10px">保留叶片</span>';
+  POTS.potB.tagEl.innerHTML = '乙幼苗<br><span style="color:#fde68a;font-size:10px">待剪叶片</span>';
+  scissors.goal.copy(scissors.home); scissors.g.position.copy(scissors.home); scissors.snipping = false;
+  PAPER_LEAVES.forEach(function (lf) { lf.angle = 0; lf.targetAngle = 0; lf.pivot.rotation.y = 0; });
+  PRESET_DEFS.forEach(function (d) {
+    PRESETS[d.id].tagEl.classList.remove('active');
+    PRESETS[d.id].face.material.color.set('#fef3c7');
+  });
+  $('#daySlider').value = '1';
+  $('#predDiffBtn').classList.remove('picked'); $('#predSameBtn').classList.remove('picked');
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  updateSeedlingsVisual(1, 0);
+  computeIllumination();
+  updateGuide(false);
+}
+
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted();
+  if (demo) return;
+  resetAll();
+  demo = true;
+  speak('演示剪掉乙幼苗叶子对比七天生长，再把纸叶排成叶镶嵌并转动手电筒多角度测光！', true);
+  safeDelay(function () { prunePot('potB'); }, 450);
+  safeDelay(function () { state.prediction = 'diff'; updateGuide(false); launch7Days(); }, 1650);
+  safeDelay(function () { applyPreset('alt'); }, 3350);
+  safeDelay(function () { cycleTorchAngle(-0.68); }, 4750);
+  safeDelay(function () { cycleTorchAngle(0.56); }, 5900);
+  safeDelay(function () {
+    demo = false; resetAll();
+    speak('演示结束啦，轮到你亲手做剪叶对照和叶镶嵌测光吧！', true);
+  }, 7600);
+});
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt'); if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok');
+    $('#qFb').textContent = '🌸 答对啦！获得本课小红花！';
+    $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true);
+    beep([523, 659, 784], 0.2);
+    speak('答对啦！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad');
+    var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h; $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18); speak(h, true);
+  }
+});
+
+/* ===== 帧循环与单焦点 #targetCue ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+function updateTorchTransform() {
+  var ang = state.lightAngle;
+  torchG.position.set(mosaicCenter.x + Math.sin(ang) * arcR, 1.08 + Math.cos(ang) * arcR, mosaicCenter.z);
+  torchG.rotation.z = -ang;
+}
+
+function updateLabelsAndCue() {
+  POT_DEFS.forEach(function (d) {
+    var p = POTS[d.id];
+    var sp = projectToScreen(new THREE.Vector3(p.x, 0.10, p.z + 0.68));
+    p.tagEl.style.left = sp.x + 'px'; p.tagEl.style.top = (sp.y + 34) + 'px';
+  });
+  var scSp = projectToScreen(new THREE.Vector3(scissors.g.position.x, scissors.g.position.y + 0.25, scissors.g.position.z + 0.35));
+  scTag.style.left = scSp.x + 'px'; scTag.style.top = (scSp.y + 26) + 'px';
+  var tSp = projectToScreen(new THREE.Vector3(torchG.position.x, torchG.position.y, torchG.position.z));
+  torchTag.style.left = Math.min(window.innerWidth - 270, tSp.x + 86) + 'px';
+  torchTag.style.top = Math.max(92, tSp.y + 12) + 'px';
+
+  PRESET_DEFS.forEach(function (d) {
+    var sp = projectToScreen(new THREE.Vector3(d.x, 0.24, d.z + 0.15));
+    PRESETS[d.id].tagEl.style.left = sp.x + 'px'; PRESETS[d.id].tagEl.style.top = (sp.y + 30) + 'px';
+  });
+
+  if (celebrated || dragState || demo) { cueEl.classList.remove('show'); return; }
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentTarget && performance.now() < urgentUntil) {
+    if (urgentTarget === 'potB') focusPos = new THREE.Vector3(POTS.potB.x, 1.85, POTS.potB.z);
+    else if (urgentTarget === 'scissors') focusPos = new THREE.Vector3(scissors.home.x, 0.72, scissors.home.z);
+    else focusPos = new THREE.Vector3(mosaicCenter.x + 0.35, 1.45, mosaicCenter.z);
+    focusTxt = urgentText; isUrgent = true;
+  } else if (!state.prunedB) {
+    focusPos = new THREE.Vector3(scissors.home.x, 0.72, scissors.home.z);
+    focusTxt = '✂️ 拖或点剪刀剪掉乙幼苗的叶子';
+  } else if (!state.prediction) {
+    cueEl.textContent = '👇 先在下方选出你的猜想';
+    cueEl.classList.remove('urgent');
+    cueEl.style.left = (window.innerWidth * 0.5 + 80) + 'px';
+    cueEl.style.top = (window.innerHeight - 78) + 'px';
+    cueEl.classList.add('show');
+    return;
+  } else if (!state.evolved7) {
+    cueEl.textContent = '👇 点下方「推进7天」看对比';
+    cueEl.classList.remove('urgent');
+    cueEl.style.left = (window.innerWidth * 0.5 + 165) + 'px';
+    cueEl.style.top = (window.innerHeight - 78) + 'px';
+    cueEl.classList.add('show');
+    return;
+  } else if (!state.mosaicDone) {
+    focusPos = new THREE.Vector3(mosaicCenter.x + 0.55, 1.55, mosaicCenter.z);
+    focusTxt = '🍃 拖转/轻点纸叶（或点下方排列牌）';
+  } else {
+    focusPos = new THREE.Vector3(torchG.position.x, torchG.position.y + 0.65, torchG.position.z);
+    focusTxt = '🔦 拖或点手电筒切换侧上方测光';
+  }
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(135, Math.min(window.innerWidth - 275, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 95, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  live.scale.setScalar(0.01 + 0.99 * (1 - Math.pow(1 - pop, 3)));
+
+  if (Math.abs(state.day - state.targetDay) > 0.02) {
+    state.day += (state.targetDay - state.day) * Math.min(1, dt * 3.4);
+  } else {
+    state.day = state.targetDay;
+  }
+  updateSeedlingsVisual(state.day, tSec);
+
+  if (!dragState || dragState.kind !== 'scissors') {
+    scissors.g.position.lerp(scissors.goal, Math.min(1, dt * 8.5));
+  }
+  if (scissors.snipping) {
+    scissors.animT += dt;
+    var sOpen = 0.14 + Math.abs(Math.sin(scissors.animT * 18)) * 0.28;
+    scBladeA.rotation.y = sOpen; scBladeB.rotation.y = -sOpen;
+  } else {
+    scBladeA.rotation.y = 0.22; scBladeB.rotation.y = -0.22;
+  }
+  scissors.pulse.material.opacity = (!celebrated && !demo && !state.prunedB) ? (0.35 + Math.sin(tSec * 5) * 0.24) : 0;
+
+  // 飘落剪下的叶片粒子
+  for (var i = snippedLeaves.length - 1; i >= 0; i--) {
+    var sl = snippedLeaves[i];
+    sl.life -= dt; sl.m.position.y += sl.vy * dt; sl.m.position.x += sl.vx * dt;
+    sl.m.rotation.z += dt * 4.5;
+    if (sl.life <= 0 || sl.m.position.y < 0.05) { scene.remove(sl.m); snippedLeaves.splice(i, 1); }
+  }
+
+  // 手电筒位置更新
+  updateTorchTransform();
+
+  // 两盆脉冲高亮地环
+  POTS.potB.ring.material.opacity = (!state.prunedB && dragState && dragState.kind === 'scissors') ? (0.45 + Math.sin(tSec * 6) * 0.25) : 0;
+  POTS.potA.ring.material.opacity = 0;
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+function getScreenPos(id) {
+  if (POTS[id]) return projectToScreen(new THREE.Vector3(POTS[id].x, 1.05, POTS[id].z));
+  if (id === 'scissors') return projectToScreen(new THREE.Vector3(scissors.g.position.x, scissors.g.position.y + 0.18, scissors.g.position.z));
+  if (id === 'torch') return projectToScreen(new THREE.Vector3(torchG.position.x, torchG.position.y, torchG.position.z));
+  if (PRESETS[id]) return projectToScreen(new THREE.Vector3(PRESETS[id].def.x, 0.12, PRESETS[id].def.z));
+  if (/^leaf([0-5])$/.test(id)) {
+    var idx = Number(id.slice(4));
+    var lf = PAPER_LEAVES[idx];
+    return projectToScreen(new THREE.Vector3(mosaicCenter.x + Math.cos(lf.angle) * 0.54, lf.y, mosaicCenter.z + Math.sin(lf.angle) * 0.54));
+  }
+  return null;
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      stamps: Object.assign({}, stamps),
+      state: Object.assign({}, state)
+    };
+  },
+  screenPos: getScreenPos,
+  getScreenPos: getScreenPos
+};
+
+updateSeedlingsVisual(1, 0);
+updateTorchTransform();
+computeIllumination();
+updateGuide(false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

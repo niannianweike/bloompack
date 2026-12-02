@@ -1,0 +1,1447 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第22课 星系 · 银河穿越与三型辨识台</title>
+<style>
+:root{--accent:#6d28d9;--accent-dark:#5b21b6;--green:#15803d;--ink:#1e293b;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0d0a24;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#475569;font-weight:600}
+body.no-py rt{display:none}
+
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid #c4b5fd;
+  box-shadow:0 4px 16px rgba(15,23,42,.28)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid #cbd5e1;color:#334155;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#475569;font-weight:700}
+
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(460px,calc(100vw - 650px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(245,243,255,.97);
+  border:2px solid #6d28d9;box-shadow:0 6px 18px rgba(91,33,182,.26);
+  font-size:13px;font-weight:800;color:#4c1d95;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid #cbd5e1;
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#334155;cursor:pointer;
+  box-shadow:0 3px 0 #94a3b8;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ede9fe;border:1.5px solid var(--accent);color:#5b21b6;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(109,40,217,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:234px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid #c4b5fd;box-shadow:0 6px 18px rgba(15,23,42,.28)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-size:11px;font-weight:800;color:#475569;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:11px;font-weight:800;
+  border:1.5px dashed #c4b5fd;color:#64748b;background:#f5f3ff;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #ede9fe;border-left:3.5px solid #6d28d9;
+  font-size:11.8px;font-weight:700;line-height:1.38;cursor:pointer;transition:all .15s;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk:hover{background:#f5f3ff;border-color:#a78bfa}
+.stk.playing{background:#fef3c7;border-left-color:#d97706}
+.stk b{color:#5b21b6}
+.stk .replay-hint{display:inline-block;margin-top:2px;font-size:10px;color:#6d28d9;font-weight:800}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+#phaseBadge{position:fixed;left:14px;top:78px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #c4b5fd;
+  font-size:12.5px;font-weight:900;color:#4c1d95;box-shadow:0 4px 12px rgba(15,23,42,.22);pointer-events:none}
+
+#dataPanel{position:fixed;left:14px;bottom:14px;z-index:5;width:262px;padding:9px 10px;border-radius:16px;
+  background:rgba(16,10,40,.93);border:1.5px solid rgba(196,181,253,.55);color:#f8fafc;
+  box-shadow:0 8px 24px rgba(15,23,42,.42);pointer-events:none}
+.dp-hdr{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;font-weight:900;color:#c4b5fd;margin-bottom:5px}
+.dp-tag{padding:1px 7px;border-radius:99px;font-size:10.5px;font-weight:900;background:#5b21b6;color:#ede9fe}
+.dp-tag.ok{background:#15803d;color:#dcfce7}
+.dp-tag.bad{background:#dc2626;color:#fff}
+.dp-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.dp-cell{padding:4px 6px;border-radius:8px;background:rgba(255,255,255,.06);border:1px solid rgba(148,163,184,.25);
+  font-size:10.8px;font-weight:800;color:#94a3b8;display:flex;align-items:center;justify-content:space-between}
+.dp-cell.got{background:rgba(109,40,217,.22);border-color:#c4b5fd;color:#ede9fe}
+.dp-cell.warm{background:rgba(234,88,12,.20);border-color:#fb923c;color:#ffedd5}
+
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.tag3d{position:absolute;transform:translate(-50%,-100%);padding:3.5px 9px;border-radius:11px;
+  background:rgba(15,23,42,.90);color:#f8fafc;font-size:11px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(196,181,253,.72);box-shadow:0 3px 10px rgba(0,0,0,.30);text-align:center;line-height:1.3}
+.tag3d.active{background:rgba(109,40,217,.96);border-color:#fde047;box-shadow:0 0 0 2px rgba(250,204,21,.55)}
+.tag3d.done{background:rgba(21,128,61,.95);border-color:#86efac}
+.tag3d.gold{background:rgba(180,83,9,.95);border-color:#fde68a}
+.tag3d.warn{background:rgba(185,28,28,.95);border-color:#fca5a5}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 13px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:12.5px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.36);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.44)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-5px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.30);animation:popFloat 2.3s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+.fword.blue{background:rgba(91,33,182,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-60%) scale(.80)}15%{opacity:1;transform:translate(-50%,-105%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-145%) scale(1)}100%{opacity:0;transform:translate(-50%,-185%) scale(.95)}}
+
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #c4b5fd;box-shadow:0 8px 24px rgba(15,23,42,.28)}
+.sbtn{height:38px;padding:0 15px;border-radius:12px;border:1.5px solid #cbd5e1;
+  background:#fff;color:#334155;font-family:inherit;font-size:13px;font-weight:900;cursor:pointer;
+  box-shadow:0 3px 0 #cbd5e1;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #5b21b6,0 0 0 0 rgba(109,40,217,.5)}50%{box-shadow:0 3px 0 #5b21b6,0 0 0 8px rgba(109,40,217,0)}}
+
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(15,23,42,.48);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(476px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(15,23,42,.38);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🔭 点后排「肉眼看银河」卡，开始星空穿越！</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè xīng xì">第22课 星系</div>
+    <div class="hd-sub">活页 · 课本第 54 页「银河四段穿越 × 三型星系辨识 × 光年长度尺」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🌌</span>
+  <span id="guideTxt">第1步：按顺序点后排四张穿越卡——肉眼银河 → 伽利略望远镜 → 俯视银河系 → 跃迁仙女座！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🌌 阶段 1/3：银河四段穿越</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="yín hé chuān yuè">银河穿越</span>
+    <span class="st" id="st2" data-py="sān xíng biàn shí">三型辨识</span>
+    <span class="st" id="st3" data-py="guāng nián míng yì">光年明义</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="dataPanel">
+  <div class="dp-hdr"><span>🔭 星系尺度与分类档案</span><span class="dp-tag" id="obsBadge">穿越中</span></div>
+  <div class="dp-grid">
+    <div class="dp-cell" id="cell_milkyway"><span>🌌 银河系直径</span><span>约10万光年</span></div>
+    <div class="dp-cell" id="cell_andro"><span>✨ 仙女座星系</span><span>约15万光年</span></div>
+    <div class="dp-cell" id="cell_dist"><span>📏 相距我们</span><span>约250万光年</span></div>
+    <div class="dp-cell" id="cell_ly"><span>💡 1光年 ≈</span><span>94,600亿km</span></div>
+  </div>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn" id="sideViewBtn" type="button">🔄 银河系俯视/侧视</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la chuān yuè xīng xì shì jiè la">太棒啦！穿越星系世界啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>400多年前伽利略用望远镜发现，夜晚那条"银河"其实是<b>几千亿颗恒星</b>聚在一起的星系——我们的银河系直径约10万光年，太阳只是其中一颗普通恒星。银河系外还有<b>上千亿个河外星系</b>：最近的仙女座星系直径约是银河系的1.5倍，距离我们约<b>250万光年</b>。河外星系可分为<b>旋涡星系、椭圆星系、不规则星系</b>三类。记住：<b>光年是长度单位</b>，1光年≈94,600亿千米，是光走一年的距离！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">仙女座星系距离我们约250万光年，这句话的意思是？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-hint="光年不是时间哦！刚刚的光线尺动画证明它是长度单位！">⏱️ 光走250万年需要的时间</button>
+        <button class="qopt" type="button" data-ok="1">📏 光走250万年走过的距离，约2.4万亿亿千米</button>
+        <button class="qopt" type="button" data-hint="仙女座星系比银河系还大1.5倍，不可能只有250万千米哦！">🚌 乘车250万千米就能到达</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k5b'); } catch (e) {}
+
+var LESSON_ID = 'k5b-22';
+var BOOK_PROGRESS_KEY = 'xk_k5b_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k5b'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线语音 ===== */
+var actx = null;
+function beep(freqs, dur) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.075);
+      g.gain.setValueAtTime(0.001, t + idx * 0.075);
+      g.gain.exponentialRampToValueAtTime(0.10, t + idx * 0.075 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.075 + (dur || 0.19));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.075); o.stop(t + idx * 0.075 + (dur || 0.21));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#38bdf8', '#22c55e', '#f59e0b', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 86; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    p.life = Math.max(0, p.life);
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 星系穿越实验台 ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#0d0a24');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 90);
+var CAM_HOME = new THREE.Vector3(8.0, 5.4, 8.2);
+var CAM_LOOK = new THREE.Vector3(-0.4, 1.7, -0.4);
+camera.position.copy(CAM_HOME);
+camera.lookAt(CAM_LOOK);
+
+scene.add(new THREE.HemisphereLight(0xddeeff, 0x2a2438, 0.58));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.05);
+sunL.position.set(-5.5, 11.2, 5.8);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -9; sunL.shadow.camera.right = 9;
+sunL.shadow.camera.top = 8; sunL.shadow.camera.bottom = -8;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(6.5, 5.0, -4.2);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([102,102,102,255, 178,178,178,255, 232,232,232,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+// 深空墙 + 深胡桃木桌 + 星紫观测垫
+var wallTex = ctex(1024, 512, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#070512'); gr.addColorStop(0.65, '#120a2c'); gr.addColorStop(1, '#1e1046');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 240; i++) {
+    g.fillStyle = 'rgba(230,225,255,' + (0.2 + Math.random() * 0.6).toFixed(2) + ')';
+    g.beginPath(); g.arc(Math.random() * w, Math.random() * h * 0.92, Math.random() * 1.4 + 0.4, 0, 6.29); g.fill();
+  }
+  // 银河带（微光斜带）
+  var mg = g.createLinearGradient(0, h * 0.15, w, h * 0.6);
+  mg.addColorStop(0, 'rgba(196,181,253,0)');
+  mg.addColorStop(0.5, 'rgba(221,214,254,0.16)');
+  mg.addColorStop(1, 'rgba(196,181,253,0)');
+  g.fillStyle = mg;
+  g.save(); g.translate(w / 2, h * 0.38); g.rotate(-0.16); g.fillRect(-w * 0.7, -34, w * 1.4, 68); g.restore();
+});
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(40, 16), new THREE.MeshBasicMaterial({ map: wallTex }));
+backWall.position.set(0, 5.2, -6.2); scene.add(backWall);
+
+var walnutTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#3d2415'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 90; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(18,8,2,0.18)' : 'rgba(120,78,46,0.10)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+walnutTex.wrapS = walnutTex.wrapT = THREE.RepeatWrapping; walnutTex.repeat.set(3, 2);
+var deskFloor = new THREE.Mesh(new THREE.PlaneGeometry(50, 40), new THREE.MeshLambertMaterial({ map: walnutTex }));
+deskFloor.rotation.x = -Math.PI / 2; deskFloor.position.y = -0.10; deskFloor.receiveShadow = true;
+scene.add(deskFloor);
+
+var matTex = ctex(1024, 640, function (g, w, h) {
+  g.fillStyle = '#130a30'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(196,181,253,0.16)'; g.lineWidth = 1.5;
+  for (var x = 24; x < w; x += 32) { g.beginPath(); g.moveTo(x, 16); g.lineTo(x, h - 16); g.stroke(); }
+  for (var y = 24; y < h; y += 32) { g.beginPath(); g.moveTo(16, y); g.lineTo(w - 16, y); g.stroke(); }
+  g.strokeStyle = '#a78bfa'; g.lineWidth = 4; g.strokeRect(14, 14, w - 28, h - 28);
+  g.strokeStyle = 'rgba(196,181,253,0.55)'; g.lineWidth = 2; g.strokeRect(22, 22, w - 44, h - 44);
+  // 旋涡星系示意
+  g.save(); g.translate(w * 0.80, h * 0.32);
+  g.strokeStyle = '#c4b5fd'; g.lineWidth = 2.5;
+  for (var arm = 0; arm < 2; arm++) {
+    g.beginPath();
+    for (var t2 = 0; t2 <= 1; t2 += 0.05) {
+      var rr = 8 + t2 * 46, aa = arm * Math.PI + t2 * 4.2;
+      var xx = rr * Math.cos(aa), yy = rr * 0.62 * Math.sin(aa);
+      t2 ? g.lineTo(xx, yy) : g.moveTo(xx, yy);
+    }
+    g.stroke();
+  }
+  g.fillStyle = '#fde68a'; g.beginPath(); g.arc(0, 0, 9, 0, 6.29); g.fill();
+  g.restore();
+  g.fillStyle = '#c4b5fd'; g.font = 'bold 24px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText('星系穿越 · 辨识 · 光年尺', w * 0.80, h * 0.32 + 76);
+  g.fillStyle = 'rgba(221,214,254,0.7)'; g.font = 'bold 20px "Microsoft YaHei",sans-serif'; g.textAlign = 'left';
+  g.fillText('GALAXY VOYAGE LAB 22', 36, 52);
+});
+var matMesh = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.08, 6.2), new THREE.MeshLambertMaterial({ map: matTex }));
+matMesh.position.set(-0.45, -0.05, -0.20); matMesh.receiveShadow = true;
+scene.add(matMesh);
+
+var live = new THREE.Group();
+scene.add(live);
+
+/* ===== 程序化星系生成器（旋涡/椭圆/不规则） ===== */
+function makeSpiralPoints(count, R, flat) {
+  var pts = [], cols = [];
+  var c1 = new THREE.Color(0xfde68a), c2 = new THREE.Color(0x93c5fd), c3 = new THREE.Color(0xffffff);
+  for (var i = 0; i < count; i++) {
+    var t = Math.pow(Math.random(), 0.65);
+    var arm = i % 2;
+    var ang = arm * Math.PI + t * 4.4 + (Math.random() - 0.5) * 0.35;
+    var r = 0.25 + t * R;
+    pts.push(r * Math.cos(ang), (Math.random() - 0.5) * (flat || 0.1) * R * (1 - t * 0.6), r * Math.sin(ang));
+    var c = Math.random() < 0.25 ? c1 : (Math.random() < 0.5 ? c2 : c3);
+    cols.push(c.r, c.g, c.b);
+  }
+  return { pts: pts, cols: cols };
+}
+function makeEllipsoidPoints(count, R) {
+  var pts = [], cols = [];
+  var c1 = new THREE.Color(0xfde68a), c3 = new THREE.Color(0xe2e8f0);
+  for (var i = 0; i < count; i++) {
+    var v = new THREE.Vector3(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1);
+    if (v.length() > 1) { i--; continue; }
+    pts.push(v.x * R, v.y * R * 0.72, v.z * R);
+    var c = Math.random() < 0.4 ? c1 : c3;
+    cols.push(c.r, c.g, c.b);
+  }
+  return { pts: pts, cols: cols };
+}
+function makeIrregularPoints(count, R) {
+  var pts = [], cols = [];
+  var c1 = new THREE.Color(0x86efac), c2 = new THREE.Color(0xf9a8d4), c3 = new THREE.Color(0xffffff);
+  var clumps = 5;
+  var centers = [];
+  for (var k = 0; k < clumps; k++) centers.push([(Math.random() - 0.5) * R * 1.5, (Math.random() - 0.5) * R * 0.5, (Math.random() - 0.5) * R * 1.5]);
+  for (var i = 0; i < count; i++) {
+    var c = centers[i % clumps];
+    pts.push(c[0] + (Math.random() - 0.5) * R * 0.5, c[1] + (Math.random() - 0.5) * R * 0.3, c[2] + (Math.random() - 0.5) * R * 0.5);
+    var cc = Math.random() < 0.3 ? c1 : (Math.random() < 0.5 ? c2 : c3);
+    cols.push(cc.r, cc.g, cc.b);
+  }
+  return { pts: pts, cols: cols };
+}
+function makePointCloud(gen) {
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(gen.pts, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(gen.cols, 3));
+  var mat = new THREE.PointsMaterial({ size: 0.035, vertexColors: true, transparent: true, opacity: 0.95, sizeAttenuation: true, depthWrite: false });
+  return new THREE.Points(geo, mat);
+}
+
+/* ===== 银河系主模型（中心舞台，可拖旋转） ===== */
+var GC = new THREE.Vector3(-1.25, 2.15, -0.75);
+var galaxyGrp = new THREE.Group();
+galaxyGrp.position.copy(GC);
+galaxyGrp.rotation.x = 0.0; // 默认俯视
+live.add(galaxyGrp);
+var milkyWay = makePointCloud(makeSpiralPoints(1100, 1.5));
+milkyWay.material.opacity = 0.14;
+milkyWay.material.size = 0.022;
+galaxyGrp.add(milkyWay);
+var coreGlow = new THREE.Mesh(new THREE.SphereGeometry(0.16, 32, 24), new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.85 }));
+galaxyGrp.add(coreGlow);
+var sunMark = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfb923c }));
+sunMark.position.set(0.55, 0.01, 0.35);
+galaxyGrp.add(sunMark);
+var sunMarkTagEl = document.createElement('div');
+sunMarkTagEl.className = 'tag3d warn';
+sunMarkTagEl.textContent = '☀️ 太阳系在这里（好渺小！）';
+$('#nameTags').appendChild(sunMarkTagEl);
+var galaxyTagEl = document.createElement('div');
+galaxyTagEl.className = 'tag3d active';
+galaxyTagEl.textContent = '🌌 银河系（拖我旋转看）';
+$('#nameTags').appendChild(galaxyTagEl);
+
+/* ===== 银河带（阶段1-2 的夜空光带） ===== */
+var bandGrp = new THREE.Group();
+live.add(bandGrp);
+(function () {
+  var pts = [], cols = [];
+  var c = new THREE.Color(0xdcd6fe);
+  for (var i = 0; i < 420; i++) {
+    var t = Math.random();
+    var x = -7 + t * 13;
+    var y = 3.1 + Math.sin(t * 3.1) * 0.9 + (Math.random() - 0.5) * 0.85;
+    var z = -5.4 - Math.random() * 0.6;
+    pts.push(x, y, z);
+    cols.push(c.r, c.g, c.b);
+  }
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  bandGrp.add(new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.045, vertexColors: true, transparent: true, opacity: 0.7, depthWrite: false })));
+})();
+
+/* ===== 仙女座星系（阶段4 登场） ===== */
+var androGrp = new THREE.Group();
+androGrp.position.set(2.55, 2.5, -1.35);
+androGrp.rotation.y = 0.5;
+androGrp.visible = false;
+live.add(androGrp);
+androGrp.add(makePointCloud(makeSpiralPoints(900, 2.1)));
+var androCore = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.85 }));
+androGrp.add(androCore);
+var androTagEl = document.createElement('div');
+androTagEl.className = 'tag3d gold';
+androTagEl.textContent = '✨ 仙女座星系（约1.5倍大 · 相距250万光年）';
+$('#nameTags').appendChild(androTagEl);
+
+/* ===== 后排四张穿越卡 ===== */
+var cardGrp = new THREE.Group();
+live.add(cardGrp);
+var cardHits = [];
+function makeCard(id, x, title, sub, bg, border) {
+  var tex = ctex(340, 150, function (g, w, h) {
+    g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    g.strokeStyle = border; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
+    g.fillStyle = '#0f172a'; g.font = 'bold 28px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText(title, w / 2, 62);
+    g.fillStyle = '#475569'; g.font = 'bold 19px "Microsoft YaHei",sans-serif';
+    g.fillText(sub, w / 2, 108);
+  });
+  var card = mesh(new THREE.BoxGeometry(1.62, 0.72, 0.08), new THREE.MeshBasicMaterial({ map: tex }));
+  card.position.set(x, 1.06, -2.42);
+  card.rotation.x = -0.26;
+  card.userData = { cardId: id };
+  cardGrp.add(card);
+  cardHits.push(card);
+  var el = document.createElement('div');
+  el.className = 'tag3d';
+  el.textContent = title;
+  $('#nameTags').appendChild(el);
+  return { card: card, tagEl: el, id: id };
+}
+var JOURNEY = [
+  { id: 'eye', title: '👁️ 肉眼看银河', sub: '夜空那条光带是什么', bg: '#f5f3ff', border: '#6d28d9' },
+  { id: 'galileo', title: '🔭 伽利略望远镜', sub: '把光带放大看清', bg: '#e0e7ff', border: '#4f46e5' },
+  { id: 'top', title: '🌍 拉远看银河系', sub: '俯视我们的星系盘', bg: '#dbeafe', border: '#2563eb' },
+  { id: 'andro', title: '✨ 跃迁仙女座', sub: '飞向250万光年外', bg: '#fef3c7', border: '#d97706' }
+];
+var cards = [];
+JOURNEY.forEach(function (j, i) {
+  var c = makeCard(j.id, -2.55 + i * 1.7, j.title, j.sub, j.bg, j.border);
+  cards.push(c);
+});
+
+/* ===== 三型星系辨识（阶段2 登场：三模型 + 三名牌） ===== */
+var classGrp = new THREE.Group();
+classGrp.visible = false;
+live.add(classGrp);
+var GAL_TYPES = [
+  { id: 'spiral', name: '旋涡星系', gen: function () { return makeSpiralPoints(500, 0.55); }, pos: -2.2 },
+  { id: 'ellip', name: '椭圆星系', gen: function () { return makeEllipsoidPoints(500, 0.5); }, pos: 0 },
+  { id: 'irreg', name: '不规则星系', gen: function () { return makeIrregularPoints(500, 0.55); }, pos: 2.2 }
+];
+var modelHits = [];
+GAL_TYPES.forEach(function (t) {
+  var g = new THREE.Group();
+  g.position.set(t.pos, 1.45, 0.7);
+  var pts = makePointCloud(t.gen());
+  g.add(pts);
+  var hit = new THREE.Mesh(new THREE.SphereGeometry(0.62, 10, 8), new THREE.MeshBasicMaterial({ visible: false }));
+  hit.userData = { modelId: t.id };
+  g.add(hit);
+  modelHits.push(hit);
+  var pedestal = mesh(new THREE.CylinderGeometry(0.4, 0.5, 0.9, 14), toon('#2b2160'));
+  pedestal.position.y = -1.0;
+  g.add(pedestal);
+  var el = document.createElement('div');
+  el.className = 'tag3d';
+  el.textContent = '星系模型 ' + (t.id === 'spiral' ? '甲' : t.id === 'ellip' ? '乙' : '丙');
+  $('#nameTags').appendChild(el);
+  classGrp.add(g);
+  t.grp = g; t.hit = hit; t.tagEl = el;
+  t.matched = false;
+});
+var NAME_POS = [1.6, 0, -1.6];
+var nameHits = [];
+GAL_TYPES.forEach(function (t, i) {
+  var tex = ctex(300, 110, function (g, w, h) {
+    g.fillStyle = '#ede9fe'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#6d28d9'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8);
+    g.fillStyle = '#1e1b4b'; g.font = 'bold 34px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText(t.name, w / 2, h / 2 + 12);
+  });
+  var plate = mesh(new THREE.BoxGeometry(1.3, 0.48, 0.07), new THREE.MeshBasicMaterial({ map: tex }));
+  plate.position.set(NAME_POS[i], 0.62, 2.35);
+  plate.rotation.x = -0.3;
+  plate.userData = { nameId: t.id };
+  var shuffled = GAL_TYPES[(i + 1) % 3].name; // 名牌顺序打乱展示
+  classGrp.add(plate);
+  nameHits.push(plate);
+  var el = document.createElement('div');
+  el.className = 'tag3d';
+  el.textContent = '名牌：' + shuffled;
+  $('#nameTags').appendChild(el);
+  t.plate = plate; t.nameTagEl = el;
+  t.namePlated = false;
+});
+
+/* ===== 光年尺与两张卡（阶段3 登场） ===== */
+var lyGrp = new THREE.Group();
+lyGrp.visible = false;
+live.add(lyGrp);
+var cardTime = (function () {
+  var tex = ctex(300, 120, function (g, w, h) {
+    g.fillStyle = '#fee2e2'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#dc2626'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8);
+    g.fillStyle = '#7f1d1d'; g.font = 'bold 27px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('光年是时间单位？', w / 2, 50);
+    g.font = 'bold 18px "Microsoft YaHei",sans-serif';
+    g.fillStyle = '#b45309';
+    g.fillText('先点我试试看！', w / 2, 92);
+  });
+  var card = mesh(new THREE.BoxGeometry(1.4, 0.56, 0.07), new THREE.MeshBasicMaterial({ map: tex }));
+  card.position.set(-1.15, 0.85, 1.85);
+  card.rotation.x = -0.3;
+  card.userData = { lyId: 'time' };
+  lyGrp.add(card);
+  return card;
+})();
+var cardLength = (function () {
+  var tex = ctex(300, 120, function (g, w, h) {
+    g.fillStyle = '#dcfce7'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#15803d'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8);
+    g.fillStyle = '#14532d'; g.font = 'bold 27px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('光年是长度单位！', w / 2, 50);
+    g.font = 'bold 18px "Microsoft YaHei",sans-serif';
+    g.fillText('1光年 ≈ 94,600亿km', w / 2, 92);
+  });
+  var card = mesh(new THREE.BoxGeometry(1.4, 0.56, 0.07), new THREE.MeshBasicMaterial({ map: tex }));
+  card.position.set(1.15, 0.85, 1.85);
+  card.rotation.x = -0.3;
+  card.userData = { lyId: 'length' };
+  lyGrp.add(card);
+  return card;
+})();
+var lyHits = [cardTime, cardLength];
+// 光线尺（纠偏动画：一颗光子沿尺跑一年）
+var lyRulerGrp = new THREE.Group();
+lyRulerGrp.position.set(0, 1.6, 0.6);
+lyRulerGrp.visible = false;
+lyGrp.add(lyRulerGrp);
+var rulerLine = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.03, 0.03), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+lyRulerGrp.add(rulerLine);
+var photon = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), new THREE.MeshBasicMaterial({ color: 0xf87171 }));
+lyRulerGrp.add(photon);
+var photonT = -1;
+var lyTagEl = document.createElement('div');
+lyTagEl.className = 'tag3d gold';
+lyTagEl.textContent = '📏 1光年 = 光走一年的距离 ≈ 94,600亿km';
+lyTagEl.style.display = 'none';
+$('#nameTags').appendChild(lyTagEl);
+
+/* ===== 相机动画 ===== */
+var camAnim = null;
+function flyCamera(toPos, toLook, dur) {
+  camAnim = {
+    t: 0, dur: dur || 1.6,
+    fromPos: camera.position.clone(), toPos: toPos.clone(),
+    fromLook: CAM_LOOK.clone(), toLook: toLook.clone()
+  };
+}
+
+/* ===== 状态 ===== */
+var resetGen = 0, demo = false;
+function safeDelay(fn, ms) {
+  var gen = resetGen;
+  return setTimeout(function () { if (gen === resetGen) fn(); }, ms);
+}
+function markInteracted() { document.body.classList.add('interacted'); }
+
+function freshState() {
+  return {
+    stage: 0,           // 0..4 穿越阶段
+    galaxyYaw: 0,
+    dragging: false,
+    sideView: false,
+    selectedModel: null,
+    matched: {},
+    lyTried: false,
+    scaleModeCam: 'home'
+  };
+}
+var state = freshState();
+var found = {}, stamps = { s1: false, s2: false, s3: false }, celebrated = false;
+var urgentTarget = null, urgentText = '', urgentUntil = 0;
+function setUrgent(target, text, ms) {
+  urgentTarget = target; urgentText = text; urgentUntil = performance.now() + (ms || 5600);
+}
+
+var STAGE_CAM = [
+  { pos: new THREE.Vector3(8.0, 5.4, 8.2), look: new THREE.Vector3(-0.4, 1.7, -0.4) },
+  { pos: new THREE.Vector3(-0.2, 3.4, 4.2), look: new THREE.Vector3(-0.5, 2.6, -4.5) },
+  { pos: new THREE.Vector3(-0.6, 3.6, 3.6), look: new THREE.Vector3(-1.25, 2.15, -0.75) },
+  { pos: new THREE.Vector3(7.2, 5.2, 6.8), look: new THREE.Vector3(0.2, 2.0, -0.6) },
+  { pos: new THREE.Vector3(5.6, 4.6, 6.2), look: new THREE.Vector3(0.6, 2.2, -0.9) }
+];
+
+/* ===== 2D 档案 ===== */
+var obsBadge = $('#obsBadge');
+function drawPanel() {
+  var badge = $('#obsBadge');
+  var done2 = Object.keys(state.matched).length === 3;
+  if (celebrated) { badge.textContent = '✅ 星系毕业'; badge.className = 'dp-tag ok'; }
+  else if (stamps.s3) { badge.textContent = '💡 光年已明义'; badge.className = 'dp-tag ok'; }
+  else if (stamps.s2) { badge.textContent = '🔭 分类完成'; badge.className = 'dp-tag'; }
+  else { badge.textContent = state.stage >= 4 ? '🔭 辨识中' : '穿越中'; badge.className = 'dp-tag'; }
+  GAL_TYPES.forEach(function (t) {
+    var cell = $('#cell_' + t.id);
+    if (cell) {
+      cell.lastElementChild.textContent = state.matched[t.id] ? '✅ ' + t.name : '?';
+      cell.className = 'dp-cell' + (state.matched[t.id] ? ' got' : '');
+    }
+  });
+}
+GAL_TYPES.forEach(function (t) {
+  var cell = document.createElement('div');
+  cell.className = 'dp-cell';
+  cell.id = 'cell_' + t.id;
+  cell.innerHTML = '<span>星系' + (t.id === 'spiral' ? '甲' : t.id === 'ellip' ? '乙' : '丙') + '</span><span>?</span>';
+  $('#dataPanel .dp-grid').appendChild(cell);
+});
+
+/* ===== 发现记录（原型 I 回放） ===== */
+var snapRegistry = {};
+function addDiscovery(id, stampKey, html, spoken, snap) {
+  if (!found[id]) {
+    found[id] = true;
+    var item = document.createElement('div');
+    item.className = 'stk';
+    item.dataset.snap = id;
+    item.innerHTML = html + '<br><span class="replay-hint">↺ 点击回放此状态</span>';
+    if (snap) snapRegistry[id] = snap;
+    item.addEventListener('click', function () {
+      markInteracted();
+      replaySnap(id, item);
+    });
+    $('#ntList').appendChild(item);
+    $('#ntList').scrollTop = $('#ntList').scrollHeight;
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    $('#st' + stampKey.slice(1)).classList.add('lit');
+  }
+  if (spoken) speak(spoken);
+  updateGuide(false);
+  checkWin();
+}
+function replaySnap(id, el) {
+  var sn = snapRegistry[id];
+  if (!sn) return;
+  $$('.stk').forEach(function (n) { n.classList.remove('playing'); });
+  if (el) el.classList.add('playing');
+  if (sn.stage !== undefined) gotoStage(sn.stage, true);
+  if (sn.match) { state.matched[sn.match] = true; drawPanel(); }
+  if (sn.lengthCard) { state.lyTried = true; lyTagEl.style.display = 'block'; }
+  if (sn.replaySpeech) speak(sn.replaySpeech);
+  beep([520, 680], 0.14);
+}
+
+function checkWin() {
+  if (celebrated || demo) return;
+  if (stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, false);
+    beep([523, 659, 784, 1046], 0.24);
+    burstConfetti();
+    updateGuide(false);
+    safeDelay(function () {
+      $('#winToast').classList.add('show');
+      speak('星系穿越成功！银河是几千亿颗恒星的星系，银河系外还有旋涡、椭圆、不规则三大类河外星系，仙女座星系距离我们250万光年！快答对下面的小问题领取小红花吧！', true);
+    }, 680);
+  }
+}
+
+/* ===== 引导 ===== */
+var curGuideSpeech = '';
+function updateGuide(alsoSpeak) {
+  var bar = $('#guideBar'), ico = $('#guideIco'), txt = $('#guideTxt'), ph = $('#phaseBadge');
+  bar.classList.remove('done', 'warn');
+
+  if (celebrated) {
+    bar.classList.add('done'); ico.textContent = '🏆';
+    txt.textContent = '通关啦！可继续拖银河旋转、重玩三型配对或再看光年尺！';
+    ph.textContent = '🏆 穿越成功 · 自由星系台';
+    curGuideSpeech = '穿越成功啦！你可以继续拖银河旋转，或者重新配对三类星系！';
+  } else if (!stamps.s1) {
+    var idx = Math.min(state.stage, 3);
+    var j = JOURNEY[idx];
+    ico.textContent = '🔭';
+    txt.textContent = '第1步：点「' + j.title + '」卡继续穿越（' + idx + '/4）！';
+    ph.textContent = '🌌 阶段 1/3：银河四段穿越';
+    curGuideSpeech = '第一步，按顺序点击四张穿越卡：肉眼银河、伽利略望远镜、拉远看银河系、跃迁仙女座！';
+  } else if (!stamps.s2) {
+    if (state.selectedModel) {
+      ico.textContent = '🏷️';
+      txt.textContent = '已选中星系模型，现在点它对应的行星名牌！';
+      ph.textContent = '🔭 阶段 2/3：三型辨识';
+      curGuideSpeech = '已经选中一个星系模型啦，现在点它对应的名字名牌！';
+    } else {
+      ico.textContent = '🔭';
+      txt.textContent = '第2步：点一个星系模型，再点它的正确名牌，认出旋涡、椭圆、不规则！';
+      ph.textContent = '🔭 阶段 2/3：三型辨识';
+      curGuideSpeech = '第二步，点一个星系模型再点它的正确名牌，三个全部配对成功就能盖章！';
+    }
+  } else if (!stamps.s3) {
+    if (!state.lyTried) {
+      bar.classList.add('warn'); ico.textContent = '⏱️';
+      txt.textContent = '第3步：先点红色「光年是时间单位？」卡试错，看看会发生什么！';
+      ph.textContent = '⏱️ 阶段 3/3：光年试错';
+      curGuideSpeech = '第三步，先点红色的时间单位卡做个试错实验，看看光年到底是不是时间！';
+    } else {
+      ico.textContent = '📏';
+      txt.textContent = '看完光线尺，点绿色「光年是长度单位」卡盖章！';
+      ph.textContent = '📏 阶段 3/3：光年明义';
+      curGuideSpeech = '看完光线尺动画啦，光年其实是长度单位！点绿色卡片盖章吧！';
+    }
+  }
+  if (alsoSpeak) speak(curGuideSpeech);
+}
+
+/* ===== 穿越阶段 ===== */
+function gotoStage(idx, quiet) {
+  idx = Math.max(0, Math.min(4, idx));
+  var prev = state.stage;
+  state.stage = Math.max(state.stage, idx);
+  if (!quiet) markInteracted();
+  // 穿越阶段不飞相机：星空元素原地变形，后排穿越卡始终可点
+  urgentTarget = null;
+  bandGrp.visible = idx <= 1;
+  // 银河全程可见：阶段0朦胧光斑 → 伽利略后清晰
+  milkyWay.material.opacity = idx <= 1 ? 0.14 : 0.95;
+  milkyWay.material.size = idx <= 1 ? 0.022 : 0.035;
+  coreGlow.material.opacity = idx <= 1 ? 0.18 : 0.85;
+  galaxyGrp.visible = true;
+  sunMarkTagEl.style.display = idx >= 2 ? 'block' : 'none';
+  galaxyTagEl.style.display = idx >= 2 ? 'block' : 'none';
+  if (idx >= 2) {
+    state.sideView = false;
+    galaxyGrp.rotation.x = 0;
+    $('#sideViewBtn').classList.remove('on');
+    $('#sideViewBtn').textContent = '🔄 银河系俯视/侧视';
+  }
+  if (idx >= 3) {
+    androGrp.visible = true;
+  }
+  if (!quiet) {
+    beep([520, 660, 780], 0.16);
+    var lines = {
+      0: '夜晚星空里那条淡淡的光带，古人叫它银河，猜猜它是什么？点下一张卡用望远镜看看！',
+      1: '伽利略望远镜生效啦！光带被放大成了密密麻麻的星星！原来银河是由无数恒星组成的！',
+      2: '拉远啦！这是我们的银河系——一个巨大的旋涡星系，直径约10万光年，里面有个橙色小点就是整个太阳系，渺小吧！拖动银河可以旋转着看！',
+      3: '跃迁成功！250万光年外的仙女座星系登场！它比银河系还大约1.5倍，里面有上千亿颗恒星！银河系外还有上千亿个这样的星系！'
+    };
+    speak(lines[Math.max(1, idx)]);
+    if (idx === 1) {
+      addDiscovery(
+        'galileo', null,
+        '<b>望远镜看银河：</b>光带放大成无数恒星——银河由几千亿颗恒星组成！',
+        '伽利略望远镜生效啦！淡淡的光带放大后是密密麻麻的星星！银河不是河，而是无数恒星组成的星系！',
+        { stage: 1, replaySpeech: '回放伽利略望远镜：银河光带放大后是无数恒星！' }
+      );
+    }
+    if (idx === 2) {
+      addDiscovery(
+        'milkyway', null,
+        '<b>俯视银河系：</b>直径约10万光年的旋涡星系，太阳系只是其中一个亮点！',
+        '拉远看！我们的银河系是一个直径约10万光年的巨大星系，太阳只是边缘上一颗不起眼的恒星！拖动银河旋转着看看吧！',
+        { stage: 2, replaySpeech: '回放俯视银河系：直径约10万光年，太阳系好渺小！' }
+      );
+    }
+    if (idx === 4 && !stamps.s1) {
+      addDiscovery(
+        'andro', 's1',
+        '<b>银河穿越：</b>银河系→仙女座星系（1.5倍大，相距250万光年），河外星系上千亿个！',
+        '跃迁成功！250万光年外的仙女座星系比银河系还大约1.5倍！科学家估计河外星系总数在上千亿个以上，我们的宇宙真是太大啦！',
+        { stage: 3, replaySpeech: '回放跃迁仙女座：1.5倍大，距离250万光年！' }
+      );
+      // 阶段2 辨识台登场
+      safeDelay(function () {
+        classGrp.visible = true;
+        speak('望远镜观测台展开啦！这里有三个河外星系模型，点模型再点名牌，帮它们找回正确的名字！');
+        updateGuide(false);
+      }, 1200);
+    }
+  }
+  drawPanel();
+  updateGuide(false);
+}
+
+/* ===== 三型辨识 ===== */
+function tapModel(t) {
+  markInteracted();
+  if (state.matched[t.id]) {
+    speak(t.name + '已经配对成功啦，换其它模型试试！');
+    return;
+  }
+  state.selectedModel = t.id;
+  beep([520, 660], 0.14);
+  speak('已选中一个星系模型！现在点下面它正确的名字名牌！');
+  setUrgent('nameplate', '🏷️ 点正确的名牌！', 6500);
+  updateGuide(false);
+}
+function tapName(plateId) {
+  markInteracted();
+  if (!state.selectedModel) {
+    beep([260, 200], 0.16);
+    setUrgent('model', '🔭 先点一个星系模型！', 5200);
+    speak('先点击桌上的星系模型，再点名牌配对哦！');
+    return;
+  }
+  var m = GAL_TYPES.find(function (t) { return t.id === state.selectedModel; });
+  if (plateId === state.selectedModel) {
+    state.matched[m.id] = true;
+    m.matched = true;
+    m.namePlated = true;
+    m.tagEl.textContent = m.name + ' ✅';
+    m.tagEl.className = 'tag3d done';
+    m.nameTagEl.textContent = m.name + ' 已挂对 ✅';
+    m.nameTagEl.className = 'tag3d done';
+    state.selectedModel = null;
+    beep([560, 720, 880], 0.18);
+    var desc = {
+      spiral: '旋涡星系有展开的旋臂，我们的银河系和仙女座星系都是旋涡星系！',
+      ellip: '椭圆星系像一颗发光的椭球，里面多是老年的恒星！',
+      irreg: '不规则星系形状乱糟糟的，正在经历激烈的恒星诞生！'
+    };
+    addDiscovery(
+      'match_' + m.id, Object.keys(state.matched).length === 3 ? 's2' : null,
+      '<b>' + m.name + '：</b>配对成功！' + desc[m.id],
+      '配对成功！' + desc[m.id],
+      { match: m.id, replaySpeech: '回放配对：' + m.name + '！' }
+    );
+    if (Object.keys(state.matched).length === 3) {
+      floatWord(new THREE.Vector3(0, 2.6, 1.0), '🏷️ 三型全部辨识！', 'gold');
+      safeDelay(function () {
+        lyGrp.visible = true;
+        speak('光年尺展开啦！桌上有一红一绿两张卡，先点红色的「时间单位」卡做个试错实验！');
+        updateGuide(false);
+      }, 1000);
+    }
+  } else {
+    m.wrongPick = (m.wrongPick || 0) + 1;
+    beep([260, 200], 0.18);
+    floatWord(new THREE.Vector3(0, 2.2, 1.0), '⚠️ 名牌挂错啦！看看星系的形状再选！', 'warn');
+    speak('挂错啦！再仔细看看这个星系的形状：有旋臂？圆滚滚？还是乱糟糟？');
+    setUrgent('nameplate', '🏷️ 换一张名牌试试！', 6500);
+  }
+  drawPanel();
+  updateGuide(false);
+}
+
+/* ===== 光年试错 ===== */
+function tapLy(kind) {
+  markInteracted();
+  if (kind === 'time') {
+    if (state.lyTried) {
+      speak('已经看过光线尺啦，点绿色的「长度单位」卡盖章吧！');
+      return;
+    }
+    state.lyTried = true;
+    beep([240, 175, 130], 0.24);
+    floatWord(new THREE.Vector3(0, 2.6, 0.8), '⏱️ 错啦！光年根本不是时间！', 'warn');
+    // 光子跑尺动画
+    lyRulerGrp.visible = true;
+    photonT = 0;
+    setUrgent('cardLength', '📏 光走一年的"距离"才是光年！点绿卡盖章！', 9000);
+    addDiscovery(
+      'ly_wrong', null,
+      '<b>试错·光年不是时间：</b>光年丈量的是<b>距离</b>——光走一年走过的路程！',
+      '错啦错啦！看这把光线尺：一个光子跑整整一年走过的路程，才叫一光年，约94,600亿千米！所以光年是长度单位，不是时间！',
+      { stage: 4, lengthCard: false, replaySpeech: '回放光年试错：光年不是时间，是光走一年的距离！' }
+    );
+    speak('错啦！看光线尺：一颗光子跑了整整一年，它走过的这段距离才叫一光年，大约94,600亿千米！光年是量距离的长度单位！点绿色卡片盖章吧！');
+  } else {
+    if (!stamps.s3) {
+      addDiscovery(
+        'ly_right', 's3',
+        '<b>光年明义：</b>1光年 ≈ 94,600亿km，是<b>长度单位</b>！仙女座距我们250万光年！',
+        '盖章成功！光年是长度单位，1光年约94,600亿千米。仙女座星系距离我们250万光年，说的就是这段巨大的距离！',
+        { stage: 4, lengthCard: true, replaySpeech: '回放光年明义：光年是长度单位，约94,600亿千米！' }
+      );
+      floatWord(new THREE.Vector3(0, 2.6, 0.8), '📏 光年=长度单位 盖章！', '');
+      lyTagEl.style.display = 'block';
+    }
+    beep([523, 659, 784], 0.2);
+  }
+  drawPanel();
+  updateGuide(false);
+  checkWin();
+}
+
+/* ===== 3D 拖拽 + 单点双通道 ===== */
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+var dragState = null;
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+var allHits = [];
+cardHits.forEach(function (h) { allHits.push(h); });
+modelHits.forEach(function (h) { allHits.push(h); });
+nameHits.forEach(function (h) { allHits.push(h); });
+lyHits.forEach(function (h) { allHits.push(h); });
+var galaxyHit = new THREE.Mesh(new THREE.SphereGeometry(1.55, 12, 10), new THREE.MeshBasicMaterial({ visible: false }));
+galaxyHit.userData = { act: 'galaxy' };
+galaxyGrp.add(galaxyHit);
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+  // 优先：银河本体拖拽（穿越阶段3+）
+  var gh = ray.intersectObjects([galaxyHit], false);
+  var hh = ray.intersectObjects(allHits, false);
+  // 通关后银河优先（自由玩法核心：拖/点即旋转），避免已配对模型卡抢射线
+  var pickGalaxy = gh.length && (!hh.length || gh[0].distance < hh[0].distance || celebrated);
+  if (pickGalaxy && state.stage >= 2) {
+    dragState = { kind: 'galaxy', sx: e.clientX, sy: e.clientY, lastX: e.clientX, moved: false };
+    cv.classList.add('grabbing'); cv.setPointerCapture(e.pointerId);
+    return;
+  }
+  if (!hh.length) return;
+  var ud = hh[0].object.userData || {};
+  if (ud.cardId) { tapCard(ud.cardId); return; }
+  if (ud.modelId) { tapModel(GAL_TYPES.find(function (t) { return t.id === ud.modelId; })); return; }
+  if (ud.nameId) { tapName(ud.nameId); return; }
+  if (ud.lyId) { tapLy(ud.lyId); return; }
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!dragState) return;
+  if (Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy) > 15) dragState.moved = true;
+  if (dragState.moved && dragState.kind === 'galaxy') {
+    var dx = e.clientX - dragState.lastX;
+    dragState.lastX = e.clientX;
+    state.galaxyYaw += dx * 0.012;
+    galaxyGrp.rotation.y = state.galaxyYaw;
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!dragState) return;
+  var ds = dragState; dragState = null;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+  if (!ds.moved && ds.kind === 'galaxy') {
+    // 单点银河 = 自动转到侧视角度
+    state.galaxyYaw += 0.9;
+    galaxyGrp.rotation.y = state.galaxyYaw;
+    speak('银河转了一个角度！拖动可以继续转，俯视和侧视看到的形状完全不同哦！');
+  }
+});
+
+function tapCard(id) {
+  markInteracted();
+  if (state.stage >= 4) { speak('四段穿越已经全部完成啦！继续下面的辨识任务吧！'); return; }
+  var want = JOURNEY[state.stage].id;
+  if (id !== want) {
+    beep([260, 200], 0.16);
+    var wantCard = cards.find(function (c) { return c.id === want; });
+    setUrgent('card_' + want, '👉 先点「' + wantCard.tagEl.textContent.replace(/👁️|🔭|🌍|✨/g, '') + '」卡！', 5500);
+    speak('穿越要按顺序来！先点「' + wantCard.tagEl.textContent + '」这张卡！');
+    return;
+  }
+  gotoStage(state.stage + 1);
+}
+
+/* ===== 控件绑定 ===== */
+function resetAll() {
+  resetGen++; demo = false; stopVoice();
+  state = freshState();
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false; urgentTarget = null;
+  snapRegistry = {};
+  camera.position.copy(CAM_HOME); camera.lookAt(CAM_LOOK); camAnim = null;
+  bandGrp.visible = true;
+  galaxyGrp.visible = true;
+  milkyWay.material.opacity = 0.14;
+  milkyWay.material.size = 0.022;
+  coreGlow.material.opacity = 0.18;
+  androGrp.visible = false;
+  classGrp.visible = false;
+  lyGrp.visible = false;
+  lyRulerGrp.visible = false;
+  photonT = -1;
+  lyTagEl.style.display = 'none';
+  sunMarkTagEl.style.display = 'none';
+  galaxyTagEl.style.display = 'none';
+  GAL_TYPES.forEach(function (t) {
+    t.matched = false;
+    t.namePlated = false;
+    t.selected = false;
+    t.tagEl.textContent = '星系模型 ' + (t.id === 'spiral' ? '甲' : t.id === 'ellip' ? '乙' : '丙');
+    t.tagEl.className = 'tag3d';
+    t.nameTagEl.textContent = '名牌：' + GAL_TYPES[(GAL_TYPES.indexOf(t) + 1) % 3].name;
+    t.nameTagEl.className = 'tag3d';
+  });
+  state.selectedModel = null;
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  drawPanel(); updateGuide(false);
+}
+
+$('#sideViewBtn').addEventListener('click', function () {
+  markInteracted();
+  state.sideView = !state.sideView;
+  this.classList.toggle('on', state.sideView);
+  beep([520, 660], 0.13);
+  if (state.sideView) {
+    galaxyGrp.rotation.x = 1.1;
+    speak('侧视银河系！你看整个星系盘变成了一片薄薄的恒星圆盘，中间鼓起一个大核球！');
+  } else {
+    galaxyGrp.rotation.x = 0;
+    speak('回到俯视视角，旋涡 Arms 一目了然！');
+  }
+});
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt'); if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok'); $('#qFb').textContent = '🌸 答对啦！获得本课小红花！'; $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true); beep([523, 659, 784], 0.2); speak('答对啦！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad'); var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h; $('#qFb').classList.remove('ok'); beep([260, 210], 0.18); speak(h, true);
+  }
+});
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted(); if (demo) return;
+  resetAll(); demo = true;
+  speak('演示第22课星系：四张卡穿越银河与仙女座，三型星系配对，最后看光年尺明义！', true);
+  [0, 1, 2, 3].forEach(function (st, k) {
+    safeDelay(function () { gotoStage(st + 1, true); }, 800 + k * 2100);
+  });
+  safeDelay(function () { tapModel(GAL_TYPES[0]); }, 9900);
+  safeDelay(function () { tapName('spiral'); }, 10800);
+  safeDelay(function () { tapModel(GAL_TYPES[1]); }, 11500);
+  safeDelay(function () { tapName('ellip'); }, 12400);
+  safeDelay(function () { tapModel(GAL_TYPES[2]); }, 13100);
+  safeDelay(function () { tapName('irreg'); }, 14000);
+  safeDelay(function () { tapLy('time'); }, 15000);
+  safeDelay(function () { tapLy('length'); }, 16200);
+  safeDelay(function () { demo = false; resetAll(); speak('演示结束啦，轮到你亲自穿越星系世界吧！', true); }, 17600);
+});
+
+/* ===== 帧循环 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+function clampCuePos(sx, sy) {
+  var W = window.innerWidth, H = window.innerHeight;
+  var x = Math.max(150, Math.min(W - 285, sx));
+  var y = Math.max(102, Math.min(H - 92, sy));
+  if (x < 306 && y > H - 250) y = H - 255;
+  return { x: x, y: y };
+}
+
+function updateLabelsAndCue() {
+  // 银河标签
+  if (galaxyGrp.visible) {
+    var gp = projectToScreen(GC.clone().add(new THREE.Vector3(0, 1.75, 0)));
+    galaxyTagEl.style.left = Math.max(80, Math.min(window.innerWidth - 210, gp.x)) + 'px';
+    galaxyTagEl.style.top = Math.max(96, gp.y) + 'px';
+    var sm = projectToScreen(GC.clone().add(sunMark.position.clone()).add(new THREE.Vector3(0, 0.22, 0)));
+    sunMarkTagEl.style.left = sm.x + 'px'; sunMarkTagEl.style.top = sm.y + 'px';
+  }
+  // 仙女座
+  if (androGrp.visible) {
+    var ap = projectToScreen(androGrp.position.clone().add(new THREE.Vector3(0, 2.3, 0)));
+    androTagEl.style.left = Math.max(80, Math.min(window.innerWidth - 280, ap.x)) + 'px';
+    androTagEl.style.top = Math.max(96, ap.y) + 'px';
+  }
+  // 卡片标签
+  cards.forEach(function (c) {
+    var sp = projectToScreen(new THREE.Vector3(c.card.position.x, 1.06 + 0.64, c.card.position.z));
+    c.tagEl.style.left = sp.x + 'px'; c.tagEl.style.top = sp.y + 'px';
+    var done = JOURNEY.findIndex(function (j) { return j.id === c.id; }) < state.stage;
+    var front = JOURNEY[Math.min(state.stage, 3)] && JOURNEY[Math.min(state.stage, 3)].id === c.id;
+    c.tagEl.className = 'tag3d' + (done ? ' done' : (front ? ' active' : ''));
+  });
+  // 辨识模型与名牌
+  if (classGrp.visible) {
+    GAL_TYPES.forEach(function (t) {
+      var sp = projectToScreen(t.grp.position.clone().add(new THREE.Vector3(0, 0.75, 0)));
+      t.tagEl.style.left = sp.x + 'px'; t.tagEl.style.top = sp.y + 'px';
+      t.tagEl.className = 'tag3d' + (state.matched[t.id] ? ' done' : (state.selectedModel === t.id ? ' active' : ''));
+      var np = projectToScreen(t.plate.position.clone().add(new THREE.Vector3(0, 0.42, 0)));
+      t.nameTagEl.style.left = np.x + 'px'; t.nameTagEl.style.top = np.y + 'px';
+      t.nameTagEl.className = 'tag3d' + (t.namePlated ? ' done' : 'gold');
+    });
+  }
+  // 光年尺
+  if (lyGrp.visible) {
+    var lp = projectToScreen(new THREE.Vector3(0, 2.15, 0.6));
+    lyTagEl.style.left = lp.x + 'px'; lyTagEl.style.top = lp.y + 'px';
+  }
+
+  if (celebrated || dragState || demo || camAnim) { cueEl.classList.remove('show'); return; }
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentTarget && performance.now() < urgentUntil) {
+    isUrgent = true; focusTxt = urgentText;
+    if (urgentTarget === 'nameplate') {
+      var pend = GAL_TYPES.find(function (t) { return !state.matched[t.id]; });
+      focusPos = pend ? pend.plate.position.clone().add(new THREE.Vector3(0, 0.42, 0)) : null;
+    } else if (urgentTarget === 'model') {
+      focusPos = GAL_TYPES[0].grp.position.clone().add(new THREE.Vector3(0, 0.6, 0));
+    } else if (urgentTarget === 'cardLength') {
+      focusPos = cardLength.position.clone().add(new THREE.Vector3(0, 0.42, 0));
+    } else if (urgentTarget.indexOf('card_') === 0) {
+      var wantId = urgentTarget.slice(5);
+      var wc = cards.find(function (c) { return c.id === wantId; });
+      focusPos = wc ? wc.card.position.clone().add(new THREE.Vector3(0, 0.5, 0)) : null;
+    }
+  }
+  if (!focusPos && !stamps.s1 && state.stage < 4) {
+    var j = JOURNEY[Math.min(state.stage, 3)];
+    var jc = cards.find(function (c) { return c.id === j.id; });
+    focusPos = jc.card.position.clone().add(new THREE.Vector3(0, 0.5, 0));
+    focusTxt = '🔭 点「' + j.title + '」继续穿越！';
+  } else if (!focusPos && !stamps.s2) {
+    var pendT = GAL_TYPES.find(function (t) { return !state.matched[t.id]; });
+    if (pendT) {
+      focusPos = (state.selectedModel ? pendT.plate : pendT.grp).position.clone().add(new THREE.Vector3(0, 0.55, 0));
+      focusTxt = state.selectedModel ? '🏷️ 点它正确的名牌！' : '🔭 先点这个星系模型！';
+    }
+  } else if (!focusPos && !stamps.s3) {
+    if (!state.lyTried) {
+      focusPos = cardTime.position.clone().add(new THREE.Vector3(0, 0.42, 0));
+      focusTxt = '⏱️ 先点红色「时间单位」卡试错！';
+    } else {
+      focusPos = cardLength.position.clone().add(new THREE.Vector3(0, 0.42, 0));
+      focusTxt = '📏 点绿色「长度单位」卡盖章！';
+    }
+  }
+
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    var cl = clampCuePos(sc.x, sc.y);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = cl.x + 'px';
+    cueEl.style.top = cl.y + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(v3, text, cls) {
+  var sp = projectToScreen(v3);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(170, Math.min(window.innerWidth - 270, sp.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 105, sp.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { el.remove(); }, 2350);
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  // 相机飞行
+  if (camAnim) {
+    camAnim.t = Math.min(1, camAnim.t + dt / camAnim.dur);
+    var k = camAnim.t < 0.5 ? 2 * camAnim.t * camAnim.t : 1 - Math.pow(-2 * camAnim.t + 2, 2) / 2;
+    camera.position.lerpVectors(camAnim.fromPos, camAnim.toPos, k);
+    var lk = new THREE.Vector3().lerpVectors(camAnim.fromLook, camAnim.toLook, k);
+    camera.lookAt(lk);
+    if (camAnim.t >= 1) camAnim = null;
+  }
+
+  // 银河缓转（未被拖拽时）
+  if (!dragState) galaxyGrp.rotation.y += dt * 0.06;
+  milkyWay.rotation.y = 0;
+  coreGlow.scale.setScalar(1 + Math.sin(tSec * 2.4) * 0.12);
+  if (androGrp.visible) androGrp.rotation.y += dt * 0.05;
+
+  // 光子跑尺
+  if (photonT >= 0) {
+    photonT = Math.min(1, photonT + dt * 0.42);
+    photon.position.set(-1.55 + photonT * 3.1, 0, 0);
+    photon.scale.setScalar(1 + Math.sin(tSec * 8) * 0.2);
+  }
+
+  // 脉冲
+  var pAlpha = 0.36 + Math.sin(tSec * 5.6) * 0.25;
+  var nextCard = !celebrated && !demo && !stamps.s1 ? cards.find(function (c) { return c.id === JOURNEY[Math.min(state.stage, 3)].id; }) : null;
+  cards.forEach(function (c) {
+    var need = nextCard === c;
+    c.card.position.y = 1.06 + (need ? Math.sin(tSec * 3.2) * 0.05 : 0);
+  });
+  GAL_TYPES.forEach(function (t) {
+    var need = !celebrated && !demo && stamps.s1 && !stamps.s2 && !state.matched[t.id] && !state.selectedModel;
+    t.pulseAlpha = need ? pAlpha : 0;
+  });
+
+  drawPanel();
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: {
+        stage: state.stage,
+        matched: Object.assign({}, state.matched),
+        selectedModel: state.selectedModel,
+        lyTried: state.lyTried,
+        classVisible: classGrp.visible,
+        lyVisible: lyGrp.visible,
+        sideView: state.sideView,
+        dragging: !!dragState
+      },
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  debugRay: function (sx, sy) {
+    var r = cv.getBoundingClientRect();
+    ptr.set(((sx - r.left) / r.width) * 2 - 1, -((sy - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ptr, camera);
+    var gh = ray.intersectObjects([galaxyHit], false);
+    var hh = ray.intersectObjects(allHits, false);
+    return {
+      gh: gh.length, ghD: gh.length ? Math.round(gh[0].distance * 100) / 100 : -1,
+      hh0: hh.length ? { d: Math.round(hh[0].distance * 100) / 100, k: hh[0].object.userData.cardId || hh[0].object.userData.modelId || hh[0].object.userData.nameId || hh[0].object.userData.lyId || '?' } : null,
+      galVisible: galaxyGrp.visible, stage: state.stage
+    };
+  },
+  getScreenPos: function (key) {
+    var c = cards.find(function (x) { return x.id === key; });
+    if (c) return projectToScreen(c.card.position.clone());
+    var t = GAL_TYPES.find(function (x) { return x.id === key; });
+    if (t) return projectToScreen(t.grp.position.clone());
+    if (key === 'plate_spiral' || key === 'plate_ellip' || key === 'plate_irreg') {
+      var pt = GAL_TYPES.find(function (x) { return x.id === key.slice(6); });
+      if (pt) return projectToScreen(pt.plate.position.clone());
+    }
+    if (key === 'card_time') return projectToScreen(cardTime.position.clone());
+    if (key === 'card_length') return projectToScreen(cardLength.position.clone());
+    if (key === 'galaxy') return projectToScreen(GC.clone());
+    return null;
+  }
+};
+
+// 预编译材质（防中途着色器编译冻结）
+classGrp.visible = true;
+lyGrp.visible = true;
+androGrp.visible = true;
+renderer.compile(scene, camera);
+classGrp.visible = false;
+lyGrp.visible = false;
+androGrp.visible = false;
+
+drawPanel();
+updateGuide(false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

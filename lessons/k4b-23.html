@@ -1,0 +1,1262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第23课 变化的月相 · 3D 双视角月相演示台</title>
+<style>
+:root{--accent:#15803d;--accent-dark:#166534;--gold:#d97706;--ink:#23281e;--line:#d6dfc8;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#121a2e;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#5d6c54;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:9px;
+  padding:7px 13px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(24,38,20,.18)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#3f5236;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.48}
+.hd-sub{font-size:11.5px;color:#5b6b52;font-weight:700}
+
+/* 顶中分步小助手 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(440px,calc(100vw - 650px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,252,240,.97);
+  border:2px solid #d97706;box-shadow:0 6px 18px rgba(105,58,12,.18);
+  font-size:13px;font-weight:800;color:#78350f;cursor:pointer;line-height:1.36;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 11px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13px;font-weight:800;color:#394a31;cursor:pointer;
+  box-shadow:0 3px 0 #c0ccb0;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid #ea580c;color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(234,88,12,.22);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上可收起窄版发现栏 */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:226px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(24,38,20,.18)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--gold)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#55664c;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:10.5px;font-weight:800;
+  border:1.5px dashed #c8d4b8;color:#7c8c72;background:#f4f8ee;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:148px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #dfe8d4;font-size:11.8px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#15803d}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上阶段徽章 */
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:7px;
+  padding:6px 12px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #b8cfa8;
+  font-size:12.2px;font-weight:900;color:#14532d;box-shadow:0 4px 12px rgba(24,38,20,.14);pointer-events:none}
+
+/* 左下 280x280 地球仰望望远镜 */
+#loupeBox{position:fixed;left:14px;bottom:14px;z-index:5;width:236px;padding:7px 10px 8px;border-radius:16px;
+  background:rgba(16,32,26,.93);border:2px solid rgba(134,239,172,.58);
+  box-shadow:0 8px 24px rgba(10,24,18,.36);color:#ecfdf5;pointer-events:none;transition:border-color .2s}
+#loupeBox.warn{border-color:#f87171;background:rgba(52,16,18,.94)}
+.lp-hd{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:900;margin-bottom:5px;color:#bbf7d0}
+.lp-sub{font-size:10px;color:#fde68a;font-weight:800}
+#loupeCv{width:204px;height:204px;display:block;margin:0 auto;border-radius:11px;background:#0e211b;border:1px solid rgba(167,243,208,.28)}
+.lp-ft{font-size:10.8px;font-weight:800;margin-top:5px;color:#e2f5ea;line-height:1.35;min-height:28px}
+
+/* 3D 浮标与名称标签 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.plant-tag{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:11px;
+  background:rgba(20,38,26,.92);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(187,247,208,.65);box-shadow:0 3px 10px rgba(0,0,0,.26);text-align:center;line-height:1.3}
+.plant-tag .sub{font-size:10px;color:#fde68a}
+.plant-tag.done{background:rgba(21,128,61,.95);border-color:#86efac}
+.plant-tag.warn{background:rgba(153,27,27,.95);border-color:#fca5a5}
+.tool-tag{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:99px;
+  background:rgba(21,128,61,.94);color:#fff;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid #bbf7d0;box-shadow:0 3px 10px rgba(0,0,0,.24)}
+.tool-tag.warm{background:rgba(180,83,9,.94);border-color:#fde68a}
+.tool-tag.blue{background:rgba(29,78,216,.94);border-color:#bfdbfe}
+.tool-tag.sel{background:rgba(234,88,12,.96);border-color:#fef08a;box-shadow:0 0 0 2px #fde047,0 4px 12px rgba(0,0,0,.32)}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:12.8px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.42)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.4s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}14%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-148%) scale(1)}100%{opacity:0;transform:translate(-50%,-188%) scale(.95)}}
+
+/* 底部 3 阶段切换胶囊（U7：主舞台仅 3 个按钮 <= 4） */
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #cbd9bc;box-shadow:0 8px 24px rgba(20,34,16,.24)}
+.sbtn{height:38px;padding:0 13px;border-radius:12px;border:1.5px solid #cbd9bc;background:#fff;
+  font-family:inherit;font-size:13px;font-weight:900;color:#3d4e34;cursor:pointer;
+  box-shadow:0 3px 0 #becdb0;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.active{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.done-s{border-color:#15803d;color:#14532d;background:#ecfdf5}
+.sbtn.active.done-s{background:#15803d;border-color:#166534;color:#fff;box-shadow:0 3px 0 #14532d}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #166534,0 0 0 0 rgba(21,128,61,.50)}50%{box-shadow:0 3px 0 #166534,0 0 0 8px rgba(21,128,61,0)}}
+
+/* 通关彩带 + 结论巩固弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(16,28,18,.44);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(468px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--accent);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(16,28,18,.34);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--accent);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🌙 点月球让它绕地球转，看 8 种月相变化！</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè biàn huà de yuè xiàng">第23课 变化的月相</div>
+    <div class="hd-sub">活页 · 课本第 56–57 页「双视角月相演示台」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🌙</span>
+  <span id="guideTxt">活动1：点月球沿轨道逆时针转一圈（8 个位置），左下望远镜同步显示月相圆缺！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🌙 阶段 1/3：探公转成因</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="tàn gōng zhuǎn chéng yīn">探公转成因</span>
+    <span class="st" id="st2" data-py="pò chú xī mǎn yuè">破除夕满月</span>
+    <span class="st" id="st3" data-py="pīn yuè xiàng guǐ dào">拼月相轨道</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="loupeBox">
+  <div class="lp-hd"><span id="lpTitle">🌍 地球仰望望远镜</span><span class="lp-sub" id="lpSub">月相观测</span></div>
+  <canvas id="loupeCv" width="280" height="280"></canvas>
+  <div class="lp-ft" id="lpFoot">这是从地球看月亮的样子，月亮圆缺就是月相！</div>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn active" id="stageBtn1" type="button">🌙 1. 探公转成因</button>
+  <button class="sbtn" id="stageBtn2" type="button">🧧 2. 破除夕满月</button>
+  <button class="sbtn" id="stageBtn3" type="button">🧩 3. 拼月相轨道</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la yuè xiàng biàn huà nǐ huì pīn la">太棒啦！月相变化你会拼啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>月球<b>自己不发光</b>，太阳永远只照亮它的<b>半个球面</b>。月球绕地球<b>逆时针公转</b>约 29.5 天，我们从地球看到亮面的样子不断变化，就是<b>月相</b>：<b>新月（朔）→ 娥眉月 → 上弦月 → 盈凸月 → 满月（望）→ 亏凸月 → 下弦月 → 残月</b>。除夕那天月球转到太阳和地球中间，暗面朝着我们，是<b>新月</b>，根本看不见"满月"！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">什么日子能看到一轮圆圆的满月？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">🌕 农历十五、十六，月球跑到地球背阳一侧</button>
+        <button class="qopt" type="button" data-hint="再想想哦！除夕那天月球在太阳和地球中间，暗面朝向我们，是看不见的新月呀！">🧧 除夕腊月三十的晚上</button>
+        <button class="qopt" type="button" data-hint="不对哦！初一是新月，月亮暗面朝地球，晚上根本看不见月亮！">🌑 农历初一的大白天</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k4b'); } catch (e) {}
+
+var LESSON_ID = 'k4b-23';
+var BOOK_PROGRESS_KEY = 'xk_k4b_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k4b'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线豆包语音 ===== */
+var actx = null;
+function beep(freqs, dur, type) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.08);
+      g.gain.setValueAtTime(0.001, t + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + (dur || 0.2));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#22c55e', '#eab308', '#38bdf8', '#f43f5e', '#a855f7', '#fb923c'];
+  cfParts = [];
+  for (var i = 0; i < 84; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 场景 ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#10182e');
+var camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.1, 200);
+camera.position.set(0.20, 6.4, 12.4);
+camera.lookAt(-0.2, 0.8, -0.5);
+
+scene.add(new THREE.HemisphereLight(0x44506e, 0x0c1120, 0.5));
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.3);
+rimL.position.set(6.5, 5.5, -5.2);
+scene.add(rimL);
+// 太阳光恒照（从左 -x 方向射来）
+var sunDir = new THREE.DirectionalLight(0xfff2c8, 1.3);
+sunDir.position.set(-14, 3, 0);
+scene.add(sunDir);
+
+var ramp = new THREE.DataTexture(new Uint8Array([108,108,108,255, 178,178,178,255, 232,232,232,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+var HITBOXES = [];
+
+// 星空
+(function () {
+  var starTex = ctex(512, 256, function (g, w, h) {
+    g.fillStyle = '#0b1124'; g.fillRect(0, 0, w, h);
+    for (var i = 0; i < 200; i++) {
+      g.fillStyle = 'rgba(255,255,255,' + (0.3 + Math.random() * 0.7) + ')';
+      g.beginPath(); g.arc(Math.random() * w, Math.random() * h * 0.9, 0.4 + Math.random() * 1.4, 0, 6.28); g.fill();
+    }
+  });
+  var sky = new THREE.Mesh(new THREE.PlaneGeometry(90, 36), new THREE.MeshBasicMaterial({ map: starTex }));
+  sky.position.set(0, 10, -36);
+  scene.add(sky);
+})();
+// 太阳指示盘（左侧远处）
+var sunDisc = new THREE.Mesh(new THREE.SphereGeometry(1.0, 20, 18), new THREE.MeshBasicMaterial({ color: '#fde047' }));
+sunDisc.position.set(-13.5, 2.4, -1);
+scene.add(sunDisc);
+var sunGlow = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.5, 28), new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
+sunGlow.position.copy(sunDisc.position);
+sunGlow.rotation.y = Math.PI / 2.4;
+scene.add(sunGlow);
+
+var live = new THREE.Group();
+scene.add(live);
+
+/* ===== 立牌通用 ===== */
+function makeSign(title, sub, col, w, h) {
+  var tex = ctex(240, 240, function (g, sw, sh) {
+    g.fillStyle = '#fffdf5'; g.fillRect(0, 0, sw, sh);
+    g.strokeStyle = col; g.lineWidth = 10; g.strokeRect(5, 5, sw - 10, sh - 10);
+    g.fillStyle = '#1e293b'; g.font = 'bold 42px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    var lines = String(title).split('\n');
+    lines.forEach(function (ln, i) { g.fillText(ln, sw / 2, 92 + i * 46); });
+    if (sub) {
+      g.fillStyle = '#64748b'; g.font = 'bold 21px "Microsoft YaHei",sans-serif';
+      g.fillText(sub, sw / 2, 214);
+    }
+  });
+  var grp = new THREE.Group();
+  var board = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.09), [
+    toon('#854d0e'), toon('#854d0e'), toon('#854d0e'), toon('#854d0e'),
+    new THREE.MeshLambertMaterial({ map: tex }), toon('#854d0e')
+  ]);
+  board.position.y = h * 0.55 + 0.28; board.rotation.x = -0.16; grp.add(board);
+  var leg = mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.56, 8), toon('#6b4423'));
+  leg.position.y = 0.28; grp.add(leg);
+  return grp;
+}
+
+/* ===== 公转系统 ===== */
+var ORBIT_R = 4.2;
+var EARTH_POS = new THREE.Vector3(0.6, 0.9, 0.2);
+// 地球
+var earth = new THREE.Mesh(new THREE.SphereGeometry(0.72, 26, 22), toon('#2f7dd1'));
+earth.position.copy(EARTH_POS);
+live.add(earth);
+var earthLblTex = ctex(160, 56, function (g, w, h) {
+  g.fillStyle = 'rgba(15,23,42,0.9)'; g.beginPath();
+  if (g.roundRect) { g.roundRect(4, 4, w - 8, h - 8, 10); g.fill(); } else g.fillRect(4, 4, w - 8, h - 8);
+  g.fillStyle = '#7dd3fc'; g.font = 'bold 26px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText('🌍 地球（我们）', w / 2, h / 2 + 9);
+});
+var earthLbl = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.35), new THREE.MeshBasicMaterial({ map: earthLblTex, transparent: true }));
+earthLbl.position.set(EARTH_POS.x, EARTH_POS.y - 1.0, EARTH_POS.z);
+earthLbl.rotation.x = -Math.PI / 2;
+live.add(earthLbl);
+// 轨道环
+var orbitRing = new THREE.Mesh(new THREE.RingGeometry(ORBIT_R - 0.05, ORBIT_R + 0.05, 72), new THREE.MeshBasicMaterial({ color: '#64748b', transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }));
+orbitRing.rotation.x = -Math.PI / 2;
+orbitRing.position.set(EARTH_POS.x, 0.02, EARTH_POS.z);
+live.add(orbitRing);
+// 8 个相位锚点标记
+var PHASES = [
+  { name: '新月（朔）', note: '月球在太阳和地球中间，暗面朝我们，看不见月亮！', lunar: '农历初一' },
+  { name: '娥眉月', note: '亮面像弯弯的眉毛，右边缘亮！', lunar: '初三初四' },
+  { name: '上弦月', note: '亮面正好一半，朝右！', lunar: '初七初八' },
+  { name: '盈凸月', note: '亮面超过一半，快圆了！', lunar: '十一十二' },
+  { name: '满月（望）', note: '月球在地球背阳一侧，亮面全朝我们！', lunar: '十五十六' },
+  { name: '亏凸月', note: '亮面开始亏，还是大半圆！', lunar: '十八十九' },
+  { name: '下弦月', note: '亮面一半，这次朝左！', lunar: '廿二廿三' },
+  { name: '残月', note: '只剩左边缘一弯细牙！', lunar: '廿六廿七' }
+];
+var anchorMarks = [];
+for (var pi = 0; pi < 8; pi++) {
+  var ang = pi / 8 * Math.PI * 2; // 0 = 新月位（太阳侧）
+  var mx = EARTH_POS.x - Math.cos(ang) * ORBIT_R;
+  var mz = EARTH_POS.z - Math.sin(ang) * ORBIT_R;
+  var anchor = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), new THREE.MeshBasicMaterial({ color: '#475569' }));
+  anchor.position.set(mx, 0.05, mz);
+  live.add(anchor);
+  var phaseName = PHASES[pi].name;
+  var pLblTex = ctex(140, 50, function (g, w, h) {
+    g.fillStyle = 'rgba(15,23,42,0.85)'; g.beginPath();
+    if (g.roundRect) { g.roundRect(3, 3, w - 6, h - 6, 9); g.fill(); } else g.fillRect(3, 3, w - 6, h - 6);
+    g.fillStyle = '#e2e8f0'; g.font = 'bold 20px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText(phaseName, w / 2, h / 2 + 7);
+  });
+  var pLbl = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.24), new THREE.MeshBasicMaterial({ map: pLblTex, transparent: true }));
+  pLbl.rotation.x = -Math.PI / 2;
+  pLbl.position.set(mx, 0.07, mz + 0.42);
+  live.add(pLbl);
+  anchorMarks.push({ ang: ang, x: mx, z: mz, label: pLbl });
+}
+// 月球（随相位移动）
+var moon23 = new THREE.Mesh(new THREE.SphereGeometry(0.44, 26, 22), new THREE.MeshLambertMaterial({ color: '#e8e4da', emissive: '#55534d', emissiveIntensity: 0.14 }));
+moon23.position.set(EARTH_POS.x - ORBIT_R, 0.9, EARTH_POS.z); // 初始新月位
+live.add(moon23);
+var moonLbl = (function () {
+  var tex = ctex(200, 60, function (g, w, h) {
+    g.fillStyle = 'rgba(15,23,42,0.92)'; g.beginPath();
+    if (g.roundRect) { g.roundRect(4, 4, w - 8, h - 8, 12); g.fill(); } else g.fillRect(4, 4, w - 8, h - 8);
+    g.fillStyle = '#fef08a'; g.font = 'bold 26px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('新月（朔）·初一', w / 2, h / 2 + 9);
+  });
+  var m = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.33), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+  m.rotation.x = -Math.PI / 2;
+  live.add(m);
+  return m;
+})();
+// 连线（日月地中线，展示照亮几何）
+var lineGeo = new THREE.BufferGeometry();
+lineGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 0, 0, 0]), 3));
+var sunEarthLine = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.35 }));
+live.add(sunEarthLine);
+function updateLines() {
+  var arr = lineGeo.attributes.position.array;
+  arr[0] = sunDisc.position.x; arr[1] = 0.9; arr[2] = sunDisc.position.z;
+  arr[3] = EARTH_POS.x; arr[4] = 0.9; arr[5] = EARTH_POS.z;
+  lineGeo.attributes.position.needsUpdate = true;
+}
+updateLines();
+
+/* ===== 立牌：阶段2 破案选项 ===== */
+var caseSignYes = makeSign('除夕能看\n到满月？', '选我试试', '#dc2626', 1.6, 1.05);
+caseSignYes.position.set(-5.2, 0, 2.9);
+live.add(caseSignYes);
+var caseSignNo = makeSign('除夕看不\n见满月！', '选我验证', '#16a34a', 1.7, 1.05);
+caseSignNo.position.set(-3.0, 0, 2.9);
+live.add(caseSignNo);
+
+/* ===== 阶段3：月相拼排（8 卡 + 8 槽） ===== */
+var stage3Grp = new THREE.Group();
+stage3Grp.visible = false;
+live.add(stage3Grp);
+var SLOT_ORDER = [0, 1, 2, 3, 4, 5, 6, 7]; // 正确顺序=新月起步逆时针
+var CARD_NAMES = ['新月', '娥眉月', '上弦月', '盈凸月', '满月', '亏凸月', '下弦月', '残月'];
+// 散乱卡片（乱序摆放）
+var cardShuffle = [4, 1, 6, 0, 5, 2, 7, 3];
+var cards3 = {};
+cardShuffle.forEach(function (phaseIdx, i) {
+  var tex = phaseCardTex(phaseIdx, CARD_NAMES[phaseIdx]);
+  var grp = new THREE.Group();
+  var board = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.86, 0.06), [
+    toon('#854d0e'), toon('#854d0e'), toon('#854d0e'), toon('#854d0e'),
+    new THREE.MeshLambertMaterial({ map: tex }), toon('#854d0e')
+  ]);
+  board.position.y = 0.46; board.rotation.x = -0.22; grp.add(board);
+  grp.position.set(-5.1 + i * 0.78, 0.02, 3.3);
+  stage3Grp.add(grp);
+  var hit = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 10), HIT_MAT);
+  hit.position.set(grp.position.x, 0.5, grp.position.z);
+  hit.userData = { act: 'card3_' + phaseIdx, stages: [3] };
+  stage3Grp.add(hit); HITBOXES.push(hit);
+  cards3[phaseIdx] = { grp: grp, hit: hit, placed: -1 };
+});
+function phaseCardTex(phaseIdx, name) {
+  return ctex(160, 176, function (g, w, h) {
+    g.fillStyle = '#fffdf5'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#854d0e'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8);
+    // 月相图形
+    var cx = w / 2, cy = 62, r = 34;
+    g.fillStyle = '#10182e';
+    g.beginPath(); g.arc(cx, cy, r, 0, 6.28); g.fill();
+    drawPhaseShape(g, cx, cy, r, phaseIdx);
+    g.fillStyle = '#1e293b'; g.font = 'bold 20px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText(name, cx, h - 18);
+  });
+}
+function drawPhaseShape(g, cx, cy, r, phaseIdx) {
+  // 亮面绘制：phaseIdx 0 全暗;1 右细牙;2 右半;3 右大半;4 全亮;5 左大半;6 左半;7 左细牙
+  g.save();
+  g.beginPath(); g.arc(cx, cy, r, 0, 6.28); g.clip();
+  var f = phaseIdx / 8; // 0..1
+  if (phaseIdx === 0) {
+    // 全暗
+  } else if (phaseIdx === 4) {
+    g.fillStyle = '#f1f5f9';
+    g.fillRect(cx - r, cy - r, r * 2, r * 2);
+  } else if (phaseIdx < 4) {
+    // 右侧亮：用椭圆半宽
+    var w2 = [0, 0.35, 1, 0.35][phaseIdx] * r;
+    var off = phaseIdx === 1 ? r - w2 * 2 : 0;
+    g.fillStyle = '#f1f5f9';
+    g.beginPath();
+    g.ellipse(cx + (phaseIdx === 1 ? r - w2 : 0), cy, Math.max(1, w2 / (phaseIdx === 2 ? 1 : 1)), r, 0, -Math.PI / 2, Math.PI / 2);
+    g.fill();
+    if (phaseIdx === 3) {
+      g.beginPath(); g.ellipse(cx + r * 0.34, cy, r * 0.5, r, 0, 0, 6.28); g.fill();
+    }
+  } else {
+    var w3 = [0, 0, 0, 0, 0, 0.5, 1, 0.35][phaseIdx] * r;
+    g.fillStyle = '#f1f5f9';
+    if (phaseIdx === 6) {
+      g.beginPath();
+      g.ellipse(cx, cy, r, r, 0, Math.PI / 2, Math.PI * 1.5);
+      g.fill();
+    } else if (phaseIdx === 5) {
+      g.beginPath(); g.ellipse(cx - r * 0.34, cy, r * 0.5, r, 0, 0, 6.28); g.fill();
+      g.beginPath();
+      g.ellipse(cx - r + r * 0.62, cy, r * 0.62, r, 0, Math.PI / 2, Math.PI * 1.5);
+      g.fill();
+    } else if (phaseIdx === 7) {
+      g.beginPath();
+      g.ellipse(cx - (r - w3), cy, Math.max(1, w3 / 2), r, 0, Math.PI / 2, Math.PI * 1.5);
+      g.fill();
+    }
+  }
+  g.restore();
+}
+// 目标槽位排（8 个空槽）
+var slots3 = [];
+for (var si = 0; si < 8; si++) {
+  var slotNo = si;
+  var slotTex = ctex(140, 150, function (g, w, h) {
+    g.fillStyle = 'rgba(51,65,85,0.6)'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#94a3b8'; g.lineWidth = 5; g.setLineDash([10, 8]);
+    g.strokeRect(5, 5, w - 10, h - 10); g.setLineDash([]);
+    g.fillStyle = '#fef08a'; g.font = 'bold 22px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('第' + (slotNo + 1) + '站', w / 2, h / 2 - 6);
+    g.fillStyle = '#cbd5e1'; g.font = 'bold 15px "Microsoft YaHei",sans-serif';
+    g.fillText(slotNo < 4 ? '亮面朝右↑' : '亮面朝左↑', w / 2, h / 2 + 20);
+  });
+  var slot = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.06, 0.8), new THREE.MeshLambertMaterial({ map: slotTex, transparent: true }));
+  slot.position.set(-3.0 + si * 0.8, 0.03, 1.7);
+  stage3Grp.add(slot);
+  slots3.push(slot.position.clone());
+}
+var nextSlot = 0;
+
+/* ===== 280x280 地球仰望月相 ===== */
+var loupeCv = $('#loupeCv'), loupeCtx = loupeCv.getContext('2d');
+function drawLoupe(mode, title, sub, foot, isWarn) {
+  var g = loupeCtx, W = 280, H = 280;
+  $('#loupeBox').classList.toggle('warn', !!isWarn);
+  $('#lpTitle').textContent = title || '🌍 地球仰望望远镜';
+  $('#lpSub').textContent = sub || '';
+  $('#lpFoot').textContent = foot || '';
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = '#0b1124';
+  g.fillRect(0, 0, W, H);
+  for (var i = 0; i < 30; i++) {
+    g.fillStyle = 'rgba(255,255,255,0.5)';
+    g.fillRect(Math.random() * W, Math.random() * H, 1.5, 1.5);
+  }
+
+  if (mode === 'phase' || mode === 'case') {
+    var phaseIdx = state.phaseIndex;
+    g.fillStyle = '#0b1124';
+    g.beginPath(); g.arc(140, 120, 92, 0, 6.28); g.fill();
+    g.strokeStyle = '#475569'; g.lineWidth = 3;
+    g.beginPath(); g.arc(140, 120, 92, 0, 6.28); g.stroke();
+    // 月相绘制
+    var r = 88;
+    g.fillStyle = '#1e293b';
+    g.beginPath(); g.arc(140, 120, r, 0, 6.28); g.fill();
+    g.save();
+    g.beginPath(); g.arc(140, 120, r, 0, 6.28); g.clip();
+    var t23 = phaseIdx / 8;
+    g.fillStyle = '#f1f5f9';
+    if (phaseIdx === 4) {
+      g.fillRect(140 - r, 120 - r, r * 2, r * 2);
+    } else if (phaseIdx === 0) {
+      // 全暗
+    } else if (phaseIdx === 2) {
+      g.beginPath(); g.ellipse(140, 120, r, r, 0, -Math.PI / 2, Math.PI / 2); g.fill();
+    } else if (phaseIdx === 6) {
+      g.beginPath(); g.ellipse(140, 120, r, r, 0, Math.PI / 2, Math.PI * 1.5); g.fill();
+    } else if (phaseIdx === 1 || phaseIdx === 3) {
+      var w1 = phaseIdx === 1 ? r * 0.4 : r * 0.94;
+      g.beginPath();
+      g.ellipse(140 + r - w1, 120, w1, r, 0, -Math.PI / 2, Math.PI / 2);
+      g.fill();
+    } else if (phaseIdx === 5 || phaseIdx === 7) {
+      var w2 = phaseIdx === 7 ? r * 0.4 : r * 0.94;
+      g.beginPath();
+      g.ellipse(140 - r + w2, 120, w2, r, 0, Math.PI / 2, Math.PI * 1.5);
+      g.fill();
+    }
+    g.restore();
+    var ph = PHASES[phaseIdx];
+    g.fillStyle = '#fef08a'; g.font = 'bold 20px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText(ph.name + ' · ' + ph.lunar, 140, 238);
+    g.fillStyle = '#94a3b8'; g.font = 'bold 13px "Microsoft YaHei",sans-serif';
+    if (mode === 'phase') {
+      g.fillText('已观察 ' + state.phaseSeenCount + '/8 个月相', 140, 264);
+    } else {
+      g.fillText('对照三维位置判断案情！', 140, 264);
+    }
+  } else if (mode === 'case_reveal') {
+    g.fillStyle = '#fca5a5'; g.font = 'bold 20px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('🧧 案情还原：除夕夜', 140, 52);
+    // 太阳-月-地 三球示意
+    g.fillStyle = '#fde047'; g.beginPath(); g.arc(40, 120, 22, 0, 6.28); g.fill();
+    g.fillStyle = '#94a3b8'; g.font = 'bold 14px "Microsoft YaHei",sans-serif';
+    g.fillText('太阳', 40, 160);
+    g.fillStyle = '#e8e4da'; g.beginPath(); g.arc(140, 120, 16, 0, 6.28); g.fill();
+    g.fillStyle = 'rgba(30,41,59,0.92)';
+    g.beginPath(); g.arc(140, 120, 16, -Math.PI / 2, Math.PI / 2); g.fill();
+    g.fillStyle = '#e2e8f0';
+    g.fillText('月球（暗面朝右→地球）', 140, 196);
+    g.fillStyle = '#38bdf8'; g.beginPath(); g.arc(232, 120, 26, 0, 6.28); g.fill();
+    g.fillText('地球（我们）', 232, 166);
+    g.fillStyle = '#f87171'; g.font = 'bold 15px "Microsoft YaHei",sans-serif';
+    g.fillText('暗面朝地球 → 看不见月亮！', 140, 240);
+    g.fillStyle = '#fde68a';
+    g.fillText('满月要等正月十五！', 140, 264);
+  } else if (mode === 'sort') {
+    g.fillStyle = '#bbf7d0'; g.font = 'bold 18px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('🧩 拼排进度 ' + state.nextSlot3 + '/8', 140, 36);
+    g.textAlign = 'left'; g.font = 'bold 15px "Microsoft YaHei",sans-serif';
+    g.fillStyle = '#fde68a';
+    g.fillText('第 1–4 站：亮面朝右，由缺变圆', 24, 72);
+    g.fillStyle = '#bae6fd';
+    g.fillText('第 5–8 站：亮面朝左，由圆变缺', 24, 100);
+    g.fillStyle = '#e2f5ea';
+    g.fillText('顺序：新月→娥眉→上弦→盈凸', 24, 140);
+    g.fillText('→满月→亏凸→下弦→残月', 24, 168);
+    g.fillStyle = '#94a3b8'; g.font = 'bold 13px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('点散卡按顺序放进槽位！', 140, 236);
+  } else {
+    moonCloseupDefault(g);
+  }
+}
+function moonCloseupDefault(g) {
+  g.fillStyle = '#0b1124';
+  g.beginPath(); g.arc(140, 120, 92, 0, 6.28); g.fill();
+  g.strokeStyle = '#475569'; g.lineWidth = 3;
+  g.beginPath(); g.arc(140, 120, 92, 0, 6.28); g.stroke();
+  g.fillStyle = '#bbf7d0'; g.font = 'bold 16px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText('点月球沿轨道逆时针公转！', 140, 246);
+}
+
+/* ===== 核心状态机 ===== */
+var state = {
+  stage: 1,
+  phaseIndex: 0,
+  phaseSeenCount: 1,
+  phaseSeen: { 0: true },
+  caseSolved: false,
+  wrongGuess: false,
+  nextSlot3: 0,
+  busy: false
+};
+var found = {}, stamps = { s1: false, s2: false, s3: false };
+var celebrated = false, demo = false, resetGen = 0;
+var curGuideSpeech = '';
+var urgentTarget = null, urgentText = '', urgentUntil = 0;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(worldPos, text, cls) {
+  var p = projectToScreen(worldPos);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(150, Math.min(window.innerWidth - 265, p.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 105, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2420);
+}
+function setUrgent(targetKey, txt) {
+  urgentTarget = targetKey;
+  urgentText = txt;
+  urgentUntil = performance.now() + 4500;
+  $('#guideBar').classList.add('warn');
+  safeDelay(function () { $('#guideBar').classList.remove('warn'); }, 3400);
+}
+
+function addDiscovery(key, stampKey, html, spoken) {
+  if (!found[key]) {
+    found[key] = true;
+    var el = document.createElement('div');
+    el.className = 'stk';
+    el.innerHTML = html;
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    var sEl = $('#' + stampKey.replace('s', 'st'));
+    if (sEl) sEl.classList.add('lit');
+  }
+  updateStageButtons();
+  if (!demo && !celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, false);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.24);
+    $('#winToast').classList.add('show');
+    speak('太棒啦！你观察了八种月相，破解了除夕满月假案，还把月相轨道完整拼排出来！快来答一题领小红花吧！', true);
+    updateGuide(false);
+    return;
+  }
+  updateGuide(false);
+  if (spoken && !demo) speak(spoken);
+}
+
+function updateStageButtons() {
+  [1, 2, 3].forEach(function (n) {
+    var b = $('#stageBtn' + n);
+    b.classList.toggle('active', state.stage === n);
+    b.classList.toggle('done-s', !!stamps['s' + n]);
+    b.classList.remove('pulse');
+  });
+  if (!celebrated) {
+    if (state.stage === 1 && stamps.s1 && !stamps.s2) $('#stageBtn2').classList.add('pulse');
+    if (state.stage === 2 && stamps.s2 && !stamps.s3) $('#stageBtn3').classList.add('pulse');
+  }
+}
+
+/* ===== 月球公转核心 ===== */
+function applyPhase(idx) {
+  state.phaseIndex = idx;
+  var ang = idx / 8 * Math.PI * 2;
+  moon23.position.set(EARTH_POS.x - Math.cos(ang) * ORBIT_R, 0.9, EARTH_POS.z - Math.sin(ang) * ORBIT_R);
+  var ph = PHASES[idx];
+  var g = moonLbl.material.map.image.getContext('2d');
+  g.fillStyle = 'rgba(15,23,42,0.92)'; g.fillRect(0, 0, 200, 60);
+  g.fillStyle = '#fef08a'; g.font = 'bold 26px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText(ph.name + ' · ' + ph.lunar, 100, 41);
+  moonLbl.material.map.needsUpdate = true;
+  moonLbl.position.set(moon23.position.x, 0.08, moon23.position.z + 0.6);
+  drawLoupe(state.stage === 2 ? 'case' : 'phase', state.stage === 2 ? '🌍 地球仰望望远镜' : '🌍 地球仰望望远镜', ph.name, ph.note, false);
+}
+
+function advanceMoon() {
+  if (state.busy) return;
+  state.busy = true;
+  var from = state.phaseIndex;
+  var to = (state.phaseIndex + 1) % 8;
+  var fromAng = from / 8 * Math.PI * 2;
+  var toAng = to / 8 * Math.PI * 2;
+  beep([520, 640], 0.14);
+  var t0 = performance.now();
+  var g0 = resetGen;
+  var iv = setInterval(function () {
+    if (g0 !== resetGen) { clearInterval(iv); return; }
+    var t = Math.min(1, (performance.now() - t0) / 800);
+    var ang = fromAng + (toAng - fromAng) * t;
+    moon23.position.set(EARTH_POS.x - Math.cos(ang) * ORBIT_R, 0.9, EARTH_POS.z - Math.sin(ang) * ORBIT_R);
+    moonLbl.position.set(moon23.position.x, 0.08, moon23.position.z + 0.6);
+    if (t >= 1) {
+      clearInterval(iv);
+      applyPhase(to);
+      state.busy = false;
+      var ph = PHASES[to];
+      floatWord(new THREE.Vector3(moon23.position.x, 1.7, moon23.position.z), '🌙 ' + ph.name, '');
+      if (!state.phaseSeen[to]) {
+        state.phaseSeen[to] = true;
+        state.phaseSeenCount = Object.keys(state.phaseSeen).length;
+        addDiscovery('phase_' + to, null, '<b>' + ph.name + '（' + ph.lunar + '）：</b>' + ph.note, ph.note + '望远镜里月相变成「' + ph.name + '」啦！');
+        if (state.phaseSeenCount === 8 && !stamps.s1) {
+          addDiscovery('s1_done', 's1', '<b>月相成因：</b>月球不发光，太阳恒照半个月球；绕地球逆时针公转 29.5 天，我们看到亮面的样子不断变化——8 种月相！', '八种月相全部观察完毕！月相变化的成因：太阳只能照亮半个月球，月球绕地球逆时针公转，我们看到的亮面样子就不断变化！');
+        }
+      }
+      updateGuide(false);
+    }
+  }, 40);
+}
+
+/* ===== 阶段2 破案 ===== */
+function solveCase(guess) {
+  if (state.busy) return;
+  if (guess === 'yes') {
+    // 错误试错：3D 直观纠偏（月球跳到新月位）
+    state.wrongGuess = true;
+    state.busy = true;
+    beep([260, 200, 160], 0.24, 'sawtooth');
+    drawLoupe('case_reveal', '🧧 案情还原：除夕夜', '三维位置纠偏', '月球在太阳地球中间，暗面朝我们！', true);
+    speak('让三维位置告诉你真相！除夕那天，月球正好转到太阳和地球中间，被照亮的那半边朝着太阳，暗面朝着我们地球——这是新月，晚上根本看不见月亮！满月要等到正月十五，月球跑到地球背面，亮面才全朝向我们！');
+    var fromAng = state.phaseIndex / 8 * Math.PI * 2;
+    var toAng = 0;
+    var t0 = performance.now();
+    var g0 = resetGen;
+    var iv = setInterval(function () {
+      if (g0 !== resetGen) { clearInterval(iv); return; }
+      var t = Math.min(1, (performance.now() - t0) / 1000);
+      var ang = fromAng + (toAng - fromAng) * t;
+      moon23.position.set(EARTH_POS.x - Math.cos(ang) * ORBIT_R, 0.9, EARTH_POS.z - Math.sin(ang) * ORBIT_R);
+      moonLbl.position.set(moon23.position.x, 0.08, moon23.position.z + 0.6);
+      if (t >= 1) {
+        clearInterval(iv);
+        applyPhase(0);
+        state.busy = false;
+        addDiscovery('case_wrong', null, '<b>安全试错：</b>除夕是新月暗面朝地，看不见满月——满月在正月十五！', null);
+        setUrgent('caseSignNo', '✅ 再选「看不见满月」定案！');
+        updateGuide(false);
+      }
+    }, 40);
+  } else {
+    // 正确
+    state.caseSolved = true;
+    beep([523, 659, 784, 988], 0.22);
+    applyPhase(0);
+    drawLoupe('case_reveal', '🧧 案情还原：除夕夜', '定案：看不见满月', '除夕=新月；满月=正月十五！', false);
+    floatWord(new THREE.Vector3(0, 1.5, 2.6), '✅ 定案：除夕是新月，看不见满月！', '');
+    if (!stamps.s2) {
+      addDiscovery('s2_done', 's2', '<b>破案定案：</b>除夕月球在太阳地球之间暗面朝地=新月看不见；满月出现在正月十五月球跑到地球背阳侧！', '真相大白！除夕那天月球在太阳和地球中间，暗面朝着我们，是看不见的新月；满月要到正月十五，月球跑到地球背阳一侧才出现！');
+    }
+    updateGuide(false);
+  }
+}
+
+/* ===== 阶段3 拼排 ===== */
+function placeCard(phaseIdx) {
+  if (state.busy) return;
+  var rec = cards3[phaseIdx];
+  if (rec.placed >= 0) {
+    speak(CARD_NAMES[phaseIdx] + '已经放好啦，继续找还没拼的月相卡！');
+    return;
+  }
+  var expect = SLOT_ORDER[state.nextSlot3];
+  if (phaseIdx === expect) {
+    rec.placed = state.nextSlot3;
+    var target = slots3[state.nextSlot3];
+    state.busy = true;
+    beep([523, 659, 784], 0.16);
+    var fromX = rec.grp.position.x, fromZ = rec.grp.position.z;
+    var t0 = performance.now();
+    var g0 = resetGen;
+    var iv = setInterval(function () {
+      if (g0 !== resetGen) { clearInterval(iv); return; }
+      var t = Math.min(1, (performance.now() - t0) / 600);
+      rec.grp.position.x = fromX + (target.x - fromX) * t;
+      rec.grp.position.z = fromZ + (target.z - fromZ) * t;
+      rec.hit.position.set(rec.grp.position.x, 0.5, rec.grp.position.z);
+      if (t >= 1) {
+        clearInterval(iv);
+        rec.grp.rotation.y = 0;
+        state.nextSlot3++;
+        state.busy = false;
+        drawLoupe('sort', '🧩 月相拼排进度', state.nextSlot3 + '/8', CARD_NAMES[phaseIdx] + '放入第 ' + state.nextSlot3 + ' 站！', false);
+        floatWord(new THREE.Vector3(target.x, 1.1, target.z), '✅ 第' + state.nextSlot3 + '站：' + CARD_NAMES[phaseIdx], '');
+        if (state.nextSlot3 === 4) {
+          speak('前四站拼好！上弦月之前亮面朝右，由缺慢慢变圆！');
+        }
+        if (state.nextSlot3 === 8) {
+          if (!stamps.s3) {
+            addDiscovery('s3_done', 's3', '<b>月相轨道：</b>新月→娥眉→上弦→盈凸→满月→亏凸→下弦→残月，前半程亮面朝右由缺变圆，后半程亮面朝左由圆变缺！', '月相轨道完整拼出来了！前半程月亮亮面朝右由缺变圆，后半程亮面朝左由圆变缺，29.5 天转一圈！');
+          }
+        } else {
+          speak('拼对啦！' + CARD_NAMES[phaseIdx] + '放进第' + state.nextSlot3 + '站！继续按顺序找下一张！');
+        }
+        updateGuide(false);
+      }
+    }, 40);
+  } else {
+    beep([260, 200, 160], 0.2, 'sawtooth');
+    var expectName = CARD_NAMES[expect];
+    floatWord(new THREE.Vector3(cards3[phaseIdx].grp.position.x, 1.2, 3.3), '⚠️ 现在该放「' + expectName + '」！', 'warn');
+    speak('顺序不对哦！现在是第' + (state.nextSlot3 + 1) + '站，应该放「' + expectName + '」。记住口诀：新月起步逆时针转，先由缺变圆，再由圆变缺！');
+    drawLoupe('sort', '⚠️ 顺序提醒', '该放' + expectName, '按新月→娥眉→上弦→盈凸→满月…顺序！', true);
+    updateGuide(false);
+  }
+}
+
+/* ===== 引导 ===== */
+function setupStage(stageNum, announce) {
+  resetGen++;
+  state.stage = stageNum;
+  state.busy = false;
+  urgentTarget = null;
+  stage3Grp.visible = (stageNum === 3);
+  caseSignYes.visible = caseSignNo.visible = (stageNum === 2);
+  if (stageNum === 1) {
+    applyPhase(state.phaseIndex);
+    drawLoupe('phase', '🌍 地球仰望望远镜', PHASES[state.phaseIndex].name, '点月球走 8 个位置看月相！', false);
+  } else if (stageNum === 2) {
+    applyPhase(0);
+    drawLoupe('phase', '🌍 地球仰望望远镜', '破案现场', '除夕夜能看见满月吗？点牌定案！', false);
+  } else {
+    drawLoupe('sort', '🧩 月相拼排', '0/8', '点散卡按新月→满月→残月顺序放入槽位！', false);
+  }
+  updateStageButtons();
+  updateGuide(!!announce);
+}
+
+function updateGuide(speakIt) {
+  var bar = $('#guideBar'), pb = $('#phaseBadge');
+  if (state.stage === 1) {
+    pb.textContent = '🌙 阶段 1/3：探公转成因';
+    if (state.phaseSeenCount < 8) {
+      $('#guideIco').textContent = '🌙';
+      curGuideSpeech = '点月球沿轨道逆时针转（已观察 ' + state.phaseSeenCount + '/8 个相位），左下望远镜同步显示月相！';
+    } else {
+      $('#guideIco').textContent = '✅';
+      curGuideSpeech = '八种月相全观察！点击下方「2. 破除夕满月」大挑战！';
+    }
+  } else if (state.stage === 2) {
+    pb.textContent = '🧧 阶段 2/3：破除夕满月';
+    if (!state.caseSolved) {
+      $('#guideIco').textContent = '🧧';
+      curGuideSpeech = '除夕晚上能看见满月吗？点选项牌定案！选错了没关系，三维位置会告诉你真相！';
+    } else {
+      $('#guideIco').textContent = '✅';
+      curGuideSpeech = '破案成功！点击下方「3. 拼月相轨道」收官！';
+    }
+  } else {
+    pb.textContent = '🧩 阶段 3/3：拼月相轨道';
+    if (state.nextSlot3 < 8) {
+      $('#guideIco').textContent = '🧩';
+      curGuideSpeech = '点月相卡按顺序放入槽位（已拼 ' + state.nextSlot3 + '/8）：新月起步逆时针，先缺后圆再变缺！';
+    } else {
+      $('#guideIco').textContent = '🏆';
+      curGuideSpeech = '月相轨道完整拼出！你可以继续点月球自由观察！';
+    }
+  }
+  bar.classList.toggle('done', celebrated);
+  $('#guideTxt').textContent = curGuideSpeech;
+  if (speakIt) speak(curGuideSpeech, true);
+}
+
+/* ===== 点击命中 ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+function addHit(grp, radius, act, stages, hitY) {
+  var h = new THREE.Mesh(new THREE.SphereGeometry(radius, 10, 10), HIT_MAT);
+  h.position.copy(grp.position);
+  h.position.y = grp.position.y + (hitY !== undefined ? hitY : 0.95);
+  h.userData = { act: act, stages: stages };
+  grp.parent.add(h);
+  HITBOXES.push(h);
+  return h;
+}
+var moonHit = new THREE.Mesh(new THREE.SphereGeometry(0.7, 10, 10), HIT_MAT);
+moonHit.userData = { act: 'moon', stages: [1, 2] };
+moon23.add(moonHit);
+HITBOXES.push(moonHit);
+addHit(caseSignYes, 0.9, 'caseYes', [2], 1.4);
+addHit(caseSignNo, 0.9, 'caseNo', [2], 1.4);
+
+function handleAct(act) {
+  if (state.busy) return;
+  switch (act) {
+    case 'moon': advanceMoon(); break;
+    case 'caseYes': solveCase('yes'); break;
+    case 'caseNo': solveCase('no'); break;
+    default:
+      if (act.indexOf('card3_') === 0) placeCard(parseInt(act.slice(5), 10));
+  }
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo || state.busy) return;
+  markInteracted();
+  setRay(e);
+  var activeBoxes = HITBOXES.filter(function (h) { return h.userData.stages.indexOf(state.stage) !== -1; });
+  var hits = ray.intersectObjects(activeBoxes, false);
+  if (hits.length) handleAct(hits[0].object.userData.act);
+});
+
+/* ===== 顶部控件、重置与演示 ===== */
+function resetAll() {
+  resetGen++;
+  demo = false;
+  stopVoice();
+  state = {
+    stage: 1, phaseIndex: 0, phaseSeenCount: 1, phaseSeen: { 0: true },
+    caseSolved: false, wrongGuess: false, nextSlot3: 0, busy: false
+  };
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false;
+  Object.keys(cards3).forEach(function (k) {
+    var rec = cards3[k];
+    rec.placed = -1;
+  });
+  cardShuffle.forEach(function (phaseIdx, i) {
+    cards3[phaseIdx].grp.position.set(-5.1 + i * 0.78, 0.02, 3.3);
+    cards3[phaseIdx].hit.position.set(-5.1 + i * 0.78, 0.5, 3.3);
+  });
+  nextSlotInit();
+  applyPhase(0);
+  urgentTarget = null;
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  setupStage(1, false);
+}
+function nextSlotInit() { state.nextSlot3 = 0; }
+
+$('#stageBtn1').addEventListener('click', function () { markInteracted(); setupStage(1, true); });
+$('#stageBtn2').addEventListener('click', function () { markInteracted(); setupStage(2, true); });
+$('#stageBtn3').addEventListener('click', function () { markInteracted(); setupStage(3, true); });
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted();
+  if (demo) return;
+  resetAll();
+  demo = true;
+  speak('演示开始：点月球公转看八种月相，再破除夕满月假案，最后拼出完整月相轨道！', true);
+  safeDelay(function () { advanceMoon(); }, 500);
+  safeDelay(function () { advanceMoon(); }, 1600);
+  safeDelay(function () { advanceMoon(); }, 2700);
+  safeDelay(function () { advanceMoon(); }, 3800);
+  safeDelay(function () { setupStage(2, false); }, 5000);
+  safeDelay(function () { solveCase('no'); }, 5500);
+  safeDelay(function () { setupStage(3, false); }, 6600);
+  safeDelay(function () { placeCard(0); }, 7100);
+  safeDelay(function () { placeCard(1); }, 7800);
+  safeDelay(function () {
+    demo = false; resetAll();
+    speak('演示结束啦，轮到你亲手拼出月相变化啦！', true);
+  }, 8600);
+});
+
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt');
+  if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok');
+    $('#qFb').textContent = '🌸 答对啦！获得本课小红花！';
+    $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true);
+    beep([523, 659, 784], 0.2);
+    speak('答对啦！农历十五十六，月球跑到地球背阳一侧，亮面全朝向我们，满月高挂！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad');
+    var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h;
+    $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18);
+    speak(h, true);
+  }
+});
+
+/* ===== 帧循环与浮标定位 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+var SIGN_ANCHORS = {
+  caseYes: [-5.2, 1.4, 2.9],
+  caseNo: [-3.0, 1.4, 2.9]
+};
+
+function updateLabelsAndCue() {
+  if (celebrated || demo || state.busy) {
+    cueEl.classList.remove('show');
+    return;
+  }
+
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (state.stage === 1) {
+    if (state.phaseSeenCount < 8) {
+      focusPos = new THREE.Vector3(moon23.position.x, 1.7, moon23.position.z);
+      focusTxt = '🌙 点月球公转（' + state.phaseSeenCount + '/8）';
+    }
+  } else if (state.stage === 2) {
+    if (!state.caseSolved) {
+      var ca = SIGN_ANCHORS.caseYes;
+      focusPos = new THREE.Vector3(ca[0], ca[1], ca[2]);
+      focusTxt = '🧧 除夕能看见满月吗？点牌定案！';
+    }
+  } else {
+    if (state.nextSlot3 < 8) {
+      var expect = SLOT_ORDER[state.nextSlot3];
+      var rec = cards3[expect];
+      focusPos = new THREE.Vector3(rec.grp.position.x, 1.1, rec.grp.position.z);
+      focusTxt = '🧩 点「' + CARD_NAMES[expect] + '」放入第' + (state.nextSlot3 + 1) + '站';
+    }
+  }
+
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(155, Math.min(window.innerWidth - 275, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 96, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  // 太阳耀环呼吸
+  sunGlow.material.opacity = 0.3 + Math.sin(tSec * 2.4) * 0.12;
+  // 地球自转
+  earth.rotation.y += dt * 0.4;
+  // 月球微转（潮汐锁定面向地球即可，不加自转）
+  // 散卡轻浮
+  if (state.stage === 3) {
+    Object.keys(cards3).forEach(function (k, i) {
+      var rec = cards3[k];
+      if (rec.placed < 0) rec.grp.position.y = 0.02 + Math.sin(tSec * 2.2 + i * 1.3) * 0.015;
+    });
+  }
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: {
+        stage: state.stage,
+        phaseIndex: state.phaseIndex,
+        phaseSeenCount: state.phaseSeenCount,
+        caseSolved: state.caseSolved,
+        nextSlot3: state.nextSlot3,
+        busy: state.busy
+      },
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    if (key === 'moon') return projectToScreen(new THREE.Vector3(moon23.position.x, 1.7, moon23.position.z));
+    if (key === 'caseYes') return projectToScreen(new THREE.Vector3(-5.2, 1.35, 2.9));
+    if (key === 'caseNo') return projectToScreen(new THREE.Vector3(-3.0, 1.35, 2.9));
+    if (key.indexOf('card3_') === 0) {
+      var rec = cards3[parseInt(key.slice(5), 10)];
+      if (rec) return projectToScreen(new THREE.Vector3(rec.grp.position.x, 0.9, rec.grp.position.z));
+    }
+    return null;
+  }
+};
+
+setupStage(1, false);
+applyPhase(0);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

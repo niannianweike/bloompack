@@ -1,0 +1,1594 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第17课 测量气温 · 校园气象观测台</title>
+<style>
+:root{--accent:#d97706;--accent-dark:#b45309;--green:#15803d;--ink:#2a2218;--line:#e3d3b6;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#68a3d2;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#72614b;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(34,26,14,.20)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#5c4b34;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#6e5e48;font-weight:700}
+
+/* 顶中分步小助手 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(470px,calc(100vw - 630px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,250,238,.97);
+  border:2px solid #d97706;box-shadow:0 6px 18px rgba(120,62,12,.20);
+  font-size:13.5px;font-weight:800;color:#78350f;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#4a3c28;cursor:pointer;
+  box-shadow:0 3px 0 #cdbca0;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid var(--accent);color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(217,119,6,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上可收起窄版发现栏 */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:228px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(34,26,14,.20)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#6c5c45;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:11px;font-weight:800;
+  border:1.5px dashed #d7c5a4;color:#9b8a70;background:#faf4e8;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:148px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #ece0c9;font-size:12px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#15803d}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上阶段状态卡 */
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #e3b978;
+  font-size:12.5px;font-weight:900;color:#78350f;box-shadow:0 4px 12px rgba(34,26,14,.16);pointer-events:none}
+
+/* 左下 2D 平视读数放大镜 / 全天气温折线图（纯读数教具，不占按钮配额） */
+#scopePanel{position:fixed;left:14px;bottom:14px;z-index:5;width:274px;padding:8px 10px;border-radius:16px;
+  background:rgba(15,28,42,.93);border:1.5px solid rgba(125,211,252,.58);
+  box-shadow:0 8px 22px rgba(10,18,30,.36);color:#e0f2fe;pointer-events:none}
+.sp-hd{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:800;margin-bottom:5px;color:#bae6fd}
+.sp-val{font-size:12px;color:#fde047;font-weight:900}
+#scopeCv{width:252px;height:142px;display:block;border-radius:10px;background:#0a1724;border:1px solid rgba(148,163,184,.3)}
+.sp-ft{font-size:10.5px;font-weight:800;margin-top:4px;color:#cbd5e1;display:flex;justify-content:space-between}
+
+/* 3D 浮标与名称标签 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.zone-tag{position:absolute;transform:translate(-50%,-100%);padding:4px 10px;border-radius:12px;
+  background:rgba(20,36,48,.90);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(253,230,138,.66);box-shadow:0 3px 10px rgba(0,0,0,.28);text-align:center;line-height:1.34}
+.zone-tag .sub{font-size:10.5px;color:#fde68a}
+.zone-tag.hot{border-color:#fb923c;background:rgba(110,32,14,.92)}
+.zone-tag.cool{border-color:#7dd3fc;background:rgba(15,52,78,.92)}
+.zone-tag.done{background:rgba(21,128,61,.94);border-color:#86efac}
+.zone-tag.bad{background:rgba(153,27,27,.94);border-color:#fca5a5}
+.zone-tag.guess{border-color:#facc15;box-shadow:0 0 0 2px rgba(250,204,21,.60),0 4px 12px rgba(0,0,0,.32)}
+.tool-tag{position:absolute;transform:translate(-50%,-100%);padding:3px 10px;border-radius:99px;
+  background:rgba(194,65,12,.94);color:#fff;font-size:12px;font-weight:800;white-space:nowrap;
+  border:1.5px solid #fed7aa;box-shadow:0 3px 10px rgba(0,0,0,.28)}
+.tool-tag.box{background:rgba(15,118,110,.94);border-color:#99f6e4}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.42)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13.5px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.35s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}14%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-148%) scale(1)}100%{opacity:0;transform:translate(-50%,-188%) scale(.95)}}
+
+/* 底部极简 3 阶段切换胶囊（严格 U7：主舞台仅 3 按钮 <= 4） */
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #dfcaa4;box-shadow:0 8px 24px rgba(26,20,10,.26)}
+.sbtn{height:38px;padding:0 13px;border-radius:12px;border:1.5px solid #dcc8a4;background:#fff;
+  font-family:inherit;font-size:13px;font-weight:900;color:#5c4830;cursor:pointer;
+  box-shadow:0 3px 0 #cdbca0;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.done{border-color:#15803d;color:#14532d;background:#ecfdf5}
+.sbtn.on.done{background:#15803d;border-color:#14532d;color:#fff;box-shadow:0 3px 0 #14532d}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #92400e,0 0 0 0 rgba(217,119,6,.5)}50%{box-shadow:0 3px 0 #92400e,0 0 0 8px rgba(217,119,6,0)}}
+
+/* 通关彩带 + 结论巩固弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(28,20,10,.42);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(474px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(24,20,10,.34);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🌡️ 拖或点3D气温计，测校园4处环境气温</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè cè liáng qì wēn">第17课 测量气温</div>
+    <div class="hd-sub">活页 · 课本第 70–73 页「校园四境测温 × 百叶箱 × 全天折线」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🌡️</span>
+  <span id="guideTxt">第1步：先猜猜同一时间哪处最热，再拖或点3D气温计，逐一测量校园4处环境的气温！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🌡️ 阶段 1/3：同一时间 4 处环境测气温</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="sì jìng cè wēn">四境测温</span>
+    <span class="st" id="st2" data-py="bǎi yè xuǎn zhǐ">百叶选址</span>
+    <span class="st" id="st3" data-py="quán tiān zhé xiàn">全天折线</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="scopePanel">
+  <div class="sp-hd">
+    <span id="spTitle">🔍 气温计平视放大镜</span>
+    <span class="sp-val" id="spVal">待测温</span>
+  </div>
+  <canvas id="scopeCv" width="252" height="142"></canvas>
+  <div class="sp-ft">
+    <span id="spTipL">视线与液柱顶端平视</span>
+    <span id="spTipR">单位：℃</span>
+  </div>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn on" id="stageBtn1" type="button">1. 四境测温</button>
+  <button class="sbtn" id="stageBtn2" type="button">2. 百叶选址</button>
+  <button class="sbtn" id="stageBtn3" type="button">3. 全天变化</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la zhǎng wò qì wēn cè liáng la">太棒啦！掌握气温测量啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>同一时间阳光水泥地气温虚高，背阴通风草地更接近真实空气温度；气象站把百叶箱设在<b>无阳光直射、通风、离地约 1.5 米</b>的草坪上。一天中气温先升高后降低，最高气温通常出现在<b>午后 14:00 左右</b>！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">气象站测量空气温度时，气温计应该放在哪里最标准？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">🌳 背阴通风、无阳光直射、离地约1.5米的百叶箱里</button>
+        <button class="qopt" type="button" data-hint="不对哦！阳光直射加上水泥地吸热，会让测出来的温度虚高好多，不是真实的空气温度！">☀️ 阳光直射的操场水泥地上</button>
+        <button class="qopt" type="button" data-hint="再想想哦！贴在地面上会受到地面散热和湿气的强烈干扰，气象站规定要离地约1.5米！">🌱 紧贴草地地面0.1米高处</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k3b'); } catch (e) {}
+
+var LESSON_ID = 'k3b-17';
+var BOOK_PROGRESS_KEY = 'xk_k3b_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k3b'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线语音 ===== */
+var actx = null;
+function beep(freqs, dur) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.08);
+      g.gain.setValueAtTime(0.001, t + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + (dur || 0.2));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#f59e0b', '#22c55e', '#38bdf8', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 82; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js r147 校园气象观测庭院（三光去塑料感，严禁 sRGBEncoding） ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#68a3d2');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 90);
+camera.position.set(0.35, 6.2, 10.6);
+camera.lookAt(-0.45, 0.95, 0.10);
+
+var hemiL = new THREE.HemisphereLight(0xddeeff, 0x332211, 0.62);
+scene.add(hemiL);
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.12);
+sunL.position.set(-5.8, 10.5, 4.8);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -9; sunL.shadow.camera.right = 9;
+sunL.shadow.camera.top = 8; sunL.shadow.camera.bottom = -8;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(6.2, 5.4, -4.6);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([112,112,112,255, 184,184,184,255, 236,236,236,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+/* ===== 天空背景 + 远景校园地平线 ===== */
+var skyMat = new THREE.MeshBasicMaterial({ color: '#7cc0eb' });
+var backSky = new THREE.Mesh(new THREE.PlaneGeometry(34, 15), skyMat);
+backSky.position.set(-0.4, 5.2, -5.8);
+scene.add(backSky);
+
+// 远山与云朵装饰
+var hill1 = mesh(new THREE.SphereGeometry(4.5, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), toon('#78b885'));
+hill1.scale.set(1.8, 0.42, 0.6); hill1.position.set(-5.8, -0.3, -4.6); hill1.castShadow = false; scene.add(hill1);
+var hill2 = mesh(new THREE.SphereGeometry(4.0, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), toon('#68a978'));
+hill2.scale.set(1.7, 0.38, 0.6); hill2.position.set(3.4, -0.3, -4.8); hill2.castShadow = false; scene.add(hill2);
+
+// 外围木桌台面（经典实验沙盘底座感）
+var deskTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#604028'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 80; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(30,15,5,0.12)' : 'rgba(150,104,60,0.08)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+deskTex.wrapS = deskTex.wrapT = THREE.RepeatWrapping; deskTex.repeat.set(3, 2);
+var floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: deskTex }));
+floorMesh.rotation.x = -Math.PI / 2; floorMesh.position.y = -0.18; floorMesh.receiveShadow = true;
+scene.add(floorMesh);
+
+var live = new THREE.Group();
+scene.add(live);
+
+/* ===== 校园沙盘底座（偏左居中 x=-0.65，完整避让右上 #notes） ===== */
+var board = mesh(new THREE.BoxGeometry(9.0, 0.24, 5.8), toon('#78946a'));
+board.position.set(-0.65, -0.06, 0.25);
+live.add(board);
+
+var cementTex = ctex(256, 256, function (g, w, h) {
+  g.fillStyle = '#c8c3b8'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(100,96,88,0.28)'; g.lineWidth = 3;
+  for (var x = 64; x < w; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 64; y < h; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  for (var i = 0; i < 320; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(90,85,78,0.12)' : 'rgba(255,252,240,0.18)';
+    g.fillRect(Math.random() * w, Math.random() * h, 3, 3);
+  }
+});
+var grassTex = ctex(256, 256, function (g, w, h) {
+  g.fillStyle = '#5eb854'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 480; i++) {
+    g.fillStyle = i % 3 === 0 ? '#4ca343' : (i % 3 === 1 ? '#78cf6b' : '#3d8b37');
+    g.fillRect(Math.random() * w, Math.random() * h, 3, 7);
+  }
+});
+var shadeCementTex = ctex(256, 256, function (g, w, h) {
+  g.fillStyle = '#8b939c'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(48,58,72,0.34)'; g.lineWidth = 3;
+  for (var x = 64; x < w; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 64; y < h; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+});
+var shadeGrassTex = ctex(256, 256, function (g, w, h) {
+  g.fillStyle = '#3c8046'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 460; i++) {
+    g.fillStyle = i % 2 === 0 ? '#2f6a38' : '#4d9656';
+    g.fillRect(Math.random() * w, Math.random() * h, 3, 7);
+  }
+});
+
+// 校园四大地块（与课本 P70-71 严格一致）
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+var ZONES = {};
+var ZONE_DEFS = [
+  { id: 'sunCement',   name: '阳光水泥地', short: '☀️ 阳光水泥地', x: -3.05, z: -1.10, temp: 33.5, tex: cementTex,      cls: 'hot',  desc: '阳光直射 + 水泥地吸热散热强' },
+  { id: 'sunGrass',    name: '阳光草地',   short: '☀️ 阳光草地',   x: 0.15,  z: -1.10, temp: 29.8, tex: grassTex,       cls: 'hot',  desc: '阳光直射但草地蒸腾吸热略低' },
+  { id: 'shadeCement', name: '背阴水泥地', short: '🏠 背阴水泥地', x: -3.05, z: 1.48,  temp: 27.2, tex: shadeCementTex, cls: 'cool', desc: '楼影背阴但水泥仍存余热' },
+  { id: 'shadeGrass',  name: '背阴草地',   short: '🌳 背阴草地',   x: 0.15,  z: 1.48,  temp: 25.5, tex: shadeGrassTex,  cls: 'cool', desc: '无阳光直射 + 空气流通最凉爽' }
+];
+var zoneHitMeshes = [];
+
+ZONE_DEFS.forEach(function (def) {
+  var g = new THREE.Group();
+  g.position.set(def.x, 0.08, def.z);
+  live.add(g);
+
+  var pad = mesh(new THREE.BoxGeometry(2.86, 0.10, 2.24), new THREE.MeshLambertMaterial({ map: def.tex }));
+  pad.position.y = 0.05; g.add(pad);
+
+  var border = new THREE.Mesh(
+    new THREE.RingGeometry(0.86, 1.00, 32),
+    new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false })
+  );
+  border.rotation.x = -Math.PI / 2; border.position.y = 0.115; g.add(border);
+
+  // 区域测温落点标靶
+  var mark = new THREE.Mesh(
+    new THREE.CircleGeometry(0.32, 24),
+    new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.45, depthWrite: false })
+  );
+  mark.rotation.x = -Math.PI / 2; mark.position.y = 0.112; g.add(mark);
+
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(2.86, 0.26, 2.24), HIT_MAT);
+  hit.position.y = 0.14; hit.userData.zoneId = def.id;
+  g.add(hit);
+  zoneHitMeshes.push(hit);
+
+  var tag = document.createElement('div');
+  tag.className = 'zone-tag ' + def.cls;
+  $('#nameTags').appendChild(tag);
+
+  ZONES[def.id] = {
+    id: def.id, name: def.name, short: def.short, x: def.x, z: def.z, temp: def.temp,
+    desc: def.desc, cls: def.cls, g: g, ring: border, tagEl: tag, measured: false
+  };
+});
+
+// 校园微缩教学楼遮阳屋檐（左前角给背阴水泥地制造真实阴凉）
+var bldg = new THREE.Group();
+bldg.position.set(-4.65, 0.08, 1.48);
+live.add(bldg);
+var wall = mesh(new THREE.BoxGeometry(0.66, 2.15, 2.45), toon('#d97d54'));
+wall.position.y = 1.08; bldg.add(wall);
+var roof = mesh(new THREE.BoxGeometry(1.75, 0.16, 2.65), toon('#7c4a2d'));
+roof.position.set(0.45, 2.18, 0); bldg.add(roof);
+[-0.85, 0.85].forEach(function (pz) {
+  var pillar = mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.1, 10), toon('#f5ead6'));
+  pillar.position.set(1.18, 1.05, pz); bldg.add(pillar);
+});
+
+// 茂密 3D 大榕树（在背阴草地后右侧投下清凉树荫，不遮挡操作区）
+var treeGrp = new THREE.Group();
+treeGrp.position.set(1.92, 0.08, 1.65);
+live.add(treeGrp);
+var trunk = mesh(new THREE.CylinderGeometry(0.18, 0.28, 1.75, 12), toon('#7a4b2a'));
+trunk.position.y = 0.88; treeGrp.add(trunk);
+[[0, 2.05, 0, 0.92], [-0.58, 1.88, -0.15, 0.68], [0.48, 1.82, 0.25, 0.62], [-0.35, 2.28, 0.26, 0.58]].forEach(function (c) {
+  var leaf = mesh(new THREE.SphereGeometry(c[3], 14, 12), toon('#2f8f46'));
+  leaf.position.set(c[0], c[1], c[2]); treeGrp.add(leaf);
+});
+
+// 阳光区的斜射暖阳光束
+var sunBeamsGrp = new THREE.Group();
+live.add(sunBeamsGrp);
+[-3.05, 0.15].forEach(function (bx) {
+  var bm = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.35, 5.2),
+    new THREE.MeshBasicMaterial({ color: '#fef08a', transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })
+  );
+  bm.position.set(bx - 0.55, 2.45, -1.35);
+  bm.rotation.z = -0.32;
+  sunBeamsGrp.add(bm);
+});
+
+/* ===== 阶段 1 道具：3D 便携玻璃气温计（可拖可点） ===== */
+var toolVisMeshes = [], toolHitMeshes = [];
+var thermoRec = null;
+var thermoLiquid = null;
+(function buildThermometer() {
+  var g = new THREE.Group();
+  // 木底托 + 刻度白背板
+  var base = mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.12, 18), toon('#92400e'));
+  base.position.y = 0.06; g.add(base);
+  var cardTex = ctex(128, 320, function (ctx, w, h) {
+    ctx.fillStyle = '#fffdf7'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 6; ctx.strokeRect(3, 3, w - 6, h - 6);
+    ctx.fillStyle = '#1e293b'; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'left';
+    for (var t = 0; t <= 40; t += 5) {
+      var yy = h - 52 - (t / 45) * (h - 80);
+      ctx.strokeStyle = t % 10 === 0 ? '#dc2626' : '#475569';
+      ctx.lineWidth = t % 10 === 0 ? 3 : 2;
+      ctx.beginPath(); ctx.moveTo(22, yy); ctx.lineTo(t % 10 === 0 ? 48 : 38, yy); ctx.stroke();
+      if (t % 10 === 0) ctx.fillText(String(t), 74, yy + 7);
+    }
+    ctx.fillStyle = '#dc2626'; ctx.font = 'bold 22px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('℃', w / 2, 26);
+  });
+  var backBoard = mesh(new THREE.BoxGeometry(0.46, 1.56, 0.09), [
+    toon('#e2e8f0'), toon('#e2e8f0'), toon('#e2e8f0'), toon('#e2e8f0'),
+    new THREE.MeshLambertMaterial({ map: cardTex }), toon('#cbd5e1')
+  ]);
+  backBoard.position.set(0, 0.90, 0); g.add(backBoard);
+
+  // 红色液泡 + 动态红色液柱 + 透明玻璃护管
+  var bulb = mesh(new THREE.SphereGeometry(0.11, 14, 12), toon('#dc2626'));
+  bulb.position.set(-0.02, 0.25, 0.08); g.add(bulb);
+  var liqGeo = new THREE.CylinderGeometry(0.032, 0.032, 1.0, 10);
+  liqGeo.translate(0, 0.5, 0);
+  thermoLiquid = mesh(liqGeo, toon('#ef4444'));
+  thermoLiquid.position.set(-0.02, 0.28, 0.08);
+  thermoLiquid.scale.y = 0.55;
+  g.add(thermoLiquid);
+  var glass = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.068, 0.068, 1.38, 12),
+    new THREE.MeshPhongMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.34, shininess: 110, depthWrite: false })
+  );
+  glass.position.set(-0.02, 0.92, 0.08); g.add(glass);
+
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.85, 1.15), HIT_MAT);
+  hit.position.y = 0.92; hit.userData.isHit = true; g.add(hit);
+
+  var home = new THREE.Vector3(2.55, 0.08, -0.35);
+  g.position.copy(home);
+  live.add(g);
+
+  var pulse = new THREE.Mesh(
+    new THREE.RingGeometry(0.42, 0.56, 28),
+    new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false })
+  );
+  pulse.rotation.x = -Math.PI / 2; pulse.position.set(home.x, 0.11, home.z);
+  live.add(pulse);
+
+  var tag = document.createElement('div');
+  tag.className = 'tool-tag';
+  tag.textContent = '🌡️ 3D 气温计';
+  $('#nameTags').appendChild(tag);
+
+  thermoRec = { id: 'thermo', g: g, home: home.clone(), goal: home.clone(), pulse: pulse, tagEl: tag };
+  g.traverse(function (ch) {
+    if (ch.isMesh) {
+      ch.userData.toolRef = thermoRec;
+      if (ch.userData.isHit) toolHitMeshes.push(ch);
+      else toolVisMeshes.push(ch);
+    }
+  });
+})();
+
+/* ===== 阶段 2 道具：白色百叶箱 + 3 个选址底座（含 2 处安全试错 + 1 处标准选址） ===== */
+var stage2Grp = new THREE.Group();
+stage2Grp.visible = false;
+live.add(stage2Grp);
+
+var SITES = {};
+var SITE_DEFS = [
+  { id: 'siteSun',   name: 'A 阳光水泥地',   sub: '阳光直射 · 热反射', x: -3.05, z: -0.95, ok: false, temp: 36.8, legH: 1.0,
+    errTxt: '⚠️ 太阳直射加水泥地吸热，气温计虚高到36.8℃！气象站要求无阳光直射！' },
+  { id: 'siteLow',   name: 'B 贴地草丛 0.1m', sub: '紧贴地面 · 湿热干扰', x: -2.45, z: 1.48, ok: false, temp: 23.1, legH: 0.16,
+    errTxt: '⚠️ 离地太近啦！地面散热和湿气会干扰读数，百叶箱必须离地约1.5米！' },
+  { id: 'siteStd',   name: 'C 背阴草地 1.5m', sub: '无直射 · 通风 · 1.5m', x: 0.15, z: 1.25, ok: true,  temp: 25.5, legH: 1.15,
+    errTxt: '' }
+];
+var siteHitMeshes = [];
+
+SITE_DEFS.forEach(function (def) {
+  var g = new THREE.Group();
+  g.position.set(def.x, 0.19, def.z);
+  stage2Grp.add(g);
+
+  var pad = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.68, 0.74, 0.08, 24),
+    toon(def.ok ? '#16a34a' : '#d97706')
+  );
+  pad.position.y = 0.04; g.add(pad);
+  var ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.76, 0.90, 28),
+    new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false })
+  );
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; g.add(ring);
+
+  var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.48, 16), HIT_MAT);
+  hit.position.y = 0.24; hit.userData.siteId = def.id;
+  g.add(hit);
+  siteHitMeshes.push(hit);
+
+  var tag = document.createElement('div');
+  tag.className = 'zone-tag';
+  tag.style.display = 'none';
+  $('#nameTags').appendChild(tag);
+
+  SITES[def.id] = {
+    id: def.id, name: def.name, sub: def.sub, x: def.x, z: def.z,
+    ok: def.ok, temp: def.temp, legH: def.legH, errTxt: def.errTxt,
+    g: g, ring: ring, tagEl: tag, tried: false
+  };
+});
+
+// 白色气象百叶箱（自带百叶纹理 + 双坡顶 + 可变高支架）
+var boxRec = null;
+var boxLegsGrp = null, boxBodyGrp = null, boxWarnLight = null;
+(function buildStevensonBox() {
+  var g = new THREE.Group();
+  boxLegsGrp = new THREE.Group();
+  g.add(boxLegsGrp);
+  [[-0.36, -0.32], [0.36, -0.32], [-0.36, 0.32], [0.36, 0.32]].forEach(function (p) {
+    var leg = mesh(new THREE.CylinderGeometry(0.042, 0.052, 1.0, 8), toon('#e2e8f0'));
+    leg.position.set(p[0], 0.5, p[1]);
+    boxLegsGrp.add(leg);
+  });
+
+  boxBodyGrp = new THREE.Group();
+  boxBodyGrp.position.y = 1.0;
+  g.add(boxBodyGrp);
+
+  var louverTex = ctex(192, 192, function (ctx, w, h) {
+    ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 6; ctx.strokeRect(4, 4, w - 8, h - 8);
+    for (var y = 26; y < h - 24; y += 18) {
+      ctx.fillStyle = '#cbd5e1'; ctx.fillRect(18, y, w - 36, 7);
+      ctx.fillStyle = '#64748b'; ctx.fillRect(18, y + 7, w - 36, 3);
+    }
+  });
+  var louverMat = new THREE.MeshLambertMaterial({ map: louverTex });
+  var cabin = mesh(new THREE.BoxGeometry(0.92, 0.86, 0.84), [louverMat, louverMat, toon('#ffffff'), toon('#cbd5e1'), louverMat, louverMat]);
+  cabin.position.y = 0.43; boxBodyGrp.add(cabin);
+
+  // 双坡遮阳防雨顶
+  var roofL = mesh(new THREE.BoxGeometry(0.64, 0.08, 1.02), toon('#ffffff'));
+  roofL.position.set(-0.26, 0.96, 0); roofL.rotation.z = 0.32; boxBodyGrp.add(roofL);
+  var roofR = mesh(new THREE.BoxGeometry(0.64, 0.08, 1.02), toon('#f1f5f9'));
+  roofR.position.set(0.26, 0.96, 0); roofR.rotation.z = -0.32; boxBodyGrp.add(roofR);
+
+  // 错误预警闪烁灯（正常隐藏）
+  boxWarnLight = new THREE.Mesh(
+    new THREE.SphereGeometry(0.16, 12, 10),
+    new THREE.MeshBasicMaterial({ color: '#ef4444' })
+  );
+  boxWarnLight.position.set(0, 1.28, 0);
+  boxWarnLight.visible = false;
+  boxBodyGrp.add(boxWarnLight);
+
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(1.35, 2.25, 1.35), HIT_MAT);
+  hit.position.y = 1.1; hit.userData.isHit = true; g.add(hit);
+
+  var home = new THREE.Vector3(2.38, 0.14, -0.58);
+  g.position.copy(home);
+  stage2Grp.add(g);
+
+  var pulse = new THREE.Mesh(
+    new THREE.RingGeometry(0.54, 0.68, 28),
+    new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false })
+  );
+  pulse.rotation.x = -Math.PI / 2; pulse.position.set(home.x, 0.16, home.z);
+  stage2Grp.add(pulse);
+
+  var tag = document.createElement('div');
+  tag.className = 'tool-tag box';
+  tag.textContent = '🏠 白色百叶箱';
+  tag.style.display = 'none';
+  $('#nameTags').appendChild(tag);
+
+  boxRec = { id: 'box', g: g, home: home.clone(), goal: home.clone(), pulse: pulse, tagEl: tag, legScale: 0.95 };
+  g.traverse(function (ch) {
+    if (ch.isMesh) {
+      ch.userData.toolRef = boxRec;
+      if (ch.userData.isHit) toolHitMeshes.push(ch);
+      else toolVisMeshes.push(ch);
+    }
+  });
+})();
+
+/* ===== 阶段 3 道具：全天 5 时段日轨 + 3D 太阳时钟节点（8:00/10:00/12:00/14:00/16:00） ===== */
+var stage3Grp = new THREE.Group();
+stage3Grp.visible = false;
+live.add(stage3Grp);
+
+// 弧形日轨装饰线（压低弧顶至 #guideBar 下方安全视窗内）
+var arcPts = [];
+for (var ai = 0; ai <= 36; ai++) {
+  var u = ai / 36;
+  var ang = Math.PI * (0.14 + u * 0.72);
+  arcPts.push(new THREE.Vector3(-0.75 - Math.cos(ang) * 3.55, 0.78 + Math.sin(ang) * 1.98, -1.65));
+}
+var arcLine = new THREE.Line(
+  new THREE.BufferGeometry().setFromPoints(arcPts),
+  new THREE.LineBasicMaterial({ color: '#fef08a' })
+);
+stage3Grp.add(arcLine);
+
+// 活跃移动大太阳
+var activeSun = mesh(new THREE.SphereGeometry(0.32, 18, 14), new THREE.MeshBasicMaterial({ color: '#fde047' }));
+var sunHalo = new THREE.Mesh(
+  new THREE.SphereGeometry(0.44, 16, 12),
+  new THREE.MeshBasicMaterial({ color: '#fb923c', transparent: true, opacity: 0.28 })
+);
+activeSun.add(sunHalo);
+stage3Grp.add(activeSun);
+
+var TIME_DEFS = [
+  { id: 't08', label: '8:00',  temp: 22.0, sky: '#7ec4f2', sunC: '#fff6d6', sunPos: [-3.85, 1.78, -1.65], lightPos: [-7.0, 5.2, 4.2] },
+  { id: 't10', label: '10:00', temp: 26.5, sky: '#5caee8', sunC: '#fff9e6', sunPos: [-2.45, 2.42, -1.65], lightPos: [-3.8, 9.2, 4.5] },
+  { id: 't12', label: '12:00', temp: 29.5, sky: '#419be0', sunC: '#ffffff', sunPos: [-0.75, 2.74, -1.65], lightPos: [-0.2, 11.4, 3.8] },
+  { id: 't14', label: '14:00', temp: 31.5, sky: '#59a6df', sunC: '#ffefc4', sunPos: [0.95,  2.42, -1.65], lightPos: [3.6, 9.2, 4.5] },
+  { id: 't16', label: '16:00', temp: 28.0, sky: '#e2a36b', sunC: '#ffd08a', sunPos: [2.35,  1.78, -1.65], lightPos: [7.2, 5.0, 4.2] }
+];
+var TIMES = {};
+var timeHitMeshes = [];
+
+TIME_DEFS.forEach(function (def, idx) {
+  var g = new THREE.Group();
+  g.position.set(def.sunPos[0], def.sunPos[1], def.sunPos[2]);
+  stage3Grp.add(g);
+
+  var orb = mesh(new THREE.SphereGeometry(0.24, 16, 12), toon('#f59e0b'));
+  g.add(orb);
+  var ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.32, 0.036, 8, 22),
+    new THREE.MeshBasicMaterial({ color: '#fef08a' })
+  );
+  g.add(ring);
+
+  var hit = new THREE.Mesh(new THREE.SphereGeometry(0.56, 12, 10), HIT_MAT);
+  hit.userData.timeId = def.id;
+  g.add(hit);
+  timeHitMeshes.push(hit);
+
+  var tag = document.createElement('div');
+  tag.className = 'zone-tag';
+  tag.style.display = 'none';
+  $('#nameTags').appendChild(tag);
+
+  TIMES[def.id] = {
+    id: def.id, idx: idx, label: def.label, temp: def.temp, sky: def.sky,
+    sunC: def.sunC, sunPos: new THREE.Vector3(def.sunPos[0], def.sunPos[1], def.sunPos[2]),
+    lightPos: new THREE.Vector3(def.lightPos[0], def.lightPos[1], def.lightPos[2]),
+    g: g, orb: orb, ring: ring, tagEl: tag, recorded: false
+  };
+});
+
+/* ===== 阶段与实验状态机 ===== */
+var state = {
+  stage: 1,              // 1:四境测温, 2:百叶选址, 3:全天变化
+  guessHot: null,        // 阶段1预测哪处最热
+  activeZone: null,      // 当前气温计所在区域
+  curTemp: 24.0,
+  targetTemp: 24.0,
+  wrongSiteCount: 0,     // 阶段2安全试错次数
+  boxPlacedSite: null,   // 当前百叶箱放的位置
+  boxStdDone: false,
+  guessPeak: null,       // 阶段3预测最高温时段
+  activeTime: 't08',     // 当前选中的时段
+  warnBoxUntil: 0
+};
+var found = {}, stamps = { s1: false, s2: false, s3: false };
+var celebrated = false, demo = false, resetGen = 0;
+var curGuideSpeech = '';
+var urgentPos = null, urgentText = '', urgentUntil = 0;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(worldPos, text, cls) {
+  var p = projectToScreen(worldPos);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(150, Math.min(window.innerWidth - 260, p.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 105, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2350);
+}
+function setUrgent(worldV3, txt) {
+  urgentPos = worldV3.clone();
+  urgentText = txt;
+  urgentUntil = performance.now() + 4500;
+  $('#guideBar').classList.add('warn');
+  safeDelay(function () { $('#guideBar').classList.remove('warn'); }, 3200);
+}
+
+function addDiscovery(key, stampKey, html, spoken) {
+  if (!found[key]) {
+    found[key] = true;
+    var el = document.createElement('div');
+    el.className = 'stk';
+    el.innerHTML = html;
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    var sEl = $('#' + stampKey.replace('s', 'st'));
+    if (sEl) sEl.classList.add('lit');
+    var sb = $('#stageBtn' + stampKey.replace('s', ''));
+    if (sb) sb.classList.add('done');
+  }
+  if (!demo && !celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, true);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.24);
+    $('#winToast').classList.add('show');
+    speak('太棒啦！四处环境对比、百叶箱选址和一天气温变化全部探索完成！快来看看科学结论并领小红花吧！', true);
+    updateGuide(false);
+    return;
+  }
+  updateGuide(false);
+  if (spoken && !demo) speak(spoken);
+}
+
+/* ===== 2D 左下角放大镜与全天折线图渲染 ===== */
+var scopeCv = $('#scopeCv'), sCtx = scopeCv.getContext('2d');
+function drawScope() {
+  var w = scopeCv.width, h = scopeCv.height;
+  sCtx.clearRect(0, 0, w, h);
+  sCtx.fillStyle = '#0c1b2a';
+  sCtx.fillRect(0, 0, w, h);
+
+  if (state.stage !== 3) {
+    $('#spTitle').textContent = '🔍 气温计平视放大镜';
+    $('#spVal').textContent = state.activeZone || state.boxPlacedSite ? (state.curTemp.toFixed(1) + ' ℃') : '待测温';
+    $('#spTipL').textContent = '视线与液柱顶端平视';
+    $('#spTipR').textContent = '单位：℃';
+
+    // 左侧：放大刻度柱 (15℃ ~ 40℃)
+    var tx = 36, topY = 14, botY = h - 18, span = botY - topY;
+    sCtx.fillStyle = '#f8fafc';
+    sCtx.fillRect(tx - 16, topY - 4, 38, span + 12);
+    sCtx.strokeStyle = '#94a3b8'; sCtx.lineWidth = 1.5;
+    sCtx.strokeRect(tx - 16, topY - 4, 38, span + 12);
+
+    var minT = 15, maxT = 40;
+    for (var deg = 15; deg <= 40; deg += 1) {
+      var yy = botY - ((deg - minT) / (maxT - minT)) * span;
+      var maj = deg % 5 === 0;
+      sCtx.strokeStyle = deg % 10 === 0 ? '#dc2626' : '#334155';
+      sCtx.lineWidth = maj ? 1.8 : 1;
+      sCtx.beginPath(); sCtx.moveTo(tx + 4, yy); sCtx.lineTo(tx + (maj ? 18 : 12), yy); sCtx.stroke();
+      if (maj) {
+        sCtx.fillStyle = '#0f172a'; sCtx.font = 'bold 9.5px sans-serif'; sCtx.textAlign = 'left';
+        sCtx.fillText(String(deg), tx - 14, yy + 3);
+      }
+    }
+    var clamped = Math.max(minT, Math.min(maxT, state.curTemp));
+    var liqY = botY - ((clamped - minT) / (maxT - minT)) * span;
+    sCtx.fillStyle = '#e2e8f0'; sCtx.fillRect(tx - 3, topY, 6, span);
+    sCtx.fillStyle = '#ef4444'; sCtx.fillRect(tx - 3, liqY, 6, botY - liqY);
+    sCtx.beginPath(); sCtx.arc(tx, botY + 3, 6.5, 0, 6.28); sCtx.fill();
+
+    // 平视辅助虚线与精简数值徽标（绝不侵占右侧记录区！）
+    sCtx.save();
+    sCtx.setLineDash([3, 3]);
+    sCtx.strokeStyle = '#fde047'; sCtx.lineWidth = 1.5;
+    sCtx.beginPath(); sCtx.moveTo(tx + 5, liqY); sCtx.lineTo(106, liqY); sCtx.stroke();
+    sCtx.restore();
+    sCtx.fillStyle = '#fde047'; sCtx.font = 'bold 10px sans-serif'; sCtx.textAlign = 'left';
+    sCtx.fillText(state.curTemp.toFixed(1) + '℃', 62, Math.max(15, Math.min(h - 8, liqY - 4)));
+
+    // 右侧：4处环境实时对比数据条
+    var rx = 114, rw = 128;
+    sCtx.fillStyle = '#94a3b8'; sCtx.font = 'bold 10.5px sans-serif';
+    sCtx.fillText(state.stage === 1 ? '四处实测记录' : '百叶箱选址铁律', rx, 18);
+
+    if (state.stage === 1) {
+      ZONE_DEFS.forEach(function (d, i) {
+        var z = ZONES[d.id];
+        var y0 = 32 + i * 26;
+        sCtx.fillStyle = '#cbd5e1'; sCtx.font = 'bold 10px sans-serif';
+        sCtx.fillText(d.name, rx, y0);
+        sCtx.fillStyle = '#1e293b'; sCtx.fillRect(rx, y0 + 4, rw, 8);
+        if (z.measured) {
+          var ratio = Math.max(0.1, (d.temp - 18) / 18);
+          sCtx.fillStyle = d.temp >= 32 ? '#f97316' : (d.temp >= 28 ? '#facc15' : '#38bdf8');
+          sCtx.fillRect(rx, y0 + 4, rw * Math.min(1, ratio), 8);
+          sCtx.fillStyle = '#fde047'; sCtx.textAlign = 'right';
+          sCtx.fillText(d.temp.toFixed(1) + '℃', rx + rw, y0);
+          sCtx.textAlign = 'left';
+        } else {
+          sCtx.fillStyle = '#64748b'; sCtx.textAlign = 'right';
+          sCtx.fillText('-- ℃', rx + rw, y0);
+          sCtx.textAlign = 'left';
+        }
+      });
+    } else {
+      var rules = [
+        { t: '1. 无阳光直射', ok: state.boxStdDone },
+        { t: '2. 空气流通(草地)', ok: state.boxStdDone },
+        { t: '3. 离地约 1.5 米', ok: state.boxStdDone }
+      ];
+      rules.forEach(function (r, i) {
+        var y0 = 42 + i * 28;
+        sCtx.fillStyle = r.ok ? '#14532d' : '#1e293b';
+        sCtx.fillRect(rx, y0 - 13, rw, 20);
+        sCtx.strokeStyle = r.ok ? '#4ade80' : '#475569';
+        sCtx.strokeRect(rx, y0 - 13, rw, 20);
+        sCtx.fillStyle = r.ok ? '#86efac' : '#e2e8f0';
+        sCtx.font = 'bold 10.5px sans-serif';
+        sCtx.fillText((r.ok ? '✅ ' : '⬜ ') + r.t, rx + 6, y0 + 1);
+      });
+    }
+  } else {
+    // 阶段 3：全天 5 时段气温折线图！
+    var curT = TIMES[state.activeTime];
+    $('#spTitle').textContent = '📈 校园一天气温折线图';
+    $('#spVal').textContent = curT ? (curT.label + ' · ' + curT.temp.toFixed(1) + '℃') : '--';
+    $('#spTipL').textContent = '观察全天起伏找最高点';
+    $('#spTipR').textContent = '百叶箱 1.5m';
+
+    var padL = 32, padR = 16, padT = 18, padB = 24;
+    var gw = w - padL - padR, gh = h - padT - padB;
+    var minY = 20, maxY = 34;
+
+    // 水平参考线
+    [20, 24, 28, 32].forEach(function (val) {
+      var yy = padT + gh - ((val - minY) / (maxY - minY)) * gh;
+      sCtx.strokeStyle = 'rgba(148,163,184,0.22)'; sCtx.lineWidth = 1;
+      sCtx.beginPath(); sCtx.moveTo(padL, yy); sCtx.lineTo(w - padR, yy); sCtx.stroke();
+      sCtx.fillStyle = '#94a3b8'; sCtx.font = 'bold 9.5px sans-serif'; sCtx.textAlign = 'right';
+      sCtx.fillText(val + '℃', padL - 4, yy + 3);
+    });
+
+    // 连线已测点
+    var pts = [];
+    TIME_DEFS.forEach(function (d, i) {
+      var xx = padL + (i / (TIME_DEFS.length - 1)) * gw;
+      var yy = padT + gh - ((d.temp - minY) / (maxY - minY)) * gh;
+      sCtx.fillStyle = '#cbd5e1'; sCtx.font = 'bold 9.5px sans-serif'; sCtx.textAlign = 'center';
+      sCtx.fillText(d.label, xx, h - 7);
+      if (TIMES[d.id].recorded) pts.push({ x: xx, y: yy, d: d });
+    });
+
+    if (pts.length > 1) {
+      sCtx.strokeStyle = '#fb923c'; sCtx.lineWidth = 2.6;
+      sCtx.beginPath();
+      pts.forEach(function (p, i) { if (i === 0) sCtx.moveTo(p.x, p.y); else sCtx.lineTo(p.x, p.y); });
+      sCtx.stroke();
+    }
+    pts.forEach(function (p) {
+      var isPeak = p.d.id === 't14';
+      var isAct = p.d.id === state.activeTime;
+      sCtx.fillStyle = isPeak ? '#ef4444' : (isAct ? '#fde047' : '#38bdf8');
+      sCtx.beginPath(); sCtx.arc(p.x, p.y, isAct || isPeak ? 5 : 4, 0, 6.28); sCtx.fill();
+      sCtx.strokeStyle = '#ffffff'; sCtx.lineWidth = 1.5; sCtx.stroke();
+      sCtx.fillStyle = isPeak ? '#fca5a5' : '#fde68a'; sCtx.font = 'bold 9.5px sans-serif'; sCtx.textAlign = 'center';
+      sCtx.fillText(p.d.temp.toFixed(1), p.d.id === 't08' ? p.x + 12 : p.x, p.y - 8);
+    });
+  }
+}
+
+/* ===== 阶段切换 ===== */
+function setStage(n, speakIt) {
+  state.stage = n;
+  urgentPos = null;
+  $('#stageBtn1').classList.toggle('on', n === 1);
+  $('#stageBtn2').classList.toggle('on', n === 2);
+  $('#stageBtn3').classList.toggle('on', n === 3);
+
+  thermoRec.g.visible = (n === 1);
+  thermoRec.pulse.visible = (n === 1);
+  stage2Grp.visible = (n === 2 || n === 3);
+  stage3Grp.visible = (n === 3);
+  sunBeamsGrp.visible = (n !== 3);
+
+  // 阶段 3 锁定展示已装好的标准百叶箱，隐藏3个选址圈
+  SITE_DEFS.forEach(function (d) {
+    SITES[d.id].g.visible = (n === 2);
+    SITES[d.id].tagEl.style.display = (n === 2) ? 'block' : 'none';
+  });
+  ZONE_DEFS.forEach(function (d) {
+    ZONES[d.id].tagEl.style.display = (n === 1) ? 'block' : 'none';
+  });
+  TIME_DEFS.forEach(function (d) {
+    TIMES[d.id].tagEl.style.display = (n === 3) ? 'block' : 'none';
+  });
+  thermoRec.tagEl.style.display = (n === 1) ? 'block' : 'none';
+  boxRec.tagEl.style.display = (n === 2) ? 'block' : 'none';
+
+  if (n === 3) {
+    // 百叶箱固定在标准背阴草地 1.5 米处
+    boxRec.goal.set(SITES.siteStd.x, 0.14, SITES.siteStd.z);
+    boxRec.g.position.copy(boxRec.goal);
+    boxRec.legScale = 1.15;
+    boxRec.pulse.visible = false;
+    boxWarnLight.visible = false;
+    applyTimeVisual(state.activeTime);
+  } else {
+    scene.background.set('#68a3d2');
+    skyMat.color.set('#7cc0eb');
+    sunL.color.set('#fffcf0');
+    sunL.position.set(-5.8, 10.5, 4.8);
+    boxRec.pulse.visible = (n === 2 && !state.boxStdDone);
+    if (n === 2 && !state.boxPlacedSite) {
+      boxRec.goal.copy(boxRec.home);
+      boxRec.legScale = 0.95;
+    }
+  }
+  updateGuide(!!speakIt);
+}
+
+function updateGuide(speakIt) {
+  var pb = $('#phaseBadge');
+  var bar = $('#guideBar');
+  $('#stageBtn2').classList.remove('pulse');
+  $('#stageBtn3').classList.remove('pulse');
+
+  if (celebrated) {
+    pb.textContent = '🏆 全部通关 · 自由观测模式';
+    curGuideSpeech = '太棒啦！全部探索任务已完成！你可以自由切换三个阶段重测气温、试错选址或拨动全天太阳！';
+    $('#guideIco').textContent = '🏆';
+  } else if (state.stage === 1) {
+    var leftZ = ZONE_DEFS.filter(function (d) { return !ZONES[d.id].measured; });
+    pb.textContent = '🌡️ 阶段 1/3：四处环境测气温 (' + (4 - leftZ.length) + '/4)';
+    if (leftZ.length === 4 && !state.guessHot) {
+      curGuideSpeech = '第1步：同一时间校园4处气温一样吗？点一块你猜最热的区域，或拖/点3D气温计开始测温！';
+      $('#guideIco').textContent = '🤔';
+    } else if (leftZ.length > 0) {
+      curGuideSpeech = '继续拖或点气温计测量其余区域（还差：' + leftZ.map(function (d) { return d.name; }).join('、') + '）！';
+      $('#guideIco').textContent = '🌡️';
+    } else {
+      curGuideSpeech = '四处都测完啦！快点下方「2. 百叶选址」，为气象站百叶箱选一个最标准的位置！';
+      $('#guideIco').textContent = '🏠';
+      $('#stageBtn2').classList.add('pulse');
+    }
+  } else if (state.stage === 2) {
+    pb.textContent = '🏠 阶段 2/3：气象站百叶箱选址（支持安全试错）';
+    if (!state.boxStdDone) {
+      curGuideSpeech = '拖或点白色百叶箱放到校园3处点位试试看：哪一处满足无阳光直射、通风、离地约1.5米？';
+      $('#guideIco').textContent = '🏠';
+    } else {
+      curGuideSpeech = '百叶箱安装达标啦！快点下方「3. 全天变化」，观测一天中5个时段的气温折线！';
+      $('#guideIco').textContent = '📈';
+      $('#stageBtn3').classList.add('pulse');
+    }
+  } else {
+    var leftT = TIME_DEFS.filter(function (d) { return !TIMES[d.id].recorded; });
+    pb.textContent = '📈 阶段 3/3：全天5时段气温折线 (' + (5 - leftT.length) + '/5)';
+    if (leftT.length === 5 && !state.guessPeak) {
+      curGuideSpeech = '先猜一猜：一天中哪个时刻气温最高？点击空中任意太阳时刻开始实测！';
+      $('#guideIco').textContent = '☀️';
+    } else if (leftT.length > 0) {
+      curGuideSpeech = '继续点击空中太阳时刻，测完 ' + leftT.map(function (d) { return d.label; }).join('、') + ' 绘制全天折线图！';
+      $('#guideIco').textContent = '☀️';
+    } else {
+      curGuideSpeech = '一天5个时段全测完啦！午后14:00气温最高！';
+      $('#guideIco').textContent = '🏆';
+    }
+  }
+  bar.classList.toggle('done', celebrated);
+  $('#guideTxt').textContent = curGuideSpeech;
+  if (speakIt) speak(curGuideSpeech, true);
+}
+
+/* ===== 阶段 1 动作：测 4 处气温 ===== */
+function measureZone(zoneId) {
+  var z = ZONES[zoneId];
+  if (!z) return;
+  if (!state.guessHot && !stamps.s1) {
+    state.guessHot = zoneId;
+  }
+  state.activeZone = zoneId;
+  state.targetTemp = z.temp;
+  thermoRec.goal.set(z.x + 0.55, 0.18, z.z - 0.25);
+  beep([480, 620, 740], 0.14);
+
+  var wasNew = !z.measured;
+  z.measured = true;
+  floatWord(new THREE.Vector3(z.x, 1.85, z.z), '🌡️ ' + z.name + '：' + z.temp.toFixed(1) + '℃', z.temp >= 32 ? 'warn' : (z.temp <= 26 ? '' : 'gold'));
+
+  var doneCount = ZONE_DEFS.filter(function (d) { return ZONES[d.id].measured; }).length;
+  if (doneCount === 4 && !stamps.s1) {
+    var guessMsg = state.guessHot === 'sunCement' ? '你猜对啦！阳光水泥地最高！' : '实测发现阳光水泥地最高，背阴草地最凉爽！';
+    addDiscovery('s1_all', 's1', '<b>四境测温：</b>阳光水泥地33.5℃最高，背阴草地25.5℃最凉爽稳定', guessMsg + '同一时间不同环境气温不一样，因为阳光直射和水泥吸热会让温度虚高。点击下方「2. 百叶选址」继续吧！');
+  } else if (wasNew) {
+    speak(z.name + '测得' + z.temp.toFixed(1) + '摄氏度，' + z.desc + '！再测测其他地方对比一下吧！');
+    updateGuide(false);
+  } else {
+    updateGuide(false);
+  }
+}
+
+/* ===== 阶段 2 动作：百叶箱选址（含 2 处真实安全试错） ===== */
+function placeBoxAtSite(siteId) {
+  var s = SITES[siteId];
+  if (!s) return;
+  state.boxPlacedSite = siteId;
+  state.targetTemp = s.temp;
+  s.tried = true;
+  boxRec.goal.set(s.x, 0.14, s.z);
+  boxRec.legScale = s.legH;
+
+  if (!s.ok) {
+    state.wrongSiteCount++;
+    state.warnBoxUntil = performance.now() + 3600;
+    beep([260, 195, 165], 0.22);
+    floatWord(new THREE.Vector3(s.x, 2.35, s.z), s.errTxt, 'warn');
+    setUrgent(new THREE.Vector3(SITES.siteStd.x, 1.5, SITES.siteStd.z), '👆 试着移到背阴草地 1.5 米处！');
+    speak(s.errTxt);
+    updateGuide(false);
+    return;
+  }
+
+  urgentPos = null;
+  state.warnBoxUntil = 0;
+  state.boxStdDone = true;
+  beep([523, 659, 880], 0.18);
+  floatWord(new THREE.Vector3(s.x, 2.55, s.z), '✅ 选址达标！无阳光直射 · 通风 · 离地1.5m (25.5℃)', '');
+  addDiscovery('s2_std', 's2', '<b>百叶选址：</b>无阳光直射、通风草地、离地约1.5米最标准', '选得真准！气象站百叶箱就安装在无阳光直射、通风、离地约1.5米的草坪上！快点下方「3. 全天变化」观测一天气温吧！');
+}
+
+/* ===== 阶段 3 动作：全天 5 时段测温绘折线 ===== */
+function applyTimeVisual(timeId) {
+  var t = TIMES[timeId];
+  if (!t) return;
+  state.activeTime = timeId;
+  state.targetTemp = t.temp;
+  scene.background.set(t.sky);
+  skyMat.color.set(t.sky);
+  sunL.color.set(t.sunC);
+  sunL.position.copy(t.lightPos);
+  activeSun.position.copy(t.sunPos);
+}
+
+function selectTimeNode(timeId) {
+  var t = TIMES[timeId];
+  if (!t) return;
+  if (!state.guessPeak && !stamps.s3) {
+    state.guessPeak = timeId;
+    if (timeId === 't12') {
+      floatWord(t.sunPos, '🤔 你猜正午12:00最高，继续测14:00对比看看！', 'gold');
+    }
+  }
+  applyTimeVisual(timeId);
+  var wasNew = !t.recorded;
+  t.recorded = true;
+  beep([520 + t.idx * 55, 660 + t.idx * 55], 0.14);
+  floatWord(new THREE.Vector3(t.sunPos.x, t.sunPos.y + 0.5, t.sunPos.z), '☀️ ' + t.label + '：' + t.temp.toFixed(1) + '℃', t.id === 't14' ? 'warn' : 'gold');
+
+  var doneCount = TIME_DEFS.filter(function (d) { return TIMES[d.id].recorded; }).length;
+  if (doneCount === 5 && !stamps.s3) {
+    var peakMsg = state.guessPeak === 't12'
+      ? '快看折线图！正午12点是29.5度，午后14点才达到全天最高31.5度，因为地面吸热放热需要时间！'
+      : '快看折线图！一天中气温先升高后降低，午后14点达到最高31.5度！';
+    addDiscovery('s3_curve', 's3', '<b>全天折线：</b>8:00→14:00升高至31.5℃最高，16:00回落', peakMsg);
+  } else if (wasNew) {
+    speak(t.label + '测得气温' + t.temp.toFixed(1) + '摄氏度！继续点击其他时刻画完折线图吧！');
+    updateGuide(false);
+  } else {
+    updateGuide(false);
+  }
+}
+
+/* ===== 3D 拖拽 + 单点双通道交互（U8） ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+var dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.85);
+var dragPt = new THREE.Vector3();
+var dragState = null;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+
+  if (state.stage === 1) {
+    var vis = toolVisMeshes.filter(function (m) { return m.userData.toolRef === thermoRec; });
+    var th = ray.intersectObjects(vis, false);
+    if (!th.length) th = ray.intersectObjects(toolHitMeshes.filter(function (m) { return m.userData.toolRef === thermoRec; }), false);
+    if (th.length) {
+      dragState = { rec: thermoRec, sx: e.clientX, sy: e.clientY, moved: false };
+      cv.classList.add('grabbing');
+      cv.setPointerCapture(e.pointerId);
+      return;
+    }
+    var zh = ray.intersectObjects(zoneHitMeshes, false);
+    if (zh.length) measureZone(zh[0].object.userData.zoneId);
+  } else if (state.stage === 2) {
+    var bvis = toolVisMeshes.filter(function (m) { return m.userData.toolRef === boxRec; });
+    var bh = ray.intersectObjects(bvis, false);
+    if (!bh.length) bh = ray.intersectObjects(toolHitMeshes.filter(function (m) { return m.userData.toolRef === boxRec; }), false);
+    if (bh.length) {
+      dragState = { rec: boxRec, sx: e.clientX, sy: e.clientY, moved: false };
+      cv.classList.add('grabbing');
+      cv.setPointerCapture(e.pointerId);
+      return;
+    }
+    var sh = ray.intersectObjects(siteHitMeshes, false);
+    if (sh.length) placeBoxAtSite(sh[0].object.userData.siteId);
+  } else if (state.stage === 3) {
+    var tih = ray.intersectObjects(timeHitMeshes, false);
+    if (tih.length) selectTimeNode(tih[0].object.userData.timeId);
+  }
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!dragState) return;
+  if (Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy) > 15) dragState.moved = true;
+  if (dragState.moved) {
+    setRay(e);
+    if (ray.ray.intersectPlane(dragPlane, dragPt)) {
+      dragState.rec.goal.set(
+        Math.max(-3.8, Math.min(2.6, dragPt.x)),
+        0.55,
+        Math.max(-1.8, Math.min(2.2, dragPt.z))
+      );
+      dragState.rec.g.position.copy(dragState.rec.goal);
+    }
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!dragState) return;
+  var rec = dragState.rec, moved = dragState.moved;
+  dragState = null;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+
+  if (!moved) {
+    // 单点双通道：自动前往下一个未完成点位
+    if (rec.id === 'thermo') {
+      var nextZ = ZONE_DEFS.find(function (d) { return !ZONES[d.id].measured; }) || ZONE_DEFS[0];
+      measureZone(nextZ.id);
+    } else if (rec.id === 'box') {
+      var nextS = !state.boxStdDone ? SITES.siteStd : SITES.siteStd;
+      placeBoxAtSite(nextS.id);
+    }
+    return;
+  }
+
+  if (rec.id === 'thermo') {
+    var bestZ = null, bestD = 1.95;
+    ZONE_DEFS.forEach(function (d) {
+      var dist = Math.hypot(rec.g.position.x - d.x, rec.g.position.z - d.z);
+      if (dist < bestD) { bestD = dist; bestZ = d.id; }
+    });
+    if (bestZ) measureZone(bestZ);
+    else rec.goal.copy(rec.home);
+  } else if (rec.id === 'box') {
+    var bestS = null, bestSD = 1.85;
+    SITE_DEFS.forEach(function (d) {
+      var dist = Math.hypot(rec.g.position.x - d.x, rec.g.position.z - d.z);
+      if (dist < bestSD) { bestSD = dist; bestS = d.id; }
+    });
+    if (bestS) placeBoxAtSite(bestS);
+    else rec.goal.copy(rec.home);
+  }
+});
+
+/* ===== 顶部控件与自动演示 ===== */
+function resetAll() {
+  resetGen++;
+  demo = false;
+  stopVoice();
+  state = {
+    stage: 1, guessHot: null, activeZone: null, curTemp: 24.0, targetTemp: 24.0,
+    wrongSiteCount: 0, boxPlacedSite: null, boxStdDone: false,
+    guessPeak: null, activeTime: 't08', warnBoxUntil: 0
+  };
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false;
+  urgentPos = null;
+  ZONE_DEFS.forEach(function (d) { ZONES[d.id].measured = false; });
+  SITE_DEFS.forEach(function (d) { SITES[d.id].tried = false; });
+  TIME_DEFS.forEach(function (d) { TIMES[d.id].recorded = false; });
+
+  thermoRec.goal.copy(thermoRec.home); thermoRec.g.position.copy(thermoRec.home);
+  boxRec.goal.copy(boxRec.home); boxRec.g.position.copy(boxRec.home); boxRec.legScale = 0.95;
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $$('.sbtn').forEach(function (b) { b.classList.remove('done', 'pulse'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  setStage(1, false);
+}
+
+$('#stageBtn1').addEventListener('click', function () { markInteracted(); setStage(1, true); });
+$('#stageBtn2').addEventListener('click', function () { markInteracted(); setStage(2, true); });
+$('#stageBtn3').addEventListener('click', function () { markInteracted(); setStage(3, true); });
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted();
+  voiceOn = !voiceOn;
+  this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted();
+  if (demo) return;
+  resetAll();
+  demo = true;
+  speak('演示气温测量三部曲：先测四处校园环境气温，再为百叶箱选址，最后记录全天气温折线！', true);
+  safeDelay(function () { measureZone('sunCement'); }, 450);
+  safeDelay(function () { measureZone('sunGrass'); }, 1250);
+  safeDelay(function () { measureZone('shadeCement'); }, 2050);
+  safeDelay(function () { measureZone('shadeGrass'); }, 2850);
+  safeDelay(function () { setStage(2, false); }, 3800);
+  safeDelay(function () { placeBoxAtSite('siteSun'); }, 4450);
+  safeDelay(function () { placeBoxAtSite('siteStd'); }, 5700);
+  safeDelay(function () { setStage(3, false); }, 6700);
+  safeDelay(function () { selectTimeNode('t08'); }, 7200);
+  safeDelay(function () { selectTimeNode('t12'); }, 7900);
+  safeDelay(function () { selectTimeNode('t14'); }, 8600);
+  safeDelay(function () { selectTimeNode('t16'); }, 9300);
+  safeDelay(function () { demo = false; resetAll(); speak('演示结束，请你亲手来测量气温吧！', true); }, 10600);
+});
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt');
+  if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok');
+    $('#qFb').textContent = '🌸 答对啦！获得本课小红花！';
+    $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true);
+    beep([523, 659, 784], 0.2);
+    speak('答对啦！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad');
+    var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h;
+    $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18);
+    speak(h, true);
+  }
+});
+
+/* ===== 帧循环与标签/单焦点气泡 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+function updateLabelsAndCue() {
+  if (state.stage === 1) {
+    ZONE_DEFS.forEach(function (d) {
+      var z = ZONES[d.id];
+      var sp = projectToScreen(new THREE.Vector3(z.x, 0.25, z.z + 0.72));
+      z.tagEl.style.left = sp.x + 'px';
+      z.tagEl.style.top = (sp.y + 18) + 'px';
+      z.tagEl.className = 'zone-tag ' + z.cls + (z.measured ? ' done' : '') + (state.guessHot === z.id && !stamps.s1 ? ' guess' : '');
+      z.tagEl.innerHTML = '<div>' + z.short + (z.measured ? ' ✅' : '') + '</div><div class="sub">' + (z.measured ? (z.temp.toFixed(1) + ' ℃') : '点我测温') + '</div>';
+    });
+    var tsp = projectToScreen(new THREE.Vector3(thermoRec.g.position.x, thermoRec.g.position.y + 1.85, thermoRec.g.position.z));
+    thermoRec.tagEl.style.left = tsp.x + 'px';
+    thermoRec.tagEl.style.top = tsp.y + 'px';
+  } else if (state.stage === 2) {
+    SITE_DEFS.forEach(function (d) {
+      var s = SITES[d.id];
+      var sp = projectToScreen(new THREE.Vector3(s.x, 0.35, s.z + 0.65));
+      s.tagEl.style.left = sp.x + 'px';
+      s.tagEl.style.top = (sp.y + 18) + 'px';
+      var isPlaced = state.boxPlacedSite === s.id;
+      s.tagEl.className = 'zone-tag' + (s.ok && state.boxStdDone ? ' done' : (!s.ok && s.tried ? ' bad' : ''));
+      s.tagEl.innerHTML = '<div>' + s.name + (isPlaced ? (s.ok ? ' ✅' : ' ❌') : '') + '</div><div class="sub">' + s.sub + '</div>';
+    });
+    var bsp = projectToScreen(new THREE.Vector3(boxRec.g.position.x, boxRec.g.position.y + 2.35, boxRec.g.position.z));
+    boxRec.tagEl.style.left = bsp.x + 'px';
+    boxRec.tagEl.style.top = bsp.y + 'px';
+  } else if (state.stage === 3) {
+    TIME_DEFS.forEach(function (d) {
+      var t = TIMES[d.id];
+      var sp = projectToScreen(new THREE.Vector3(t.sunPos.x, t.sunPos.y + 0.38, t.sunPos.z));
+      t.tagEl.style.left = sp.x + 'px';
+      t.tagEl.style.top = sp.y + 'px';
+      t.tagEl.className = 'zone-tag' + (t.recorded ? (t.id === 't14' ? ' hot' : ' done') : '');
+      t.tagEl.innerHTML = '<div>' + t.label + (t.recorded ? ' ✅' : '') + '</div><div class="sub">' + (t.recorded ? (t.temp.toFixed(1) + '℃') : '点测') + '</div>';
+    });
+  }
+
+  if (celebrated || dragState || demo) {
+    cueEl.classList.remove('show');
+    return;
+  }
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentPos && performance.now() < urgentUntil) {
+    focusPos = urgentPos; focusTxt = urgentText; isUrgent = true;
+  } else if (state.stage === 1) {
+    var nextZ = ZONE_DEFS.find(function (d) { return !ZONES[d.id].measured; });
+    if (nextZ) {
+      focusPos = new THREE.Vector3(nextZ.x, 1.05, nextZ.z);
+      focusTxt = '🌡️ 拖气温计或点「' + nextZ.name + '」测温';
+    } else {
+      cueEl.textContent = '👇 点下方「2. 百叶选址」继续';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5) + 'px';
+      cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  } else if (state.stage === 2) {
+    if (!state.boxStdDone) {
+      focusPos = new THREE.Vector3(boxRec.g.position.x, boxRec.g.position.y + 2.45, boxRec.g.position.z);
+      focusTxt = '🏠 拖百叶箱或点校园3处选址试试看！';
+    } else {
+      cueEl.textContent = '👇 点下方「3. 全天变化」观测折线';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5 + 100) + 'px';
+      cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  } else if (state.stage === 3) {
+    var nextT = TIME_DEFS.find(function (d) { return !TIMES[d.id].recorded; });
+    if (nextT) {
+      focusPos = new THREE.Vector3(nextT.sunPos[0], nextT.sunPos[1] + 0.65, nextT.sunPos[2]);
+      focusTxt = '☀️ 点 ' + nextT.label + ' 记录此时气温';
+    }
+  }
+
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(150, Math.min(window.innerWidth - 280, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 96, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  // 温度平滑变化联动 3D 液柱与 2D 放大镜
+  state.curTemp += (state.targetTemp - state.curTemp) * Math.min(1, dt * 5.0);
+  var normT = Math.max(0.08, Math.min(1.0, (state.curTemp - 5) / 38));
+  thermoLiquid.scale.y = normT * 1.18;
+
+  // 道具平滑移动
+  if (!dragState || dragState.rec !== thermoRec) {
+    thermoRec.g.position.lerp(thermoRec.goal, Math.min(1, dt * 8.0));
+  }
+  if (!dragState || dragState.rec !== boxRec) {
+    boxRec.g.position.lerp(boxRec.goal, Math.min(1, dt * 8.0));
+  }
+  // 百叶箱支架高度动画（贴地 0.16 vs 标准 1.15）
+  var curLeg = boxLegsGrp.scale.y;
+  var nextLeg = curLeg + (boxRec.legScale - curLeg) * Math.min(1, dt * 8.0);
+  boxLegsGrp.scale.y = nextLeg;
+  boxBodyGrp.position.y = nextLeg;
+
+  boxWarnLight.visible = (state.stage === 2 && now < state.warnBoxUntil && Math.floor(tSec * 8) % 2 === 0);
+
+  thermoRec.pulse.material.opacity = (!stamps.s1 && state.stage === 1) ? (0.36 + Math.sin(tSec * 5) * 0.24) : 0;
+  boxRec.pulse.material.opacity = (!state.boxStdDone && state.stage === 2) ? (0.36 + Math.sin(tSec * 5) * 0.24) : 0;
+
+  ZONE_DEFS.forEach(function (d) {
+    var z = ZONES[d.id];
+    var hl = state.stage === 1 && !z.measured;
+    z.ring.material.opacity = hl ? (0.35 + Math.sin(tSec * 4.5) * 0.22) : 0.14;
+  });
+  SITE_DEFS.forEach(function (d) {
+    var s = SITES[d.id];
+    s.ring.material.opacity = (state.stage === 2 && !state.boxStdDone) ? (0.42 + Math.sin(tSec * 5) * 0.24) : 0.15;
+  });
+  TIME_DEFS.forEach(function (d) {
+    var t = TIMES[d.id];
+    t.ring.rotation.y = tSec * 1.8;
+    var sc = t.id === state.activeTime ? 1.25 : 1.0;
+    t.g.scale.setScalar(sc);
+  });
+
+  drawScope();
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: {
+        stage: state.stage,
+        guessHot: state.guessHot,
+        curTemp: Number(state.curTemp.toFixed(1)),
+        measuredZones: ZONE_DEFS.filter(function (d) { return ZONES[d.id].measured; }).map(function (d) { return d.id; }),
+        wrongSiteCount: state.wrongSiteCount,
+        boxStdDone: state.boxStdDone,
+        recordedTimes: TIME_DEFS.filter(function (d) { return TIMES[d.id].recorded; }).map(function (d) { return d.id; })
+      },
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    if (key === 'thermo') return projectToScreen(new THREE.Vector3(thermoRec.g.position.x, thermoRec.g.position.y + 0.85, thermoRec.g.position.z));
+    if (key === 'box') return projectToScreen(new THREE.Vector3(boxRec.g.position.x, boxRec.g.position.y + 1.15, boxRec.g.position.z));
+    if (ZONES[key]) return projectToScreen(new THREE.Vector3(ZONES[key].x, 0.20, ZONES[key].z));
+    if (SITES[key]) return projectToScreen(new THREE.Vector3(SITES[key].x, 0.32, SITES[key].z));
+    if (TIMES[key]) return projectToScreen(TIMES[key].sunPos.clone());
+    return null;
+  }
+};
+
+setStage(1, false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

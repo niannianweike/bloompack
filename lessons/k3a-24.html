@@ -1,0 +1,1761 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第24课 制作简易冷藏箱 · 1.0首测与2.0隔热密封迭代工坊</title>
+<style>
+:root{--accent:#0284c7;--accent-dark:#0369a1;--warm:#ea580c;--ink:#1e293b;--line:#d6cbb8;--card:rgba(255,253,248,.96)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#3d281a;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#64748b;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡片 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(15,23,42,.26)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#475569;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#64748b;font-weight:700}
+
+/* 顶部中央动态分步小助手（U2） */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(460px,calc(100vw - 650px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(240,249,255,.97);
+  border:2px solid var(--accent);box-shadow:0 6px 18px rgba(2,132,199,.24);
+  font-size:13px;font-weight:800;color:#0c4a6e;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar.flash{transform:translateX(-50%) scale(1.04)}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+#guideBar.done{border-color:#16a34a;background:#f0fdf4;color:#166534}
+
+/* 右上工具条 + 防遮挡入口微标签（U2） */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-size:13.5px;font-weight:800;color:#334155;cursor:pointer;
+  box-shadow:0 3px 0 #c5b69a;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#e0f2fe;border:1.5px solid var(--accent);color:#0369a1;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(2,132,199,.25);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上可收起窄版发现栏（D3 防遮挡铁律） */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:234px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(15,23,42,.24)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#64748b;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:10px;font-weight:800;
+  border:1.5px dashed #cbd5e1;color:#94a3b8;background:#f8fafc;transition:all .2s;line-height:1.35}
+.st.lit{border-style:solid;border-color:var(--accent);background:#e0f2fe;color:#0369a1}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #e2e8f0;font-size:11.8px;font-weight:700;line-height:1.4}
+.stk b{color:#0369a1}
+.stk.bad b{color:#dc2626}
+.stk.good b{color:#15803d}
+
+/* 右下 60 分钟双曲线实时记录仪（零按钮，只读工程数据板，完全避让左中 3D 实验台） */
+#curveCard{position:fixed;right:12px;bottom:12px;z-index:5;width:248px;padding:9px 10px 8px;border-radius:15px;
+  background:rgba(15,23,42,.93);border:1.5px solid rgba(125,211,252,.45);color:#f1f5f9;
+  box-shadow:0 8px 22px rgba(15,23,42,.38);pointer-events:none}
+.cc-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;font-size:12px;font-weight:900}
+.cc-badge{padding:1px 7px;border-radius:99px;font-size:10.5px;font-weight:800;background:rgba(56,189,248,.18);color:#7dd3fc}
+.cc-badge.pass{background:rgba(34,197,94,.22);color:#86efac}
+.cc-badge.fail{background:rgba(239,68,68,.24);color:#fca5a5}
+#curveCv{display:block;width:226px;height:126px;border-radius:9px;background:#0b1526;border:1px solid rgba(148,163,184,.28)}
+.cc-tbl{display:grid;grid-template-columns:46px repeat(4,1fr);gap:2px;margin-top:5px;font-size:10.5px;text-align:center;font-weight:700}
+.cc-tbl span{padding:2px 1px;border-radius:4px;background:rgba(30,41,59,.85);color:#cbd5e1}
+.cc-tbl span.hd{background:transparent;color:#94a3b8;font-weight:800}
+.cc-tbl span.r1{color:#fca5a5}
+.cc-tbl span.r2{color:#86efac}
+
+/* 左上角当前工程状态徽章 */
+#progBadge{position:fixed;left:14px;top:74px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:5px 12px;border-radius:99px;background:rgba(255,253,248,.95);border:1.5px solid var(--line);
+  font-size:12.5px;font-weight:900;color:#1e293b;box-shadow:0 4px 12px rgba(15,23,42,.2)}
+#progBadge .num{color:var(--accent);font-size:13.5px}
+
+/* 底部紧凑 POE 猜想与单步推进条（严格 <= 3 个可见按钮，符合 U7 <= 4 红线） */
+#dockBar{position:fixed;left:50%;bottom:14px;transform:translateX(-58%);z-index:6;
+  display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:16px;
+  background:rgba(255,253,248,.96);border:2px solid var(--line);box-shadow:0 8px 22px rgba(15,23,42,.28)}
+#dockBar.hidden{display:none}
+.dock-lbl{font-size:12.5px;font-weight:900;color:#475569;white-space:nowrap}
+.dbtn{height:36px;padding:0 13px;border-radius:11px;border:1.5px solid #cbd5e1;background:#fff;
+  font-size:13px;font-weight:800;color:#1e293b;cursor:pointer;box-shadow:0 2px 0 #cbd5e1;transition:all .14s;white-space:nowrap}
+.dbtn:hover{border-color:var(--accent);color:var(--accent)}
+.dbtn.primary{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 2px 0 var(--accent-dark)}
+.dbtn.picked{background:#fef3c7;border-color:#d97706;color:#92400e;box-shadow:0 2px 0 #d97706}
+.dbtn.hide{display:none}
+
+/* 3D 浮标与名称标签 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:3}
+.ntag{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:99px;
+  background:rgba(15,23,42,.88);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(148,163,184,.58);box-shadow:0 3px 10px rgba(0,0,0,.3);transition:opacity .16s}
+.ntag.done{background:rgba(21,128,61,.92);border-color:#86efac}
+.ntag.hot{background:rgba(185,28,28,.94);border-color:#fca5a5}
+.ntag.cold{background:rgba(3,105,161,.94);border-color:#7dd3fc}
+.ntag.timer{background:rgba(217,119,6,.95);border-color:#fde047}
+
+/* 单焦点跳动 3D 指向气泡（U10） */
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 13px;border-radius:99px;
+  background:#e0f2fe;border:2.5px solid #0284c7;color:#0c4a6e;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(2,132,199,.36);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.42)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.popword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(15,23,42,.95);color:#fff;font-size:13px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.34);animation:popFloat 2.2s ease-out forwards;pointer-events:none}
+.popword.warn{background:rgba(220,38,38,.96)}
+.popword.good{background:rgba(21,128,61,.96)}
+.popword.info{background:rgba(2,132,199,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.75)}16%{opacity:1;transform:translate(-50%,-110%) scale(1.06)}82%{opacity:1;transform:translate(-50%,-148%) scale(1)}100%{opacity:0;transform:translate(-50%,-188%) scale(.95)}}
+
+/* 通关彩带 + 结论与巩固题弹窗（D2 + U1 + U3） */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(15,23,42,.45);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(470px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--accent);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(15,23,42,.4)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f0f9ff;border:1.5px solid #7dd3fc;
+  text-align:left;font-size:13.5px;line-height:1.6;color:#0c4a6e}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #cbd5e1;text-align:left}
+.win-quiz h4{margin:0 0 8px;font-size:13.5px;color:#0369a1}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #cbd5e1;background:#fff;
+  font-size:13.2px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:#1e293b}
+.qopt:hover{border-color:var(--accent);background:#f0f9ff}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:960px){
+  #guideBar{top:58px;max-width:min(400px,calc(100vw - 260px));font-size:12px}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">👆 点或拖「纸箱主体」拼装 1.0 冷藏箱</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè zhì zuò jiǎn yì lěng cáng xiāng">第24课 制作简易冷藏箱</div>
+    <div class="hd-sub">课本第 102–104 页「1.0首测 + 2.0隔热密封升级」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">📦</span>
+  <span id="guideTxt">第1步：按制作顺序，先点击或拖动「纸箱主体」到拼装台！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="progBadge"><span>🔧 工程版本：</span><span class="num" id="progNum">1.0 待拼装</span></div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="shǒu cè bào yǐn huàn">1.0首测曝隐患</span>
+    <span class="st" id="st2" data-py="gé rè mì fēng shēng jí">2.0隔热密封升级</span>
+    <span class="st" id="st3" data-py="fēn qū xiàn dá biāo">60分曲线达标</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<section id="curveCard" aria-label="60分钟实测温度曲线">
+  <div class="cc-head">
+    <span>📈 60分保鲜实测曲线</span>
+    <span class="cc-badge" id="curveBadge">保鲜线 ≤8℃</span>
+  </div>
+  <canvas id="curveCv" width="226" height="126"></canvas>
+  <div class="cc-tbl">
+    <span class="hd">时间</span><span class="hd">0分</span><span class="hd">20分</span><span class="hd">40分</span><span class="hd">60分</span>
+    <span class="hd">1.0版</span><span class="r1" id="t1_0">--</span><span class="r1" id="t1_1">--</span><span class="r1" id="t1_2">--</span><span class="r1" id="t1_3">--</span>
+    <span class="hd">2.0版</span><span class="r2" id="t2_0">--</span><span class="r2" id="t2_1">--</span><span class="r2" id="t2_2">--</span><span class="r2" id="t2_3">--</span>
+  </div>
+</section>
+
+<div id="dockBar" class="hidden">
+  <span class="dock-lbl" id="dockLbl">💡 先猜想 1.0 纸箱 60 分钟后：</span>
+  <button class="dbtn" id="predColdBtn" type="button">❄ 能稳守8℃内</button>
+  <button class="dbtn" id="predHotBtn" type="button">🔥 会很快超温</button>
+  <button class="dbtn primary hide" id="stepTimeBtn" type="button">⏱ 推进 +20分钟读数</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:38px">🏆</div>
+    <h3 style="margin:4px 0;color:#0369a1">工程师过关！2.0 冷藏箱 60 分钟保鲜达标！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>制作实物模型要<b>按顺序先制各部分再拼接</b>，并用温度计定时实测记录数据。面对 1.0 基础纸箱升温太快的问题，工程师通过<b>加厚泡沫隔热内衬、胶带密封箱缝、加入蓝冰冷源</b>反复迭代改进，才让 2.0 冷藏箱稳守 <b>6℃ 以内</b>，满足生鲜保鲜需求！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.2px;font-weight:800;margin-bottom:8px">工程师在量产简易冷藏箱前，为什么要多次检验并改进它的保温效果？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">✅ 找出隔热与密封不足，迭代优化直到满足保鲜需求再量产</button>
+        <button class="qopt" type="button" data-hint="再想想哦！外形好看不能保证保鲜效果，必须通过实测数据找出漏热隐患并持续改进，达到保鲜标准后才能量产！">🎨 只要箱子外观画得漂亮，不用测温度就能直接量产</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k3a'); } catch (e) {}
+
+var LESSON_ID = 'k3a-24';
+var BOOK_PROGRESS_KEY = 'xk_k3a_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音渲染与自检 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+/* ===== WebAudio 音效 + 离线豆包语音 ===== */
+var actx = null;
+function beep(freqs, dur, type) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'triangle';
+      o.frequency.setValueAtTime(f, t + idx * 0.075);
+      g.gain.setValueAtTime(0.001, t + idx * 0.075);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.075 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.075 + (dur || 0.18));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.075); o.stop(t + idx * 0.075 + (dur || 0.2));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝粒子 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#38bdf8', '#22c55e', '#facc15', '#f97316', '#a855f7', '#ec4899'];
+  cfParts = [];
+  for (var i = 0; i < 88; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.16 + Math.random() * 0.68),
+      y: cfCv.height * 0.28,
+      vx: (Math.random() - 0.5) * 11,
+      vy: -6 - Math.random() * 8,
+      c: cols[i % cols.length],
+      s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28,
+      vr: (Math.random() - 0.5) * 0.26,
+      life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js r147 去塑料感三光 + 工程蓝图深海垫 ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#3d281a');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 80);
+// 视角微偏右瞄准，使核心工程台与全部可点零件稳居左中 74%，彻底避让右上 #notes 与右下曲线仪
+camera.position.set(0.85, 6.95, 9.75);
+camera.lookAt(0.45, 0.36, 0.28);
+
+scene.add(new THREE.HemisphereLight('#ddeeff', '#332211', 0.66));
+var keyL = new THREE.DirectionalLight('#fffcf0', 1.08);
+keyL.position.set(-4.5, 10.8, 6.4);
+keyL.castShadow = true;
+keyL.shadow.mapSize.set(1024, 1024);
+keyL.shadow.camera.left = -8.2; keyL.shadow.camera.right = 8.2;
+keyL.shadow.camera.top = 7.0; keyL.shadow.camera.bottom = -7.0;
+keyL.shadow.near = 1; keyL.shadow.far = 28;
+keyL.shadow.bias = -0.001;
+scene.add(keyL);
+
+var rimL = new THREE.DirectionalLight('#8899cc', 0.34);
+rimL.position.set(6.0, 5.4, -4.6);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([108,108,108,255, 178,178,178,255, 228,228,228,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mkMesh(geo, mat, noShadow) {
+  var m = new THREE.Mesh(geo, mat);
+  if (!noShadow) { m.castShadow = true; m.receiveShadow = true; }
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+// 温暖深胡桃木实验桌面
+var woodTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#573a24'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 120; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(24,12,4,0.16)' : 'rgba(148,102,62,0.10)';
+    g.fillRect(0, Math.random() * h, w, 2 + Math.random() * 5);
+  }
+});
+woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.repeat.set(3, 3);
+var deskFloor = new THREE.Mesh(new THREE.PlaneGeometry(55, 55), new THREE.MeshLambertMaterial({ map: woodTex }));
+deskFloor.rotation.x = -Math.PI / 2; deskFloor.position.y = -0.14; deskFloor.receiveShadow = true;
+scene.add(deskFloor);
+
+var live = new THREE.Group();
+scene.add(live);
+
+// 高对比深海蓝工程切割垫（衬托白色泡沫、浅棕纸箱、透明水瓶、蓝色冰袋与橙红热浪）
+var matTex = ctex(1024, 640, function (g, w, h) {
+  var grd = g.createLinearGradient(0, 0, 0, h);
+  grd.addColorStop(0, '#142c4c');
+  grd.addColorStop(1, '#0f2038');
+  g.fillStyle = grd; g.fillRect(0, 0, w, h);
+
+  // 精细蓝图网格
+  g.strokeStyle = 'rgba(125,211,252,0.12)'; g.lineWidth = 1.5;
+  for (var x = 32; x < w; x += 36) { g.beginPath(); g.moveTo(x, 18); g.lineTo(x, h - 18); g.stroke(); }
+  for (var y = 32; y < h; y += 36) { g.beginPath(); g.moveTo(18, y); g.lineTo(w - 18, y); g.stroke(); }
+
+  g.strokeStyle = 'rgba(125,211,252,0.42)'; g.lineWidth = 5;
+  g.strokeRect(18, 18, w - 36, h - 36);
+
+  // 左侧 1.0 基础备料区虚线框
+  g.fillStyle = 'rgba(15,23,42,0.34)'; g.fillRect(36, 46, 212, 412);
+  g.strokeStyle = 'rgba(251,191,36,0.52)'; g.lineWidth = 3; g.setLineDash([10, 8]);
+  g.strokeRect(36, 46, 212, 412);
+
+  // 中央拼装检测区方框
+  g.fillStyle = 'rgba(30,58,138,0.28)'; g.fillRect(284, 72, 376, 336);
+  g.strokeStyle = 'rgba(56,189,248,0.68)'; g.lineWidth = 4; g.setLineDash([]);
+  g.strokeRect(284, 72, 376, 336);
+
+  // 前排 2.0 升级材料区框
+  g.fillStyle = 'rgba(15,23,42,0.38)'; g.fillRect(268, 434, 560, 174);
+  g.strokeStyle = 'rgba(74,222,128,0.55)'; g.lineWidth = 3; g.setLineDash([12, 8]);
+  g.strokeRect(268, 434, 560, 174);
+  g.setLineDash([]);
+
+  // 区域标签文字（低干扰工程字样）
+  g.fillStyle = 'rgba(253,230,138,0.86)'; g.font = 'bold 20px sans-serif';
+  g.fillText('1.0 基础件', 82, 80);
+  g.fillStyle = 'rgba(125,211,252,0.88)';
+  g.fillText('冷藏箱拼装与实测区', 382, 108);
+  g.fillStyle = 'rgba(134,239,172,0.88)';
+  g.fillText('2.0 隔热密封升级件', 452, 598);
+});
+
+var mainMat = mkMesh(new THREE.BoxGeometry(8.6, 0.08, 5.4), [
+  toon('#0e1d32'), toon('#0e1d32'),
+  new THREE.MeshLambertMaterial({ map: matTex }),
+  toon('#0e1d32'), toon('#0e1d32'), toon('#0e1d32')
+]);
+mainMat.position.set(-0.62, 0.02, 0.35);
+live.add(mainMat);
+
+/* ===== 中央 3D 冷藏箱拼装区（x = -0.85, z = -0.20） ===== */
+var BOX_POS = new THREE.Vector3(-0.85, 0.07, -0.20);
+var boxZone = new THREE.Group();
+boxZone.position.copy(BOX_POS);
+live.add(boxZone);
+
+// 拼装底座发光指示圈
+var padRingMat = new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.42, side: THREE.DoubleSide });
+var padRing = new THREE.Mesh(new THREE.RingGeometry(1.18, 1.35, 36), padRingMat);
+padRing.rotation.x = -Math.PI / 2;
+padRing.position.y = 0.012;
+boxZone.add(padRing);
+
+// 30℃ 室温模拟暖灯（置于箱体后左上方，烘托热浪环境）
+var lampGrp = new THREE.Group();
+lampGrp.position.set(-2.35, 0.07, -1.78);
+live.add(lampGrp);
+var lampBase = mkMesh(new THREE.CylinderGeometry(0.28, 0.34, 0.12, 18), toon('#475569'));
+lampBase.position.y = 0.06;
+var lampPole = mkMesh(new THREE.CylinderGeometry(0.055, 0.065, 1.48, 12), toon('#64748b'));
+lampPole.position.y = 0.80;
+var lampHead = mkMesh(new THREE.ConeGeometry(0.32, 0.44, 18, 1, true), toon('#ea580c', { side: THREE.DoubleSide }));
+lampHead.position.set(0.24, 1.46, 0.24);
+lampHead.rotation.set(0.75, 0, -0.78);
+var lampBulbMat = toon('#fb923c', { emissive: new THREE.Color('#f97316'), emissiveIntensity: 0.9 });
+var lampBulb = mkMesh(new THREE.SphereGeometry(0.16, 14, 12), lampBulbMat, true);
+lampBulb.position.set(0.27, 1.41, 0.27);
+lampGrp.add(lampBase, lampPole, lampHead, lampBulb);
+
+// 1.0 瓦楞纸箱纹理
+var cardboardTex = ctex(256, 256, function (g, w, h) {
+  g.fillStyle = '#c58f55'; g.fillRect(0, 0, w, h);
+  for (var y = 0; y < h; y += 8) {
+    g.fillStyle = 'rgba(116,72,28,0.16)'; g.fillRect(0, y, w, 3);
+  }
+  g.strokeStyle = 'rgba(92,55,20,0.35)'; g.lineWidth = 6;
+  g.strokeRect(4, 4, w - 8, h - 8);
+});
+var cardMat = new THREE.MeshLambertMaterial({ map: cardboardTex });
+var cardInnerMat = toon('#a77440');
+
+// 冷藏箱主体总组（逐步装配显形）
+var coolerGrp = new THREE.Group();
+coolerGrp.visible = false;
+boxZone.add(coolerGrp);
+
+// 纸箱外壳（刻意在棱角保留可见黑褐色细缝，体现 1.0 未密封漏热！）
+var boxW = 1.92, boxH = 1.24, boxD = 1.46, wallT = 0.07;
+var boxBottom = mkMesh(new THREE.BoxGeometry(boxW, wallT, boxD), cardMat);
+boxBottom.position.y = wallT / 2;
+var boxBack = mkMesh(new THREE.BoxGeometry(boxW - 0.08, boxH, wallT), cardMat);
+boxBack.position.set(0, boxH / 2, -boxD / 2 + wallT / 2);
+// 前壁略矮透明观察窗切口？不，做低半透明亚克力观察窗方便看清内部泡沫+矿泉水+冰袋+温度计！
+var boxFrontLeft = mkMesh(new THREE.BoxGeometry(0.36, boxH, wallT), cardMat);
+boxFrontLeft.position.set(-boxW / 2 + 0.21, boxH / 2, boxD / 2 - wallT / 2);
+var boxFrontRight = mkMesh(new THREE.BoxGeometry(0.36, boxH, wallT), cardMat);
+boxFrontRight.position.set(boxW / 2 - 0.21, boxH / 2, boxD / 2 - wallT / 2);
+var boxFrontBot = mkMesh(new THREE.BoxGeometry(boxW - 0.72, 0.28, wallT), cardMat);
+boxFrontBot.position.set(0, 0.14, boxD / 2 - wallT / 2);
+var boxFrontTop = mkMesh(new THREE.BoxGeometry(boxW - 0.72, 0.16, wallT), cardMat);
+boxFrontTop.position.set(0, boxH - 0.08, boxD / 2 - wallT / 2);
+var boxWindow = new THREE.Mesh(
+  new THREE.PlaneGeometry(boxW - 0.72, boxH - 0.44),
+  new THREE.MeshBasicMaterial({ color: '#bae6fd', transparent: true, opacity: 0.18, side: THREE.DoubleSide })
+);
+boxWindow.position.set(0, 0.68, boxD / 2 - wallT / 2 + 0.005);
+
+var boxLeft = mkMesh(new THREE.BoxGeometry(wallT, boxH, boxD - 0.08), cardMat);
+boxLeft.position.set(-boxW / 2 + wallT / 2, boxH / 2, 0);
+var boxRight = mkMesh(new THREE.BoxGeometry(wallT, boxH, boxD - 0.08), cardMat);
+boxRight.position.set(boxW / 2 - wallT / 2, boxH / 2, 0);
+
+// 1.0 漏气黑缝条（贴胶带后会被完全盖住！）
+var gapMat = toon('#1f130a', { emissive: new THREE.Color('#dc2626'), emissiveIntensity: 0.0 });
+var gapMeshes = [];
+[
+  [-boxW / 2 + 0.02, boxH / 2, boxD / 2 - 0.02, 0.05, boxH, 0.05],
+  [boxW / 2 - 0.02, boxH / 2, boxD / 2 - 0.02, 0.05, boxH, 0.05],
+  [-boxW / 2 + 0.02, boxH / 2, -boxD / 2 + 0.02, 0.05, boxH, 0.05],
+  [boxW / 2 - 0.02, boxH / 2, -boxD / 2 + 0.02, 0.05, boxH, 0.05],
+  [0, boxH + 0.01, boxD / 2 - 0.04, boxW - 0.12, 0.045, 0.05]
+].forEach(function (g) {
+  var gm = mkMesh(new THREE.BoxGeometry(g[3], g[4], g[5]), gapMat, true);
+  gm.position.set(g[0], g[1], g[2]);
+  coolerGrp.add(gm);
+  gapMeshes.push(gm);
+});
+
+coolerGrp.add(boxBottom, boxBack, boxFrontLeft, boxFrontRight, boxFrontBot, boxFrontTop, boxWindow, boxLeft, boxRight);
+
+// 铰链纸箱盖（可自动开合，测试时合拢，读数瞬间微掀）
+var lidPivot = new THREE.Group();
+lidPivot.position.set(0, boxH + 0.02, -boxD / 2 + 0.02);
+var lidPanel = mkMesh(new THREE.BoxGeometry(boxW + 0.04, 0.07, boxD + 0.02), cardMat);
+lidPanel.position.set(0, 0.035, boxD / 2 - 0.02);
+// 顶盖透明小观察孔 + 泡沫内盖
+var lidFoam = mkMesh(new THREE.BoxGeometry(boxW - 0.22, 0.10, boxD - 0.22), toon('#f1f5f9'));
+lidFoam.position.set(0, -0.05, boxD / 2 - 0.02);
+lidFoam.visible = false;
+lidPivot.add(lidPanel, lidFoam);
+coolerGrp.add(lidPivot);
+
+// 2.0 白色发泡颗粒泡沫内衬（装入后厚实环抱内壁！）
+var foamTex = ctex(256, 256, function (g, w, h) {
+  g.fillStyle = '#f1f5f9'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 240; i++) {
+    g.strokeStyle = 'rgba(148,163,184,0.42)'; g.lineWidth = 1.4;
+    g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 4 + Math.random() * 6, 0, Math.PI * 2); g.stroke();
+  }
+});
+var foamMat = new THREE.MeshLambertMaterial({ map: foamTex });
+var foamInGrp = new THREE.Group();
+foamInGrp.visible = false;
+var ft = 0.13;
+var fBot = mkMesh(new THREE.BoxGeometry(boxW - 0.18, ft, boxD - 0.18), foamMat);
+fBot.position.set(0, wallT + ft / 2, 0);
+var fBack = mkMesh(new THREE.BoxGeometry(boxW - 0.18, boxH - 0.12, ft), foamMat);
+fBack.position.set(0, boxH / 2 + 0.02, -boxD / 2 + wallT + ft / 2);
+var fLeft = mkMesh(new THREE.BoxGeometry(ft, boxH - 0.12, boxD - 0.20), foamMat);
+fLeft.position.set(-boxW / 2 + wallT + ft / 2, boxH / 2 + 0.02, 0);
+var fRight = mkMesh(new THREE.BoxGeometry(ft, boxH - 0.12, boxD - 0.20), foamMat);
+fRight.position.set(boxW / 2 - wallT - ft / 2, boxH / 2 + 0.02, 0);
+// 前窗框边缘露出的厚泡沫截面（超级直观！）
+var fFrontL = mkMesh(new THREE.BoxGeometry(0.14, boxH - 0.18, ft), foamMat);
+fFrontL.position.set(-boxW / 2 + 0.36, boxH / 2, boxD / 2 - wallT - ft / 2);
+var fFrontR = mkMesh(new THREE.BoxGeometry(0.14, boxH - 0.18, ft), foamMat);
+fFrontR.position.set(boxW / 2 - 0.36, boxH / 2, boxD / 2 - wallT - ft / 2);
+foamInGrp.add(fBot, fBack, fLeft, fRight, fFrontL, fFrontR);
+coolerGrp.add(foamInGrp);
+
+// 2.0 亮黄防水密封胶带条（牢牢贴死四条立缝与顶盖封口！）
+var tapeInGrp = new THREE.Group();
+tapeInGrp.visible = false;
+var tapeMat = toon('#facc15', { emissive: new THREE.Color('#ca8a04'), emissiveIntensity: 0.14 });
+[
+  [-boxW / 2 + 0.02, boxH / 2, boxD / 2 - 0.01, 0.14, boxH + 0.04, 0.10],
+  [boxW / 2 - 0.02, boxH / 2, boxD / 2 - 0.01, 0.14, boxH + 0.04, 0.10],
+  [-boxW / 2 + 0.02, boxH / 2, -boxD / 2 + 0.01, 0.14, boxH + 0.04, 0.10],
+  [boxW / 2 - 0.02, boxH / 2, -boxD / 2 + 0.01, 0.14, boxH + 0.04, 0.10],
+  [0, boxH + 0.02, boxD / 2 + 0.02, boxW + 0.06, 0.13, 0.06],
+  [-boxW / 2 - 0.01, boxH + 0.02, 0, 0.06, 0.13, boxD + 0.04],
+  [boxW / 2 + 0.01, boxH + 0.02, 0, 0.06, 0.13, boxD + 0.04]
+].forEach(function (tp) {
+  var tm = mkMesh(new THREE.BoxGeometry(tp[3], tp[4], tp[5]), tapeMat);
+  tm.position.set(tp[0], tp[1], tp[2]);
+  tapeInGrp.add(tm);
+});
+coolerGrp.add(tapeInGrp);
+
+// 箱内 3 瓶 4℃ 冷藏矿泉水
+var waterInGrp = new THREE.Group();
+waterInGrp.visible = false;
+function buildBottle(x, z) {
+  var g = new THREE.Group();
+  g.position.set(x, 0.22, z);
+  var body = mkMesh(new THREE.CylinderGeometry(0.14, 0.145, 0.62, 14), toon('#7dd3fc', { transparent: true, opacity: 0.84 }));
+  body.position.y = 0.31;
+  var neck = mkMesh(new THREE.CylinderGeometry(0.06, 0.13, 0.15, 14), toon('#bae6fd', { transparent: true, opacity: 0.84 }));
+  neck.position.y = 0.68;
+  var cap = mkMesh(new THREE.CylinderGeometry(0.068, 0.068, 0.08, 12), toon('#0284c7'));
+  cap.position.y = 0.78;
+  var lbl = mkMesh(new THREE.CylinderGeometry(0.145, 0.145, 0.22, 14), toon('#f8fafc'), true);
+  lbl.position.y = 0.34;
+  var band = mkMesh(new THREE.CylinderGeometry(0.147, 0.147, 0.07, 14), toon('#0ea5e9'), true);
+  band.position.y = 0.34;
+  g.add(body, neck, cap, lbl, band);
+  return g;
+}
+waterInGrp.add(buildBottle(-0.34, -0.10), buildBottle(0.02, -0.22), buildBottle(-0.18, 0.24));
+coolerGrp.add(waterInGrp);
+
+// 箱内蓝冰保鲜袋 + 冷气粒子光环
+var iceInGrp = new THREE.Group();
+iceInGrp.visible = false;
+var iceBlock = mkMesh(new THREE.BoxGeometry(0.32, 0.62, 0.86), toon('#38bdf8', { emissive: new THREE.Color('#0284c7'), emissiveIntensity: 0.36 }));
+iceBlock.position.set(0.46, 0.54, -0.02);
+var iceCap = mkMesh(new THREE.CylinderGeometry(0.06, 0.06, 0.09, 12), toon('#e0f2fe'));
+iceCap.position.set(0.46, 0.89, -0.02);
+iceInGrp.add(iceBlock, iceCap);
+coolerGrp.add(iceInGrp);
+
+// 冷气保护罩（2.0 全升级激活时泛柔蓝保鲜微光）
+var coldAuraMat = new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.0, wireframe: false, side: THREE.DoubleSide });
+var coldAura = new THREE.Mesh(new THREE.BoxGeometry(boxW - 0.38, boxH - 0.24, boxD - 0.38), coldAuraMat);
+coldAura.position.set(0, boxH / 2, 0);
+coolerGrp.add(coldAura);
+
+// 箱内 3D 温度计（读数时快速弹出再落回，液柱与数字实时变化！）
+var thermInGrp = new THREE.Group();
+thermInGrp.visible = false;
+thermInGrp.position.set(0.14, 0.14, 0.20);
+var thermBack = mkMesh(new THREE.BoxGeometry(0.18, 0.96, 0.07), toon('#f8fafc'));
+thermBack.position.y = 0.48;
+var thermBulb = mkMesh(new THREE.SphereGeometry(0.08, 14, 12), toon('#ef4444', { emissive: new THREE.Color('#dc2626'), emissiveIntensity: 0.35 }));
+thermBulb.position.set(0, 0.08, 0.045);
+var thermTube = mkMesh(new THREE.CylinderGeometry(0.025, 0.025, 0.78, 10), toon('#e2e8f0'), true);
+thermTube.position.set(0, 0.50, 0.045);
+var thermColMat = toon('#ef4444', { emissive: new THREE.Color('#dc2626'), emissiveIntensity: 0.45 });
+var thermCol = mkMesh(new THREE.CylinderGeometry(0.028, 0.028, 0.76, 10), thermColMat, true);
+thermCol.position.set(0, 0.14, 0.052);
+// 温度计刻度条
+for (var k = 0; k < 6; k++) {
+  var mk = mkMesh(new THREE.BoxGeometry(0.05, 0.015, 0.01), toon('#334155'), true);
+  mk.position.set(0.055, 0.20 + k * 0.12, 0.04);
+  thermInGrp.add(mk);
+}
+thermInGrp.add(thermBack, thermBulb, thermTube, thermCol);
+coolerGrp.add(thermInGrp);
+
+// 3D 实时温度悬浮牌（画布动态刷新当前 ℃ 读数）
+var readoutCv = document.createElement('canvas');
+readoutCv.width = 256; readoutCv.height = 112;
+var readoutCtx = readoutCv.getContext('2d');
+var readoutTex = new THREE.CanvasTexture(readoutCv);
+var readoutPanel = new THREE.Mesh(
+  new THREE.PlaneGeometry(1.18, 0.52),
+  new THREE.MeshBasicMaterial({ map: readoutTex, transparent: true })
+);
+readoutPanel.position.set(0.14, 2.08, 0.22);
+readoutPanel.visible = false;
+boxZone.add(readoutPanel);
+
+function drawReadout(tempC, minVal, status) {
+  var g = readoutCtx;
+  g.clearRect(0, 0, 256, 112);
+  var bg = status === 'fail' ? '#7f1d1d' : (status === 'pass' ? '#14532d' : '#0f172a');
+  var bd = status === 'fail' ? '#f87171' : (status === 'pass' ? '#4ade80' : '#38bdf8');
+  g.fillStyle = bg;
+  g.beginPath(); g.roundRect(6, 6, 244, 100, 18); g.fill();
+  g.strokeStyle = bd; g.lineWidth = 5; g.stroke();
+  g.fillStyle = '#cbd5e1'; g.font = 'bold 20px sans-serif'; g.textAlign = 'center';
+  g.fillText('箱内温度 (' + minVal + '分钟)', 128, 36);
+  g.fillStyle = status === 'fail' ? '#fecaca' : (status === 'pass' ? '#bbf7d0' : '#7dd3fc');
+  g.font = 'bold 46px sans-serif';
+  g.fillText(tempC.toFixed(1) + '℃', 128, 88);
+  readoutTex.needsUpdate = true;
+}
+drawReadout(4.0, 0, 'ok');
+
+// 3D 红色热浪箭头（未隔热/未密封时穿透纸箱；2.0 升级后被厚泡沫与胶带反弹！）
+var heatArrows = [];
+var heatMat = toon('#ef4444', { emissive: new THREE.Color('#dc2626'), emissiveIntensity: 0.65 });
+[
+  { sx: -2.05, sy: 0.72, sz: -0.35, dir: new THREE.Vector3(1, 0, 0.1) },
+  { sx: -2.05, sy: 0.98, sz: 0.22, dir: new THREE.Vector3(1, 0, -0.05) },
+  { sx: -0.25, sy: 1.98, sz: 0.10, dir: new THREE.Vector3(0, -1, 0) },
+  { sx: 0.35, sy: 1.95, sz: -0.15, dir: new THREE.Vector3(0, -1, 0) }
+].forEach(function (cfg) {
+  var ag = new THREE.Group();
+  var shaft = mkMesh(new THREE.CylinderGeometry(0.04, 0.04, 0.42, 10), heatMat, true);
+  shaft.rotation.z = Math.PI / 2;
+  var tip = mkMesh(new THREE.ConeGeometry(0.11, 0.24, 12), heatMat, true);
+  tip.rotation.z = -Math.PI / 2;
+  tip.position.x = 0.28;
+  ag.add(shaft, tip);
+  if (cfg.dir.y < -0.5) ag.rotation.z = -Math.PI / 2;
+  ag.position.set(cfg.sx, cfg.sy, cfg.sz);
+  ag.visible = false;
+  boxZone.add(ag);
+  heatArrows.push({ grp: ag, cfg: cfg, phase: Math.random() * 6.28 });
+});
+
+// 中央冷藏箱总碰撞盒（纯 Mesh，用于拖放目标 + 点击切换查看）
+var boxHit = new THREE.Mesh(
+  new THREE.BoxGeometry(2.35, 1.65, 1.85),
+  new THREE.MeshBasicMaterial({ visible: false })
+);
+boxHit.position.set(BOX_POS.x, 0.88, BOX_POS.z);
+boxHit.userData = { type: 'cooler' };
+live.add(boxHit);
+
+/* ===== 右中 3D 工程计时实测台（timerPad，位于 x = 1.62, z = -0.35，彻底避让 #notes） ===== */
+var TIMER_POS = new THREE.Vector3(1.62, 0.07, -0.35);
+var timerGrp = new THREE.Group();
+timerGrp.position.copy(TIMER_POS);
+live.add(timerGrp);
+
+var timerPed = mkMesh(new THREE.BoxGeometry(1.42, 0.32, 1.24), toon('#1e293b'));
+timerPed.position.y = 0.16;
+var timerFace = mkMesh(new THREE.CylinderGeometry(0.46, 0.46, 0.08, 28), toon('#f8fafc'));
+timerFace.rotation.x = Math.PI / 2 - 0.55;
+timerFace.position.set(0, 0.62, -0.14);
+var timerRim = mkMesh(new THREE.TorusGeometry(0.47, 0.055, 12, 28), toon('#f59e0b'));
+timerRim.rotation.x = -0.55;
+timerRim.position.set(0, 0.64, -0.11);
+
+// 指针与刻度
+var handPivot = new THREE.Group();
+handPivot.position.set(0, 0.65, -0.09);
+handPivot.rotation.x = -0.55;
+var handNeedle = mkMesh(new THREE.BoxGeometry(0.045, 0.34, 0.03), toon('#dc2626'), true);
+handNeedle.position.y = 0.14;
+var handPin = mkMesh(new THREE.CylinderGeometry(0.055, 0.055, 0.06, 12), toon('#0f172a'), true);
+handPin.rotation.x = Math.PI / 2;
+handPivot.add(handNeedle, handPin);
+
+// 3D 可按启动大按钮
+var timerBtnMat = toon('#0ea5e9', { emissive: new THREE.Color('#0284c7'), emissiveIntensity: 0.45 });
+var timerBtnMesh = mkMesh(new THREE.CylinderGeometry(0.28, 0.32, 0.14, 20), timerBtnMat);
+timerBtnMesh.position.set(0, 0.36, 0.32);
+
+timerGrp.add(timerPed, timerFace, timerRim, handPivot, timerBtnMesh);
+
+var timerHit = new THREE.Mesh(
+  new THREE.BoxGeometry(1.65, 1.35, 1.55),
+  new THREE.MeshBasicMaterial({ visible: false })
+);
+timerHit.position.set(TIMER_POS.x, 0.65, TIMER_POS.z);
+timerHit.userData = { type: 'timer' };
+live.add(timerHit);
+
+/* ===== 6 件可拖拽 + 可单点 3D 工程材料（纯 Mesh 优先级 hitList） ===== */
+var propDefs = [
+  {
+    id: 'box', name: '纸箱主体', stage: 1,
+    home: new THREE.Vector3(-3.65, 0.08, -1.35),
+    sayOk: '纸箱主体拼装好啦！接下来装入 4 度冷藏矿泉水吧。'
+  },
+  {
+    id: 'water', name: '冷藏矿泉水', stage: 1,
+    home: new THREE.Vector3(-3.65, 0.08, 0.05),
+    sayOk: '3 瓶 4 度冷藏矿泉水放进箱里啦！再轻拿轻放插入温度计吧。'
+  },
+  {
+    id: 'therm', name: '温度计', stage: 1,
+    home: new THREE.Vector3(-3.65, 0.08, 1.45),
+    sayOk: '温度计安装完毕，显示 4.0 度！请先猜猜 1.0 纸箱 60 分钟后会怎样，再点计时台实测吧。'
+  },
+  {
+    id: 'foam', name: '厚泡沫内衬', stage: 2,
+    home: new THREE.Vector3(-2.15, 0.08, 2.02),
+    sayOk: '厚泡沫内衬铺严实啦！泡沫导热很慢，能大大减缓外界热量传进来。'
+  },
+  {
+    id: 'tape', name: '防水密封胶带', stage: 2,
+    home: new THREE.Vector3(-0.62, 0.08, 2.02),
+    sayOk: '箱缝和盖口都用胶带封严啦！热空气再也钻不进缝隙了。'
+  },
+  {
+    id: 'ice', name: '蓝冰保鲜袋', stage: 2,
+    home: new THREE.Vector3(0.92, 0.08, 2.02),
+    sayOk: '蓝冰保鲜袋放进去啦！它能持续吸收热量，为箱内提供稳定冷源。'
+  }
+];
+
+var props = [];
+var propMap = {};
+var propHitList = [];
+var nameTagsEl = $('#nameTags');
+
+function createPropMesh(id) {
+  var g = new THREE.Group();
+  var baseDisk = mkMesh(new THREE.CylinderGeometry(0.50, 0.56, 0.08, 22), toon('#334155'));
+  baseDisk.position.y = 0.04;
+  var rimMat = toon('#64748b', { emissive: new THREE.Color('#38bdf8'), emissiveIntensity: 0 });
+  var rim = mkMesh(new THREE.TorusGeometry(0.51, 0.032, 10, 26), rimMat, true);
+  rim.rotation.x = Math.PI / 2; rim.position.y = 0.09;
+  g.add(baseDisk, rim);
+
+  if (id === 'box') {
+    var b1 = mkMesh(new THREE.BoxGeometry(0.68, 0.44, 0.54), cardMat);
+    b1.position.y = 0.30;
+    var fl1 = mkMesh(new THREE.BoxGeometry(0.68, 0.04, 0.26), cardInnerMat);
+    fl1.position.set(0, 0.56, -0.26); fl1.rotation.x = -0.45;
+    var fl2 = mkMesh(new THREE.BoxGeometry(0.68, 0.04, 0.26), cardInnerMat);
+    fl2.position.set(0, 0.56, 0.26); fl2.rotation.x = 0.45;
+    g.add(b1, fl1, fl2);
+  } else if (id === 'water') {
+    var w1 = buildBottle(-0.14, 0.02); w1.scale.setScalar(0.75); w1.position.y = 0.08;
+    var w2 = buildBottle(0.14, -0.05); w2.scale.setScalar(0.75); w2.position.y = 0.08;
+    g.add(w1, w2);
+  } else if (id === 'therm') {
+    var tb = mkMesh(new THREE.BoxGeometry(0.20, 0.78, 0.06), toon('#f8fafc'));
+    tb.position.set(0, 0.48, 0); tb.rotation.z = -0.18;
+    var bl = mkMesh(new THREE.SphereGeometry(0.08, 12, 10), toon('#ef4444'));
+    bl.position.set(0.06, 0.18, 0.04);
+    var col = mkMesh(new THREE.CylinderGeometry(0.024, 0.024, 0.48, 10), toon('#ef4444'));
+    col.position.set(-0.01, 0.45, 0.04); col.rotation.z = -0.18;
+    g.add(tb, bl, col);
+  } else if (id === 'foam') {
+    var f1 = mkMesh(new THREE.BoxGeometry(0.66, 0.14, 0.52), foamMat);
+    f1.position.y = 0.16;
+    var f2 = mkMesh(new THREE.BoxGeometry(0.62, 0.14, 0.48), foamMat);
+    f2.position.set(0.02, 0.31, -0.02); f2.rotation.y = 0.18;
+    g.add(f1, f2);
+  } else if (id === 'tape') {
+    var tr = mkMesh(new THREE.TorusGeometry(0.26, 0.12, 14, 24), tapeMat);
+    tr.rotation.x = Math.PI / 2; tr.position.y = 0.22;
+    var core = mkMesh(new THREE.CylinderGeometry(0.16, 0.16, 0.22, 18, 1, true), toon('#92400e', { side: THREE.DoubleSide }));
+    core.position.y = 0.22;
+    var tail = mkMesh(new THREE.BoxGeometry(0.32, 0.02, 0.18), tapeMat);
+    tail.position.set(0.30, 0.12, 0.10);
+    g.add(tr, core, tail);
+  } else if (id === 'ice') {
+    var ib = mkMesh(new THREE.BoxGeometry(0.58, 0.18, 0.44), toon('#38bdf8', { emissive: new THREE.Color('#0284c7'), emissiveIntensity: 0.35 }));
+    ib.position.y = 0.19;
+    var ib2 = mkMesh(new THREE.BoxGeometry(0.54, 0.16, 0.40), toon('#7dd3fc'));
+    ib2.position.set(0, 0.36, 0); ib2.rotation.y = 0.12;
+    var icap = mkMesh(new THREE.CylinderGeometry(0.06, 0.06, 0.08, 12), toon('#e0f2fe'));
+    icap.position.set(0.28, 0.19, 0); icap.rotation.z = Math.PI / 2;
+    g.add(ib, ib2, icap);
+  }
+  return { grp: g, rimMat: rimMat };
+}
+
+propDefs.forEach(function (def) {
+  var built = createPropMesh(def.id);
+  built.grp.position.copy(def.home);
+  live.add(built.grp);
+
+  // 宽松透明碰撞盒挂在零件根组内（跟随零件一起移动）
+  var hit = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.56, 0.56, 0.78, 14),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  hit.position.y = 0.39;
+  hit.userData = { type: 'prop', propId: def.id };
+  built.grp.add(hit);
+  propHitList.push(hit);
+
+  var tagEl = document.createElement('div');
+  tagEl.className = 'ntag';
+  tagEl.textContent = def.name;
+  nameTagsEl.appendChild(tagEl);
+
+  var obj = {
+    def: def,
+    grp: built.grp,
+    rimMat: built.rimMat,
+    hit: hit,
+    tagEl: tagEl,
+    home: def.home.clone(),
+    targetPos: def.home.clone(),
+    installed: false,
+    bounceT: 0
+  };
+  props.push(obj);
+  propMap[def.id] = obj;
+});
+
+// 常驻 3D 浮标（暖灯、主箱、计时台）
+function mkStaticTag(txt, cls) {
+  var el = document.createElement('div');
+  el.className = 'ntag ' + (cls || '');
+  el.textContent = txt;
+  nameTagsEl.appendChild(el);
+  return el;
+}
+var lampTag = mkStaticTag('☀ 30℃模拟室温', 'hot');
+var boxTag = mkStaticTag('📦 拼装台', 'cold');
+var timerTag = mkStaticTag('⏱ 计时实测台 (0分)', 'timer');
+
+/* ===== 状态机与真实多变量热力学模型 ===== */
+var resetGen = 0;
+var demo = false;
+var celebrated = false;
+var stamps = { s1: false, s2: false, s3: false };
+var found = {};
+
+var installed = { box: false, water: false, therm: false, foam: false, tape: false, ice: false };
+var prediction1 = null; // 'cold' | 'hot'
+var curMinIdx = 0; // 0->0min, 1->20min, 2->40min, 3->60min
+var curTemp = 4.0;
+var curve1 = []; // [4.0, 10.5, 16.2, 21.0]
+var curve2 = []; // latest 2.0/upgrade test points
+var curve2Pass = false;
+var lidOpenAmt = 0.9; // 0 closed, 1 open
+var thermPeekT = 0;
+var alarmFlashT = 0;
+var urgentTarget = null; // 'box' | 'foam' | 'tape' | 'ice' | 'timer' | null
+var activeTesting = false;
+var heatMode = 'off'; // 'off' | 'penetrate' | 'deflect'
+var timerPressT = 0;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+
+// 真实多变量温度计算曲线（0, 20, 40, 60 分钟）
+function computeSeries(f, t, i) {
+  if (!f && !t && !i) return [4.0, 10.5, 16.2, 21.0]; // 1.0 基础纸箱：升温飞快！
+  if (f && t && i) return [4.0, 4.6, 5.2, 5.8];       // 2.0 满配：稳守 6℃ 以内！
+  if (f && t && !i) return [4.0, 6.1, 8.2, 10.1];     // 缺蓝冰：缓慢越过 8℃ 红线
+  if (f && !t && i) return [4.0, 5.8, 7.6, 9.4];      // 缺胶带：热浪从缝隙钻入
+  if (!f && t && i) return [4.0, 6.5, 9.0, 11.4];     // 缺厚泡沫：薄箱壁导热快
+  if (f && !t && !i) return [4.0, 7.4, 10.6, 13.5];   // 仅泡沫
+  if (!f && t && !i) return [4.0, 8.8, 13.4, 17.6];   // 仅胶带
+  return [4.0, 7.0, 10.2, 13.8];                      // 仅蓝冰
+}
+
+function baseReady() { return installed.box && installed.water && installed.therm; }
+function fullUpgraded() { return installed.foam && installed.tape && installed.ice; }
+
+/* ===== 2D 双曲线实时绘图仪 ===== */
+var curveCv = $('#curveCv'), cCtx = curveCv.getContext('2d');
+function renderCurveChart() {
+  var g = cCtx, w = curveCv.width, h = curveCv.height;
+  g.clearRect(0, 0, w, h);
+
+  // 背景与坐标边距
+  var padL = 28, padR = 12, padT = 12, padB = 20;
+  var pw = w - padL - padR, ph = h - padT - padB;
+  function xOf(idx) { return padL + (idx / 3) * pw; }
+  function yOf(temp) { return padT + ph - (Math.max(0, Math.min(24, temp)) / 24) * ph; }
+
+  // 0~8℃ 安全保鲜绿带
+  var y8 = yOf(8), y0 = yOf(0);
+  g.fillStyle = 'rgba(34,197,94,0.14)';
+  g.fillRect(padL, y8, pw, y0 - y8);
+
+  // 水平刻度线（0, 8, 16, 24）
+  [0, 8, 16, 24].forEach(function (v) {
+    var yy = yOf(v);
+    g.strokeStyle = v === 8 ? 'rgba(74,222,128,0.75)' : 'rgba(148,163,184,0.22)';
+    g.lineWidth = v === 8 ? 1.5 : 1;
+    if (v === 8) g.setLineDash([4, 3]); else g.setLineDash([]);
+    g.beginPath(); g.moveTo(padL, yy); g.lineTo(padL + pw, yy); g.stroke();
+    g.setLineDash([]);
+    g.fillStyle = v === 8 ? '#86efac' : '#94a3b8';
+    g.font = 'bold 9.5px sans-serif'; g.textAlign = 'right';
+    g.fillText(v + '℃', padL - 3, yy + 3);
+  });
+
+  // X 轴时间刻度
+  ['0', '20', '40', '60分'].forEach(function (lb, idx) {
+    var xx = xOf(idx);
+    g.fillStyle = '#94a3b8'; g.font = 'bold 9.5px sans-serif'; g.textAlign = 'center';
+    g.fillText(lb, xx, h - 5);
+  });
+
+  // 辅助画折线
+  function drawSeries(arr, color, dashed) {
+    if (!arr.length) return;
+    g.strokeStyle = color; g.lineWidth = 2.4;
+    g.setLineDash(dashed ? [5, 3] : []);
+    g.beginPath();
+    arr.forEach(function (val, idx) {
+      var px = xOf(idx), py = yOf(val);
+      if (idx === 0) g.moveTo(px, py); else g.lineTo(px, py);
+    });
+    g.stroke();
+    g.setLineDash([]);
+    arr.forEach(function (val, idx) {
+      var px = xOf(idx), py = yOf(val);
+      g.fillStyle = color;
+      g.beginPath(); g.arc(px, py, 3.6, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#fff';
+      g.beginPath(); g.arc(px, py, 1.4, 0, Math.PI * 2); g.fill();
+    });
+  }
+
+  // 先绘 1.0 红色曲线，再叠加 2.0 绿色/琥珀色曲线
+  drawSeries(curve1, '#f87171', true);
+  drawSeries(curve2, curve2Pass ? '#4ade80' : '#fbbf24', false);
+
+  // 更新数值表格
+  for (var i = 0; i < 4; i++) {
+    $('#t1_' + i).textContent = curve1[i] != null ? (curve1[i].toFixed(1) + '℃') : '--';
+    $('#t2_' + i).textContent = curve2[i] != null ? (curve2[i].toFixed(1) + '℃') : '--';
+  }
+}
+
+/* ===== 发现记录、气泡与引导 ===== */
+var labelsEl = $('#labels'), cueEl = $('#targetCue');
+function projectToScreen(vec3) {
+  var v = vec3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function spawnPop(worldPos, txt, cls) {
+  var p = projectToScreen(worldPos);
+  var el = document.createElement('div');
+  el.className = 'popword ' + (cls || 'info');
+  el.textContent = txt;
+  el.style.left = Math.max(120, Math.min(window.innerWidth - 260, p.x)) + 'px';
+  el.style.top = Math.max(88, Math.min(window.innerHeight - 60, p.y)) + 'px';
+  labelsEl.appendChild(el);
+  setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2250);
+}
+
+function addDiscovery(key, stampKey, html, sayText, cls) {
+  if (!found[key]) {
+    found[key] = true;
+    var row = document.createElement('div');
+    row.className = 'stk ' + (cls || '');
+    row.innerHTML = html;
+    $('#ntList').appendChild(row);
+    $('#ntList').scrollTop = $('#ntList').scrollHeight;
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    var el = $('#st' + stampKey.slice(1));
+    if (el) el.classList.add('lit');
+    beep([523, 659, 784], 0.18);
+  }
+  if (sayText && !demo) speak(sayText);
+  updateGuide(false);
+  checkWin();
+}
+
+function checkWin() {
+  if (celebrated || demo) return;
+  if (stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, false);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.24);
+    safeDelay(function () {
+      $('#winToast').classList.add('show');
+      speak('太棒啦！2.0 升级冷藏箱 60 分钟稳守 6 度以内，保鲜达标！快来完成科学小问答领小红花吧！', true);
+    }, 650);
+  }
+}
+
+function syncVisuals() {
+  coolerGrp.visible = installed.box;
+  waterInGrp.visible = installed.water;
+  thermInGrp.visible = installed.therm;
+  foamInGrp.visible = installed.foam;
+  lidFoam.visible = installed.foam;
+  tapeInGrp.visible = installed.tape;
+  iceInGrp.visible = installed.ice;
+  readoutPanel.visible = installed.therm;
+
+  gapMeshes.forEach(function (gm) { gm.visible = !installed.tape; });
+
+  // 更新左下工程版本状态徽章与底部 Dock
+  var verTxt = '1.0 待拼装';
+  if (installed.box && !baseReady()) verTxt = '1.0 拼装中';
+  else if (baseReady() && !stamps.s1) verTxt = '1.0 实测中 (' + (curMinIdx * 20) + '分)';
+  else if (stamps.s1 && !fullUpgraded()) {
+    var cnt = (installed.foam ? 1 : 0) + (installed.tape ? 1 : 0) + (installed.ice ? 1 : 0);
+    verTxt = '2.0 升级中 (' + cnt + '/3)';
+  } else if (fullUpgraded() && !stamps.s3) {
+    verTxt = '2.0 满配实测 (' + (curMinIdx * 20) + '分)';
+  } else if (stamps.s3) {
+    verTxt = '2.0 达标过关';
+  }
+  $('#progNum').textContent = verTxt;
+
+  // 控制底部紧凑条（最多 2 个猜想按钮或 1 个推进按钮，严守 U7 <= 4）
+  var dock = $('#dockBar');
+  var showPred = baseReady() && !stamps.s1 && curMinIdx === 0 && !prediction1;
+  var showStep = baseReady() && (!showPred) && (curMinIdx < 3 || celebrated);
+  if (showPred) {
+    dock.classList.remove('hidden');
+    $('#dockLbl').textContent = '💡 先猜想 1.0 基础纸箱 60 分钟后会怎样：';
+    $('#predColdBtn').classList.remove('hide');
+    $('#predHotBtn').classList.remove('hide');
+    $('#stepTimeBtn').classList.add('hide');
+  } else if (showStep && (!stamps.s1 || fullUpgraded() || (stamps.s1 && (installed.foam || installed.tape || installed.ice)) || celebrated)) {
+    dock.classList.remove('hidden');
+    var nxtM = curMinIdx < 3 ? ((curMinIdx + 1) * 20) : 20;
+    $('#dockLbl').textContent = curMinIdx >= 3 ? '🔄 已完成 60 分实测：' : ('⏱ 当前 ' + (curMinIdx * 20) + ' 分：');
+    $('#predColdBtn').classList.add('hide');
+    $('#predHotBtn').classList.add('hide');
+    $('#stepTimeBtn').classList.remove('hide');
+    $('#stepTimeBtn').textContent = curMinIdx >= 3 ? '⏱ 重新开始 60分实测' : ('⏱ 推进至 ' + nxtM + '分钟读数');
+  } else {
+    dock.classList.add('hidden');
+  }
+}
+
+function updateGuide(alsoSpeak) {
+  var ico = '📦', txt = '', say = '', cls = '';
+  if (!installed.box) {
+    ico = '📦';
+    txt = '第1步：按制作顺序，先点或拖「纸箱主体」到中央拼装台！';
+    say = '按制作顺序，先点击或拖动纸箱主体到中央拼装台吧！';
+  } else if (!installed.water) {
+    ico = '💧';
+    txt = '第2步：点或拖「冷藏矿泉水」放入 1.0 纸箱中！';
+    say = '点击或拖动 4 度冷藏矿泉水放入纸箱中吧！';
+  } else if (!installed.therm) {
+    ico = '🌡';
+    txt = '第3步：轻拿轻放，把「温度计」装入纸箱测温！';
+    say = '轻拿轻放，把温度计装进冷藏箱里准备测温吧！';
+  } else if (!stamps.s1) {
+    if (!prediction1 && curMinIdx === 0) {
+      ico = '💡';
+      txt = '先猜一猜 1.0 纸箱 60 分钟后能否保鲜，再点右侧计时台每 20 分钟读数！';
+      say = '先猜一猜 1.0 基础纸箱 60 分钟后会不会超温，再点计时台每隔 20 分钟测温吧！';
+    } else {
+      ico = '⏱';
+      txt = '点右侧「计时实测台」推进 20 分钟（0→20→40→60分），观察 1.0 曲线！';
+      say = '点击右侧计时实测台推进 20 分钟，观察 1.0 基础纸箱的温度变化吧！';
+    }
+  } else if (!fullUpgraded()) {
+    ico = '🔧';
+    var miss = [];
+    if (!installed.foam) miss.push('厚泡沫内衬');
+    if (!installed.tape) miss.push('防水密封胶带');
+    if (!installed.ice) miss.push('蓝冰保鲜袋');
+    txt = '工程师迭代升级！请装上：' + miss.join('、') + '，打造 2.0 冷藏箱！';
+    say = '1.0 基础箱超温啦！请依次装上厚泡沫内衬、防水密封胶带和蓝冰保鲜袋，升级成 2.0 冷藏箱！';
+    if (urgentTarget) cls = 'warn';
+  } else if (!stamps.s3) {
+    ico = '📈';
+    txt = '2.0 满配就绪！点右侧「计时实测台」再测 60 分钟，看绿红双曲线对比！';
+    say = '2.0 冷藏箱改造完成！点击计时实测台再测 60 分钟，对比 1.0 和 2.0 两条曲线吧！';
+  } else {
+    ico = '🏆';
+    txt = '全部过关！可自由点击下方升级件开关，重测不同组合的 60 分钟曲线！';
+    say = '全部过关啦！你可以自由开关泡沫、胶带或蓝冰，继续探索不同改造方案的保温效果！';
+    cls = 'done';
+  }
+  $('#guideIco').textContent = ico;
+  $('#guideTxt').textContent = txt;
+  var gb = $('#guideBar');
+  gb.className = cls;
+  gb.classList.add('flash');
+  setTimeout(function () { gb.classList.remove('flash'); }, 180);
+  if (alsoSpeak) speak(say, true);
+  syncVisuals();
+}
+
+/* ===== 核心操作：装配 / 改造 / 计时实测（含真实物理安全试错！） ===== */
+function installProp(propId) {
+  var p = propMap[propId];
+  if (!p) return;
+
+  // 通关后自由探索模式：允许点击 2.0 升级件自由装卸，对比单变量物理效果！
+  if (celebrated && p.def.stage === 2) {
+    installed[propId] = !installed[propId];
+    p.installed = installed[propId];
+    curMinIdx = 0;
+    curTemp = 4.0;
+    curve2 = [4.0];
+    curve2Pass = false;
+    drawReadout(4.0, 0, 'ok');
+    renderCurveChart();
+    beep(installed[propId] ? [460, 580] : [380, 300], 0.14);
+    spawnPop(BOX_POS.clone().add(new THREE.Vector3(0, 1.4, 0)),
+      installed[propId] ? ('✅ 已装上 ' + p.def.name) : ('🔄 已卸下 ' + p.def.name),
+      installed[propId] ? 'good' : 'info');
+    syncVisuals();
+    return;
+  }
+
+  if (installed[propId]) {
+    beep([420], 0.1);
+    return;
+  }
+
+  // 安全试错 1：未先拼装纸箱主体就放水或温度计（课本 P103 顺序方法学习！）
+  if ((propId === 'water' || propId === 'therm') && !installed.box) {
+    p.bounceT = 0.7;
+    urgentTarget = 'box';
+    beep([260, 200], 0.22, 'sawtooth');
+    spawnPop(BOX_POS.clone().add(new THREE.Vector3(0, 1.1, 0)), '⚠ 请先拼装纸箱主体！', 'warn');
+    if (!demo) speak('制作实物模型要遵循顺序哦！先拼装好纸箱主体，再放入冷藏矿泉水和温度计吧！', true);
+    updateGuide(false);
+    return;
+  }
+
+  // 安全试错 2：1.0 未首测就急着装 2.0 升级件
+  if (p.def.stage === 2 && !stamps.s1) {
+    p.bounceT = 0.7;
+    urgentTarget = baseReady() ? 'timer' : (!installed.box ? 'box' : (!installed.water ? 'water' : 'therm'));
+    beep([260, 200], 0.22, 'sawtooth');
+    spawnPop(BOX_POS.clone().add(new THREE.Vector3(0, 1.3, 0)), '🤔 先完成 1.0 首测再升级！', 'warn');
+    if (!demo) speak('先别急着改造！像工程师一样先完成 1.0 基础纸箱 60 分钟实测，找到隐患再升级吧！', true);
+    updateGuide(false);
+    return;
+  }
+
+  // 正常安装
+  installed[propId] = true;
+  p.installed = true;
+  urgentTarget = null;
+  lidOpenAmt = 0.92;
+  beep([440, 587], 0.16);
+  spawnPop(BOX_POS.clone().add(new THREE.Vector3(0, 1.45, 0)), '✅ 装好：' + p.def.name, 'good');
+
+  if (propId === 'therm') {
+    curMinIdx = 0; curTemp = 4.0;
+    curve1 = [4.0];
+    drawReadout(4.0, 0, 'ok');
+    renderCurveChart();
+    addDiscovery('base_built', null, '<b>1.0 拼装：</b>先拼纸箱主体，再放 4℃ 矿泉水与温度计。', p.def.sayOk);
+    return;
+  }
+
+  if (p.def.stage === 2) {
+    // 重置 2.0 计时准备新一轮实测
+    curMinIdx = 0; curTemp = 4.0;
+    curve2 = [4.0];
+    curve2Pass = false;
+    drawReadout(4.0, 0, 'ok');
+    renderCurveChart();
+    $('#curveBadge').textContent = '2.0 待实测';
+    $('#curveBadge').className = 'cc-badge';
+
+    if (fullUpgraded()) {
+      addDiscovery('up_all', 's2', '<b>2.0 升级：</b>厚泡沫隔热 + 胶带密封箱缝 + 蓝冰保鲜冷源全部到位！',
+        '三大升级全部到位！2.0 冷藏箱既隔热又密封还有蓝冰冷源，快点计时实测台再测 60 分钟吧！', 'good');
+      return;
+    }
+  }
+  if (!demo) speak(p.def.sayOk);
+  updateGuide(false);
+}
+
+function pickPrediction(kind) {
+  prediction1 = kind;
+  $('#predColdBtn').classList.toggle('picked', kind === 'cold');
+  $('#predHotBtn').classList.toggle('picked', kind === 'hot');
+  beep([480, 620], 0.14);
+  if (kind === 'cold') {
+    speak('你猜 1.0 基础纸箱能稳守 8 度以内！让我们点击右侧计时实测台，用 60 分钟真实数据检验吧！');
+  } else {
+    speak('你猜 1.0 基础纸箱会很快超温！让我们点击右侧计时实测台，用 60 分钟真实数据检验吧！');
+  }
+  updateGuide(false);
+}
+
+function advanceTestStep() {
+  timerPressT = 0.25;
+  if (!baseReady()) {
+    urgentTarget = !installed.box ? 'box' : (!installed.water ? 'water' : 'therm');
+    beep([260, 200], 0.2, 'sawtooth');
+    spawnPop(TIMER_POS.clone().add(new THREE.Vector3(0, 1.2, 0)), '⚠ 请先装好纸箱、水与温度计！', 'warn');
+    if (!demo) speak('箱子还没装好呢！先按顺序拼好纸箱、放入冷藏矿泉水和温度计再开始计时测温吧！', true);
+    updateGuide(false);
+    return;
+  }
+
+  // 如果上一轮 60 分钟刚跑完，再点一次计时台开始新一轮测试
+  if (curMinIdx >= 3) {
+    curMinIdx = 0;
+    curTemp = 4.0;
+    if (!stamps.s1) curve1 = [4.0];
+    else curve2 = [4.0];
+    drawReadout(4.0, 0, 'ok');
+    renderCurveChart();
+  }
+
+  var isV1 = !stamps.s1;
+  var series = isV1 ? computeSeries(false, false, false) : computeSeries(installed.foam, installed.tape, installed.ice);
+
+  // 合上箱盖测温，读数瞬间快速取出温度计再放回（课本 P103 技能训练！）
+  lidOpenAmt = 0.0;
+  thermPeekT = 1.0;
+  activeTesting = true;
+  curMinIdx = Math.min(3, curMinIdx + 1);
+  curTemp = series[curMinIdx];
+  var mins = curMinIdx * 20;
+
+  // 决定热浪动画：满配 2.0 反弹热浪；否则热浪渗入箱内！
+  var isFull = !isV1 && fullUpgraded();
+  heatMode = isFull ? 'deflect' : 'penetrate';
+
+  if (isV1) {
+    if (!curve1.length) curve1 = [4.0];
+    curve1[curMinIdx] = curTemp;
+  } else {
+    if (!curve2.length) curve2 = [4.0];
+    curve2[curMinIdx] = curTemp;
+    curve2Pass = curTemp <= 8.0 && isFull;
+  }
+
+  var status = curTemp > 8.0 ? 'fail' : (isFull && curMinIdx === 3 ? 'pass' : 'ok');
+  drawReadout(curTemp, mins, status);
+  renderCurveChart();
+  timerTag.textContent = '⏱ 计时实测台 (' + mins + '分)';
+
+  if (curMinIdx < 3) {
+    $('#curveBadge').textContent = (isV1 ? '1.0 ' : '2.0 ') + mins + '分 ' + curTemp.toFixed(1) + '℃';
+    $('#curveBadge').className = 'cc-badge' + (curTemp > 8.0 ? ' fail' : '');
+    beep([520, 620], 0.13);
+    spawnPop(BOX_POS.clone().add(new THREE.Vector3(0, 1.65, 0)),
+      '🌡 ' + mins + '分钟快读：' + curTemp.toFixed(1) + '℃',
+      curTemp > 8.0 ? 'warn' : 'info');
+    if (!demo) {
+      if (isV1 && curMinIdx === 1) speak('20 分钟快速取出读数再放回，1.0 纸箱已经升到 10.5 度啦！继续推进计时看看吧。');
+      else if (isV1 && curMinIdx === 2) speak('40 分钟啦，热量正不断从薄纸壁和缝隙钻进来！再推进最后 20 分钟。');
+      else if (isFull && curMinIdx === 1) speak('20 分钟快速读数，2.0 升级箱稳在 4.6 度，热浪被挡在外面啦！继续推进。');
+      else if (isFull && curMinIdx === 2) speak('40 分钟也只有 5.2 度！再推进最后 20 分钟检验达标吧。');
+      else if (!isV1 && !isFull && curMinIdx === 1) speak('20 分钟读数已完成，箱内温度还在升高，继续测完看看漏热隐患吧！');
+    }
+    syncVisuals();
+    return;
+  }
+
+  // === 到达 60 分钟终点判定 ===
+  if (isV1) {
+    // 1.0 基础纸箱实测结束：21.0℃ 严重超温！曝露三大隐患！
+    alarmFlashT = 2.4;
+    beep([310, 250, 210], 0.25, 'sawtooth');
+    $('#curveBadge').textContent = '1.0 超温 21℃!';
+    $('#curveBadge').className = 'cc-badge fail';
+    spawnPop(BOX_POS.clone().add(new THREE.Vector3(0, 1.75, 0)), '⚠ 60分飙至 21.0℃！保鲜不达标', 'warn');
+    addDiscovery(
+      'test_v1', 's1',
+      '<b>1.0 首测警报：</b>60分升至 21.0℃！薄纸箱导热快、缝隙漏热、缺冷源，无法保鲜。',
+      '警报！60 分钟后 1.0 基础纸箱飙升到 21 度，远远超出 8 度保鲜线！因为纸箱壁太薄、缝隙漏热又缺蓝冰冷源。现在请按工程师思维升级 2.0 冷藏箱吧！',
+      'bad'
+    );
+    return;
+  }
+
+  if (isFull) {
+    // 2.0 满配实测达标：5.8℃ <= 6℃！
+    curve2Pass = true;
+    renderCurveChart();
+    $('#curveBadge').textContent = '2.0 达标 5.8℃!';
+    $('#curveBadge').className = 'cc-badge pass';
+    beep([523, 659, 784, 1046], 0.22);
+    spawnPop(BOX_POS.clone().add(new THREE.Vector3(0, 1.75, 0)), '✅ 60分稳守 5.8℃！保鲜达标！', 'good');
+    addDiscovery(
+      'test_v2', 's3',
+      '<b>2.0 曲线达标：</b>60分仅 5.8℃（稳守 6℃ 内），比 1.0 整整低了 15.2℃！',
+      '太棒啦！2.0 升级冷藏箱 60 分钟稳守 5.8 度，绿色曲线牢牢压在保鲜线以内，保鲜任务圆满成功！',
+      'good'
+    );
+  } else {
+    // 安全试错 3（部分升级实测失败分支！真实热力学反馈！）
+    alarmFlashT = 1.9;
+    beep([290, 230], 0.24, 'sawtooth');
+    $('#curveBadge').textContent = '仍超温 ' + curTemp.toFixed(1) + '℃';
+    $('#curveBadge').className = 'cc-badge fail';
+    spawnPop(BOX_POS.clone().add(new THREE.Vector3(0, 1.75, 0)), '⚠ ' + curTemp.toFixed(1) + '℃ 仍超 8℃！请补全升级', 'warn');
+    if (!installed.foam) {
+      urgentTarget = 'foam';
+      if (!demo) speak('还没达标哦！薄纸箱壁导热太快，热浪直接穿墙进来！快铺上厚泡沫内衬隔热再测吧！', true);
+    } else if (!installed.tape) {
+      urgentTarget = 'tape';
+      if (!demo) speak('还没达标哦！热空气正从没封严的箱缝偷偷钻进去！快用防水密封胶带封死箱缝再测吧！', true);
+    } else {
+      urgentTarget = 'ice';
+      if (!demo) speak('温度升得慢多啦，但缺少冷源 60 分钟还是超过 8 度！快放入蓝冰保鲜袋再测一次吧！', true);
+    }
+    updateGuide(false);
+  }
+}
+
+/* ===== 交互通道：原生 3D 拖拽 + 单点双通道（U8，15px 阈值，纯 Mesh hitList） ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+var dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.35);
+var dragPt = new THREE.Vector3();
+var drag = null;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+  var hits = ray.intersectObjects(propHitList, false);
+  if (!hits.length) hits = ray.intersectObject(timerHit, false);
+  if (!hits.length) hits = ray.intersectObject(boxHit, false);
+  if (!hits.length) return;
+
+  var ud = hits[0].object.userData;
+  drag = {
+    type: ud.type,
+    propId: ud.propId || null,
+    sx: e.clientX, sy: e.clientY,
+    moved: false
+  };
+  if (drag.type === 'prop') {
+    dragPlane.set(new THREE.Vector3(0, 1, 0), -0.35);
+  }
+  cv.classList.add('grabbing');
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!drag) return;
+  var dist = Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy);
+  if (dist > 15) drag.moved = true;
+  if (!drag.moved || drag.type !== 'prop') return;
+  var p = propMap[drag.propId];
+  if (!p || (p.installed && !celebrated)) return;
+  setRay(e);
+  if (!ray.ray.intersectPlane(dragPlane, dragPt)) return;
+  p.grp.position.x = Math.max(-4.3, Math.min(2.6, dragPt.x));
+  p.grp.position.z = Math.max(-2.1, Math.min(2.7, dragPt.z));
+  p.grp.position.y = 0.55;
+  p.targetPos.copy(p.grp.position);
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!drag) return;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+
+  if (drag.type === 'prop') {
+    var p = propMap[drag.propId];
+    if (p) {
+      if (!drag.moved) {
+        // 单点双通道：自动安装（或通关后切换开关）
+        installProp(drag.propId);
+      } else {
+        var dBox = Math.hypot(p.grp.position.x - BOX_POS.x, p.grp.position.z - BOX_POS.z);
+        p.targetPos.copy(p.home);
+        if (dBox < 2.25) installProp(drag.propId);
+      }
+    }
+  } else if (drag.type === 'timer') {
+    advanceTestStep();
+  } else if (drag.type === 'cooler') {
+    if (installed.box) {
+      lidOpenAmt = lidOpenAmt > 0.4 ? 0.0 : 0.92;
+      beep([420, 500], 0.1);
+    }
+  }
+  drag = null;
+});
+
+/* ===== 顶部工具条、底部按钮与弹窗事件 ===== */
+function resetAll() {
+  resetGen++;
+  demo = false;
+  stopVoice();
+  celebrated = false;
+  stamps = { s1: false, s2: false, s3: false };
+  found = {};
+  installed = { box: false, water: false, therm: false, foam: false, tape: false, ice: false };
+  prediction1 = null;
+  curMinIdx = 0; curTemp = 4.0;
+  curve1 = []; curve2 = []; curve2Pass = false;
+  lidOpenAmt = 0.9; thermPeekT = 0; alarmFlashT = 0; urgentTarget = null;
+  activeTesting = false; heatMode = 'off'; timerPressT = 0;
+
+  props.forEach(function (p) {
+    p.installed = false;
+    p.grp.position.copy(p.home);
+    p.targetPos.copy(p.home);
+    p.bounceT = 0;
+  });
+
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#predColdBtn').classList.remove('picked');
+  $('#predHotBtn').classList.remove('picked');
+  $('#curveBadge').textContent = '保鲜线 ≤8℃';
+  $('#curveBadge').className = 'cc-badge';
+  timerTag.textContent = '⏱ 计时实测台 (0分)';
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = '';
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+
+  drawReadout(4.0, 0, 'ok');
+  renderCurveChart();
+  updateGuide(false);
+}
+
+$('#predColdBtn').addEventListener('click', function () { markInteracted(); pickPrediction('cold'); });
+$('#predHotBtn').addEventListener('click', function () { markInteracted(); pickPrediction('hot'); });
+$('#stepTimeBtn').addEventListener('click', function () { markInteracted(); advanceTestStep(); });
+
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted();
+  voiceOn = !voiceOn;
+  this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted();
+  if (demo) return;
+  resetAll();
+  demo = true;
+  speak('现在演示工程师迭代制作冷藏箱：先拼 1.0 首测发现升温太快，再升级 2.0 隔热密封达标！', true);
+  safeDelay(function () { installProp('box'); }, 700);
+  safeDelay(function () { installProp('water'); }, 1500);
+  safeDelay(function () { installProp('therm'); }, 2300);
+  safeDelay(function () { prediction1 = 'hot'; syncVisuals(); advanceTestStep(); }, 3200);
+  safeDelay(function () { advanceTestStep(); }, 4100);
+  safeDelay(function () { advanceTestStep(); }, 5000);
+  safeDelay(function () { installProp('foam'); }, 6200);
+  safeDelay(function () { installProp('tape'); }, 7000);
+  safeDelay(function () { installProp('ice'); }, 7800);
+  safeDelay(function () { advanceTestStep(); }, 8700);
+  safeDelay(function () { advanceTestStep(); }, 9500);
+  safeDelay(function () { advanceTestStep(); }, 10300);
+  safeDelay(function () {
+    resetAll();
+    speak('演示结束啦！现在轮到你亲手拼装、首测并升级 2.0 冷藏箱吧！', true);
+  }, 11800);
+});
+
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); updateGuide(false); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt');
+  if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok');
+    $('#qFb').textContent = '🌸 答对啦！多次检验改进达标再量产，获得本课小红花！';
+    saveProgress(LESSON_ID, true);
+    beep([523, 659, 784, 1046], 0.22);
+    speak('答对啦！工程师通过多次检验找出不足并迭代优化，达到保鲜标准后再量产，获得本课小红花！', true);
+  } else {
+    b.classList.add('bad');
+    var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h;
+    beep([260, 210], 0.18);
+    speak(h, true);
+  }
+});
+
+/* ===== 帧循环（wall-clock 弹出 + dt 钳位 + 单焦点 #targetCue 防遮挡钳位） ===== */
+var introT0 = performance.now(), lastT = performance.now();
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+function positionTag(el, worldPos, dy) {
+  var p = projectToScreen(worldPos);
+  el.style.left = Math.max(70, Math.min(window.innerWidth - 268, p.x)) + 'px';
+  el.style.top = Math.max(76, Math.min(window.innerHeight - 16, p.y + (dy || 0))) + 'px';
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var t = now / 1000;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  live.scale.setScalar(0.01 + 0.99 * (1 - Math.pow(1 - pop, 3)));
+
+  // 暖灯呼吸光
+  lampBulbMat.emissiveIntensity = 0.75 + 0.25 * Math.sin(t * 4.5);
+
+  // 箱盖平滑开合 + 读数瞬间微掀
+  if (thermPeekT > 0) thermPeekT = Math.max(0, thermPeekT - dt * 1.15);
+  var peekBoost = Math.sin(thermPeekT * Math.PI);
+  var targetLidRot = -(lidOpenAmt * 1.38 + peekBoost * 0.45);
+  lidPivot.rotation.x += (targetLidRot - lidPivot.rotation.x) * Math.min(1, dt * 8);
+
+  // 温度计快读弹出再落回 + 液柱高度按温度平滑变化
+  var targetThermY = 0.14 + peekBoost * 0.72;
+  thermInGrp.position.y += (targetThermY - thermInGrp.position.y) * Math.min(1, dt * 10);
+  var frac = Math.max(0.14, Math.min(1.0, curTemp / 24.0));
+  thermCol.scale.y += (frac - thermCol.scale.y) * Math.min(1, dt * 7);
+  thermCol.position.y = 0.12 + thermCol.scale.y * 0.37;
+  readoutPanel.lookAt(camera.position);
+
+  // 1.0 漏气黑缝警示闪烁 + 2.0 蓝冰保鲜光环
+  if (alarmFlashT > 0) alarmFlashT = Math.max(0, alarmFlashT - dt);
+  gapMat.emissiveIntensity = alarmFlashT > 0 ? (0.4 + 0.5 * Math.abs(Math.sin(t * 14))) : (heatMode === 'penetrate' ? 0.32 : 0.0);
+  var auraTarget = (installed.foam && installed.tape && installed.ice) ? (0.13 + 0.05 * Math.sin(t * 3.5)) : 0.0;
+  coldAuraMat.opacity += (auraTarget - coldAuraMat.opacity) * Math.min(1, dt * 5);
+  padRingMat.color.set(alarmFlashT > 0 ? '#ef4444' : (fullUpgraded() ? '#22c55e' : '#38bdf8'));
+
+  // 3D 热浪箭头：穿透 vs 弹开
+  heatArrows.forEach(function (ha) {
+    ha.grp.visible = heatMode !== 'off' && installed.box;
+    if (!ha.grp.visible) return;
+    var cyc = (t * 1.25 + ha.phase) % 1;
+    if (heatMode === 'penetrate') {
+      // 穿过薄壁与缝隙直入箱内
+      ha.grp.position.set(
+        ha.cfg.sx + ha.cfg.dir.x * cyc * 1.35,
+        ha.cfg.sy + ha.cfg.dir.y * cyc * 0.95,
+        ha.cfg.sz + ha.cfg.dir.z * cyc * 0.4
+      );
+      ha.grp.scale.setScalar(1.05);
+    } else {
+      // 被厚泡沫与密封胶带弹回！
+      var bounce = cyc < 0.5 ? (cyc * 0.8) : ((1 - cyc) * 0.8);
+      ha.grp.position.set(
+        ha.cfg.sx + ha.cfg.dir.x * bounce * 0.85,
+        ha.cfg.sy + ha.cfg.dir.y * bounce * 0.65,
+        ha.cfg.sz
+      );
+      ha.grp.scale.setScalar(0.85);
+    }
+  });
+
+  // 计时台指针旋转与按钮按压反馈
+  var targetHandRot = -(curMinIdx / 3) * Math.PI * 1.5;
+  handPivot.rotation.z += (targetHandRot - handPivot.rotation.z) * Math.min(1, dt * 7);
+  if (timerPressT > 0) timerPressT = Math.max(0, timerPressT - dt);
+  timerBtnMesh.position.y = 0.36 - (timerPressT > 0 ? 0.05 : 0);
+  timerBtnMat.emissiveIntensity = baseReady() ? (0.45 + 0.25 * Math.sin(t * 5)) : 0.12;
+
+  // 6 个桌面材料平滑复位、弹回、选中圈光与浮标更新
+  props.forEach(function (p) {
+    if (!drag || drag.propId !== p.def.id) {
+      p.grp.position.lerp(p.targetPos, Math.min(1, dt * 11));
+      if (p.bounceT > 0) {
+        p.bounceT = Math.max(0, p.bounceT - dt);
+        p.grp.position.y = p.targetPos.y + Math.abs(Math.sin(p.bounceT * 14)) * 0.42 * p.bounceT;
+      }
+    }
+    var locked = p.def.stage === 2 && !stamps.s1;
+    var isTarget = urgentTarget === p.def.id;
+    p.rimMat.color.set(p.installed ? '#22c55e' : (isTarget ? '#ef4444' : (locked ? '#475569' : '#38bdf8')));
+    p.rimMat.emissiveIntensity = p.installed ? 0.35 : (isTarget ? 0.8 : (locked ? 0 : 0.25 + 0.15 * Math.sin(t * 5)));
+    p.tagEl.className = 'ntag' + (p.installed ? ' done' : '');
+    p.tagEl.textContent = (p.installed ? '✓ ' : '') + p.def.name + (celebrated && p.def.stage === 2 ? (p.installed ? ' (可卸)' : ' (可装)') : '');
+    positionTag(p.tagEl, new THREE.Vector3(p.grp.position.x, p.grp.position.y + 0.82, p.grp.position.z), -2);
+  });
+
+  // 常驻浮标位置更新
+  positionTag(lampTag, new THREE.Vector3(-2.35, 1.82, -1.78), -2);
+  boxTag.textContent = installed.box ? (fullUpgraded() ? '📦 2.0 升级冷藏箱' : '📦 1.0 基础纸箱') : '📦 冷藏箱拼装台';
+  positionTag(boxTag, new THREE.Vector3(BOX_POS.x, installed.box ? 1.56 : 0.55, BOX_POS.z), -4);
+  positionTag(timerTag, new THREE.Vector3(TIMER_POS.x, 1.30, TIMER_POS.z), -2);
+
+  // 单焦点跳动 #targetCue（自动避让顶部 #guideBar、右上 #notes、右下 #curveCard，U10）
+  if (!celebrated && !drag && !demo) {
+    var cuePos = null, cueTxt = '', urgent = !!urgentTarget;
+    if (!installed.box) {
+      cuePos = propMap.box.grp.position.clone().add(new THREE.Vector3(0, 1.05, 0));
+      cueTxt = urgentTarget === 'box' ? '👉 先按顺序拼装「纸箱主体」' : '👆 点或拖「纸箱主体」到拼装台';
+    } else if (!installed.water) {
+      cuePos = propMap.water.grp.position.clone().add(new THREE.Vector3(0, 1.05, 0));
+      cueTxt = '👆 点或拖「冷藏矿泉水」入箱';
+    } else if (!installed.therm) {
+      cuePos = propMap.therm.grp.position.clone().add(new THREE.Vector3(0, 1.05, 0));
+      cueTxt = '👆 点或拖「温度计」轻放测温';
+    } else if (!stamps.s1) {
+      cuePos = TIMER_POS.clone().add(new THREE.Vector3(0, 1.48, 0));
+      cueTxt = curMinIdx === 0 ? '👆 点计时实测台测 1.0 保鲜曲线' : ('👆 再点计时台推进至 ' + ((curMinIdx + 1) * 20) + '分');
+    } else if (!fullUpgraded()) {
+      var nextUp = urgentTarget && propMap[urgentTarget] && !installed[urgentTarget]
+        ? urgentTarget
+        : (!installed.foam ? 'foam' : (!installed.tape ? 'tape' : 'ice'));
+      cuePos = propMap[nextUp].grp.position.clone().add(new THREE.Vector3(0, 1.05, 0));
+      cueTxt = urgent ? ('👉 补齐「' + propMap[nextUp].def.name + '」堵住热浪！') : ('👆 点或拖「' + propMap[nextUp].def.name + '」升级');
+    } else if (!stamps.s3) {
+      cuePos = TIMER_POS.clone().add(new THREE.Vector3(0, 1.48, 0));
+      cueTxt = curMinIdx === 0 ? '👆 点计时实测台验证 2.0 保鲜！' : ('👆 再点计时台推进至 ' + ((curMinIdx + 1) * 20) + '分');
+    }
+    if (cuePos) {
+      var sp = projectToScreen(cuePos);
+      var safeX = Math.max(145, Math.min(window.innerWidth - 290, sp.x));
+      var safeY = Math.max(96, Math.min(window.innerHeight - 76, sp.y));
+      cueEl.textContent = cueTxt;
+      cueEl.classList.toggle('urgent', urgent);
+      cueEl.style.left = safeX + 'px';
+      cueEl.style.top = safeY + 'px';
+      cueEl.classList.add('show');
+    } else {
+      cueEl.classList.remove('show');
+    }
+  } else {
+    cueEl.classList.remove('show');
+  }
+
+  tickConfetti();
+  renderer.render(scene, camera);
+}
+
+/* ===== 只读调试与投影接口 ===== */
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      stamps: Object.assign({}, stamps),
+      installed: Object.assign({}, installed),
+      curMinIdx: curMinIdx,
+      curTemp: curTemp,
+      curve1: curve1.slice(),
+      curve2: curve2.slice(),
+      urgentTarget: urgentTarget
+    };
+  },
+  screenPos: function (targetId) {
+    if (targetId === 'timer') return projectToScreen(TIMER_POS.clone().add(new THREE.Vector3(0, 0.55, 0)));
+    if (targetId === 'cooler') return projectToScreen(BOX_POS.clone().add(new THREE.Vector3(0, 0.72, 0)));
+    if (propMap[targetId]) {
+      var p = propMap[targetId].grp.position;
+      return projectToScreen(new THREE.Vector3(p.x, p.y + 0.36, p.z));
+    }
+    return null;
+  }
+};
+
+renderCurveChart();
+updateGuide(false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第20课 四季星空 · 星象仪与北斗立体模型台</title>
+<style>
+:root{--accent:#1d4ed8;--accent-dark:#1e40af;--green:#15803d;--amber:#d97706;--ink:#1e293b;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0a1030;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#475569;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid #93c5fd;
+  box-shadow:0 4px 16px rgba(15,23,42,.28)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid #cbd5e1;color:#334155;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#475569;font-weight:700}
+
+/* 顶中步进引导条 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(460px,calc(100vw - 650px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(239,246,255,.97);
+  border:2px solid #1d4ed8;box-shadow:0 6px 18px rgba(30,64,175,.26);
+  font-size:13px;font-weight:800;color:#1e3a8a;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid #cbd5e1;
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#334155;cursor:pointer;
+  box-shadow:0 3px 0 #94a3b8;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#dbeafe;border:1.5px solid var(--accent);color:#1e40af;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(29,78,216,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上窄版可收起发现栏 + 原型I点击回放 */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:234px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid #93c5fd;box-shadow:0 6px 18px rgba(15,23,42,.28)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-size:11px;font-weight:800;color:#475569;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:11px;font-weight:800;
+  border:1.5px dashed #93c5fd;color:#64748b;background:#eff6ff;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #dbeafe;border-left:3.5px solid #1d4ed8;
+  font-size:11.8px;font-weight:700;line-height:1.38;cursor:pointer;transition:all .15s;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk:hover{background:#eff6ff;border-color:#60a5fa}
+.stk.playing{background:#fef3c7;border-left-color:#d97706}
+.stk b{color:#1e40af}
+.stk .replay-hint{display:inline-block;margin-top:2px;font-size:10px;color:#1d4ed8;font-weight:800}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上状态徽章 */
+#phaseBadge{position:fixed;left:14px;top:78px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #93c5fd;
+  font-size:12.5px;font-weight:900;color:#1e3a8a;box-shadow:0 4px 12px rgba(15,23,42,.22);pointer-events:none}
+
+/* 左下 2D 星空档案窗 */
+#dataPanel{position:fixed;left:14px;bottom:14px;z-index:5;width:258px;padding:9px 10px;border-radius:16px;
+  background:rgba(8,14,38,.93);border:1.5px solid rgba(147,197,253,.55);color:#f8fafc;
+  box-shadow:0 8px 24px rgba(15,23,42,.42);pointer-events:none}
+.dp-hdr{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;font-weight:900;color:#93c5fd;margin-bottom:5px}
+.dp-tag{padding:1px 7px;border-radius:99px;font-size:10.5px;font-weight:900;background:#1e40af;color:#dbeafe}
+.dp-tag.ok{background:#15803d;color:#dcfce7}
+.dp-tag.bad{background:#dc2626;color:#fff}
+#viewCv{display:block;width:100%;height:66px;border-radius:10px;background:#060b20;border:1px solid rgba(148,163,184,.28);margin-bottom:6px}
+.dp-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.dp-cell{padding:4px 6px;border-radius:8px;background:rgba(255,255,255,.06);border:1px solid rgba(148,163,184,.25);
+  font-size:10.8px;font-weight:800;color:#94a3b8;display:flex;align-items:center;justify-content:space-between}
+.dp-cell.got{background:rgba(29,78,216,.24);border-color:#60a5fa;color:#dbeafe}
+.dp-cell.done2{background:rgba(22,163,74,.22);border-color:#4ade80;color:#ecfdf5}
+
+/* 3D 浮标与名称标签 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.tag3d{position:absolute;transform:translate(-50%,-100%);padding:3.5px 9px;border-radius:11px;
+  background:rgba(15,23,42,.90);color:#f8fafc;font-size:11px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(147,197,253,.72);box-shadow:0 3px 10px rgba(0,0,0,.30);text-align:center;line-height:1.3}
+.tag3d.active{background:rgba(29,78,216,.96);border-color:#fde047;box-shadow:0 0 0 2px rgba(250,204,21,.55)}
+.tag3d.done{background:rgba(21,128,61,.95);border-color:#86efac}
+.tag3d.gold{background:rgba(180,83,9,.95);border-color:#fde68a}
+.tag3d.warn{background:rgba(185,28,28,.95);border-color:#fca5a5}
+.tag3d.north{background:rgba(30,27,75,.95);border-color:#c4b5fd}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 13px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:12.5px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.36);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.44)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-5px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.30);animation:popFloat 2.3s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+.fword.blue{background:rgba(30,64,175,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-60%) scale(.80)}15%{opacity:1;transform:translate(-50%,-105%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-145%) scale(1)}100%{opacity:0;transform:translate(-50%,-185%) scale(.95)}}
+
+/* 底部精简辅助胶囊（U7：1 个按钮） */
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #93c5fd;box-shadow:0 8px 24px rgba(15,23,42,.28)}
+.sbtn{height:38px;padding:0 15px;border-radius:12px;border:1.5px solid #cbd5e1;
+  background:#fff;color:#334155;font-family:inherit;font-size:13px;font-weight:900;cursor:pointer;
+  box-shadow:0 3px 0 #cbd5e1;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #1e40af,0 0 0 0 rgba(29,78,216,.5)}50%{box-shadow:0 3px 0 #1e40af,0 0 0 8px rgba(29,78,216,0)}}
+
+/* 通关彩带与巩固弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(15,23,42,.48);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(476px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(15,23,42,.38);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🌸 点底座「春」站，把春季星空转到面前再连线！</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè sì jì xīng kōng">第20课 四季星空</div>
+    <div class="hd-sub">活页 · 课本第 50 页「四季连线 × 五倍寻北 × 北斗立体模型」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🌟</span>
+  <span id="guideTxt">第1步：点底座四个季节站，把星空转盘转到对应季节，再点星座把它连线点亮！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🌟 阶段 1/3：连四季星座</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="lián sì jì xīng">连四季星</span>
+    <span class="st" id="st2" data-py="wǔ bèi xún běi">五倍寻北</span>
+    <span class="st" id="st3" data-py="lì tǐ běi dǒu">立体北斗</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="dataPanel">
+  <div class="dp-hdr"><span>🔭 星座连线与寻北档案</span><span class="dp-tag" id="obsBadge">观星中</span></div>
+  <canvas id="viewCv" width="238" height="66"></canvas>
+  <div class="dp-grid" id="dpGrid">
+    <div class="dp-cell" id="cell_spring"><span>🌸 春·大熊座</span><span>?</span></div>
+    <div class="dp-cell" id="cell_summer"><span>☀️ 夏·天蝎座</span><span>?</span></div>
+    <div class="dp-cell" id="cell_autumn"><span>🍂 秋·仙后座</span><span>?</span></div>
+    <div class="dp-cell" id="cell_winter"><span>❄️ 冬·猎户座</span><span>?</span></div>
+  </div>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn" id="nextSeasonBtn" type="button">🔄 换下一季星空</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la rèn sì jì xīng kōng zhǎo běi jí xīng la">太棒啦！认四季星空找北极星啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>地球公转让夜半球朝向不断改变，所以<b>不同季节看到的星座不同</b>：春见大熊、夏见天蝎、秋见仙后、冬见猎户。北斗星斗口两星连线向斗口方向延长<b>约5倍距离</b>，就能找到永不落方向的<b>北极星</b>，它总在正北方，帮我们辨认方向。而从侧面看北斗<b>立体模型</b>，勺子形状会"散开变形"——星座其实是七颗远近不同的恒星在地球视角上的<b>投影图案</b>！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">从侧面看北斗七星立体模型，"勺子"形状散开变形了，为什么？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-hint="星星在短短观察时间里不会自己跑动哦，再想想模型里七颗星的远近！">🚶 七颗星星自己移动了位置</button>
+        <button class="qopt" type="button" data-ok="1">💎 七颗星离地球远近不同，换个角度看投影形状就变了</button>
+        <button class="qopt" type="button" data-hint="盒子只是挂星星的框架，没有挤压星星哦！">📦 是模型盒子把星星压扁了</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k5b'); } catch (e) {}
+
+var LESSON_ID = 'k5b-20';
+var BOOK_PROGRESS_KEY = 'xk_k5b_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k5b'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线语音 ===== */
+var actx = null;
+function beep(freqs, dur) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.075);
+      g.gain.setValueAtTime(0.001, t + idx * 0.075);
+      g.gain.exponentialRampToValueAtTime(0.10, t + idx * 0.075 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.075 + (dur || 0.19));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.075); o.stop(t + idx * 0.075 + (dur || 0.21));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#38bdf8', '#22c55e', '#f59e0b', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 86; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 星象仪实验台 ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#0a1030');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 90);
+var CAM_HOME = new THREE.Vector3(7.6, 5.6, 7.9);
+var CAM_LOOK = new THREE.Vector3(-0.30, 1.75, -0.30);
+camera.position.copy(CAM_HOME);
+camera.lookAt(CAM_LOOK);
+
+scene.add(new THREE.HemisphereLight(0xddeeff, 0x2a2438, 0.58));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.06);
+sunL.position.set(-5.5, 11.2, 5.8);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -9; sunL.shadow.camera.right = 9;
+sunL.shadow.camera.top = 8; sunL.shadow.camera.bottom = -8;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(6.5, 5.0, -4.2);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([102,102,102,255, 178,178,178,255, 232,232,232,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+// 深空星幕墙 + 深胡桃木桌 + 深蓝观星垫
+var wallTex = ctex(1024, 512, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#050a20'); gr.addColorStop(0.65, '#0c1440'); gr.addColorStop(1, '#16205a');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 260; i++) {
+    g.fillStyle = 'rgba(226,232,255,' + (0.25 + Math.random() * 0.7).toFixed(2) + ')';
+    g.beginPath(); g.arc(Math.random() * w, Math.random() * h * 0.9, Math.random() * 1.5 + 0.4, 0, 6.29); g.fill();
+  }
+});
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(40, 16), new THREE.MeshBasicMaterial({ map: wallTex }));
+backWall.position.set(0, 5.2, -6.2); scene.add(backWall);
+
+var walnutTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#3d2415'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 90; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(18,8,2,0.18)' : 'rgba(120,78,46,0.10)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+walnutTex.wrapS = walnutTex.wrapT = THREE.RepeatWrapping; walnutTex.repeat.set(3, 2);
+var deskFloor = new THREE.Mesh(new THREE.PlaneGeometry(50, 40), new THREE.MeshLambertMaterial({ map: walnutTex }));
+deskFloor.rotation.x = -Math.PI / 2; deskFloor.position.y = -0.10; deskFloor.receiveShadow = true;
+scene.add(deskFloor);
+
+var matTex = ctex(1024, 640, function (g, w, h) {
+  g.fillStyle = '#0e1a3e'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(147,197,253,0.16)'; g.lineWidth = 1.5;
+  for (var x = 24; x < w; x += 32) { g.beginPath(); g.moveTo(x, 16); g.lineTo(x, h - 16); g.stroke(); }
+  for (var y = 24; y < h; y += 32) { g.beginPath(); g.moveTo(16, y); g.lineTo(w - 16, y); g.stroke(); }
+  g.strokeStyle = '#60a5fa'; g.lineWidth = 4; g.strokeRect(14, 14, w - 28, h - 28);
+  g.strokeStyle = 'rgba(147,197,253,0.55)'; g.lineWidth = 2; g.strokeRect(22, 22, w - 44, h - 44);
+  // 北斗勺形示意
+  g.strokeStyle = '#fde047'; g.lineWidth = 3.5; g.lineCap = 'round';
+  var pts = [[86,52],[122,44],[158,50],[186,76],[164,108],[122,104],[96,86]];
+  g.beginPath();
+  pts.forEach(function (p, i) { i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); });
+  g.closePath();
+  g.moveTo(186, 76); g.lineTo(300, 30); // 斗口延长5倍示意
+  g.stroke();
+  g.fillStyle = '#c4b5fd'; g.beginPath(); g.arc(300, 30, 7, 0, 6.29); g.fill();
+  g.fillStyle = '#dbeafe'; g.font = 'bold 20px "Microsoft YaHei",sans-serif'; g.textAlign = 'left';
+  g.fillText('×5 → 北极星', 312, 36);
+  g.fillStyle = 'rgba(191,219,254,0.7)'; g.font = 'bold 20px "Microsoft YaHei",sans-serif';
+  g.fillText('SKY DOME OBSERVATORY 20', 36, 96);
+});
+var matMesh = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.08, 6.2), new THREE.MeshLambertMaterial({ map: matTex }));
+matMesh.position.set(-0.45, -0.05, -0.20); matMesh.receiveShadow = true;
+scene.add(matMesh);
+
+var live = new THREE.Group();
+scene.add(live);
+
+/* ===== 星象仪穹顶 ===== */
+var DC = new THREE.Vector3(-0.35, 2.05, -0.45); // 穹顶球心
+var DR = 2.55;
+var CAM_AZ = 46; // 摄像机方位
+
+var domeGrp = new THREE.Group();
+domeGrp.position.copy(DC);
+live.add(domeGrp);
+
+// 穹顶线框
+var domeWire = new THREE.Mesh(
+  new THREE.SphereGeometry(DR, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.10, wireframe: true, side: THREE.DoubleSide })
+);
+domeGrp.add(domeWire);
+// 观星台座
+var baseDisc = mesh(new THREE.CylinderGeometry(2.35, 2.6, 0.34, 36), toon('#1e2c56'));
+baseDisc.position.set(DC.x, 0.17, DC.z);
+live.add(baseDisc);
+var baseRing = new THREE.Mesh(new THREE.TorusGeometry(2.5, 0.05, 8, 40), toon('#60a5fa'));
+baseRing.rotation.x = Math.PI / 2;
+baseRing.position.set(DC.x, 0.36, DC.z);
+live.add(baseRing);
+
+/* ===== 星座数据（球面局部坐标，az/elev 单位度） ===== */
+function domePos(az, el, rScale) {
+  var a = az * Math.PI / 180, e = el * Math.PI / 180;
+  var r = DR * (rScale || 1);
+  return new THREE.Vector3(r * Math.cos(e) * Math.sin(a), r * Math.sin(e), r * Math.cos(e) * Math.cos(a));
+}
+var SEASONS = [
+  { id: 'spring', label: '春', constel: '大熊座·北斗', azOff: 0, color: 0xfde047,
+    stars: [[15, 38], [2, 46], [-12, 50], [-24, 44], [-33, 34], [-30, 22], [-16, 20]],
+    links: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 0], [2, 6]] },
+  { id: 'summer', label: '夏', constel: '天蝎座', azOff: 90, color: 0xf87171,
+    stars: [[10, 52], [2, 44], [-4, 36], [-8, 27], [-6, 18], [-14, 12], [-24, 16], [-30, 26]],
+    links: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7]] },
+  { id: 'autumn', label: '秋', constel: '仙后座', azOff: 180, color: 0xc4b5fd,
+    stars: [[16, 42], [4, 50], [-8, 44], [-20, 52], [-32, 42]],
+    links: [[0, 1], [1, 2], [2, 3], [3, 4]] },
+  { id: 'winter', label: '冬', constel: '猎户座', azOff: 270, color: 0x93c5fd,
+    stars: [[12, 55], [-2, 50], [-16, 55], [10, 40], [-2, 36], [-14, 40], [-2, 20]],
+    links: [[0, 3], [1, 4], [2, 5], [3, 4], [4, 5], [3, 6], [5, 6]] }
+];
+var seasonStars = {}; // seasonId -> [{mesh, basePos}]
+var seasonLinkLines = {}; // seasonId -> THREE.LineSegments (未点亮/点亮)
+var seasonGroup = {};
+
+SEASONS.forEach(function (sn) {
+  var grp = new THREE.Group();
+  domeGrp.add(grp);
+  seasonGroup[sn.id] = grp;
+  var starMeshes = [];
+  sn.stars.forEach(function (p, i) {
+    var pos = domePos(sn.azOff + p[0], p[1]);
+    var star = new THREE.Mesh(new THREE.SphereGeometry(0.062, 10, 8), new THREE.MeshBasicMaterial({ color: 0xe2e8f0 }));
+    star.position.copy(pos);
+    grp.add(star);
+    starMeshes.push({ mesh: star, base: pos });
+  });
+  seasonStars[sn.id] = starMeshes;
+  // 连线（先隐藏）
+  var pts = [];
+  sn.links.forEach(function (lk) {
+    pts.push(starMeshes[lk[0]].base, starMeshes[lk[1]].base);
+  });
+  var geo = new THREE.BufferGeometry().setFromPoints(pts);
+  var line = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: sn.color, transparent: true, opacity: 0 }));
+  grp.add(line);
+  seasonLinkLines[sn.id] = line;
+});
+
+// 散点星空（穹顶装饰）
+var decoStars = [];
+for (var di = 0; di < 60; di++) {
+  var dpos = domePos(Math.random() * 360, 8 + Math.random() * 60);
+  var ds = new THREE.Mesh(new THREE.SphereGeometry(0.028, 6, 5), new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.5 }));
+  ds.position.copy(dpos);
+  domeGrp.add(ds);
+  decoStars.push(ds);
+}
+
+/* ===== 四季站牌（底座四周，不随穹顶转） ===== */
+var stopHits = [], stopTagEls = {};
+SEASONS.forEach(function (sn, i) {
+  var az = (CAM_AZ + i * 90) * Math.PI / 180;
+  var px = DC.x + 2.62 * Math.sin(az), pz = DC.z + 2.62 * Math.cos(az);
+  var g = new THREE.Group();
+  var post = mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.5, 8), toon('#1e40af'));
+  post.position.y = 0.25; g.add(post);
+  var ball = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), new THREE.MeshBasicMaterial({ color: sn.color }));
+  ball.position.y = 0.56; g.add(ball);
+  var hit = new THREE.Mesh(new THREE.SphereGeometry(0.52, 10, 8), new THREE.MeshBasicMaterial({ visible: false }));
+  hit.position.y = 0.35; hit.userData = { seasonId: sn.id };
+  g.add(hit);
+  stopHits.push(hit);
+  var el = document.createElement('div');
+  el.className = 'tag3d';
+  el.textContent = sn.label + '·' + sn.constel;
+  $('#nameTags').appendChild(el);
+  stopTagEls[sn.id] = el;
+  g.position.set(px, 0.36, pz);
+  live.add(g);
+});
+
+/* ===== 北极星与罗盘（阶段2） ===== */
+var polarisStar = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 12), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+polarisStar.visible = false;
+domeGrp.add(polarisStar);
+var polarisTagEl = document.createElement('div');
+polarisTagEl.className = 'tag3d gold';
+polarisTagEl.textContent = '⭐ 北极星（正北）';
+$('#nameTags').appendChild(polarisTagEl);
+var extLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+var extLine = new THREE.LineSegments(extLineGeo, new THREE.LineBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0 }));
+domeGrp.add(extLine);
+var compassTagEls = {};
+['北', '东', '南', '西'].forEach(function (d) {
+  var el = document.createElement('div');
+  el.className = 'tag3d north';
+  el.textContent = d;
+  el.style.display = 'none';
+  $('#nameTags').appendChild(el);
+  compassTagEls[d] = el;
+});
+
+/* ===== 3D 北斗立体模型盒（阶段3） ===== */
+var boxGrp = new THREE.Group();
+boxGrp.position.set(2.55, 1.72, 1.15);
+boxGrp.visible = false;
+live.add(boxGrp);
+var boxFrame = new THREE.LineSegments(
+  new THREE.EdgesGeometry(new THREE.BoxGeometry(1.5, 1.5, 1.5)),
+  new THREE.LineBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.75 })
+);
+boxGrp.add(boxFrame);
+var boxGlow = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 1.5), new THREE.MeshBasicMaterial({ color: 0x1d4ed8, transparent: true, opacity: 0.06 }));
+boxGrp.add(boxGlow);
+// 悬吊绳
+var hangers = new THREE.Group();
+boxGrp.add(hangers);
+[[-0.7, 0.75, -0.7], [0.7, 0.75, -0.7], [-0.7, 0.75, 0.7], [0.7, 0.75, 0.7]].forEach(function (p) {
+  var rope = mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.85, 5), toon('#cbd5e1'));
+  rope.position.set(p[0], 1.2, p[2]);
+  hangers.add(rope);
+});
+// 七星真实远近感（深度不同）
+var boxStars = [];
+var boxStarData = [[-0.52, 0.30, -0.40, 0.085], [-0.30, 0.38, -0.18, 0.075], [-0.05, 0.34, 0.05, 0.08], [0.22, 0.26, 0.28, 0.07], [0.34, -0.05, 0.36, 0.065], [0.08, -0.12, 0.20, 0.06], [-0.20, -0.05, -0.10, 0.07]];
+boxStarData.forEach(function (p) {
+  var s = new THREE.Mesh(new THREE.SphereGeometry(p[3], 10, 8), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+  s.position.set(p[0], p[1], p[2]);
+  boxGrp.add(s);
+  boxStars.push(s);
+});
+var boxHit = new THREE.Mesh(new THREE.SphereGeometry(1.15, 12, 10), new THREE.MeshBasicMaterial({ visible: false }));
+boxHit.userData = { act: 'box' };
+boxGrp.add(boxHit);
+var boxTagEl = document.createElement('div');
+boxTagEl.className = 'tag3d gold';
+boxTagEl.textContent = '📦 北斗立体模型（拖我转着看）';
+$('#nameTags').appendChild(boxTagEl);
+
+/* ===== 投影与浮字 ===== */
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(v3, text, cls) {
+  var sp = projectToScreen(v3);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(170, Math.min(window.innerWidth - 270, sp.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 105, sp.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { el.remove(); }, 2350);
+}
+
+/* ===== 状态与安全延时 ===== */
+var resetGen = 0, demo = false;
+function safeDelay(fn, ms) {
+  var gen = resetGen;
+  return setTimeout(function () { if (gen === resetGen) fn(); }, ms);
+}
+
+function freshState() {
+  return {
+    domeYaw: 0, targetYaw: null,
+    connected: {},
+    connectAnim: {},   // seasonId -> 0..1
+    pointerPicks: [],  // 已点的斗口星
+    polarisFound: false,
+    boxDown: false,
+    boxYaw: 0, boxPitch: 0,
+    rotAccum: 0,
+    viewSide: false, viewTop: false,
+    wrongPick: 0
+  };
+}
+var state = freshState();
+var found = {}, stamps = { s1: false, s2: false, s3: false }, celebrated = false;
+var urgentTarget = null, urgentText = '', urgentUntil = 0;
+function setUrgent(target, text, ms) {
+  urgentTarget = target; urgentText = text; urgentUntil = performance.now() + (ms || 5600);
+}
+function currentSeason() {
+  // 穹顶把哪个星座转到摄像机方位（CAM_AZ）
+  var best = SEASONS[0], bd = 999;
+  SEASONS.forEach(function (sn) {
+    var worldAz = ((sn.azOff + state.domeYaw * 180 / Math.PI) % 360 + 360) % 360;
+    var d = Math.abs(((worldAz - CAM_AZ) % 360 + 540) % 360 - 180);
+    if (d < bd) { bd = d; best = sn; }
+  });
+  return best;
+}
+
+/* ===== 2D 档案 ===== */
+var viewCv = $('#viewCv'), viewCtx = viewCv.getContext('2d');
+function drawViewPanel() {
+  var w = viewCv.width, h = viewCv.height, g = viewCtx;
+  g.clearRect(0, 0, w, h);
+  g.fillStyle = '#060b20'; g.fillRect(0, 0, w, h);
+  var cnt = Object.keys(state.connected).length;
+  g.fillStyle = '#93c5fd'; g.font = 'bold 11px "Microsoft YaHei",sans-serif'; g.textAlign = 'left';
+  g.fillText('四季连线：' + cnt + ' / 4', 10, 18);
+  if (state.polarisFound) {
+    g.fillStyle = '#fde047';
+    g.fillText('⭐ 北极星已锁定 · 罗盘已点亮', 10, 38);
+  } else {
+    g.fillStyle = '#94a3b8';
+    g.fillText('目标：斗口双星连线 ×5 寻北极星', 10, 38);
+  }
+  var viewTxt = !state.boxDown ? '模型盒待降落' : (state.boxPitch > 1.0 ? '顶部视角：勺形翻转' : (Math.abs(state.boxPitch) > 0.45 ? '侧面视角：勺形散开' : '正面视角：勺形完整'));
+  g.fillStyle = state.boxDown ? '#c4b5fd' : '#64748b';
+  g.fillText('模型视角：' + viewTxt + '（累计' + Math.round(state.rotAccum * 57.3) + '°）', 10, 58);
+  var badge = $('#obsBadge');
+  if (celebrated) { badge.textContent = '✅ 观星毕业'; badge.className = 'dp-tag ok'; }
+  else if (stamps.s3) { badge.textContent = '立体观察中'; badge.className = 'dp-tag'; }
+  else { badge.textContent = '观星中'; badge.className = 'dp-tag'; }
+  SEASONS.forEach(function (sn) {
+    var cell = $('#cell_' + sn.id);
+    var ok = !!state.connected[sn.id];
+    cell.lastElementChild.textContent = ok ? '✅' : '?';
+    cell.className = 'dp-cell' + (ok ? ' got' : '');
+  });
+}
+
+/* ===== 发现记录（原型 I 回放） ===== */
+var snapRegistry = {};
+function addDiscovery(id, stampKey, html, spoken, snap) {
+  if (!found[id]) {
+    found[id] = true;
+    var item = document.createElement('div');
+    item.className = 'stk';
+    item.dataset.snap = id;
+    item.innerHTML = html + '<br><span class="replay-hint">↺ 点击回放此状态</span>';
+    if (snap) snapRegistry[id] = snap;
+    item.addEventListener('click', function () {
+      markInteracted();
+      replaySnap(id, item);
+    });
+    $('#ntList').appendChild(item);
+    $('#ntList').scrollTop = $('#ntList').scrollHeight;
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    $('#st' + stampKey.slice(1)).classList.add('lit');
+  }
+  if (spoken) speak(spoken);
+  updateGuide(false);
+  checkWin();
+}
+function replaySnap(id, el) {
+  var sn = snapRegistry[id];
+  if (!sn) return;
+  $$('.stk').forEach(function (n) { n.classList.remove('playing'); });
+  if (el) el.classList.add('playing');
+  if (sn.season !== undefined) gotoSeason(sn.season, true);
+  if (sn.boxView === 'side') { state.boxYaw = 0.9; state.boxPitch = 0.62; }
+  if (sn.boxView === 'top') { state.boxPitch = 1.15; }
+  if (sn.replaySpeech) speak(sn.replaySpeech);
+  beep([520, 680], 0.14);
+}
+
+function checkWin() {
+  if (celebrated || demo) return;
+  if (stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, false);
+    beep([523, 659, 784, 1046], 0.24);
+    burstConfetti();
+    updateGuide(false);
+    safeDelay(function () {
+      $('#winToast').classList.add('show');
+      speak('观星毕业啦！不同季节看到的星座不同，斗口双星连线五倍距离找到北极星，立体模型告诉我们星座只是地球视角的投影！快答对下面的小问题领取小红花吧！', true);
+    }, 680);
+  }
+}
+
+/* ===== 引导 ===== */
+var curGuideSpeech = '';
+function updateGuide(alsoSpeak) {
+  var bar = $('#guideBar'), ico = $('#guideIco'), txt = $('#guideTxt'), ph = $('#phaseBadge');
+  bar.classList.remove('done', 'warn');
+  var cnt = Object.keys(state.connected).length;
+
+  if (celebrated) {
+    bar.classList.add('done'); ico.textContent = '🏆';
+    txt.textContent = '观星毕业！可继续转四季穹顶、连线星座或拖立体模型换视角！';
+    ph.textContent = '🏆 观星毕业 · 自由星象台';
+    curGuideSpeech = '观星毕业啦！你可以继续转穹顶、连线星座，或者拖动立体模型从各种角度看北斗！';
+  } else if (!stamps.s1) {
+    var next = SEASONS.find(function (s) { return !state.connected[s.id]; });
+    ico.textContent = '🌟';
+    txt.textContent = '第1步：点「' + next.label + '」站转来' + next.constel + '，再点星座连线点亮（' + cnt + '/4）！';
+    ph.textContent = '🌟 阶段 1/3：连四季星座';
+    curGuideSpeech = '第一步，点季节站牌把星空转盘转过来，再点星座把亮星连线点亮，集齐春夏秋冬四个星座！';
+  } else if (!stamps.s2) {
+    if (state.pointerPicks.length < 2) {
+      ico.textContent = '🧭';
+      txt.textContent = '第2步：春季穹顶里，按顺序点北斗「斗口」两颗脉冲星，连线延长5倍找北极星！';
+      ph.textContent = '🧭 阶段 2/3：五倍寻北';
+      curGuideSpeech = '第二步，回到春季星空，按顺序点北斗斗口的两颗脉冲星，它们连线向斗口方向延长五倍距离，就能找到北极星！';
+    } else {
+      ico.textContent = '🧭';
+      txt.textContent = '五倍延长线延伸中……盯着金色连线找到北极星！';
+      ph.textContent = '🧭 阶段 2/3：延长五倍';
+      curGuideSpeech = '五倍延长线正在延伸，盯住金色连线的尽头，北极星马上出现！';
+    }
+  } else if (!stamps.s3) {
+    ico.textContent = '📦';
+    txt.textContent = '第3步：拖动北斗立体模型盒转到侧面和顶部，看勺子怎么散开变形！（' + Math.round(state.rotAccum * 57.3) + '°）';
+    ph.textContent = '📦 阶段 3/3：立体北斗';
+    curGuideSpeech = '第三步，拖动北斗立体模型盒，转到侧面再转到顶部，看看勺子形状怎么散开变形！';
+  }
+  if (alsoSpeak) speak(curGuideSpeech);
+}
+
+/* ===== 转动穹顶 ===== */
+function gotoSeason(seasonIdx, quiet) {
+  var sn = SEASONS[(seasonIdx % 4 + 4) % 4];
+  var wantYaw = -sn.azOff * Math.PI / 180 + CAM_AZ * Math.PI / 180;
+  var cur = state.domeYaw % (Math.PI * 2);
+  var diff = wantYaw - cur;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  state.targetYaw = state.domeYaw + diff;
+  if (!quiet) {
+    markInteracted();
+    beep([500, 660], 0.14);
+    urgentTarget = null;
+    speak('星空转盘转动！把' + sn.label + '季的' + sn.constel + '转到你面前！');
+  }
+}
+
+function connectSeason(sn) {
+  if (state.connected[sn.id]) {
+    speak(sn.constel + '已经连线点亮啦，去下一个季节吧！');
+    return;
+  }
+  state.connected[sn.id] = true;
+  beep([560, 720, 880], 0.18);
+  floatWord(new THREE.Vector3(0, DC.y + DR * 0.9, 0), '✨ ' + sn.constel + ' 连线点亮！', 'gold');
+  var names = {
+    spring: '春季夜空挂着大熊座的北斗七星，勺口始终指向北极星，是找方向的好帮手！',
+    summer: '夏季夜空的天蝎座弯着大钩子，心宿二是一颗火红的亮星！',
+    autumn: '秋季夜空的仙后座拖着闪亮的W形，和北斗隔着北极星遥遥相对！',
+    winter: '冬季夜空的猎户座最耀眼，腰带上三颗星排成一条直线！'
+  };
+  addDiscovery(
+    'conn_' + sn.id, Object.keys(state.connected).length === 4 ? 's1' : null,
+    '<b>' + sn.label + '季连线：</b>' + sn.constel + '已点亮' + (Object.keys(state.connected).length === 4 ? '，四季星座集齐！' : '！'),
+    names[sn.id],
+    { season: SEASONS.indexOf(sn), replaySpeech: '回放' + sn.label + '季连线：' + sn.constel + '！' }
+  );
+  if (Object.keys(state.connected).length === 4 && !stamps.s1) {
+    floatWord(new THREE.Vector3(0, DC.y + DR + 0.3, 0), '🌟 四季星座集齐！', '');
+  }
+  drawViewPanel();
+  updateGuide(false);
+}
+
+/* ===== 斗口寻北 ===== */
+var POINTER_IDX = [0, 1]; // 斗口两星（勺口前沿）
+function pickPointer(idx) {
+  markInteracted();
+  var sn = SEASONS[0];
+  if (state.pointerPicks.indexOf(idx) !== -1) return;
+  var expected = POINTER_IDX[state.pointerPicks.length];
+  if (idx !== expected) {
+    state.wrongPick++;
+    beep([260, 210], 0.16);
+    setUrgent('pointerStar' + expected, '👆 要点「斗口」的脉冲亮星！', 5200);
+    speak('这颗不是斗口的星哦！要按顺序点亮勺口前沿的两颗脉冲亮星，它们才是指路 pair！');
+    return;
+  }
+  state.pointerPicks.push(idx);
+  beep([560, 700], 0.14);
+  if (state.pointerPicks.length === 1) {
+    speak('第一颗斗口星点亮！再点旁边那颗，两星连线就要延长五倍啦！');
+  } else {
+    speak('两颗斗口星连起来了！连线正沿斗口方向延长五倍距离，盯住尽头……');
+    safeDelay(function () {
+      revealPolaris();
+    }, 1900);
+  }
+}
+function revealPolaris() {
+  if (state.polarisFound) return;
+  state.polarisFound = true;
+  var stars = seasonStars.spring;
+  var p1 = stars[POINTER_IDX[0]].base, p2 = stars[POINTER_IDX[1]].base;
+  var dir = p2.clone().sub(p1).normalize();
+  var ext = p2.clone().add(dir.clone().multiplyScalar((p2.distanceTo(p1)) * 4.5));
+  ext.normalize().multiplyScalar(DR * 0.99);
+  var pts = [p1, p2, p2, ext];
+  extLine.geometry.setFromPoints(pts);
+  polarisStar.position.copy(ext);
+  polarisStar.visible = true;
+  beep([523, 659, 784, 1046], 0.22);
+  floatWord(ext.clone().add(new THREE.Vector3(0, 0.25, 0)), '⭐ 北极星找到了！', 'gold');
+  // 罗盘点亮
+  var polAz = Math.atan2(ext.x, ext.z) * 180 / Math.PI;
+  [['北', polAz], ['东', polAz + 90], ['南', polAz + 180], ['西', polAz + 270]].forEach(function (cd) {
+    var pos = domePos(cd[1], 10);
+    var el = compassTagEls[cd[0]];
+    el.style.display = '';
+    el.dataset.az = cd[1];
+  });
+  addDiscovery(
+    'polaris', 's2',
+    '<b>五倍寻北：</b>斗口两星连线向斗口延长<b>约5倍</b>，正遇<b>北极星</b>！它总在正北！',
+    '北极星出现啦！斗口两星连线向斗口方向延长约五倍距离，正好撞见北极星！它几乎不动，永远指着正北方，晚上迷路就找它！',
+    { season: 0, replaySpeech: '回放寻北：斗口两星延长五倍，找到永远在正北的北极星！' }
+  );
+  // 模型盒降落
+  safeDelay(function () {
+    state.boxDown = true;
+    boxGrp.visible = true;
+    speak('叮！北斗立体模型盒降落啦！七颗星被吊在盒中不同的远近位置，拖动它转着看！');
+    updateGuide(false);
+  }, 1600);
+  drawViewPanel();
+}
+
+/* ===== 3D 拖拽 + 单点双通道（U8 最近命中优先） ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+var dragState = null;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+var pointerHitMeshes = [];
+var starHitMeshes = [];
+SEASONS.forEach(function (sn, si) {
+  seasonStars[sn.id].forEach(function (sm, i) {
+    var hit = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
+    hit.position.copy(sm.base);
+    hit.userData = { starOf: sn.id, starIdx: i };
+    seasonGroup[sn.id].add(hit);
+    starHitMeshes.push(hit);
+  });
+});
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+  // U8 两段式：季节站牌优先（桌面层），星体/模型其次（穹顶层）
+  var stopH = ray.intersectObjects(stopHits, false);
+  if (stopH.length) { gotoSeason(SEASONS.findIndex(function (s) { return s.id === stopH[0].object.userData.seasonId; })); return; }
+  var hits = ray.intersectObjects(starHitMeshes.concat([boxHit]), false);
+  if (!hits.length) return;
+  var obj = hits[0].object, ud = obj.userData || {};
+  if (ud.act === 'box') {
+    dragState = { kind: 'box', sx: e.clientX, sy: e.clientY, moved: false };
+    cv.classList.add('grabbing'); cv.setPointerCapture(e.pointerId);
+    return;
+  }
+  if (ud.starOf) { onStarTap(ud.starOf, ud.starIdx); return; }
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!dragState) return;
+  if (Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy) > 15) dragState.moved = true;
+  if (dragState.moved && dragState.kind === 'box') {
+    var dx = (e.clientX - dragState.lastX || 0) * 0.013;
+    var dy = (e.clientY - dragState.lastY || 0) * 0.011;
+    dragState.lastX = e.clientX; dragState.lastY = e.clientY;
+    state.boxYaw += dx;
+    state.boxPitch = Math.max(-1.25, Math.min(1.25, state.boxPitch + dy));
+    state.rotAccum += Math.abs(dx) + Math.abs(dy);
+    if (Math.abs(state.boxPitch) > 0.45) state.viewSide = true;
+    if (Math.abs(state.boxPitch) > 1.0) state.viewTop = true;
+    checkBoxStamp();
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!dragState) return;
+  var ds = dragState; dragState = null;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+  if (!ds.moved && ds.kind === 'box') {
+    // 单点模型盒 = 自动转到侧面视角（双通道）
+    var want = 0.62;
+    state.boxAuto = { pitch: want };
+    speak('模型盒自动转到侧面视角，你看勺子是不是开始散开变形啦！再拖一拖转到顶部看看！');
+  }
+});
+
+function onStarTap(seasonId, idx) {
+  var sn = SEASONS.find(function (s) { return s.id === seasonId; });
+  var isFront = currentSeason().id === seasonId;
+  if (!state.connected[seasonId]) {
+    if (isFront) { connectSeason(sn); return; }
+    // 不在面前：先转过来
+    gotoSeason(SEASONS.indexOf(sn));
+    return;
+  }
+  if (seasonId === 'spring' && stamps.s1 && !state.polarisFound) {
+    pickPointer(idx);
+    return;
+  }
+  speak(sn.constel + '已经点亮啦！' + (seasonId === 'spring' && !stamps.s1 ? '集齐四季星座后，再来点斗口双星找北极星！' : ''));
+}
+
+/* ===== 立体北斗盖章 ===== */
+function checkBoxStamp() {
+  if (stamps.s3 || !state.boxDown || celebrated || demo) return;
+  if (state.viewSide && state.viewTop && state.rotAccum > 2.6) {
+    addDiscovery(
+      'box_reveal', 's3',
+      '<b>立体北斗：</b>侧面/顶部看，勺形<b>散开变形</b>！星座只是地球视角的投影！',
+      '太震撼了！七颗星吊在盒子不同的远近位置，转到侧面和顶部，勺子形状完全散开变形！所以星座并不是真的勺子，只是七颗远近不同的恒星在地球视角上组成的投影图案！',
+      { boxView: 'side', replaySpeech: '回放立体北斗：侧面看勺形散开，星座只是投影图案！' }
+    );
+    floatWord(boxGrp.position.clone().add(new THREE.Vector3(0, 1.2, 0)), '📦 勺形散开！投影真相！', 'gold');
+  }
+}
+
+/* ===== 控件绑定 ===== */
+function resetAll() {
+  resetGen++; demo = false; stopVoice();
+  state = freshState();
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false; urgentTarget = null;
+  snapRegistry = {};
+  polarisStar.visible = false;
+  extLine.material.opacity = 0;
+  Object.keys(compassTagEls).forEach(function (k) { compassTagEls[k].style.display = 'none'; });
+  boxGrp.visible = false;
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  drawViewPanel(); updateGuide(false);
+}
+
+$('#nextSeasonBtn').addEventListener('click', function () {
+  markInteracted();
+  var next = SEASONS.find(function (s) { return !state.connected[s.id]; });
+  var idx = next ? SEASONS.indexOf(next) : (SEASONS.indexOf(currentSeason()) + 1) % 4;
+  gotoSeason(idx);
+});
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt'); if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok'); $('#qFb').textContent = '🌸 答对啦！获得本课小红花！'; $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true); beep([523, 659, 784], 0.2); speak('答对啦！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad'); var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h; $('#qFb').classList.remove('ok'); beep([260, 210], 0.18); speak(h, true);
+  }
+});
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted(); if (demo) return;
+  resetAll(); demo = true;
+  speak('演示第20课四季星空：转四季穹顶连四个星座，点斗口双星五倍寻北，最后拖立体模型看勺子散开变形！', true);
+  safeDelay(function () { gotoSeason(0, true); }, 500);
+  safeDelay(function () { connectSeason(SEASONS[0]); }, 2200);
+  safeDelay(function () { gotoSeason(1, true); }, 3400);
+  safeDelay(function () { connectSeason(SEASONS[1]); }, 5100);
+  safeDelay(function () { gotoSeason(2, true); }, 6300);
+  safeDelay(function () { connectSeason(SEASONS[2]); }, 8000);
+  safeDelay(function () { gotoSeason(3, true); }, 9200);
+  safeDelay(function () { connectSeason(SEASONS[3]); }, 10900);
+  safeDelay(function () { gotoSeason(0, true); }, 12100);
+  safeDelay(function () { state.pointerPicks = [0]; pickPointer(1); }, 13600);
+  safeDelay(function () { demo = false; resetAll(); speak('演示结束啦，轮到你亲手观星寻北吧！', true); }, 17500);
+});
+
+/* ===== 帧循环 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+function clampCuePos(sx, sy) {
+  var W = window.innerWidth, H = window.innerHeight;
+  var x = Math.max(150, Math.min(W - 285, sx));
+  var y = Math.max(102, Math.min(H - 92, sy));
+  if (x < 302 && y > H - 245) y = H - 250;
+  return { x: x, y: y };
+}
+
+function updateLabelsAndCue() {
+  // 季节站标签
+  SEASONS.forEach(function (sn, i) {
+    var az = (CAM_AZ + i * 90) * Math.PI / 180;
+    var sp = projectToScreen(new THREE.Vector3(DC.x + 2.62 * Math.sin(az), 1.0, DC.z + 2.62 * Math.cos(az)));
+    var el = stopTagEls[sn.id];
+    el.style.left = Math.max(90, Math.min(window.innerWidth - 240, sp.x)) + 'px';
+    el.style.top = Math.max(96, sp.y) + 'px';
+    var front = currentSeason().id === sn.id;
+    el.className = 'tag3d' + (state.connected[sn.id] ? ' done' : (front ? ' active' : ''));
+  });
+  // 北极星 + 罗盘
+  if (state.polarisFound) {
+    var pp = projectToScreen(polarisStar.position.clone().add(new THREE.Vector3(0, 0.22, 0)).applyMatrix4(domeGrp.matrixWorld));
+    polarisTagEl.style.left = pp.x + 'px'; polarisTagEl.style.top = pp.y + 'px';
+    Object.keys(compassTagEls).forEach(function (d) {
+      var el = compassTagEls[d];
+      var az = parseFloat(el.dataset.az);
+      var cp = projectToScreen(domePos(az, 8).add(new THREE.Vector3(0, 0.12, 0)).applyMatrix4(domeGrp.matrixWorld));
+      el.style.left = Math.max(80, Math.min(window.innerWidth - 120, cp.x)) + 'px';
+      el.style.top = Math.max(96, Math.min(window.innerHeight - 130, cp.y)) + 'px';
+    });
+  }
+  // 模型盒标签
+  if (boxGrp.visible) {
+    var bp = projectToScreen(boxGrp.position.clone().add(new THREE.Vector3(0, 1.55, 0)));
+    boxTagEl.style.left = Math.max(90, Math.min(window.innerWidth - 250, bp.x)) + 'px';
+    boxTagEl.style.top = Math.max(96, bp.y) + 'px';
+  }
+
+  if (celebrated || dragState || demo) { cueEl.classList.remove('show'); return; }
+  var isUrgent = false, focusTxt = '', targetScreen = null;
+
+  if (urgentTarget && performance.now() < urgentUntil && urgentTarget.indexOf('pointerStar') === 0) {
+    var idx = parseInt(urgentTarget.slice('pointerStar'.length), 10);
+    var sm = seasonStars.spring[idx];
+    var sp = projectToScreen(sm.base.clone().applyMatrix4(domeGrp.matrixWorld));
+    isUrgent = true; focusTxt = urgentText; targetScreen = sp;
+  } else if (!stamps.s1) {
+    var next = SEASONS.find(function (s) { return !state.connected[s.id]; });
+    var az = (CAM_AZ + SEASONS.indexOf(next) * 90) * Math.PI / 180;
+    targetScreen = projectToScreen(new THREE.Vector3(DC.x + 2.62 * Math.sin(az), 0.95, DC.z + 2.62 * Math.cos(az)));
+    focusTxt = '🌸 点「' + next.label + '」站转来' + next.constel + '！';
+  } else if (!stamps.s2 && state.pointerPicks.length < 2) {
+    var idx2 = POINTER_IDX[state.pointerPicks.length];
+    var sm2 = seasonStars.spring[idx2];
+    targetScreen = projectToScreen(sm2.base.clone().applyMatrix4(domeGrp.matrixWorld));
+    focusTxt = state.pointerPicks.length === 0 ? '🧭 点斗口第1颗脉冲星！' : '🧭 再点旁边那颗斗口星！';
+  } else if (!stamps.s3) {
+    if (state.boxDown) {
+      targetScreen = projectToScreen(boxGrp.position.clone().add(new THREE.Vector3(0, 0.4, 0)));
+      focusTxt = '📦 拖模型盒转到侧面和顶部！';
+    }
+  }
+
+  if (targetScreen) {
+    var cl = clampCuePos(targetScreen.x, targetScreen.y);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = cl.x + 'px';
+    cueEl.style.top = cl.y + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  // 穹顶旋转 tween
+  if (state.targetYaw !== null && !dragState) {
+    var diff = state.targetYaw - state.domeYaw;
+    var stepAbs = Math.min(Math.abs(diff), dt * 1.7);
+    state.domeYaw += Math.sign(diff) * stepAbs;
+    if (Math.abs(state.targetYaw - state.domeYaw) < 0.01) {
+      state.domeYaw = state.targetYaw;
+      state.targetYaw = null;
+    }
+  }
+  domeGrp.rotation.y = state.domeYaw;
+
+  // 连线动画
+  SEASONS.forEach(function (sn) {
+    var t = state.connectAnim[sn.id] || 0;
+    if (state.connected[sn.id] && t < 1) {
+      t = Math.min(1, t + dt * 1.4);
+      state.connectAnim[sn.id] = t;
+    }
+    seasonLinkLines[sn.id].material.opacity = t * 0.95;
+    var starMeshes = seasonStars[sn.id];
+    var front = currentSeason().id === sn.id;
+    starMeshes.forEach(function (sm, i) {
+      var isPointer = sn.id === 'spring' && POINTER_IDX.indexOf(i) !== -1 && stamps.s1 && !state.polarisFound;
+      var scale = 1 + Math.sin(tSec * 4 + i) * 0.14 + (isPointer ? 0.35 + Math.sin(tSec * 6) * 0.2 : 0);
+      sm.mesh.scale.setScalar(scale);
+      sm.mesh.material.color.setHex(front ? sn.color : 0xcbd5e1);
+    });
+  });
+  extLine.material.opacity = state.polarisFound ? 0.85 : 0;
+  if (state.polarisFound) polarisStar.scale.setScalar(1 + Math.sin(tSec * 5) * 0.15);
+
+  // 模型盒
+  if (state.boxDown && boxGrp.visible) {
+    boxGrp.rotation.y = state.boxYaw;
+    boxGrp.rotation.x = state.boxPitch;
+    boxGrp.position.y = 1.72 + Math.sin(tSec * 1.4) * 0.05;
+    boxGrp.visible = true;
+  }
+
+  // 散点星闪烁
+  decoStars.forEach(function (ds, i) {
+    ds.material.opacity = 0.3 + Math.abs(Math.sin(tSec * 1.2 + i)) * 0.4;
+  });
+
+  camera.lookAt(CAM_LOOK);
+  drawViewPanel();
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: {
+        domeYaw: Math.round(state.domeYaw * 100) / 100,
+        moving: state.targetYaw !== null || !!dragState,
+        connected: Object.assign({}, state.connected),
+        pointerPicks: state.pointerPicks.slice(),
+        polarisFound: state.polarisFound,
+        boxDown: state.boxDown,
+        rotAccum: Math.round(state.rotAccum * 100) / 100,
+        viewSide: state.viewSide,
+        viewTop: state.viewTop,
+        wrongPick: state.wrongPick,
+        seasonNow: currentSeason().id
+      },
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  debugRay: function (sx, sy) {
+    var r = cv.getBoundingClientRect();
+    ptr.set(((sx - r.left) / r.width) * 2 - 1, -((sy - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ptr, camera);
+    var hits = ray.intersectObjects(stopHits.concat(starHitMeshes, [boxHit]), false);
+    var c0 = stopHits[0].getWorldPosition(new THREE.Vector3());
+    return {
+      hits: hits.map(function (h) {
+        var ud = h.object.userData || {};
+        return { d: Math.round(h.distance * 100) / 100, kind: ud.seasonId || ud.starOf || ud.act || '?', idx: ud.starIdx };
+      }),
+      origin: ray.ray.origin.toArray().map(function (v) { return Math.round(v * 100) / 100; }),
+      dir: ray.ray.direction.toArray().map(function (v) { return Math.round(v * 100) / 100; }),
+      stop0: c0.toArray().map(function (v) { return Math.round(v * 100) / 100; }),
+      camPos: camera.position.toArray().map(function (v) { return Math.round(v * 100) / 100; }),
+      innerWH: [window.innerWidth, window.innerHeight],
+      rect: [r.width, r.height]
+    };
+  },
+  getScreenPos: function (key) {
+    var snKey = SEASONS.find(function (s) { return s.id === key; });
+    if (snKey) {
+      var i = SEASONS.indexOf(snKey);
+      var az = (CAM_AZ + i * 90) * Math.PI / 180;
+      return projectToScreen(new THREE.Vector3(DC.x + 2.62 * Math.sin(az), 0.55, DC.z + 2.62 * Math.cos(az)));
+    }
+    if (key.indexOf('star:') === 0) {
+      var parts = key.split(':');
+      var smX = seasonStars[parts[1]][parseInt(parts[2], 10)];
+      return projectToScreen(smX.base.clone().applyMatrix4(domeGrp.matrixWorld));
+    }
+    if (key === 'star_pointer0' || key === 'star_pointer1') {
+      var idx = parseInt(key.slice(-1), 10);
+      var sm = seasonStars.spring[idx];
+      return projectToScreen(sm.base.clone().applyMatrix4(domeGrp.matrixWorld));
+    }
+    if (key === 'front_constel') {
+      var sn = currentSeason();
+      var mid = sn.stars[Math.floor(sn.stars.length / 2)];
+      return projectToScreen(domePos(sn.azOff + mid[0], mid[1]).applyMatrix4(domeGrp.matrixWorld));
+    }
+    if (key === 'box') return projectToScreen(boxGrp.position.clone());
+    return null;
+  }
+};
+
+drawViewPanel();
+updateGuide(false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

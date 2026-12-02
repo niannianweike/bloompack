@@ -1,0 +1,2091 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第10课 浮力 · 沉浮测力与潜艇实验台</title>
+<style>
+:root{--accent:#0284c7;--accent-dark:#0369a1;--green:#15803d;--ink:#1e293b;--line:#cbd5e1;--card:rgba(255,253,248,.96)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#1e3a5f;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#64748b;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(15,23,42,.24)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#334155;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#475569;font-weight:700}
+
+/* 顶中分步小助手 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(470px,calc(100vw - 620px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(240,249,255,.97);
+  border:2px solid #0284c7;box-shadow:0 6px 18px rgba(3,105,161,.24);
+  font-size:13.5px;font-weight:800;color:#0c4a6e;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#334155;cursor:pointer;
+  box-shadow:0 3px 0 #94a3b8;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#e0f2fe;border:1.5px solid var(--accent);color:#0369a1;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(2,132,199,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上可收起窄版步进发现与回放板书（原型 I） */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:232px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(15,23,42,.24)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#475569;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:11px;font-weight:800;
+  border:1.5px dashed #cbd5e1;color:#64748b;background:#f8fafc;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:148px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #dbeafe;font-size:11.5px;font-weight:700;line-height:1.38;
+  cursor:pointer;transition:all .15s;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk:hover{border-color:#0284c7;background:#f0f9ff;transform:translateX(-2px)}
+.stk b{color:#0369a1}
+.stk .rp{display:inline-block;margin-left:4px;padding:0 5px;border-radius:99px;background:#e0f2fe;color:#0369a1;font-size:10px;font-weight:900}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上阶段徽章 */
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,248,.95);border:1.5px solid #7dd3fc;
+  font-size:12.5px;font-weight:900;color:#0c4a6e;box-shadow:0 4px 12px rgba(15,23,42,.18);pointer-events:none}
+
+/* 左下量化数据表（原型 I，宽 244px 高 <=174px 防遮挡） */
+#dataBox{position:fixed;left:14px;bottom:14px;z-index:5;width:244px;padding:8px 10px;border-radius:15px;
+  background:rgba(12,25,40,.93);border:1.5px solid rgba(125,211,252,.58);
+  box-shadow:0 8px 22px rgba(8,15,28,.36);color:#e0f2fe;pointer-events:none}
+.db-hd{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:900;margin-bottom:5px;color:#bae6fd}
+.db-sub{font-size:10px;color:#fde68a;font-weight:800}
+.db-tbl{width:100%;border-collapse:collapse;font-size:11px;font-weight:700}
+.db-tbl th{color:#7dd3fc;border-bottom:1px solid rgba(148,163,184,.35);padding:2px 2px;text-align:center;font-weight:800}
+.db-tbl td{padding:2.5px 2px;text-align:center;border-bottom:1px solid rgba(148,163,184,.16);color:#f1f5f9}
+.db-tbl tr.done td{color:#86efac}
+.db-tbl tr.cur td{background:rgba(56,189,248,.18)}
+.db-note{margin-top:4px;font-size:10.5px;color:#fde68a;font-weight:800;line-height:1.35}
+
+/* 连续滑块微调舱（仅 stage 2 / stage 3 显示，0 按钮不占 U7 配额！） */
+#sliderDock{position:fixed;left:50%;bottom:68px;transform:translateX(-50%);z-index:7;
+  display:none;align-items:center;gap:10px;padding:6px 14px;border-radius:14px;
+  background:rgba(15,23,42,.92);border:1.5px solid #38bdf8;color:#f8fafc;
+  box-shadow:0 6px 18px rgba(15,23,42,.32);font-size:12px;font-weight:800;white-space:nowrap}
+#sliderDock.show{display:flex}
+#sliderDock input[type="range"]{width:168px;accent-color:#38bdf8;cursor:pointer}
+#sliderVal{min-width:68px;text-align:right;color:#fde047;font-weight:900}
+
+/* 3D 浮标与名称标签 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.obj-tag{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:99px;
+  background:rgba(15,23,42,.92);color:#f8fafc;font-size:11px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(186,230,253,.65);box-shadow:0 3px 10px rgba(0,0,0,.28)}
+.obj-tag.sink{background:rgba(124,45,18,.93);border-color:#fdba74}
+.obj-tag.flt{background:rgba(21,128,61,.93);border-color:#86efac}
+.obj-tag.gold{background:rgba(180,83,9,.94);border-color:#fde047}
+.obj-tag.warn{background:rgba(185,28,28,.95);border-color:#fca5a5}
+.obj-tag.done{background:rgba(21,128,61,.94);border-color:#86efac}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.44)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13.5px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.4s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}14%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-148%) scale(1)}100%{opacity:0;transform:translate(-50%,-188%) scale(.95)}}
+
+/* 底部极简 3 阶段切换胶囊（严格 U7：主舞台按钮=3 <= 4） */
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,248,.96);border:2px solid #93c5fd;box-shadow:0 8px 24px rgba(15,23,42,.28)}
+.sbtn{height:38px;padding:0 13px;border-radius:12px;border:1.5px solid #cbd5e1;background:#fff;
+  font-family:inherit;font-size:13px;font-weight:900;color:#334155;cursor:pointer;
+  box-shadow:0 3px 0 #94a3b8;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.active{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.done-s{border-color:#15803d;color:#14532d;background:#ecfdf5}
+.sbtn.active.done-s{background:#15803d;border-color:#166534;color:#fff;box-shadow:0 3px 0 #14532d}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #0369a1,0 0 0 0 rgba(2,132,199,.52)}50%{box-shadow:0 3px 0 #0369a1,0 0 0 8px rgba(2,132,199,0)}}
+
+/* 通关彩带 + 结论巩固弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(15,23,42,.46);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(476px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(15,23,42,.36);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #cbd5e1;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">👆 拖或点前方5个实心物体入水，观察沉浮</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè fú lì">第10课 浮力</div>
+    <div class="hd-sub">活页 · 课本第 38–41 页「沉浮测力与潜艇实验台」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">💧</span>
+  <span id="guideTxt">实验1（五物沉浮）：点击或拖动橡皮、木块、石块、铁块、塑料块放入水槽，再用小手下压浮在水面的物体！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">💧 实验 1/3：等体积 5 物体沉浮与手压浮力</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="wǔ wù chén fú">五物沉浮</span>
+    <span class="st" id="st2" data-py="cè lì jì shí cè">测力计实测</span>
+    <span class="st" id="st3" data-py="qián tǐng chén fú">潜艇沉浮</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="dataBox">
+  <div class="db-hd"><span id="dbTitle">📊 沉浮观察记录表</span><span class="db-sub" id="dbSub">等体积实心</span></div>
+  <div id="dbBody"></div>
+</div>
+
+<div id="sliderDock">
+  <span id="sliderLbl">📏 浸入深度</span>
+  <input id="mainSlider" type="range" min="0" max="100" value="0">
+  <span id="sliderVal">空中 0%</span>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn active" id="stageBtn1" type="button">💧 实验1：五物沉浮</button>
+  <button class="sbtn" id="stageBtn2" type="button">⚖️ 实验2：测力计</button>
+  <button class="sbtn" id="stageBtn3" type="button">⚓ 实验3：潜艇剖面</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la jiē kāi fú lì de ào mì">太棒啦！揭开浮力的奥秘！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>不同实心材料在水中的沉浮状态不同；<b>不论是沉入水底还是浮在水面，水中的物体都会受到水向上的浮力</b>（用弹簧测力计实测可得 <b>F浮 = G - F拉</b>）。钢铁潜水艇通过向压载水舱<b>注水或排水</b>改变自身轻重，实现自由下潜与上浮！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">把一块沉在水底的石块挂在弹簧测力计上（不接触杯底），与在空气中相比，测力计示数会怎样？这说明什么？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">⚖️ 示数变小，说明沉底的石块也受到水向上的浮力</button>
+        <button class="qopt" type="button" data-hint="再想想实验2测出来的数据哦！石块浸入水中后测力计读数明显变小了，说明水给了它向上的浮力！">❌ 示数不变，沉在水底的物体不受浮力</button>
+        <button class="qopt" type="button" data-hint="不对哦！水对物体产生的是向上的浮力，所以弹簧测力计的示数会变小，而不是变大！">⚠️ 示数变大，因为水把石块往下压</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k5a'); } catch (e) {}
+
+var LESSON_ID = 'k5a-10';
+var BOOK_PROGRESS_KEY = 'xk_k5a_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k5a'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线豆包语音 ===== */
+var actx = null;
+function beep(freqs, dur, type) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.08);
+      g.gain.setValueAtTime(0.001, t + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + (dur || 0.2));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#38bdf8', '#22c55e', '#f59e0b', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 84; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 三光去塑料感 + 离线程序化 PMREM 柔光环境 ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#234568');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 80);
+camera.position.set(0.32, 4.95, 9.95);
+camera.lookAt(-0.45, 1.32, 0.0);
+
+scene.add(new THREE.HemisphereLight(0xeef6ff, 0x3b2919, 0.64));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.12);
+sunL.position.set(-5.2, 10.8, 6.2);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -7.8; sunL.shadow.camera.right = 7.8;
+sunL.shadow.camera.top = 7.5; sunL.shadow.camera.bottom = -7.5;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.32);
+rimL.position.set(5.8, 5.2, -4.5);
+scene.add(rimL);
+
+// 离线程序化室内柔光环境贴图（仅服务 PBR 金属件，不加 sRGBEncoding）
+var envTex = null;
+try {
+  var pmrem = new THREE.PMREMGenerator(renderer);
+  var envSc = new THREE.Scene();
+  envSc.background = new THREE.Color('#2b4a68');
+  var ceilL = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshBasicMaterial({ color: '#fff8e7', side: THREE.DoubleSide }));
+  ceilL.position.set(0, 4, 0); ceilL.rotation.x = Math.PI / 2; envSc.add(ceilL);
+  var winL = new THREE.Mesh(new THREE.PlaneGeometry(6, 5), new THREE.MeshBasicMaterial({ color: '#bae6fd', side: THREE.DoubleSide }));
+  winL.position.set(-4, 1, 2); winL.rotation.y = Math.PI / 2; envSc.add(winL);
+  envTex = pmrem.fromScene(envSc, 0.04).texture;
+  pmrem.dispose();
+} catch (e) {}
+
+var ramp = new THREE.DataTexture(new Uint8Array([112,112,112,255, 182,182,182,255, 234,234,234,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function pbr(hex, rough, metal, extra) {
+  var o = { color: new THREE.Color(hex), roughness: rough, metalness: Math.min(0.6, metal || 0), envMap: envTex };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshStandardMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+// 实验室背景墙
+var wallTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#1e3a5f');
+  gr.addColorStop(0.55, '#33658a');
+  gr.addColorStop(1, '#5d8aa8');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(186,230,253,0.14)'; g.lineWidth = 2;
+  for (var x = 64; x < w; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 64; y < h; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+});
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(26, 12), new THREE.MeshBasicMaterial({ map: wallTex }));
+backWall.position.set(-0.2, 4.3, -3.5);
+scene.add(backWall);
+
+// 深胡桃木实验桌
+var woodTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#4e3320'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 88; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(22,10,4,0.16)' : 'rgba(140,95,55,0.09)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.repeat.set(3, 2);
+var tableFloor = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: woodTex }));
+tableFloor.rotation.x = -Math.PI / 2; tableFloor.position.y = -0.10; tableFloor.receiveShadow = true;
+scene.add(tableFloor);
+
+var live = new THREE.Group();
+scene.add(live);
+
+// 深青蓝高对比实验垫（略偏左防右上 #notes 遮挡）
+var matTex = ctex(720, 440, function (g, w, h) {
+  g.fillStyle = '#122b3d'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(125,211,252,0.11)'; g.lineWidth = 1.5;
+  for (var x = 36; x < w; x += 36) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 36; y < h; y += 36) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  g.strokeStyle = 'rgba(56,189,248,0.58)'; g.lineWidth = 5; g.strokeRect(10, 10, w - 20, h - 20);
+  g.fillStyle = 'rgba(224,242,254,0.72)'; g.font = 'bold 16px "Microsoft YaHei",sans-serif'; g.textAlign = 'right';
+  g.fillText('浮力探究实验台 · 等体积实心对比 · F浮 = G - F拉', w - 22, h - 18);
+});
+var labMat = new THREE.Mesh(
+  new THREE.BoxGeometry(8.6, 0.08, 4.9),
+  [toon('#0b1d2a'), toon('#0b1d2a'), new THREE.MeshLambertMaterial({ map: matTex }), toon('#0b1d2a'), toon('#0b1d2a'), toon('#0b1d2a')]
+);
+labMat.position.set(-0.62, -0.04, 0.36); labMat.receiveShadow = true;
+live.add(labMat);
+
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+
+/* ===== 工具函数：构造 3D 发光矢量箭头 ===== */
+function makeArrow(colorHex, len) {
+  var g = new THREE.Group();
+  var mat = new THREE.MeshBasicMaterial({ color: colorHex });
+  var shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, len || 0.72, 12), mat);
+  shaft.position.y = (len || 0.72) * 0.5;
+  g.add(shaft);
+  var cone = new THREE.Mesh(new THREE.ConeGeometry(0.145, 0.28, 14), mat);
+  cone.position.y = (len || 0.72) + 0.14;
+  g.add(cone);
+  g.userData.shaft = shaft;
+  g.userData.cone = cone;
+  return g;
+}
+function setArrowLen(arr, len) {
+  var s = Math.max(0.16, len);
+  arr.userData.shaft.scale.y = s / 0.72;
+  arr.userData.shaft.position.y = s * 0.5;
+  arr.userData.cone.position.y = s + 0.14;
+}
+
+/* ===== 五种等体积实心物体定义（100% 忠实课本 P38–40） ===== */
+var BLOCK_DEFS = [
+  { id: 'eraser',  name: '橡皮',   sinks: true,  G: 0.60, Fw: 0.20, Fb: 0.40, homeX: -2.25, slotX: -1.78, col: '#f472b6', desc: '橡皮密度大于水，放入水中会沉底，但浸入水中后测力计读数变小，说明它也受到向上浮力！' },
+  { id: 'wood',    name: '木块',   sinks: false, G: 0.25, Fw: 0.00, Fb: 0.25, homeX: -1.45, slotX: -1.22, col: '#d97706', desc: '木块放入水中漂浮在水面，用手往下压能明显感到水向上托举的浮力！' },
+  { id: 'stone',   name: '石块',   sinks: true,  G: 1.10, Fw: 0.70, Fb: 0.40, homeX: -0.65, slotX: -0.65, col: '#94a3b8', desc: '石块放入水中会沉入水底，挂在测力计上浸入水中时读数变小，说明沉底石块也受浮力！' },
+  { id: 'iron',    name: '铁块',   sinks: true,  G: 3.10, Fw: 2.70, Fb: 0.40, homeX:  0.15, slotX: -0.08, col: '#475569', desc: '实心铁块很重会沉入水底，但放入水中后测力计读数同样变小了零点四牛！' },
+  { id: 'plastic', name: '塑料块', sinks: false, G: 0.35, Fw: 0.00, Fb: 0.35, homeX:  0.95, slotX:  0.48, col: '#fb7185', desc: '实心塑料块漂浮在水面，向下按压时水会用向上的浮力把它顶回来！' }
+];
+
+// 生成高辨识度程序化材质纹理
+var woodBlockTex = ctex(128, 128, function (g, w, h) {
+  g.fillStyle = '#c88a45'; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(120,62,15,0.28)';
+  for (var y = 6; y < h; y += 14) g.fillRect(0, y, w, 4);
+});
+var stoneBlockTex = ctex(128, 128, function (g, w, h) {
+  g.fillStyle = '#7c8594'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 160; i++) {
+    g.fillStyle = i % 3 === 0 ? '#475569' : (i % 3 === 1 ? '#cbd5e1' : '#94a3b8');
+    g.fillRect(Math.random() * w, Math.random() * h, 4 + Math.random() * 5, 4 + Math.random() * 5);
+  }
+});
+var eraserTex = ctex(128, 128, function (g, w, h) {
+  g.fillStyle = '#fbcfe8'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#2563eb'; g.fillRect(0, 42, w, 44);
+  g.fillStyle = '#ffffff'; g.font = 'bold 20px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText('4B', 64, 71);
+});
+
+function buildBlockMesh(def) {
+  var g = new THREE.Group();
+  var mat;
+  if (def.id === 'wood') mat = new THREE.MeshLambertMaterial({ map: woodBlockTex });
+  else if (def.id === 'stone') mat = new THREE.MeshStandardMaterial({ map: stoneBlockTex, roughness: 0.85, metalness: 0.05 });
+  else if (def.id === 'iron') mat = pbr('#64748b', 0.34, 0.58);
+  else if (def.id === 'eraser') mat = new THREE.MeshLambertMaterial({ map: eraserTex });
+  else mat = toon('#f97316');
+
+  var box = mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), mat);
+  box.position.y = 0.21;
+  g.add(box);
+
+  // 顶部金属细线小挂环（阶段 2 挂在弹簧测力计挂钩上）
+  var loop = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.016, 8, 16), pbr('#e2e8f0', 0.3, 0.5));
+  loop.position.y = 0.45;
+  g.add(loop);
+
+  return g;
+}
+
+/* ===== 三个主舞台组 ===== */
+var stage1Grp = new THREE.Group();
+var stage2Grp = new THREE.Group();
+var stage3Grp = new THREE.Group();
+live.add(stage1Grp);
+live.add(stage2Grp);
+live.add(stage3Grp);
+
+/* =========================================================================
+   STAGE 1: 等体积五物沉浮 + 3D 小手下压浮力箭头
+   ========================================================================= */
+var s1HitMeshes = [], s1VisMeshes = [];
+var s1TankPos = new THREE.Vector3(-0.65, 0.0, -0.45);
+var s1TankHit = null;
+
+(function buildStage1Tank() {
+  var g = new THREE.Group();
+  g.position.copy(s1TankPos);
+  stage1Grp.add(g);
+
+  // 水槽底托
+  var base = mesh(new THREE.BoxGeometry(3.36, 0.10, 1.88), toon('#334155'));
+  base.position.y = 0.05; g.add(base);
+
+  // 水体
+  var waterMat = new THREE.MeshPhongMaterial({
+    color: '#38bdf8', transparent: true, opacity: 0.42, shininess: 110, specular: '#ffffff', depthWrite: false
+  });
+  var water = new THREE.Mesh(new THREE.BoxGeometry(3.16, 1.48, 1.66), waterMat);
+  water.position.y = 0.85; g.add(water);
+
+  // 水面高光
+  var surf = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.16, 1.66),
+    new THREE.MeshPhongMaterial({ color: '#bae6fd', transparent: true, opacity: 0.56, shininess: 140, side: THREE.DoubleSide })
+  );
+  surf.rotation.x = -Math.PI / 2; surf.position.y = 1.59; g.add(surf);
+
+  // 透明玻璃四壁与亮边
+  var glassMat = new THREE.MeshPhongMaterial({
+    color: '#e0f2fe', transparent: true, opacity: 0.22, shininess: 140, specular: '#ffffff', side: THREE.DoubleSide, depthWrite: false
+  });
+  var fWall = new THREE.Mesh(new THREE.PlaneGeometry(3.24, 1.92), glassMat); fWall.position.set(0, 1.06, 0.86); g.add(fWall);
+  var bWall = new THREE.Mesh(new THREE.PlaneGeometry(3.24, 1.92), glassMat); bWall.position.set(0, 1.06, -0.86); g.add(bWall);
+  var lWall = new THREE.Mesh(new THREE.PlaneGeometry(1.72, 1.92), glassMat); lWall.rotation.y = Math.PI / 2; lWall.position.set(-1.62, 1.06, 0); g.add(lWall);
+  var rWall = new THREE.Mesh(new THREE.PlaneGeometry(1.72, 1.92), glassMat); rWall.rotation.y = Math.PI / 2; rWall.position.set(1.62, 1.06, 0); g.add(rWall);
+
+  // 玻璃边框线
+  var edgeMat = toon('#7dd3fc');
+  [[-1.62, 0.86], [1.62, 0.86], [-1.62, -0.86], [1.62, -0.86]].forEach(function (c) {
+    var post = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.94, 8), edgeMat);
+    post.position.set(c[0], 1.06, c[1]); g.add(post);
+  });
+  var topRim1 = new THREE.Mesh(new THREE.BoxGeometry(3.28, 0.04, 0.05), edgeMat); topRim1.position.set(0, 2.02, 0.86); g.add(topRim1);
+  var topRim2 = new THREE.Mesh(new THREE.BoxGeometry(3.28, 0.04, 0.05), edgeMat); topRim2.position.set(0, 2.02, -0.86); g.add(topRim2);
+
+  s1TankHit = new THREE.Mesh(new THREE.BoxGeometry(3.45, 2.15, 1.95), HIT_MAT);
+  s1TankHit.position.y = 1.06; s1TankHit.userData.s1Tank = true;
+  g.add(s1TankHit);
+})();
+
+// 阶段 1 五个可拖可点实心方块
+var S1_BLOCKS = {};
+BLOCK_DEFS.forEach(function (def) {
+  var g = buildBlockMesh(def);
+  var home = new THREE.Vector3(def.homeX, 0.02, 1.48);
+  g.position.copy(home);
+  stage1Grp.add(g);
+
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.84, 0.76), HIT_MAT);
+  hit.position.y = 0.36; hit.userData.s1BlockId = def.id;
+  g.add(hit);
+  s1HitMeshes.push(hit);
+
+  g.traverse(function (ch) {
+    if (ch.isMesh && ch !== hit) { ch.userData.s1BlockId = def.id; s1VisMeshes.push(ch); }
+  });
+
+  // 高亮底座环
+  var ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.28, 0.36, 24),
+    new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false })
+  );
+  ring.rotation.x = -Math.PI / 2; ring.position.set(home.x, 0.012, home.z);
+  stage1Grp.add(ring);
+
+  // 浮力向上发光箭头（漂浮物按压时或沉底物展示浮力时显现）
+  var fArr = makeArrow('#22c55e', 0.65);
+  fArr.position.set(0, -0.78, 0);
+  fArr.visible = false;
+  g.add(fArr);
+
+  var tag = document.createElement('div');
+  tag.className = 'obj-tag';
+  tag.textContent = def.name;
+  $('#nameTags').appendChild(tag);
+
+  S1_BLOCKS[def.id] = {
+    def: def, g: g, home: home, goal: home.clone(), ring: ring, fArr: fArr, tagEl: tag,
+    inWater: false, tested: false, pressed: false, pressTimer: 0
+  };
+});
+
+// 阶段 1 3D 下压小手工具（右侧前排，点击或拖到漂浮木块/塑料块上下压感受向上浮力！）
+var s1Hand = (function buildHand() {
+  var g = new THREE.Group();
+  var skin = toon('#fed7aa');
+  var sleeve = toon('#0284c7');
+  var palm = mesh(new THREE.BoxGeometry(0.42, 0.14, 0.44), skin);
+  palm.position.y = 0.28; g.add(palm);
+  for (var fi = 0; fi < 4; fi++) {
+    var finger = mesh(new THREE.CylinderGeometry(0.038, 0.042, 0.28, 8), skin);
+    finger.rotation.x = Math.PI / 2;
+    finger.position.set(-0.135 + fi * 0.09, 0.27, -0.28);
+    g.add(finger);
+  }
+  var thumb = mesh(new THREE.CylinderGeometry(0.042, 0.045, 0.22, 8), skin);
+  thumb.rotation.z = Math.PI / 3; thumb.position.set(0.24, 0.25, -0.05); g.add(thumb);
+  var cuff = mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.34, 12), sleeve);
+  cuff.rotation.x = Math.PI / 2; cuff.position.set(0, 0.30, 0.32); g.add(cuff);
+
+  var home = new THREE.Vector3(1.88, 0.08, 0.65);
+  g.position.copy(home);
+  stage1Grp.add(g);
+
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.95, 1.05), HIT_MAT);
+  hit.position.y = 0.36; hit.userData.s1Hand = true;
+  g.add(hit);
+  s1HitMeshes.push(hit);
+  g.traverse(function (ch) { if (ch.isMesh && ch !== hit) { ch.userData.s1Hand = true; s1VisMeshes.push(ch); } });
+
+  var ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.38, 0.48, 24),
+    new THREE.MeshBasicMaterial({ color: '#22c55e', transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false })
+  );
+  ring.rotation.x = -Math.PI / 2; ring.position.set(home.x, 0.012, home.z);
+  stage1Grp.add(ring);
+
+  var tag = document.createElement('div');
+  tag.className = 'obj-tag gold';
+  tag.textContent = '✋ 手压浮物';
+  $('#nameTags').appendChild(tag);
+
+  return { g: g, home: home, goal: home.clone(), ring: ring, tagEl: tag, targetBlock: null };
+})();
+
+/* =========================================================================
+   STAGE 2: 精准弹簧测力计（双安全试错：调零旋钮 + 防碰杯底）+ 5物实测
+   ========================================================================= */
+var s2HitMeshes = [], s2VisMeshes = [];
+var dynScaleCv = document.createElement('canvas'); dynScaleCv.width = 256; dynScaleCv.height = 512;
+var dynScaleCtx = dynScaleCv.getContext('2d');
+var dynScaleTex = new THREE.CanvasTexture(dynScaleCv);
+dynScaleTex.anisotropy = 4;
+
+var dynCarriage = new THREE.Group();
+var dynPointer = null, dynSpring = null, dynHookGrp = null, dynKnob = null, dynWarnGlow = null, dynBuoyArr = null, dynBottomWarn = null;
+var s2BeakerHit = null, s2KnobHit = null, s2CarriageHit = null;
+var s2ReadBoardCv = document.createElement('canvas'); s2ReadBoardCv.width = 380; s2ReadBoardCv.height = 200;
+var s2ReadBoardCtx = s2ReadBoardCv.getContext('2d');
+var s2ReadBoardTex = new THREE.CanvasTexture(s2ReadBoardCv);
+
+function drawDynScale(valN, isZeroed) {
+  var g = dynScaleCtx;
+  g.fillStyle = '#f8fafc'; g.fillRect(0, 0, 256, 512);
+  g.strokeStyle = '#0f172a'; g.lineWidth = 8; g.strokeRect(4, 4, 248, 504);
+
+  // 顶部单位 N
+  g.fillStyle = '#0369a1'; g.font = 'bold 34px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText('N (0~5N)', 128, 46);
+
+  // 0 ~ 5N 精细刻度（每大格 1N，每小格 0.2N）
+  var topY = 82, botY = 456, span = botY - topY;
+  for (var i = 0; i <= 25; i++) {
+    var y = topY + (i / 25) * span;
+    var major = (i % 5 === 0);
+    g.strokeStyle = (i === 0) ? (isZeroed ? '#15803d' : '#dc2626') : '#334155';
+    g.lineWidth = major ? 5 : 2.5;
+    g.beginPath(); g.moveTo(major ? 44 : 74, y); g.lineTo(126, y); g.stroke();
+    g.beginPath(); g.moveTo(130, y); g.lineTo(major ? 212 : 182, y); g.stroke();
+    if (major) {
+      g.fillStyle = (i === 0 && !isZeroed) ? '#dc2626' : '#0f172a';
+      g.font = 'bold 28px Consolas,sans-serif';
+      g.textAlign = 'right'; g.fillText((i / 5).toFixed(0), 38, y + 10);
+      g.textAlign = 'left'; g.fillText((i / 5).toFixed(0), 218, y + 10);
+    }
+  }
+  // 中央细槽
+  g.fillStyle = '#1e293b'; g.fillRect(118, topY - 8, 20, span + 16);
+
+  // 高亮红色指针横标
+  var py = topY + Math.max(-0.1, Math.min(5.2, valN)) / 5 * span;
+  g.fillStyle = isZeroed ? '#dc2626' : '#f59e0b';
+  g.fillRect(46, py - 5, 164, 10);
+  g.beginPath(); g.moveTo(128, py - 12); g.lineTo(148, py); g.lineTo(128, py + 12); g.lineTo(108, py); g.closePath();
+  g.fill();
+
+  dynScaleTex.needsUpdate = true;
+}
+
+(function buildStage2Apparatus() {
+  stage2Grp.visible = false;
+
+  // 铁架台底座与竖杆
+  var standBase = mesh(new THREE.BoxGeometry(2.1, 0.12, 1.55), pbr('#334155', 0.45, 0.45));
+  standBase.position.set(-0.55, 0.06, -0.58); stage2Grp.add(standBase);
+  var standPole = mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.68, 14), pbr('#94a3b8', 0.28, 0.55));
+  standPole.position.set(-1.38, 1.90, -0.95); stage2Grp.add(standPole);
+
+  // 透明大烧杯（盛清水）
+  var bGrp = new THREE.Group();
+  bGrp.position.set(-0.55, 0.12, -0.45);
+  stage2Grp.add(bGrp);
+
+  var water = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.76, 0.72, 1.18, 26),
+    new THREE.MeshPhongMaterial({ color: '#38bdf8', transparent: true, opacity: 0.44, shininess: 110, specular: '#ffffff', depthWrite: false })
+  );
+  water.position.y = 0.64; bGrp.add(water);
+  var surf = new THREE.Mesh(
+    new THREE.CircleGeometry(0.76, 26),
+    new THREE.MeshPhongMaterial({ color: '#bae6fd', transparent: true, opacity: 0.58, shininess: 130, side: THREE.DoubleSide })
+  );
+  surf.rotation.x = -Math.PI / 2; surf.position.y = 1.23; bGrp.add(surf);
+
+  var glassWall = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.82, 0.78, 1.55, 26, 1, true),
+    new THREE.MeshPhongMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.24, shininess: 140, specular: '#ffffff', side: THREE.DoubleSide, depthWrite: false })
+  );
+  glassWall.position.y = 0.80; bGrp.add(glassWall);
+  var glassRim = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.032, 10, 28), new THREE.MeshPhongMaterial({ color: '#bae6fd', shininess: 130 }));
+  glassRim.rotation.x = Math.PI / 2; glassRim.position.y = 1.57; bGrp.add(glassRim);
+
+  // 杯底托力红圈（安全试错2：物体碰底时发红光！）
+  dynBottomWarn = new THREE.Mesh(
+    new THREE.RingGeometry(0.18, 0.68, 28),
+    new THREE.MeshBasicMaterial({ color: '#ef4444', transparent: true, opacity: 0.0, side: THREE.DoubleSide })
+  );
+  dynBottomWarn.rotation.x = -Math.PI / 2; dynBottomWarn.position.y = 0.05;
+  bGrp.add(dynBottomWarn);
+
+  s2BeakerHit = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.88, 1.72, 16), HIT_MAT);
+  s2BeakerHit.position.y = 0.84; s2BeakerHit.userData.s2Beaker = true;
+  bGrp.add(s2BeakerHit);
+  s2HitMeshes.push(s2BeakerHit);
+
+  // 可上下升降的测力计支架与精密弹簧测力计
+  dynCarriage.position.set(-0.55, 3.05, -0.45);
+  stage2Grp.add(dynCarriage);
+
+  var arm = mesh(new THREE.BoxGeometry(0.95, 0.08, 0.14), pbr('#64748b', 0.35, 0.5));
+  arm.position.set(-0.42, 0.72, -0.24); dynCarriage.add(arm);
+
+  // 测力计金属机身
+  var body = mesh(new THREE.BoxGeometry(0.56, 1.38, 0.18), pbr('#cbd5e1', 0.35, 0.45));
+  body.position.set(0, 0.0, 0); dynCarriage.add(body);
+  var face = new THREE.Mesh(new THREE.PlaneGeometry(0.50, 1.28), new THREE.MeshBasicMaterial({ map: dynScaleTex }));
+  face.position.set(0, 0, 0.096); dynCarriage.add(face);
+
+  // 警示边框（未调零/碰底时红闪）
+  dynWarnGlow = new THREE.Mesh(
+    new THREE.BoxGeometry(0.64, 1.46, 0.14),
+    new THREE.MeshBasicMaterial({ color: '#ef4444', transparent: true, opacity: 0.0 })
+  );
+  dynCarriage.add(dynWarnGlow);
+
+  // 顶部橙色「调零旋钮」（安全试错1必点机关！）
+  dynKnob = new THREE.Group();
+  dynKnob.position.set(0, 0.80, 0);
+  var knobCyl = mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.16, 16), toon('#f97316'));
+  dynKnob.add(knobCyl);
+  var knobRing = mesh(new THREE.TorusGeometry(0.13, 0.028, 8, 20), pbr('#fde047', 0.3, 0.5));
+  knobRing.position.y = 0.15; dynKnob.add(knobRing);
+  dynCarriage.add(dynKnob);
+
+  s2KnobHit = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.65, 0.65), HIT_MAT);
+  s2KnobHit.position.set(0, 0.86, 0.10); s2KnobHit.userData.s2Knob = true;
+  dynCarriage.add(s2KnobHit);
+  s2HitMeshes.push(s2KnobHit);
+  dynKnob.traverse(function (ch) { if (ch.isMesh) { ch.userData.s2Knob = true; s2VisMeshes.push(ch); } });
+
+  // 测力计主体碰撞（点击主体也可升降）
+  s2CarriageHit = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.42, 0.48), HIT_MAT);
+  s2CarriageHit.userData.s2Body = true;
+  dynCarriage.add(s2CarriageHit);
+  s2HitMeshes.push(s2CarriageHit);
+
+  // 下拉杆与金属挂钩
+  dynHookGrp = new THREE.Group();
+  dynHookGrp.position.set(0, -0.78, 0);
+  dynCarriage.add(dynHookGrp);
+
+  var rod = mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.42, 10), pbr('#e2e8f0', 0.25, 0.55));
+  rod.position.y = -0.05; dynHookGrp.add(rod);
+  var hook = mesh(new THREE.TorusGeometry(0.08, 0.02, 8, 16, Math.PI * 1.45), pbr('#f59e0b', 0.3, 0.55));
+  hook.rotation.z = Math.PI * 0.78; hook.position.y = -0.30; dynHookGrp.add(hook);
+
+  // 挂在挂钩下方的 3D 发光浮力箭头（入水时亮起）
+  dynBuoyArr = makeArrow('#22c55e', 0.68);
+  dynBuoyArr.position.set(0.38, -0.92, 0.10);
+  dynBuoyArr.visible = false;
+  dynHookGrp.add(dynBuoyArr);
+
+  // 旁边 3D 高清数字读数看板（动态显示实时读数与 F浮=G-F拉）
+  var rbGrp = new THREE.Group();
+  rbGrp.position.set(1.22, 2.38, -1.35);
+  stage2Grp.add(rbGrp);
+  rbGrp.add(mesh(new THREE.BoxGeometry(2.35, 1.24, 0.12), toon('#1e293b')));
+  var rbFace = new THREE.Mesh(new THREE.PlaneGeometry(2.22, 1.12), new THREE.MeshBasicMaterial({ map: s2ReadBoardTex }));
+  rbFace.position.z = 0.066; rbGrp.add(rbFace);
+  var rbLeg = mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.25, 10), pbr('#475569', 0.4, 0.4));
+  rbLeg.position.y = -1.16; rbGrp.add(rbLeg);
+})();
+
+// 阶段 2 五个带挂环实心方块
+var S2_BLOCKS = {};
+BLOCK_DEFS.forEach(function (def) {
+  var g = buildBlockMesh(def);
+  var home = new THREE.Vector3(def.homeX, 0.02, 1.48);
+  g.position.copy(home);
+  stage2Grp.add(g);
+
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.84, 0.76), HIT_MAT);
+  hit.position.y = 0.36; hit.userData.s2BlockId = def.id;
+  g.add(hit);
+  s2HitMeshes.push(hit);
+  g.traverse(function (ch) { if (ch.isMesh && ch !== hit) { ch.userData.s2BlockId = def.id; s2VisMeshes.push(ch); } });
+
+  var ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.28, 0.36, 24),
+    new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false })
+  );
+  ring.rotation.x = -Math.PI / 2; ring.position.set(home.x, 0.012, home.z);
+  stage2Grp.add(ring);
+
+  var tag = document.createElement('div');
+  tag.className = 'obj-tag';
+  tag.textContent = def.name;
+  tag.style.display = 'none';
+  $('#nameTags').appendChild(tag);
+
+  S2_BLOCKS[def.id] = { def: def, g: g, home: home, ring: ring, tagEl: tag, measured: false, airRead: false };
+});
+
+// 阶段 2 调零旋钮标签
+var knobTag = document.createElement('div');
+knobTag.className = 'obj-tag warn';
+knobTag.textContent = '🔧 调零旋钮(+0.3N偏)';
+knobTag.style.display = 'none';
+$('#nameTags').appendChild(knobTag);
+
+/* =========================================================================
+   STAGE 3: 课本 P41 3D 剖面潜水艇（原型 H：透明切面压载水舱 + 注水/排气阀）
+   ========================================================================= */
+var s3HitMeshes = [], s3VisMeshes = [];
+var subGrp = new THREE.Group();
+var subWaterFill = null, subAirFill = null, subProp = null, subGArrow = null, subBArrow = null;
+var subBubbles = [];
+var s3ValveInHit = null, s3ValveOutHit = null;
+
+(function buildStage3Sub() {
+  stage3Grp.visible = false;
+
+  // 大海洋剖面水槽
+  var tankG = new THREE.Group();
+  tankG.position.set(-0.55, 0.0, -0.35);
+  stage3Grp.add(tankG);
+
+  var seaFloor = mesh(new THREE.BoxGeometry(4.56, 0.16, 2.02), toon('#334155'));
+  seaFloor.position.y = 0.08; tankG.add(seaFloor);
+  // 海底礁石装饰
+  [[-1.65, 0.22, -0.35], [-0.25, 0.18, -0.55], [1.45, 0.24, -0.25]].forEach(function (p) {
+    var rk = mesh(new THREE.DodecahedronGeometry(0.24, 0), toon('#475569'));
+    rk.scale.set(1.4, 0.7, 1.1); rk.position.set(p[0], p[1], p[2]); tankG.add(rk);
+  });
+
+  // 海水体
+  var seaWater = new THREE.Mesh(
+    new THREE.BoxGeometry(4.42, 2.38, 1.86),
+    new THREE.MeshPhongMaterial({ color: '#0284c7', transparent: true, opacity: 0.36, shininess: 95, depthWrite: false })
+  );
+  seaWater.position.y = 1.35; tankG.add(seaWater);
+  var seaSurf = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.42, 1.86),
+    new THREE.MeshPhongMaterial({ color: '#7dd3fc', transparent: true, opacity: 0.56, shininess: 140, side: THREE.DoubleSide })
+  );
+  seaSurf.rotation.x = -Math.PI / 2; seaSurf.position.y = 2.54; tankG.add(seaSurf);
+
+  var gMat = new THREE.MeshPhongMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.18, shininess: 140, side: THREE.DoubleSide, depthWrite: false });
+  var fw = new THREE.Mesh(new THREE.PlaneGeometry(4.50, 2.75), gMat); fw.position.set(0, 1.48, 0.96); tankG.add(fw);
+  var bw = new THREE.Mesh(new THREE.PlaneGeometry(4.50, 2.75), gMat); bw.position.set(0, 1.48, -0.96); tankG.add(bw);
+
+  // 3D 剖面潜水艇
+  subGrp.position.set(-0.55, 2.28, -0.35);
+  stage3Grp.add(subGrp);
+
+  var hullMat = pbr('#334155', 0.36, 0.56);
+  var trimMat = toon('#f59e0b');
+
+  // 后半外壳 + 首尾整流罩（前半面留出大幅透明切面观察内部压载水舱！）
+  var backShell = mesh(new THREE.CylinderGeometry(0.46, 0.46, 1.65, 22, 1, false, Math.PI * 0.78, Math.PI * 1.44), hullMat);
+  backShell.rotation.z = Math.PI / 2; subGrp.add(backShell);
+  var nose = mesh(new THREE.SphereGeometry(0.46, 20, 14), hullMat);
+  nose.scale.set(1.25, 1, 1); nose.position.x = -0.82; subGrp.add(nose);
+  var tail = mesh(new THREE.ConeGeometry(0.46, 0.78, 20), hullMat);
+  tail.rotation.z = -Math.PI / 2; tail.position.x = 1.21; subGrp.add(tail);
+
+  // 透明剖面观察罩
+  var cutGlass = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.47, 0.47, 1.56, 18, 1, true, -Math.PI * 0.25, Math.PI * 1.05),
+    new THREE.MeshPhongMaterial({ color: '#bae6fd', transparent: true, opacity: 0.24, shininess: 140, side: THREE.DoubleSide, depthWrite: false })
+  );
+  cutGlass.rotation.z = Math.PI / 2; subGrp.add(cutGlass);
+
+  // 指挥塔与潜望镜
+  var tower = mesh(new THREE.BoxGeometry(0.56, 0.42, 0.34), hullMat);
+  tower.position.set(-0.22, 0.56, 0); subGrp.add(tower);
+  var stripe = mesh(new THREE.BoxGeometry(0.58, 0.08, 0.36), trimMat);
+  stripe.position.set(-0.22, 0.68, 0); subGrp.add(stripe);
+  var scope = mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.38, 10), pbr('#cbd5e1', 0.3, 0.55));
+  scope.position.set(-0.22, 0.92, 0); subGrp.add(scope);
+
+  // 尾部螺旋桨
+  subProp = new THREE.Group();
+  subProp.position.set(1.62, 0, 0);
+  for (var pi = 0; pi < 3; pi++) {
+    var blade = mesh(new THREE.BoxGeometry(0.05, 0.38, 0.11), trimMat);
+    blade.rotation.x = (pi / 3) * Math.PI * 2;
+    subProp.add(blade);
+  }
+  subGrp.add(subProp);
+
+  // 内部压载水舱内腔框（清晰区隔「空气区」和「海水区」）
+  var tankFrame = new THREE.Mesh(
+    new THREE.BoxGeometry(1.42, 0.66, 0.58),
+    new THREE.MeshBasicMaterial({ color: '#94a3b8', wireframe: true })
+  );
+  tankFrame.position.set(0.02, -0.02, 0.02); subGrp.add(tankFrame);
+
+  // 压载舱空气层（浅白青）与海水层（亮深蓝，随注水量上下伸缩）
+  subAirFill = new THREE.Mesh(
+    new THREE.BoxGeometry(1.36, 0.60, 0.52),
+    new THREE.MeshBasicMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.48 })
+  );
+  subAirFill.position.set(0.02, -0.02, 0.02); subGrp.add(subAirFill);
+
+  subWaterFill = new THREE.Mesh(
+    new THREE.BoxGeometry(1.36, 0.60, 0.54),
+    new THREE.MeshPhongMaterial({ color: '#0369a1', emissive: '#0284c7', emissiveIntensity: 0.25, transparent: true, opacity: 0.88 })
+  );
+  subWaterFill.position.set(0.02, -0.32, 0.03); subGrp.add(subWaterFill);
+
+  // 实时重力 G (下红) & 浮力 F浮 (上绿) 3D 矢量箭头
+  subGArrow = makeArrow('#ef4444', 0.72);
+  subGArrow.rotation.z = Math.PI;
+  subGArrow.position.set(-0.48, -0.42, 0.52);
+  subGrp.add(subGArrow);
+
+  subBArrow = makeArrow('#22c55e', 0.72);
+  subBArrow.position.set(0.52, 0.42, 0.52);
+  subGrp.add(subBArrow);
+
+  // 排气气泡粒子
+  var bubGeo = new THREE.SphereGeometry(0.048, 8, 8);
+  var bubMat = new THREE.MeshBasicMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.75 });
+  for (var bi = 0; bi < 14; bi++) {
+    var b = new THREE.Mesh(bubGeo, bubMat);
+    b.visible = false;
+    stage3Grp.add(b);
+    subBubbles.push({ m: b, vy: 0.8 + Math.random() * 0.6, life: 0 });
+  }
+
+  // 桌面两个直观 3D 阀门控制器（左：蓝色注水下潜阀，右：橙色压气排水阀）
+  function buildValve(x, colHex, keyName) {
+    var vg = new THREE.Group();
+    vg.position.set(x, 0.06, 1.48);
+    stage3Grp.add(vg);
+    var ped = mesh(new THREE.CylinderGeometry(0.46, 0.52, 0.16, 20), toon('#1e293b'));
+    ped.position.y = 0.08; vg.add(ped);
+    var wheel = mesh(new THREE.TorusGeometry(0.32, 0.055, 10, 22), toon(colHex));
+    wheel.rotation.x = Math.PI / 2; wheel.position.y = 0.34; vg.add(wheel);
+    var hub = mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.28, 12), pbr('#cbd5e1', 0.3, 0.5));
+    hub.position.y = 0.24; vg.add(hub);
+    for (var si = 0; si < 2; si++) {
+      var spk = mesh(new THREE.BoxGeometry(0.60, 0.045, 0.055), toon(colHex));
+      spk.rotation.y = si * Math.PI / 2; spk.position.y = 0.34; vg.add(spk);
+    }
+    var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.82, 16), HIT_MAT);
+    hit.position.y = 0.36; hit.userData.s3Valve = keyName;
+    vg.add(hit);
+    s3HitMeshes.push(hit);
+    vg.traverse(function (ch) { if (ch.isMesh && ch !== hit) { ch.userData.s3Valve = keyName; s3VisMeshes.push(ch); } });
+    return { g: vg, wheel: wheel, hit: hit };
+  }
+  s3ValveInHit = buildValve(-1.45, '#0284c7', 'flood');
+  s3ValveOutHit = buildValve(0.35, '#f97316', 'blow');
+})();
+
+var valveInTag = document.createElement('div');
+valveInTag.className = 'obj-tag'; valveInTag.textContent = '💧 点我注水下潜'; valveInTag.style.display = 'none';
+$('#nameTags').appendChild(valveInTag);
+var valveOutTag = document.createElement('div');
+valveOutTag.className = 'obj-tag gold'; valveOutTag.textContent = '💨 点我压气上浮'; valveOutTag.style.display = 'none';
+$('#nameTags').appendChild(valveOutTag);
+var subStateTag = document.createElement('div');
+subStateTag.className = 'obj-tag flt'; subStateTag.textContent = '⚓ 水舱充气 · 漂浮海面'; subStateTag.style.display = 'none';
+$('#nameTags').appendChild(subStateTag);
+
+/* ===== 状态机与步进板书回放 ===== */
+var state = {
+  stage: 1,
+  s1InWaterCount: 0,
+  s1HandPressed: false,
+  s2Zeroed: false,
+  s2ActiveBlock: null,
+  s2Depth: 0, // 0..100
+  s2MeasuredCount: 0,
+  s2ZeroErrCount: 0,
+  s2BottomErrCount: 0,
+  s3WaterPct: 12, // 0..100
+  s3TargetPct: 12,
+  s3Dived: false,
+  s3Surfaced: false
+};
+var found = {}, stepNum = 0, stamps = { s1: false, s2: false, s3: false };
+var celebrated = false, demo = false, resetGen = 0;
+var curGuideSpeech = '';
+var urgentTarget = null, urgentText = '', urgentUntil = 0;
+var warnFlashT = 0;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(worldPos, text, cls) {
+  var p = projectToScreen(worldPos);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(145, Math.min(window.innerWidth - 265, p.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 108, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2420);
+}
+function setUrgent(targetKey, txt) {
+  urgentTarget = targetKey;
+  urgentText = txt;
+  urgentUntil = performance.now() + 4800;
+  warnFlashT = 1.6;
+  $('#guideBar').classList.add('warn');
+  safeDelay(function () { $('#guideBar').classList.remove('warn'); }, 3500);
+}
+
+function replayStep(replayId) {
+  markInteracted();
+  beep([520, 680], 0.14);
+  if (replayId === 's1_float' || replayId === 's1_hand') {
+    setupStage(1, false);
+    dropBlockS1('wood', true);
+    if (replayId === 's1_hand') safeDelay(function () { pressFloatWithHand('wood', true); }, 260);
+    speak('已回放实验一：木块和塑料块浮在水面，用手往下按能清晰感受到水向上的浮力！', true);
+  } else if (replayId === 's2_zero' || replayId === 's2_sink') {
+    setupStage(2, false);
+    zeroDynamometer(true);
+    hangBlockS2('stone', true);
+    setDepthS2(66, true);
+    speak('已回放实验二：测力计先调零，石块悬在水中不碰底时读数变小，证明沉底物体也受浮力！', true);
+  } else if (replayId === 's3_dive') {
+    setupStage(3, false);
+    setSubTarget(92, true);
+    speak('已回放潜艇注水下潜：水舱注满海水变重，重力大于浮力，潜艇潜入深海！', true);
+  } else if (replayId === 's3_surface') {
+    setupStage(3, false);
+    setSubTarget(10, true);
+    speak('已回放潜艇排水上浮：压入空气排出海水变轻，浮力大于重力，潜艇浮出海面！', true);
+  }
+}
+
+function addDiscovery(key, stampKey, html, spoken, replayId) {
+  if (!found[key]) {
+    found[key] = true;
+    stepNum++;
+    var el = document.createElement('div');
+    el.className = 'stk';
+    el.dataset.replay = replayId || '';
+    el.title = '点击回看这一步 3D 现象';
+    el.innerHTML = '<b>#' + stepNum + '</b> ' + html + (replayId ? '<span class="rp">回看</span>' : '');
+    if (replayId) {
+      el.addEventListener('click', function () { replayStep(replayId); });
+    }
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    var sEl = $('#' + stampKey.replace('s', 'st'));
+    if (sEl) sEl.classList.add('lit');
+  }
+  updateStageButtons();
+  if (!demo && !celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, true);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.24);
+    $('#winToast').classList.add('show');
+    speak('太棒啦！五物沉浮、弹簧测力计实测和潜艇剖面三个实验全部通关！不论沉浮，水中的物体都会受到水向上的浮力！快来答一题领小红花吧！', true);
+    updateGuide(false);
+    return;
+  }
+  updateGuide(false);
+  if (spoken && !demo) speak(spoken);
+}
+
+function updateStageButtons() {
+  [1, 2, 3].forEach(function (n) {
+    var b = $('#stageBtn' + n);
+    b.classList.toggle('active', state.stage === n);
+    b.classList.toggle('done-s', !!stamps['s' + n]);
+    b.classList.remove('pulse');
+  });
+  if (!celebrated) {
+    if (state.stage === 1 && stamps.s1 && !stamps.s2) $('#stageBtn2').classList.add('pulse');
+    if (state.stage === 2 && stamps.s2 && !stamps.s3) $('#stageBtn3').classList.add('pulse');
+  }
+}
+
+/* ===== 刷新左下量化记录表 & 3D 读数看板 ===== */
+function renderDataBox() {
+  var body = $('#dbBody');
+  if (state.stage === 1) {
+    $('#dbTitle').textContent = '📊 五物沉浮观察表';
+    $('#dbSub').textContent = state.s1InWaterCount + '/5 已入水';
+    var sinkNames = [], fltNames = [];
+    BLOCK_DEFS.forEach(function (d) {
+      if (S1_BLOCKS[d.id].tested) {
+        if (d.sinks) sinkNames.push(d.name);
+        else fltNames.push(d.name);
+      }
+    });
+    body.innerHTML =
+      '<table class="db-tbl"><tr><th>类别</th><th>已测实心物体</th></tr>' +
+      '<tr><td style="color:#fdba74">沉入水底</td><td>' + (sinkNames.length ? sinkNames.join('、') : '待测') + '</td></tr>' +
+      '<tr><td style="color:#86efac">浮在水面</td><td>' + (fltNames.length ? fltNames.join('、') : '待测') + '</td></tr>' +
+      '<tr><td style="color:#fde047">手压感觉</td><td>' + (state.s1HandPressed ? '✅ 明显向上顶推(浮力)' : '待用小手下压') + '</td></tr>' +
+      '</table>';
+  } else if (state.stage === 2) {
+    $('#dbTitle').textContent = '⚖️ 弹簧测力计量化表';
+    $('#dbSub').textContent = 'F浮 = G - F拉';
+    var rows = '<tr><th>物体</th><th>空气G</th><th>水中F拉</th><th>浮力F浮</th></tr>';
+    BLOCK_DEFS.forEach(function (d) {
+      var rec = S2_BLOCKS[d.id];
+      var isCur = state.s2ActiveBlock === d.id;
+      var cls = rec.measured ? 'done' : (isCur ? 'cur' : '');
+      rows += '<tr class="' + cls + '"><td>' + d.name + '</td>' +
+        '<td>' + (rec.airRead || rec.measured ? d.G.toFixed(2) + 'N' : '—') + '</td>' +
+        '<td>' + (rec.measured ? d.Fw.toFixed(2) + 'N' : '—') + '</td>' +
+        '<td>' + (rec.measured ? '<b>' + d.Fb.toFixed(2) + 'N</b>' : '—') + '</td></tr>';
+    });
+    body.innerHTML = '<table class="db-tbl">' + rows + '</table>';
+  } else {
+    $('#dbTitle').textContent = '⚓ 潜艇压载水舱数据';
+    $('#dbSub').textContent = 'P41 剖面透视';
+    var pct = Math.round(state.s3WaterPct);
+    var gVal = (1.6 + pct * 0.024).toFixed(1);
+    var bVal = (pct < 28 ? gVal : '2.8');
+    var stTxt = pct < 32 ? '🟢 漂浮海面 (空气足)' : (pct > 68 ? '🔵 潜入深海 (G > F浮)' : '🟡 海中悬浮 (G ≈ F浮)');
+    body.innerHTML =
+      '<table class="db-tbl">' +
+      '<tr><td>水舱海水</td><td><b>' + pct + '%</b></td><td>空气</td><td><b>' + (100 - pct) + '%</b></td></tr>' +
+      '<tr><td>潜艇重力</td><td style="color:#fca5a5">' + gVal + ' 万吨</td><td>海水浮力</td><td style="color:#86efac">' + bVal + ' 万吨</td></tr>' +
+      '</table><div class="db-note">' + stTxt + '</div>';
+  }
+}
+
+function getCurrentDynReading() {
+  if (!state.s2Zeroed) return 0.30;
+  if (!state.s2ActiveBlock) return 0.00;
+  var def = S2_BLOCKS[state.s2ActiveBlock].def;
+  var d = state.s2Depth;
+  if (d < 30) return def.G;
+  if (def.sinks && d >= 88) return 0.00; // 碰底托力干扰！
+  if (d < 52) {
+    var frac = (d - 30) / 22;
+    return def.G - (def.G - def.Fw) * frac;
+  }
+  return def.Fw;
+}
+
+function drawS2Board() {
+  var g = s2ReadBoardCtx;
+  g.fillStyle = '#0f172a'; g.fillRect(0, 0, 380, 200);
+  var isBottomErr = state.s2ActiveBlock && S2_BLOCKS[state.s2ActiveBlock].def.sinks && state.s2Depth >= 88;
+  g.strokeStyle = (!state.s2Zeroed || isBottomErr) ? '#ef4444' : '#38bdf8';
+  g.lineWidth = 4; g.strokeRect(5, 5, 370, 190);
+
+  g.fillStyle = '#fde68a'; g.font = 'bold 20px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText('⚖️ 弹簧测力计实时读数', 190, 34);
+
+  var val = getCurrentDynReading();
+  g.fillStyle = (!state.s2Zeroed || isBottomErr) ? '#fca5a5' : '#4ade80';
+  g.font = 'bold 46px Consolas,sans-serif';
+  g.fillText(val.toFixed(2) + ' N', 190, 96);
+
+  g.font = 'bold 17px "Microsoft YaHei",sans-serif';
+  if (!state.s2Zeroed) {
+    g.fillStyle = '#f87171';
+    g.fillText('⚠️ 指针偏移 +0.30N！请先点顶部旋钮调零', 190, 138);
+    g.fillStyle = '#cbd5e1';
+    g.fillText('课本第40页：使用前必须先对准零刻度线', 190, 172);
+  } else if (isBottomErr) {
+    g.fillStyle = '#f87171';
+    g.fillText('⚠️ 物体碰到杯底啦！杯底托力导致读数失真', 190, 138);
+    g.fillStyle = '#fde68a';
+    g.fillText('请将深度滑块拉回 55%~78% 悬在水中', 190, 172);
+  } else if (state.s2ActiveBlock) {
+    var def = S2_BLOCKS[state.s2ActiveBlock].def;
+    g.fillStyle = '#e0f2fe';
+    if (state.s2Depth >= 52) {
+      g.fillText(def.name + '悬在水中：G=' + def.G.toFixed(2) + 'N  F拉=' + def.Fw.toFixed(2) + 'N', 190, 138);
+      g.fillStyle = '#4ade80';
+      g.fillText('✅ 浮力 F浮 = G - F拉 = ' + def.Fb.toFixed(2) + ' N', 190, 172);
+    } else {
+      g.fillText('空气中挂「' + def.name + '」读数 G = ' + def.G.toFixed(2) + ' N', 190, 138);
+      g.fillStyle = '#7dd3fc';
+      g.fillText('👇 点烧杯或拖下方滑块将其浸入水中', 190, 172);
+    }
+  } else {
+    g.fillStyle = '#86efac';
+    g.fillText('✅ 已对齐零刻度线 (0.00 N)', 190, 138);
+    g.fillStyle = '#cbd5e1';
+    g.fillText('点击或拖动前方物体挂到挂钩上实测！', 190, 172);
+  }
+  s2ReadBoardTex.needsUpdate = true;
+}
+
+/* ===== 阶段 1 交互逻辑 ===== */
+function dropBlockS1(id, silent) {
+  var b = S1_BLOCKS[id];
+  if (!b) return;
+  if (b.inWater && !b.def.sinks) {
+    // 浮在水面的物体被点击时，直接召唤 3D 小手下压体验向上浮力！
+    pressFloatWithHand(id, silent);
+    return;
+  }
+  b.inWater = true;
+  if (!b.tested) {
+    b.tested = true;
+    state.s1InWaterCount++;
+  }
+  var targetY = b.def.sinks ? 0.11 : 1.38;
+  b.goal.set(b.def.slotX, targetY, s1TankPos.z + (b.def.sinks ? -0.10 : 0.22));
+  if (!silent) {
+    beep(b.def.sinks ? [320, 220] : [520, 680], 0.16);
+    floatWord(new THREE.Vector3(b.def.slotX, 2.05, s1TankPos.z), b.def.sinks ? ('⬇️ ' + b.def.name + '沉入水底！') : ('⬆️ ' + b.def.name + '浮在水面！'), b.def.sinks ? 'gold' : '');
+    speak(b.def.desc);
+  }
+  b.tagEl.className = 'obj-tag ' + (b.def.sinks ? 'sink' : 'flt');
+  b.tagEl.textContent = b.def.name + (b.def.sinks ? '·沉底' : '·漂浮');
+  renderDataBox();
+  checkStage1Done(silent);
+  updateGuide(false);
+}
+
+function pressFloatWithHand(blockId, silent) {
+  var target = blockId ? S1_BLOCKS[blockId] : (S1_BLOCKS.wood.inWater ? S1_BLOCKS.wood : (S1_BLOCKS.plastic.inWater ? S1_BLOCKS.plastic : null));
+  if (!target || !target.inWater || target.def.sinks) {
+    if (!silent) {
+      beep([260, 210], 0.18);
+      floatWord(new THREE.Vector3(-0.65, 2.1, -0.45), '💧 先把木块或塑料块放进水里浮起来，再用手下压哦！', 'gold');
+      setUrgent('s1_wood', '👆 先把木块放进水槽里');
+      speak('先把木块或塑料块放进水槽里浮起来，再用小手往下按压感受浮力吧！');
+    }
+    return;
+  }
+  s1Hand.targetBlock = target;
+  target.pressed = true;
+  target.pressTimer = 1.65;
+  target.fArr.visible = true;
+  state.s1HandPressed = true;
+  if (!silent) {
+    beep([480, 640, 820], 0.18);
+    floatWord(new THREE.Vector3(target.def.slotX, 2.18, s1TankPos.z), '⬆️ 感受到水向上顶推的「浮力」！松手立刻弹回！', '');
+    addDiscovery('s1_hand', null, '<b>手压浮物：</b>向下按压漂浮的木块或塑料块，手部感到水向上顶推的力就是浮力！', '感觉到了吗？把浮在水面的物体往下按时，水会给它一个明显的向上的力，松手它就弹回水面，这种力就是浮力！', 's1_hand');
+  }
+  renderDataBox();
+  checkStage1Done(silent);
+}
+
+function checkStage1Done(silent) {
+  if (state.s1InWaterCount >= 5 && state.s1HandPressed && !stamps.s1) {
+    addDiscovery('s1_all', 's1', '<b>五物沉浮：</b>等体积实心物体中，橡皮/石块/铁块沉底，木块/塑料块漂浮。', silent ? '' : '太棒啦！五个等体积实心物体全部测完！橡皮、石块、铁块沉底，木块、塑料块漂浮！点击下方实验二，用弹簧测力计测测沉底物体受不受浮力吧！', 's1_float');
+  }
+}
+
+/* ===== 阶段 2 交互逻辑（含双安全试错！） ===== */
+function zeroDynamometer(silent) {
+  state.s2Zeroed = true;
+  urgentTarget = null;
+  knobTag.className = 'obj-tag done';
+  knobTag.textContent = '✅ 已调零(0.00N)';
+  drawDynScale(getCurrentDynReading(), true);
+  drawS2Board();
+  if (!silent) {
+    beep([520, 700, 880], 0.16);
+    floatWord(new THREE.Vector3(-0.55, 4.05, -0.45), '✅ 指针精准对齐 0.00N 零刻度线！', '');
+    addDiscovery('s2_zero', null, '<b>规范调零：</b>使用弹簧测力计前先观察量程与刻度，并将指针调至对齐零刻度线。', '太规范啦！指针已经精准对齐零刻度线！现在点击或拖动前方物体挂到挂钩上测出空气中读数吧！', 's2_zero');
+  }
+  updateGuide(false);
+}
+
+function hangBlockS2(id, silent) {
+  // ===== 安全试错 #1：未调零直接挂物体 =====
+  if (!state.s2Zeroed) {
+    state.s2ZeroErrCount++;
+    beep([240, 185, 155], 0.24, 'sawtooth');
+    floatWord(new THREE.Vector3(-0.55, 3.65, -0.45), '⚠️ 指针未对齐 0N！读数偏大 0.30N，请先调零！', 'warn');
+    setUrgent('s2_knob', '🔧 先点顶部橙色旋钮把指针归零！');
+    speak('等一下！看测力计的指针现在没有对齐零刻度线，直接挂物体读数会偏大！请先点击顶部的橙色调零旋钮把指针归零！');
+    drawS2Board();
+    return;
+  }
+  // 把之前挂着的放回原位
+  if (state.s2ActiveBlock && state.s2ActiveBlock !== id) {
+    var prev = S2_BLOCKS[state.s2ActiveBlock];
+    prev.g.position.copy(prev.home);
+  }
+  state.s2ActiveBlock = id;
+  state.s2Depth = 0;
+  $('#mainSlider').value = 0;
+  $('#sliderVal').textContent = '空中 0%';
+  var rec = S2_BLOCKS[id];
+  rec.airRead = true;
+  urgentTarget = null;
+  drawDynScale(getCurrentDynReading(), true);
+  drawS2Board();
+  renderDataBox();
+  if (!silent) {
+    beep([500, 640], 0.14);
+    floatWord(new THREE.Vector3(-0.55, 2.35, -0.45), '⚖️ 空气中读数 G = ' + rec.def.G.toFixed(2) + ' N', 'gold');
+    speak('已经读出空气中重力示数啦！现在点击烧杯或拉动下方深度滑块，把物体浸入水中但不要碰底，再看读数变化！');
+  }
+  updateGuide(false);
+}
+
+function setDepthS2(pct, silent) {
+  state.s2Depth = Math.max(0, Math.min(100, pct));
+  $('#mainSlider').value = Math.round(state.s2Depth);
+  if (!state.s2ActiveBlock) {
+    $('#sliderVal').textContent = '请先挂物';
+    return;
+  }
+  var rec = S2_BLOCKS[state.s2ActiveBlock];
+  var def = rec.def;
+
+  // ===== 安全试错 #2：沉底物体触碰烧杯底部导致托力误差 =====
+  if (def.sinks && state.s2Depth >= 88) {
+    $('#sliderVal').textContent = '⚠️ 碰底误差';
+    if (!silent) {
+      state.s2BottomErrCount++;
+      beep([230, 175, 145], 0.24, 'sawtooth');
+      floatWord(new THREE.Vector3(-0.55, 1.35, -0.45), '⚠️ 碰到杯底啦！杯底托力干扰测量，请上提一点！', 'warn');
+      setUrgent('s2_beaker', '⚠️ 别碰杯底！把滑块调回 65% 悬在水中！');
+      speak('哎呀！物体碰到水底啦！杯底会向上托住物体，测力计读数就不准了！请把测力计稍微往上提一点，让物体悬在水中不碰底！');
+    }
+    drawDynScale(0.0, true);
+    drawS2Board();
+    return;
+  }
+
+  if (state.s2Depth < 35) {
+    $('#sliderVal').textContent = '空中 ' + Math.round(state.s2Depth) + '%';
+  } else {
+    $('#sliderVal').textContent = '水中 ' + Math.round(state.s2Depth) + '%';
+  }
+
+  drawDynScale(getCurrentDynReading(), true);
+  drawS2Board();
+
+  if (state.s2Depth >= 54 && state.s2Depth <= 84) {
+    urgentTarget = null;
+    if (!rec.measured) {
+      rec.measured = true;
+      state.s2MeasuredCount++;
+      rec.tagEl.className = 'obj-tag done';
+      rec.tagEl.textContent = def.name + '·已测√';
+      renderDataBox();
+      if (!silent) {
+        beep([587, 784, 988], 0.16);
+        floatWord(new THREE.Vector3(-0.55, 2.05, -0.45), '✅ ' + def.name + '入水读数变小！F浮 = ' + def.Fb.toFixed(2) + ' N', '');
+        if (def.sinks) {
+          addDiscovery('s2_sink', null, '<b>沉物也受浮力：</b>沉底物体悬在水中时测力计示数变小，证明沉底物体同样受到向上的浮力！', '看！会沉底的物体浸入水中后，测力计示数也明显变小了，说明不论沉还是浮，水中的物体都会受到向上的浮力！', 's2_sink');
+        } else {
+          speak('浮在水面的物体浸入水中后，测力计示数减为零，浮力等于它的重力！继续换下一个物体测一测吧！');
+        }
+      }
+      // 测满 5 物（或涵盖沉浮共 3 物以上 -> 这里测完至少 1 浮 2 沉且 >=3 物即可点亮，或 5 物全测！为了严谨与完整表格体验，测满 3 个且含沉底+漂浮立即点亮 s2，也可继续测完 5 个！）
+      var hasSink = S2_BLOCKS.eraser.measured || S2_BLOCKS.stone.measured || S2_BLOCKS.iron.measured;
+      var hasFlt = S2_BLOCKS.wood.measured || S2_BLOCKS.plastic.measured;
+      if (state.s2MeasuredCount >= 3 && hasSink && hasFlt && !stamps.s2) {
+        addDiscovery('s2_done', 's2', '<b>测力计实测：</b>完成沉物与浮物对照，实证所有入水物体均满足 F浮 = G - F拉 > 0！', silent ? '' : '太厉害啦！量化数据表清清楚楚地证明：不论沉底还是漂浮，水中的物体都会受到水向上的浮力！快点下方实验三，揭秘钢铁潜水艇沉浮的秘密吧！', 's2_sink');
+      }
+      updateGuide(false);
+    }
+  }
+}
+
+/* ===== 阶段 3 交互逻辑（课本 P41 剖面潜艇） ===== */
+function setSubTarget(pct, silent) {
+  state.s3TargetPct = Math.max(5, Math.min(96, pct));
+  $('#mainSlider').value = Math.round(state.s3TargetPct);
+  $('#sliderVal').textContent = '注水 ' + Math.round(state.s3TargetPct) + '%';
+  if (state.s3TargetPct >= 75) {
+    if (!state.s3Dived) {
+      state.s3Dived = true;
+      if (!silent) {
+        beep([340, 260, 210], 0.18);
+        floatWord(new THREE.Vector3(-0.55, 2.35, -0.35), '⬇️ 压载水舱注满海水，重力大于浮力，潜艇下潜！', 'gold');
+        addDiscovery('s3_dive', null, '<b>潜艇下潜：</b>向内部压载水舱注入海水，潜艇变重（重力大于浮力）便潜入海中！', '看剖面里的压载水舱注满海水啦！潜艇变重，重力大于浮力，于是平稳潜入海底！现在点橙色压气阀排出海水试试！', 's3_dive');
+      }
+    }
+  } else if (state.s3TargetPct <= 25 && state.s3Dived) {
+    if (!state.s3Surfaced) {
+      state.s3Surfaced = true;
+      if (!silent) {
+        beep([480, 640, 860], 0.18);
+        floatWord(new THREE.Vector3(-0.55, 2.55, -0.35), '⬆️ 压入空气排出海水，重力变小，潜艇浮出海面！', '');
+        addDiscovery('s3_surface', 's3', '<b>潜艇上浮：</b>压入压缩空气排出舱内海水，潜艇变轻后在浮力托举下重新浮出海面！', '太精彩啦！压入空气把海水排出去后，潜艇变轻，水向上的浮力就把它托回海面啦！', 's3_surface');
+      }
+    }
+  }
+  updateGuide(false);
+}
+
+/* ===== 阶段切换与引导文案 ===== */
+function setupStage(stageNum, announce) {
+  resetGen++;
+  state.stage = stageNum;
+  urgentTarget = null;
+
+  stage1Grp.visible = (stageNum === 1);
+  stage2Grp.visible = (stageNum === 2);
+  stage3Grp.visible = (stageNum === 3);
+
+  BLOCK_DEFS.forEach(function (d) {
+    S1_BLOCKS[d.id].tagEl.style.display = (stageNum === 1) ? 'block' : 'none';
+    S2_BLOCKS[d.id].tagEl.style.display = (stageNum === 2) ? 'block' : 'none';
+  });
+  s1Hand.tagEl.style.display = (stageNum === 1) ? 'block' : 'none';
+  knobTag.style.display = (stageNum === 2) ? 'block' : 'none';
+  valveInTag.style.display = (stageNum === 3) ? 'block' : 'none';
+  valveOutTag.style.display = (stageNum === 3) ? 'block' : 'none';
+  subStateTag.style.display = (stageNum === 3) ? 'block' : 'none';
+
+  var dock = $('#sliderDock');
+  if (stageNum === 1) {
+    dock.classList.remove('show');
+  } else if (stageNum === 2) {
+    dock.classList.add('show');
+    $('#sliderLbl').textContent = '📏 浸入深度(别碰底)';
+    $('#mainSlider').value = Math.round(state.s2Depth);
+    $('#sliderVal').textContent = state.s2ActiveBlock ? ('深度 ' + Math.round(state.s2Depth) + '%') : '先调零挂物';
+    drawDynScale(getCurrentDynReading(), state.s2Zeroed);
+    drawS2Board();
+  } else {
+    dock.classList.add('show');
+    $('#sliderLbl').textContent = '⚓ 压载水舱水量';
+    $('#mainSlider').value = Math.round(state.s3TargetPct);
+    $('#sliderVal').textContent = '注水 ' + Math.round(state.s3TargetPct) + '%';
+  }
+
+  renderDataBox();
+  updateStageButtons();
+  updateGuide(!!announce);
+}
+
+function updateGuide(speakIt) {
+  var bar = $('#guideBar');
+  var pb = $('#phaseBadge');
+  if (state.stage === 1) {
+    pb.textContent = '💧 实验 1/3：等体积 5 物体沉浮与手压浮力';
+    if (state.s1InWaterCount < 5) {
+      $('#guideIco').textContent = '💧';
+      curGuideSpeech = '实验一：把橡皮、木块、石块、铁块和塑料块依次拖进或点进水槽，观察哪些会沉底、哪些会漂浮！';
+    } else if (!state.s1HandPressed) {
+      $('#guideIco').textContent = '✋';
+      curGuideSpeech = '五个物体都入水啦！点击漂浮的木块或塑料块，或点右侧小手往下按压，感受水向上的浮力吧！';
+    } else {
+      $('#guideIco').textContent = '✅';
+      curGuideSpeech = '实验一完成！点击下方实验二，用弹簧测力计实测沉底物体受不受浮力吧！';
+    }
+  } else if (state.stage === 2) {
+    pb.textContent = '⚖️ 实验 2/3：弹簧测力计定量测浮力';
+    if (!state.s2Zeroed) {
+      $('#guideIco').textContent = '🔧';
+      curGuideSpeech = '实验二：看测力计指针现在偏离了零刻度线！请先点击顶部的橙色调零旋钮把指针归零！';
+    } else if (!state.s2ActiveBlock) {
+      $('#guideIco').textContent = '⚖️';
+      curGuideSpeech = '调零完成！点击或拖动前方的物体挂到测力计挂钩上，读出空气中示数！';
+    } else if (state.s2Depth < 54 || state.s2Depth >= 88) {
+      $('#guideIco').textContent = '📏';
+      curGuideSpeech = '读出空气中示数啦！现在点烧杯或拉动滑块把物体浸入水中，注意悬在水中不要碰到底部哦！';
+    } else if (!stamps.s2) {
+      $('#guideIco').textContent = '📊';
+      curGuideSpeech = '记录成功！请再换其他沉底和漂浮物体多测几组，对比它们入水前后的测力计示数！';
+    } else {
+      $('#guideIco').textContent = '✅';
+      curGuideSpeech = '测力计实测完成！点下方实验三，操作剖面潜水艇注水下潜和排水上浮吧！';
+    }
+  } else {
+    pb.textContent = '⚓ 实验 3/3：3D 剖面潜水艇沉浮原理';
+    if (!state.s3Dived) {
+      $('#guideIco').textContent = '💧';
+      curGuideSpeech = '实验三：钢铁潜水艇为什么能自由潜浮？先点蓝色注水阀或右拉滑块向压载水舱注水，看潜艇下潜！';
+    } else if (!state.s3Surfaced) {
+      $('#guideIco').textContent = '💨';
+      curGuideSpeech = '潜艇成功潜入海底！现在点橙色压气阀或左拉滑块排空海水，看潜艇如何重新浮出海面！';
+    } else {
+      $('#guideIco').textContent = '🏆';
+      curGuideSpeech = '全部实验通关啦！你现在可以自由切换三个实验台，继续反复测量和探索！';
+    }
+  }
+  bar.classList.toggle('done', celebrated);
+  $('#guideTxt').textContent = curGuideSpeech;
+  if (speakIt) speak(curGuideSpeech, true);
+}
+
+/* ===== 滑块直接响应 ===== */
+$('#mainSlider').addEventListener('input', function () {
+  markInteracted();
+  var v = Number(this.value);
+  if (state.stage === 2) {
+    if (!state.s2Zeroed) {
+      this.value = 0;
+      hangBlockS2('stone', false);
+      return;
+    }
+    setDepthS2(v, false);
+  } else if (state.stage === 3) {
+    setSubTarget(v, false);
+  }
+});
+
+/* ===== 3D 指针交互：纯 Mesh 命中优先 + 15px 拖/点双通道 (U8) ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+var dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.15);
+var dragPt = new THREE.Vector3();
+var dragState = null;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+
+  if (state.stage === 1) {
+    var hits = ray.intersectObjects(s1VisMeshes, false);
+    if (!hits.length) hits = ray.intersectObjects(s1HitMeshes, false);
+    if (hits.length) {
+      var ud = hits[0].object.userData;
+      if (ud.s1BlockId) {
+        dragState = { kind: 's1Block', id: ud.s1BlockId, rec: S1_BLOCKS[ud.s1BlockId], sx: e.clientX, sy: e.clientY, moved: false };
+        cv.classList.add('grabbing');
+        cv.setPointerCapture(e.pointerId);
+        return;
+      }
+      if (ud.s1Hand) {
+        dragState = { kind: 's1Hand', rec: s1Hand, sx: e.clientX, sy: e.clientY, moved: false };
+        cv.classList.add('grabbing');
+        cv.setPointerCapture(e.pointerId);
+        return;
+      }
+    }
+  } else if (state.stage === 2) {
+    var h2 = ray.intersectObjects(s2VisMeshes, false);
+    if (!h2.length) h2 = ray.intersectObjects(s2HitMeshes, false);
+    if (h2.length) {
+      var u2 = h2[0].object.userData;
+      if (u2.s2Knob) { zeroDynamometer(false); return; }
+      if (u2.s2BlockId) {
+        dragState = { kind: 's2Block', id: u2.s2BlockId, rec: S2_BLOCKS[u2.s2BlockId], sx: e.clientX, sy: e.clientY, moved: false };
+        cv.classList.add('grabbing');
+        cv.setPointerCapture(e.pointerId);
+        return;
+      }
+      if (u2.s2Beaker || u2.s2Body) {
+        if (!state.s2Zeroed) { hangBlockS2('stone', false); return; }
+        if (!state.s2ActiveBlock) {
+          beep([280, 220], 0.16);
+          floatWord(new THREE.Vector3(-0.55, 2.2, -0.45), '👆 先点或拖一个前方物体挂在挂钩上！', 'gold');
+          speak('先点前方的一个物体挂在测力计挂钩上，再浸入水中测浮力吧！');
+          return;
+        }
+        // 单点烧杯或测力计主体：在空中(0%)与标准悬空入水(66%)之间切换！
+        var nextD = (state.s2Depth >= 50 && state.s2Depth <= 84) ? 0 : 66;
+        setDepthS2(nextD, false);
+        return;
+      }
+    }
+  } else if (state.stage === 3) {
+    var h3 = ray.intersectObjects(s3VisMeshes, false);
+    if (!h3.length) h3 = ray.intersectObjects(s3HitMeshes, false);
+    if (h3.length) {
+      var u3 = h3[0].object.userData;
+      if (u3.s3Valve === 'flood') { setSubTarget(92, false); return; }
+      if (u3.s3Valve === 'blow') { setSubTarget(10, false); return; }
+    }
+  }
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!dragState) return;
+  if (Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy) > 15) dragState.moved = true;
+  if (dragState.moved) {
+    setRay(e);
+    if (ray.ray.intersectPlane(dragPlane, dragPt)) {
+      var px = Math.max(-3.0, Math.min(2.2, dragPt.x));
+      var pz = Math.max(-1.2, Math.min(2.0, dragPt.z));
+      dragState.rec.g.position.set(px, 1.35, pz);
+    }
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!dragState) return;
+  var ds = dragState;
+  dragState = null;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+
+  if (ds.kind === 's1Block') {
+    if (!ds.moved) { dropBlockS1(ds.id, false); return; }
+    var nearTank = Math.abs(ds.rec.g.position.x - s1TankPos.x) < 1.95 && ds.rec.g.position.z < 0.72;
+    if (nearTank) dropBlockS1(ds.id, false);
+    else { ds.rec.inWater = false; ds.rec.goal.copy(ds.rec.home); }
+  } else if (ds.kind === 's1Hand') {
+    if (!ds.moved) { pressFloatWithHand(null, false); return; }
+    var bestFlt = null, bestD = 1.65;
+    ['wood', 'plastic'].forEach(function (fid) {
+      var b = S1_BLOCKS[fid];
+      if (!b.inWater) return;
+      var d = Math.hypot(ds.rec.g.position.x - b.goal.x, ds.rec.g.position.z - b.goal.z);
+      if (d < bestD) { bestD = d; bestFlt = fid; }
+    });
+    pressFloatWithHand(bestFlt, false);
+  } else if (ds.kind === 's2Block') {
+    if (!ds.moved) { hangBlockS2(ds.id, false); return; }
+    var nearHook = Math.hypot(ds.rec.g.position.x - (-0.55), ds.rec.g.position.z - (-0.45)) < 1.55;
+    if (nearHook) hangBlockS2(ds.id, false);
+    else ds.rec.g.position.copy(ds.rec.home);
+  }
+});
+
+/* ===== 顶部控件、阶段切换、演示与答题 ===== */
+function resetAll() {
+  resetGen++;
+  demo = false;
+  stopVoice();
+  state = {
+    stage: 1, s1InWaterCount: 0, s1HandPressed: false,
+    s2Zeroed: false, s2ActiveBlock: null, s2Depth: 0, s2MeasuredCount: 0, s2ZeroErrCount: 0, s2BottomErrCount: 0,
+    s3WaterPct: 12, s3TargetPct: 12, s3Dived: false, s3Surfaced: false
+  };
+  found = {}; stepNum = 0; stamps = { s1: false, s2: false, s3: false }; celebrated = false;
+  urgentTarget = null; warnFlashT = 0;
+
+  BLOCK_DEFS.forEach(function (d) {
+    var b1 = S1_BLOCKS[d.id];
+    b1.inWater = false; b1.tested = false; b1.pressed = false; b1.pressTimer = 0;
+    b1.goal.copy(b1.home); b1.g.position.copy(b1.home); b1.fArr.visible = false;
+    b1.tagEl.className = 'obj-tag'; b1.tagEl.textContent = d.name;
+
+    var b2 = S2_BLOCKS[d.id];
+    b2.measured = false; b2.airRead = false; b2.g.position.copy(b2.home);
+    b2.tagEl.className = 'obj-tag'; b2.tagEl.textContent = d.name;
+  });
+  s1Hand.targetBlock = null; s1Hand.goal.copy(s1Hand.home); s1Hand.g.position.copy(s1Hand.home);
+  knobTag.className = 'obj-tag warn'; knobTag.textContent = '🔧 调零旋钮(+0.3N偏)';
+
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  setupStage(1, false);
+}
+
+$('#stageBtn1').addEventListener('click', function () { markInteracted(); setupStage(1, true); });
+$('#stageBtn2').addEventListener('click', function () { markInteracted(); setupStage(2, true); });
+$('#stageBtn3').addEventListener('click', function () { markInteracted(); setupStage(3, true); });
+
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted();
+  voiceOn = !voiceOn;
+  this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted();
+  if (demo) return;
+  resetAll();
+  demo = true;
+  speak('演示浮力实验：先观察五物沉浮并用手压浮物，再到实验二先调零再测沉物浮力，最后看潜艇注水下潜和排水上浮！', true);
+  safeDelay(function () { dropBlockS1('wood', true); dropBlockS1('stone', true); dropBlockS1('iron', true); }, 500);
+  safeDelay(function () { pressFloatWithHand('wood', true); }, 1500);
+  safeDelay(function () { setupStage(2, false); }, 3400);
+  safeDelay(function () { zeroDynamometer(true); }, 4200);
+  safeDelay(function () { hangBlockS2('stone', true); }, 5000);
+  safeDelay(function () { setDepthS2(66, true); }, 5900);
+  safeDelay(function () { setupStage(3, false); }, 7600);
+  safeDelay(function () { setSubTarget(92, true); }, 8200);
+  safeDelay(function () { setSubTarget(10, true); }, 9800);
+  safeDelay(function () {
+    demo = false;
+    resetAll();
+    speak('演示结束啦，轮到你亲手操作浮力实验台吧！', true);
+  }, 11600);
+});
+
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt');
+  if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok');
+    $('#qFb').textContent = '🌸 答对啦！获得本课小红花！';
+    $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true);
+    beep([523, 659, 784], 0.2);
+    speak('答对啦！石块浸入水中后测力计示数变小，证明沉在水底的物体也受到水向上的浮力！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad');
+    var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h;
+    $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18);
+    speak(h, true);
+  }
+});
+
+/* ===== 帧循环与标签焦点更新 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+function updateLabelsAndCue() {
+  if (state.stage === 1) {
+    BLOCK_DEFS.forEach(function (d) {
+      var b = S1_BLOCKS[d.id];
+      var sp = projectToScreen(new THREE.Vector3(b.g.position.x, b.g.position.y + (b.inWater ? 0.56 : 0.62), b.g.position.z));
+      b.tagEl.style.left = sp.x + 'px';
+      b.tagEl.style.top = sp.y + 'px';
+    });
+    var hp = projectToScreen(new THREE.Vector3(s1Hand.g.position.x, s1Hand.g.position.y + 0.65, s1Hand.g.position.z));
+    s1Hand.tagEl.style.left = hp.x + 'px'; s1Hand.tagEl.style.top = hp.y + 'px';
+  } else if (state.stage === 2) {
+    BLOCK_DEFS.forEach(function (d) {
+      var b = S2_BLOCKS[d.id];
+      var sp = projectToScreen(new THREE.Vector3(b.g.position.x, b.g.position.y + 0.62, b.g.position.z));
+      b.tagEl.style.left = sp.x + 'px'; b.tagEl.style.top = sp.y + 'px';
+    });
+    var kp = projectToScreen(new THREE.Vector3(dynCarriage.position.x, dynCarriage.position.y + 1.08, dynCarriage.position.z));
+    knobTag.style.left = kp.x + 'px'; knobTag.style.top = kp.y + 'px';
+  } else {
+    var p1 = projectToScreen(new THREE.Vector3(-1.45, 0.72, 1.48));
+    valveInTag.style.left = p1.x + 'px'; valveInTag.style.top = p1.y + 'px';
+    var p2 = projectToScreen(new THREE.Vector3(0.35, 0.72, 1.48));
+    valveOutTag.style.left = p2.x + 'px'; valveOutTag.style.top = p2.y + 'px';
+    var ps = projectToScreen(new THREE.Vector3(subGrp.position.x, subGrp.position.y + 1.25, subGrp.position.z));
+    subStateTag.style.left = ps.x + 'px'; subStateTag.style.top = ps.y + 'px';
+    var pct = Math.round(state.s3WaterPct);
+    subStateTag.textContent = pct < 32 ? '⚓ 充满空气 · 漂浮海面' : (pct > 68 ? '⚓ 注满海水 · 潜入海底' : '⚓ 水气平衡 · 海中悬浮');
+    subStateTag.className = 'obj-tag ' + (pct < 32 ? 'flt' : (pct > 68 ? '' : 'gold'));
+  }
+
+  if (celebrated || dragState || demo) {
+    cueEl.classList.remove('show');
+    return;
+  }
+
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentTarget && performance.now() < urgentUntil) {
+    isUrgent = true;
+    focusTxt = urgentText;
+    if (urgentTarget === 's2_knob') focusPos = new THREE.Vector3(dynCarriage.position.x, dynCarriage.position.y + 1.38, dynCarriage.position.z);
+    else if (urgentTarget === 's2_beaker') focusPos = new THREE.Vector3(-0.55, 1.75, -0.45);
+    else if (urgentTarget === 's1_wood') focusPos = new THREE.Vector3(S1_BLOCKS.wood.home.x, 0.95, S1_BLOCKS.wood.home.z);
+  } else if (state.stage === 1) {
+    if (state.s1InWaterCount < 5) {
+      var nextB = BLOCK_DEFS.find(function (d) { return !S1_BLOCKS[d.id].tested; });
+      if (nextB) {
+        var nb = S1_BLOCKS[nextB.id];
+        focusPos = new THREE.Vector3(nb.home.x, 0.95, nb.home.z);
+        focusTxt = '💧 点或拖「' + nextB.name + '」入水测沉浮';
+      }
+    } else if (!state.s1HandPressed) {
+      focusPos = new THREE.Vector3(s1Hand.home.x, 1.05, s1Hand.home.z);
+      focusTxt = '✋ 点小手或点木块下压感受浮力';
+    } else if (!stamps.s2) {
+      cueEl.textContent = '👇 点下方「实验2：测力计」继续';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5) + 'px';
+      cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  } else if (state.stage === 2) {
+    if (!state.s2Zeroed) {
+      focusPos = new THREE.Vector3(dynCarriage.position.x, dynCarriage.position.y + 1.35, dynCarriage.position.z);
+      focusTxt = '🔧 先点橙色旋钮将指针归零';
+    } else if (!state.s2ActiveBlock || S2_BLOCKS[state.s2ActiveBlock].measured) {
+      if (!stamps.s2) {
+        var next2 = BLOCK_DEFS.find(function (d) { return !S2_BLOCKS[d.id].measured; });
+        if (next2) {
+          focusPos = new THREE.Vector3(S2_BLOCKS[next2.id].home.x, 0.95, S2_BLOCKS[next2.id].home.z);
+          focusTxt = '⚖️ 点或拖「' + next2.name + '」挂上测力计';
+        }
+      } else if (!stamps.s3) {
+        cueEl.textContent = '👇 点下方「实验3：潜艇剖面」探索';
+        cueEl.classList.remove('urgent');
+        cueEl.style.left = (window.innerWidth * 0.5 + 145) + 'px';
+        cueEl.style.top = (window.innerHeight - 120) + 'px';
+        cueEl.classList.add('show');
+        return;
+      }
+    } else {
+      focusPos = new THREE.Vector3(-0.55, 1.75, -0.45);
+      focusTxt = '💧 点烧杯或拖滑块浸入水中(别碰底)';
+    }
+  } else {
+    if (!state.s3Dived) {
+      focusPos = new THREE.Vector3(-1.45, 0.98, 1.48);
+      focusTxt = '💧 点蓝色注水阀让潜艇下潜';
+    } else if (!state.s3Surfaced) {
+      focusPos = new THREE.Vector3(0.35, 0.98, 1.48);
+      focusTxt = '💨 点橙色压气阀排水上浮';
+    }
+  }
+
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(155, Math.min(window.innerWidth - 275, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 115, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (document.hidden) return;
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  // Stage 1 动画：漂浮轻晃 + 小手下压浮物与发光浮力箭头
+  if (state.stage === 1) {
+    BLOCK_DEFS.forEach(function (d, idx) {
+      var b = S1_BLOCKS[d.id];
+      if (!dragState || dragState.rec !== b) {
+        var target = b.goal.clone();
+        if (b.inWater && !d.sinks) {
+          if (b.pressTimer > 0) {
+            b.pressTimer = Math.max(0, b.pressTimer - dt);
+            var pCurve = Math.sin((b.pressTimer / 1.65) * Math.PI);
+            target.y = 1.38 - pCurve * 0.62;
+            b.fArr.visible = pCurve > 0.1;
+            setArrowLen(b.fArr, 0.45 + pCurve * 0.45);
+          } else {
+            b.pressed = false;
+            b.fArr.visible = false;
+            target.y = 1.38 + Math.sin(tSec * 2.8 + idx) * 0.035;
+          }
+        }
+        b.g.position.lerp(target, Math.min(1, dt * 8));
+      }
+      var hl = !celebrated && !b.tested;
+      b.ring.material.opacity = hl ? (0.35 + Math.sin(tSec * 5 + idx) * 0.22) : 0;
+    });
+
+    if (!dragState || dragState.rec !== s1Hand) {
+      if (s1Hand.targetBlock && s1Hand.targetBlock.pressTimer > 0) {
+        var tb = s1Hand.targetBlock;
+        s1Hand.g.position.lerp(new THREE.Vector3(tb.g.position.x, tb.g.position.y + 0.36, tb.g.position.z + 0.26), Math.min(1, dt * 12));
+      } else {
+        s1Hand.targetBlock = null;
+        s1Hand.g.position.lerp(s1Hand.home, Math.min(1, dt * 7));
+      }
+    }
+  }
+
+  // Stage 2 动画：测力计随深度滑块平滑升降 + 挂物同步 + 浮力/碰底红闪
+  if (state.stage === 2) {
+    var targetY = 3.12 - (state.s2Depth / 100) * 1.48;
+    dynCarriage.position.y += (targetY - dynCarriage.position.y) * Math.min(1, dt * 9);
+    var curVal = getCurrentDynReading();
+    dynHookGrp.position.y = -0.78 - curVal * 0.065;
+
+    if (state.s2ActiveBlock) {
+      var ab = S2_BLOCKS[state.s2ActiveBlock];
+      if (!dragState || dragState.rec !== ab) {
+        var hookWorldY = dynCarriage.position.y + dynHookGrp.position.y - 0.78;
+        // 漂浮物体入水后停在水面不继续沉底；沉底物体最多停在杯底 y = 0.16
+        var minY = ab.def.sinks ? 0.16 : 1.05;
+        var finalY = Math.max(minY, hookWorldY);
+        ab.g.position.lerp(new THREE.Vector3(-0.55, finalY, -0.45), Math.min(1, dt * 14));
+      }
+      var inW = state.s2Depth >= 45 && !(ab.def.sinks && state.s2Depth >= 88);
+      dynBuoyArr.visible = inW;
+      if (inW) setArrowLen(dynBuoyArr, 0.42 + ab.def.Fb * 0.8);
+      var botErr = ab.def.sinks && state.s2Depth >= 88;
+      dynBottomWarn.material.opacity = botErr ? (0.45 + Math.sin(tSec * 12) * 0.35) : 0;
+    } else {
+      dynBuoyArr.visible = false;
+      dynBottomWarn.material.opacity = 0;
+    }
+
+    if (warnFlashT > 0) {
+      warnFlashT = Math.max(0, warnFlashT - dt);
+      dynWarnGlow.material.opacity = Math.abs(Math.sin(tSec * 14)) * 0.48;
+    } else {
+      dynWarnGlow.material.opacity = 0;
+    }
+
+    BLOCK_DEFS.forEach(function (d, idx) {
+      var b = S2_BLOCKS[d.id];
+      var hl = !celebrated && state.s2Zeroed && !b.measured && state.s2ActiveBlock !== d.id;
+      b.ring.material.opacity = hl ? (0.35 + Math.sin(tSec * 5 + idx) * 0.22) : 0;
+    });
+  }
+
+  // Stage 3 动画：潜艇水舱平滑注水/排水 + 沉浮高度 + 重力/浮力箭头 + 气泡
+  if (state.stage === 3) {
+    var prevW = state.s3WaterPct;
+    state.s3WaterPct += (state.s3TargetPct - state.s3WaterPct) * Math.min(1, dt * 3.8);
+    var wFrac = state.s3WaterPct / 100;
+
+    // 潜艇高度：注水 10% 漂浮水面 (y=2.30)，注水 50% 悬浮 (y=1.45)，注水 92% 沉底 (y=0.72)
+    var subY = 2.38 - wFrac * 1.72 + Math.sin(tSec * 2.2) * 0.035;
+    subGrp.position.y += (subY - subGrp.position.y) * Math.min(1, dt * 4.5);
+    subProp.rotation.x += dt * 7.5;
+
+    // 压载水舱内部蓝水高度实时伸缩
+    var fillH = Math.max(0.03, wFrac * 0.60);
+    subWaterFill.scale.y = fillH / 0.60;
+    subWaterFill.position.y = -0.32 + fillH * 0.5;
+
+    // 重力箭头随水量变长，浮力箭头在水下保持饱满
+    setArrowLen(subGArrow, 0.42 + wFrac * 0.72);
+    setArrowLen(subBArrow, 0.46 + Math.min(1, wFrac * 1.45 + 0.28) * 0.45);
+
+    // 阀门旋转与排气气泡
+    var blowing = (state.s3WaterPct - prevW) < -0.04;
+    if (blowing) s3ValveOutHit.wheel.rotation.z -= dt * 6;
+    if ((state.s3WaterPct - prevW) > 0.04) s3ValveInHit.wheel.rotation.z += dt * 6;
+
+    subBubbles.forEach(function (bp, bi) {
+      if (blowing && bp.life <= 0 && Math.random() < 0.28) {
+        bp.life = 1.0;
+        bp.m.visible = true;
+        bp.m.position.set(subGrp.position.x + (Math.random() - 0.5) * 1.0, subGrp.position.y - 0.35, subGrp.position.z + (Math.random() - 0.5) * 0.3);
+      }
+      if (bp.life > 0) {
+        bp.life -= dt * 0.9;
+        bp.m.position.y += bp.vy * dt;
+        bp.m.position.x += Math.sin(tSec * 6 + bi) * 0.008;
+        if (bp.life <= 0 || bp.m.position.y > 2.52) { bp.life = 0; bp.m.visible = false; }
+      }
+    });
+
+    if (Math.abs(state.s3WaterPct - prevW) > 0.06) renderDataBox();
+  }
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: Object.assign({}, state),
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    if (key.indexOf('s1_') === 0) {
+      var id1 = key.slice(3);
+      if (id1 === 'hand') return projectToScreen(new THREE.Vector3(s1Hand.g.position.x, s1Hand.g.position.y + 0.32, s1Hand.g.position.z));
+      if (S1_BLOCKS[id1]) {
+        var b1 = S1_BLOCKS[id1];
+        return projectToScreen(new THREE.Vector3(b1.g.position.x, b1.g.position.y + 0.24, b1.g.position.z));
+      }
+    }
+    if (key === 's2_knob') return projectToScreen(new THREE.Vector3(dynCarriage.position.x, dynCarriage.position.y + 0.86, dynCarriage.position.z));
+    if (key === 's2_beaker') return projectToScreen(new THREE.Vector3(-0.55, 0.85, -0.45));
+    if (key.indexOf('s2_') === 0) {
+      var id2 = key.slice(3);
+      if (S2_BLOCKS[id2]) {
+        var b2 = S2_BLOCKS[id2];
+        return projectToScreen(new THREE.Vector3(b2.g.position.x, b2.g.position.y + 0.24, b2.g.position.z));
+      }
+    }
+    if (key === 's3_flood') return projectToScreen(new THREE.Vector3(-1.45, 0.36, 1.48));
+    if (key === 's3_blow') return projectToScreen(new THREE.Vector3(0.35, 0.36, 1.48));
+    return null;
+  }
+};
+
+drawDynScale(0.30, false);
+drawS2Board();
+setupStage(1, false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

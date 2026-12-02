@@ -1,0 +1,1622 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第8课 游乐场里的能量 · U形管能量监测与游乐场探秘</title>
+<style>
+:root{--accent:#2563eb;--accent-dark:#1d4ed8;--green:#15803d;--ink:#1e293b;--line:#cbd5e1;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#1e2c4a;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#475569;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid #bfdbfe;
+  box-shadow:0 4px 16px rgba(15,23,42,.26)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid #cbd5e1;color:#334155;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#475569;font-weight:700}
+
+/* 顶中分步小助手 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(460px,calc(100vw - 650px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(239,246,255,.97);
+  border:2px solid #2563eb;box-shadow:0 6px 18px rgba(37,99,235,.24);
+  font-size:13.5px;font-weight:800;color:#1e3a8a;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid #cbd5e1;
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#334155;cursor:pointer;
+  box-shadow:0 3px 0 #94a3b8;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#dbeafe;border:1.5px solid var(--accent);color:#1e40af;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(37,99,235,.26);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上可收起窄版发现栏（支持点击步进回放！） */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:230px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid #bfdbfe;box-shadow:0 6px 18px rgba(15,23,42,.26)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-size:11px;font-weight:800;color:#475569;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:11px;font-weight:800;
+  border:1.5px dashed #93c5fd;color:#64748b;background:#eff6ff;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #dbeafe;font-size:12px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#1d4ed8}
+.stk.replay{cursor:pointer;border-color:#93c5fd;background:#f8fbff;transition:background .15s}
+.stk.replay:hover{background:#dbeafe;border-color:#2563eb}
+.stk .rtag{display:inline-block;margin-left:4px;padding:0 5px;border-radius:6px;background:#2563eb;color:#fff;font-size:10px}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上状态徽章 */
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #93c5fd;
+  font-size:12.5px;font-weight:900;color:#1e3a8a;box-shadow:0 4px 12px rgba(15,23,42,.22);pointer-events:none}
+
+/* 左下 2D 实时三色能量条 + 历史记录对比图（纯读数画布，非按钮） */
+#dataPanel{position:fixed;left:14px;bottom:14px;z-index:5;width:258px;padding:9px 10px;border-radius:16px;
+  background:rgba(15,23,42,.93);border:1.5px solid rgba(147,197,253,.58);color:#f8fafc;
+  box-shadow:0 8px 24px rgba(15,23,42,.42);pointer-events:none}
+.dp-hdr{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;font-weight:900;color:#93c5fd;margin-bottom:5px}
+.dp-tag{padding:1px 7px;border-radius:99px;font-size:10.5px;font-weight:900;background:#1d4ed8;color:#dbeafe}
+.dp-tag.warn{background:#dc2626;color:#fff}
+.dp-tag.ok{background:#15803d;color:#dcfce7}
+#energyCv,#chartCv{display:block;width:100%;border-radius:10px;background:#0a1526;border:1px solid rgba(148,163,184,.30)}
+#energyCv{height:112px;margin-bottom:7px}
+#chartCv{height:106px}
+
+/* 3D 浮标与名称标签 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.tag3d{position:absolute;transform:translate(-50%,-100%);padding:4px 10px;border-radius:12px;
+  background:rgba(15,23,42,.90);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(147,197,253,.72);box-shadow:0 3px 10px rgba(0,0,0,.30);text-align:center;line-height:1.32}
+.tag3d.active{background:rgba(37,99,235,.96);border-color:#fde047;box-shadow:0 0 0 2px rgba(250,204,21,.55)}
+.tag3d.done{background:rgba(21,128,61,.95);border-color:#86efac}
+.tag3d.gold{background:rgba(180,83,9,.95);border-color:#fde68a}
+.tag3d.warn{background:rgba(185,28,28,.95);border-color:#fca5a5}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.42)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13.5px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.30);animation:popFloat 2.4s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+.fword.blue{background:rgba(37,99,235,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}14%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-145%) scale(1)}100%{opacity:0;transform:translate(-50%,-185%) scale(.95)}}
+
+/* 底部两阶段切换胶囊（U7：严格仅 2 按钮） */
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #93c5fd;box-shadow:0 8px 24px rgba(15,23,42,.28)}
+.sbtn{height:38px;padding:0 15px;border-radius:12px;border:1.5px solid #cbd5e1;
+  background:#fff;color:#334155;font-family:inherit;font-size:13.5px;font-weight:900;cursor:pointer;
+  box-shadow:0 3px 0 #cbd5e1;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #1d4ed8,0 0 0 0 rgba(37,99,235,.5)}50%{box-shadow:0 3px 0 #1d4ed8,0 0 0 8px rgba(37,99,235,0)}}
+
+/* 通关彩带 + 结论巩固弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(15,23,42,.46);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(476px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(15,23,42,.38);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🤔 先点猜想牌：钢珠松手后能滚得比起点更高吗？</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè yóu lè chǎng lǐ de néng liàng">第8课 游乐场里的能量</div>
+    <div class="hd-sub">活页 · 课本第 20–21 页「U形管能量守恒 × 游乐场能量探秘」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🎢</span>
+  <span id="guideTxt">第1步：先猜一猜小钢珠从U形管左侧松手，冲到右侧能滚得比原高度更高吗？点桌前猜想牌！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🎢 阶段 1/2：U形管小钢珠能量实测</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="guǎn yù cè">U管预测</span>
+    <span class="st" id="st2" data-py="gāo dù mó cā">高度摩擦</span>
+    <span class="st" id="st3" data-py="néng liàng tàn mì">能量探秘</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="dataPanel">
+  <div class="dp-hdr"><span id="dpTopTitle">⚡ 实时三色能量监测</span><span class="dp-tag" id="dpTopBadge">待释放</span></div>
+  <canvas id="energyCv" width="238" height="112"></canvas>
+  <div class="dp-hdr"><span id="dpBotTitle">📊 高度与摩擦对比记录</span><span class="dp-tag" id="dpBotBadge">已测 0 次</span></div>
+  <canvas id="chartCv" width="238" height="106"></canvas>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn on" id="tab1" type="button">🎢 1.U形管能量实验</button>
+  <button class="sbtn" id="tab2" type="button">🎡 2.游乐场能量探秘</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la jiē kāi yóu lè chǎng de néng liàng ào mì la">太棒啦！揭开游乐场的能量奥秘啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>U形管里的小钢珠滚下时<b>重力势能转化为动能</b>，冲上对岸时<b>动能转回重力势能</b>；因轨道摩擦消耗部分能量变成热能，它<b>绝不会超过原释放高度</b>且粗糙轨道停得更快！世间万物运作都需要能量，除了动能等<b>机械能</b>，还有<b>电能、光能、声能、热能</b>等多种形式！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">把同一颗小钢珠从U形管左侧 24cm 高处静止松手，在“光滑管”与“粗糙砂纸管”里各会怎样？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">🎢 两侧都不会超过24cm，且光滑管滚得更高、往复次数明显更多</button>
+        <button class="qopt" type="button" data-hint="不对哦！没有额外马达推力，钢珠无法凭空增加能量，加上摩擦损耗绝不会超过24cm！">⬆️ 光滑管里加速太快，能冲到 28cm 比起点还高</button>
+        <button class="qopt" type="button" data-hint="反啦！粗糙砂纸管摩擦力大，把更多机械能消耗成热能，钢珠很快就会停下来！">🔧 粗糙管抓地力强，钢珠往复滚动的次数比光滑管更多</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k6b'); } catch (e) {}
+
+var LESSON_ID = 'k6b-08';
+var BOOK_PROGRESS_KEY = 'xk_k6b_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k6b'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线语音 ===== */
+var actx = null;
+function beep(freqs, dur) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.07);
+      g.gain.setValueAtTime(0.001, t + idx * 0.07);
+      g.gain.exponentialRampToValueAtTime(0.10, t + idx * 0.07 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.07 + (dur || 0.18));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.07); o.stop(t + idx * 0.07 + (dur || 0.20));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#3b82f6', '#22c55e', '#f59e0b', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 84; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 场景 + 三光去塑料感（严禁 sRGBEncoding + Toon） ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#1e2c4a');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 80);
+camera.position.set(0.10, 5.25, 10.10);
+camera.lookAt(-0.32, 1.05, 0.05);
+
+scene.add(new THREE.HemisphereLight(0xddeeff, 0x332211, 0.62));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.12);
+sunL.position.set(-5.5, 11.2, 6.2);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -8.5; sunL.shadow.camera.right = 8.5;
+sunL.shadow.camera.top = 7.5; sunL.shadow.camera.bottom = -7.5;
+sunL.shadow.camera.near = 0.5; sunL.shadow.camera.far = 36;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(6.2, 5.2, -4.5);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([108,108,108,255, 178,178,178,255, 232,232,232,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function metal(hex, r, m) {
+  return new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: r || 0.24, metalness: m || 0.44 });
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+// 夜空游乐场氛围墙 + 深胡桃木桌 + 午夜蓝物理垫
+var wallTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#0f1b36'); gr.addColorStop(0.55, '#1d325c'); gr.addColorStop(1, '#2b477a');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(255,255,255,0.05)'; g.lineWidth = 2;
+  for (var x = 0; x < w; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 0; y < h; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+});
+var backWall = new THREE.Mesh(new THREE.PlaneGeometry(30, 14), new THREE.MeshBasicMaterial({ map: wallTex }));
+backWall.position.set(0, 4.6, -4.4); scene.add(backWall);
+
+var walnutTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#50331f'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 80; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(22,12,4,0.16)' : 'rgba(138,94,56,0.10)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+walnutTex.wrapS = walnutTex.wrapT = THREE.RepeatWrapping; walnutTex.repeat.set(3, 2);
+var deskFloor = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: walnutTex }));
+deskFloor.rotation.x = -Math.PI / 2; deskFloor.position.y = -0.10; deskFloor.receiveShadow = true;
+scene.add(deskFloor);
+
+var live = new THREE.Group();
+scene.add(live);
+
+var matTex = ctex(720, 440, function (g, w, h) {
+  g.fillStyle = '#11223d'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(147,197,253,0.10)'; g.lineWidth = 1.5;
+  for (var x = 36; x < w; x += 36) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  for (var y = 36; y < h; y += 36) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  g.strokeStyle = 'rgba(96,165,250,0.55)'; g.lineWidth = 5; g.strokeRect(10, 10, w - 20, h - 20);
+  g.fillStyle = 'rgba(191,219,254,0.68)'; g.font = 'bold 16px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText('游乐场能量探究台 · 势能 ↔ 动能实时守恒监测 × 五大能量探秘', w / 2, h - 18);
+});
+var labMat = new THREE.Mesh(
+  new THREE.BoxGeometry(8.8, 0.08, 5.1),
+  [toon('#0b1629'), toon('#0b1629'), new THREE.MeshLambertMaterial({ map: matTex }), toon('#0b1629'), toon('#0b1629'), toon('#0b1629')]
+);
+labMat.position.set(-0.38, -0.04, 0.25); labMat.receiveShadow = true;
+live.add(labMat);
+
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+
+/* ============================================================
+   阶段 1 舞台：3D 透明 U 形管小钢珠实验台（x 偏移 -0.45 避开 #notes！）
+   ============================================================ */
+var stage1 = new THREE.Group();
+live.add(stage1);
+var s1GuessHits = [], s1SlotHits = [], s1BallHits = [], s1SwitchHits = [];
+
+var UTUBE_X = -0.45, UTUBE_Z = -0.15;
+var utubeGrp = new THREE.Group();
+utubeGrp.position.set(UTUBE_X, 0.02, UTUBE_Z);
+stage1.add(utubeGrp);
+
+// 参数化抛物 U 形曲线: u in [-1, 1] -> x = 2.05*u, y = 0.44 + 2.10*u*u
+function uCurvePos(u) {
+  return new THREE.Vector3(2.05 * u, 0.44 + 2.10 * u * u, 0);
+}
+var curvePts = [];
+for (var ci = -24; ci <= 24; ci++) curvePts.push(uCurvePos(ci / 24));
+var uCurve = new THREE.CatmullRomCurve3(curvePts);
+
+// 透明亚克力 U 形管外壳
+var glassTube = new THREE.Mesh(
+  new THREE.TubeGeometry(uCurve, 48, 0.24, 16, false),
+  new THREE.MeshPhongMaterial({ color: '#bae6fd', transparent: true, opacity: 0.36, shininess: 150, side: THREE.DoubleSide })
+);
+utubeGrp.add(glassTube);
+
+// 粗糙砂纸内衬（仅切换“粗糙轨道”时显示！）
+var roughTex = ctex(128, 128, function (g, w, h) {
+  g.fillStyle = '#d97706'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 480; i++) {
+    g.fillStyle = i % 2 === 0 ? '#fef08a' : '#92400e';
+    g.fillRect(Math.random() * w, Math.random() * h, 4, 4);
+  }
+});
+roughTex.wrapS = roughTex.wrapT = THREE.RepeatWrapping; roughTex.repeat.set(16, 2);
+var roughLiner = new THREE.Mesh(
+  new THREE.TubeGeometry(uCurve, 48, 0.20, 14, false),
+  new THREE.MeshLambertMaterial({ map: roughTex, transparent: true, opacity: 0.74, side: THREE.DoubleSide })
+);
+roughLiner.visible = false;
+utubeGrp.add(roughLiner);
+
+// 管口金属护圈
+[-1, 1].forEach(function (side) {
+  var p = uCurvePos(side);
+  var rim = mesh(new THREE.TorusGeometry(0.24, 0.03, 8, 20), metal('#cbd5e1', 0.25, 0.50));
+  rim.position.copy(p); rim.rotation.x = Math.PI / 2; rim.rotation.y = side * 0.42;
+  utubeGrp.add(rim);
+});
+
+// 底座木架与两根外侧立柱（完全避开背板刻度数字！）
+var uStand = mesh(new THREE.BoxGeometry(5.15, 0.22, 1.15), toon('#78350f'));
+uStand.position.y = 0.11; utubeGrp.add(uStand);
+[-2.32, 2.32].forEach(function (px) {
+  var post = mesh(new THREE.CylinderGeometry(0.075, 0.095, 2.42, 12), toon('#92400e'));
+  post.position.set(px, 1.32, -0.32); utubeGrp.add(post);
+});
+
+// 背后高度刻度板（清晰标出 8cm 低、16cm 中、24cm 高三条参考虚线！）
+var scaleTex = ctex(512, 280, function (g, w, h) {
+  g.fillStyle = '#0f1f38'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#3b82f6'; g.lineWidth = 6; g.strokeRect(4, 4, w - 8, h - 8);
+  var lines = [
+    { cm: 24, y: 36,  col: '#f59e0b', txt: '高 24cm' },
+    { cm: 16, y: 112, col: '#38bdf8', txt: '中 16cm' },
+    { cm: 8,  y: 188, col: '#22c55e', txt: '低 8cm' },
+    { cm: 0,  y: 256, col: '#94a3b8', txt: '最低点 0cm' }
+  ];
+  lines.forEach(function (ln) {
+    g.strokeStyle = ln.col; g.lineWidth = 2.5;
+    g.setLineDash([8, 6]); g.beginPath(); g.moveTo(22, ln.y); g.lineTo(w - 22, ln.y); g.stroke();
+    g.setLineDash([]);
+    g.fillStyle = ln.col; g.font = 'bold 18px "Microsoft YaHei",sans-serif'; g.textAlign = 'left';
+    g.fillText(ln.txt, 26, ln.y - 6);
+    g.textAlign = 'right'; g.fillText(ln.cm + 'cm', w - 26, ln.y - 6);
+  });
+});
+var scaleBoard = new THREE.Mesh(
+  new THREE.BoxGeometry(4.56, 2.48, 0.08),
+  [toon('#1e293b'), toon('#1e293b'), toon('#1e293b'), toon('#1e293b'), new THREE.MeshBasicMaterial({ map: scaleTex }), toon('#1e293b')]
+);
+scaleBoard.position.set(0, 1.48, -0.44); utubeGrp.add(scaleBoard);
+
+// 右臂红色“本次实测最高到达点”光环标记
+var peakMarker = mesh(new THREE.TorusGeometry(0.28, 0.036, 8, 22), toon('#ef4444'));
+peakMarker.visible = false;
+utubeGrp.add(peakMarker);
+
+// 3 档释放高度可点击光圈 (低8cm / 中16cm / 高24cm，分布在 U 形管左臂)
+var HEIGHT_DEFS = {
+  low:  { id: 'low',  cm: 8,  u: -Math.sqrt(8 / 24),  col: '#22c55e', label: '低档 8cm' },
+  mid:  { id: 'mid',  cm: 16, u: -Math.sqrt(16 / 24), col: '#38bdf8', label: '中档 16cm' },
+  high: { id: 'high', cm: 24, u: -0.97,               col: '#f59e0b', label: '高档 24cm' }
+};
+var SLOTS = {};
+['low', 'mid', 'high'].forEach(function (hid) {
+  var hd = HEIGHT_DEFS[hid];
+  var pos = uCurvePos(hd.u);
+  var sg = new THREE.Group(); sg.position.set(pos.x, pos.y, 0); utubeGrp.add(sg);
+  var ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.31, 0.04, 8, 22),
+    new THREE.MeshBasicMaterial({ color: hd.col })
+  );
+  ring.rotation.y = Math.PI * 0.35; sg.add(ring);
+  var btnKnob = mesh(new THREE.SphereGeometry(0.14, 12, 10), toon(hd.col));
+  btnKnob.position.set(-0.42, 0, 0.14); sg.add(btnKnob);
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.65, 0.95), HIT_MAT);
+  hit.position.set(-0.22, 0, 0.08); hit.userData.slotId = hid; sg.add(hit);
+  s1SlotHits.push(hit);
+
+  var tag = document.createElement('div'); tag.className = 'tag3d';
+  tag.textContent = '⬇ ' + hd.label;
+  $('#nameTags').appendChild(tag);
+  SLOTS[hid] = { def: hd, g: sg, ring: ring, tagEl: tag };
+});
+
+// 3D 高光小钢珠（金属材质防死黑！）
+var ballMesh = mesh(new THREE.SphereGeometry(0.175, 18, 14), metal('#e2e8f0', 0.18, 0.45));
+ballMesh.position.copy(uCurvePos(HEIGHT_DEFS.high.u));
+utubeGrp.add(ballMesh);
+var ballHit = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), HIT_MAT);
+ballHit.userData.isBall = true; ballMesh.add(ballHit); s1BallHits.push(ballHit);
+
+// 3D 轨道材质拨杆开关（放在 U 管前右底座，避开 dataPanel 与 stageBar！）
+var swGrp = new THREE.Group(); swGrp.position.set(1.25, 0.05, 1.15); stage1.add(swGrp);
+var swCv = document.createElement('canvas'); swCv.width = 240; swCv.height = 104;
+var swCtx = swCv.getContext('2d');
+var swTex = new THREE.CanvasTexture(swCv);
+var swCard = mesh(new THREE.BoxGeometry(1.75, 0.64, 0.14), [
+  toon('#334155'), toon('#334155'), toon('#334155'), toon('#334155'), new THREE.MeshLambertMaterial({ map: swTex }), toon('#334155')
+]);
+swCard.position.y = 0.36; swCard.rotation.x = -0.26; swGrp.add(swCard);
+var swPulse = new THREE.Mesh(
+  new THREE.RingGeometry(0.75, 0.90, 26),
+  new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })
+);
+swPulse.rotation.x = -Math.PI / 2; swPulse.position.y = 0.02; swGrp.add(swPulse);
+var swHit = new THREE.Mesh(new THREE.BoxGeometry(1.90, 0.96, 0.80), HIT_MAT);
+swHit.position.y = 0.42; swHit.userData.isSwitch = true; swGrp.add(swHit); s1SwitchHits.push(swHit);
+
+function redrawTrackSwitch(isRough) {
+  var g = swCtx, w = 240, h = 104;
+  g.fillStyle = isRough ? '#fef3c7' : '#e0f2fe'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = isRough ? '#d97706' : '#0284c7'; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
+  g.fillStyle = '#475569'; g.font = 'bold 17px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText('轨道材质（点我切换）', w / 2, 32);
+  g.fillStyle = isRough ? '#b45309' : '#0369a1'; g.font = 'bold 30px "Microsoft YaHei",sans-serif';
+  g.fillText(isRough ? '🟠 粗糙砂纸管' : '🔵 光滑透明管', w / 2, 78);
+  swTex.needsUpdate = true;
+}
+
+// 阶段 1 POE 3D 猜想牌（z = 1.68）
+var guessGrp = new THREE.Group();
+stage1.add(guessGrp);
+function makeGuess(id, x, z, bgCol, bdCol, t1, t2) {
+  var cg = new THREE.Group(); cg.position.set(x, 0.05, z);
+  var tex = ctex(296, 124, function (g, w, h) {
+    g.fillStyle = bgCol; g.fillRect(0, 0, w, h);
+    g.strokeStyle = bdCol; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
+    g.fillStyle = '#0f172a'; g.font = 'bold 29px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText(t1, w / 2, 54);
+    g.fillStyle = '#475569'; g.font = 'bold 20px "Microsoft YaHei",sans-serif';
+    g.fillText(t2, w / 2, 94);
+  });
+  var card = mesh(new THREE.BoxGeometry(1.90, 0.78, 0.12), [
+    toon(bdCol), toon(bdCol), toon(bdCol), toon(bdCol), new THREE.MeshLambertMaterial({ map: tex }), toon(bdCol)
+  ]);
+  card.position.y = 0.46; card.rotation.x = -0.22; cg.add(card);
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.05, 0.72), HIT_MAT);
+  hit.position.y = 0.50; hit.userData.guessId = id; cg.add(hit);
+  s1GuessHits.push(hit); guessGrp.add(cg);
+  return cg;
+}
+var guessHighCard = makeGuess('higher', -1.32, 1.65, '#fef3c7', '#d97706', '⬆️ 会滚得比起点更高', '点我锁定猜想');
+var guessLowCard  = makeGuess('lower',   0.86, 1.65, '#dcfce7', '#16a34a', '⬇️ 略低于原释放高度', '点我锁定猜想');
+
+/* ============================================================
+   阶段 2 舞台：3D 微缩游乐场 + 5 大能量设施 + 3D 能量探针 + 3D 诊断牌
+   ============================================================ */
+var stage2 = new THREE.Group();
+stage2.visible = false;
+live.add(stage2);
+var s2RideHits = [], s2ChoiceHits = [];
+
+// 游乐场微缩圆台（偏左避开右上 #notes 与左下 #dataPanel）
+var parkBase = mesh(new THREE.CylinderGeometry(3.25, 3.45, 0.20, 36), toon('#15803d'));
+parkBase.position.set(-0.55, 0.10, -0.15); stage2.add(parkBase);
+var parkPath = new THREE.Mesh(
+  new THREE.RingGeometry(1.35, 1.72, 32),
+  new THREE.MeshBasicMaterial({ color: '#fde68a', side: THREE.DoubleSide })
+);
+parkPath.rotation.x = -Math.PI / 2; parkPath.position.set(-0.55, 0.21, -0.15); stage2.add(parkPath);
+
+var RIDE_DEFS = [
+  {
+    id: 'carousel', name: '旋转木马', icon: '🎠', x: -2.55, z: -0.95,
+    correctKey: 'elec_kin', correctLabel: '⚡ 电能→动能',
+    choices: [
+      { k: 'elec_kin', t1: '⚡ 电能→动能', t2: '马达带动木马旋转' },
+      { k: 'elec_heat', t1: '🔥 电能→热能', t2: '主要用来加热食物' },
+      { k: 'elec_sound', t1: '🔊 电能→声能', t2: '主要用来广播声音' }
+    ],
+    note: '<b>旋转木马：</b>通电驱动马达旋转（电能→动能/机械能）！',
+    spoken: '判断准确！旋转木马靠电动机把电能转换成转动的动能，动能属于机械能！'
+  },
+  {
+    id: 'ship', name: '海盗船', icon: '⛵', x: -0.55, z: -1.35,
+    correctKey: 'mech', correctLabel: '🎢 势能↔动能(机械能)',
+    choices: [
+      { k: 'elec_light', t1: '💡 电能→光能', t2: '主要用来照明发光' },
+      { k: 'mech', t1: '🎢 势能↔动能', t2: '高处荡下往复机械能' },
+      { k: 'elec_heat', t1: '🔥 电能→热能', t2: '主要用来升高温度' }
+    ],
+    note: '<b>海盗船：</b>高处与低处往复摆动（重力势能↔动能，机械能）！',
+    spoken: '判断准确！海盗船像U形滑板一样往复摆动，重力势能和动能不断互换，属于机械能！'
+  },
+  {
+    id: 'neon', name: '霓虹彩灯', icon: '💡', x: 1.48, z: -0.95,
+    correctKey: 'elec_light', correctLabel: '💡 电能→光能',
+    choices: [
+      { k: 'elec_sound', t1: '🔊 电能→声能', t2: '主要发出音乐声波' },
+      { k: 'elec_kin', t1: '⚙️ 电能→动能', t2: '主要推动高速旋转' },
+      { k: 'elec_light', t1: '💡 电能→光能', t2: '通电点亮五彩光芒' }
+    ],
+    note: '<b>霓虹彩灯：</b>通电发出绚丽灯光（电能→光能）！',
+    spoken: '判断准确！游乐场炫彩霓虹灯把电能转换成光能，照亮夜空！'
+  },
+  {
+    id: 'speaker', name: '广播音箱', icon: '🔊', x: -1.35, z: 0.55,
+    correctKey: 'elec_sound', correctLabel: '🔊 电能→声能',
+    choices: [
+      { k: 'elec_sound', t1: '🔊 电能→声能', t2: '振膜振动发出声音' },
+      { k: 'elec_light', t1: '💡 电能→光能', t2: '主要照亮游乐场' },
+      { k: 'elec_heat', t1: '🔥 电能→热能', t2: '主要加热爆米花' }
+    ],
+    note: '<b>广播音箱：</b>通电发出欢快音乐（电能→声能）！',
+    spoken: '判断准确！广播音箱把电能转换成声能，声音也是一种能量的表现形式！'
+  },
+  {
+    id: 'popcorn', name: '爆米花机', icon: '🍿', x: 0.40, z: 0.55,
+    correctKey: 'elec_heat', correctLabel: '🔥 电能→热能',
+    choices: [
+      { k: 'elec_kin', t1: '⚙️ 电能→动能', t2: '主要驱动大型过山车' },
+      { k: 'elec_heat', t1: '🔥 电能→热能', t2: '电热升温爆出玉米花' },
+      { k: 'elec_sound', t1: '🔊 电能→声能', t2: '主要播放游乐场音乐' }
+    ],
+    note: '<b>爆米花机：</b>通电加热爆熟玉米（电能→热能）！',
+    spoken: '判断准确！爆米花机靠电能转换成热能，把玉米粒加热爆香！'
+  }
+];
+
+var RIDES = {}, carouselRotor = null, piratePivot = null, neonBulbs = [], spkWaves = [], popcornKernels = [];
+RIDE_DEFS.forEach(function (rd) {
+  var g = new THREE.Group(); g.position.set(rd.x, 0.20, rd.z); stage2.add(g);
+  var plinth = mesh(new THREE.CylinderGeometry(0.55, 0.60, 0.12, 20), toon('#334155'));
+  plinth.position.y = 0.06; g.add(plinth);
+
+  if (rd.id === 'carousel') {
+    var rotor = new THREE.Group(); rotor.position.y = 0.12; g.add(rotor);
+    var pole = mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.92, 10), metal('#fde047', 0.25, 0.45));
+    pole.position.y = 0.46; rotor.add(pole);
+    var roof = mesh(new THREE.ConeGeometry(0.62, 0.38, 12), toon('#ef4444'));
+    roof.position.y = 1.05; rotor.add(roof);
+    for (var hi = 0; hi < 4; hi++) {
+      var a = hi * Math.PI / 2;
+      var horse = mesh(new THREE.BoxGeometry(0.18, 0.14, 0.30), toon(hi % 2 === 0 ? '#f8fafc' : '#fde047'));
+      horse.position.set(Math.cos(a) * 0.36, 0.36 + (hi % 2) * 0.10, Math.sin(a) * 0.36);
+      horse.rotation.y = -a; rotor.add(horse);
+    }
+    carouselRotor = rotor;
+  } else if (rd.id === 'ship') {
+    [-0.36, 0.36].forEach(function (sx) {
+      var leg1 = mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.25, 8), toon('#64748b'));
+      leg1.position.set(sx, 0.64, -0.18); leg1.rotation.x = 0.24; g.add(leg1);
+      var leg2 = mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.25, 8), toon('#64748b'));
+      leg2.position.set(sx, 0.64,  0.18); leg2.rotation.x = -0.24; g.add(leg2);
+    });
+    var pivot = new THREE.Group(); pivot.position.set(0, 1.15, 0); g.add(pivot);
+    var arm = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.72, 8), toon('#94a3b8'));
+    arm.position.y = -0.36; pivot.add(arm);
+    var hull = mesh(new THREE.BoxGeometry(0.95, 0.22, 0.30), toon('#b45309'));
+    hull.position.y = -0.74; pivot.add(hull);
+    var prow = mesh(new THREE.ConeGeometry(0.16, 0.30, 6), toon('#f59e0b'));
+    prow.position.set(0.54, -0.68, 0); prow.rotation.z = -0.6; pivot.add(prow);
+    piratePivot = pivot;
+  } else if (rd.id === 'neon') {
+    var arch = mesh(new THREE.TorusGeometry(0.46, 0.06, 10, 20, Math.PI), toon('#1e293b'));
+    arch.position.y = 0.22; g.add(arch);
+    var bCols = ['#f43f5e', '#f59e0b', '#facc15', '#22c55e', '#38bdf8', '#a855f7'];
+    for (var ni = 0; ni < 6; ni++) {
+      var na = (ni / 5) * Math.PI;
+      var bm = new THREE.MeshBasicMaterial({ color: bCols[ni] });
+      var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), bm);
+      bulb.position.set(Math.cos(na) * 0.46, 0.22 + Math.sin(na) * 0.46, 0.06);
+      g.add(bulb); neonBulbs.push(bulb);
+    }
+  } else if (rd.id === 'speaker') {
+    var cab = mesh(new THREE.BoxGeometry(0.56, 0.84, 0.44), toon('#1e293b'));
+    cab.position.y = 0.54; g.add(cab);
+    var cone = mesh(new THREE.CylinderGeometry(0.18, 0.12, 0.08, 16), metal('#38bdf8', 0.30, 0.40));
+    cone.rotation.x = Math.PI / 2; cone.position.set(0, 0.56, 0.23); g.add(cone);
+    for (var wi = 0; wi < 3; wi++) {
+      var wr = new THREE.Mesh(
+        new THREE.RingGeometry(0.18, 0.22, 18),
+        new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.6, side: THREE.DoubleSide })
+      );
+      wr.position.set(0, 0.56, 0.30 + wi * 0.14); g.add(wr); spkWaves.push(wr);
+    }
+  } else if (rd.id === 'popcorn') {
+    var cart = mesh(new THREE.BoxGeometry(0.58, 0.38, 0.48), toon('#dc2626'));
+    cart.position.y = 0.30; g.add(cart);
+    var glass = new THREE.Mesh(
+      new THREE.BoxGeometry(0.54, 0.46, 0.44),
+      new THREE.MeshPhongMaterial({ color: '#fef3c7', transparent: true, opacity: 0.48, shininess: 140 })
+    );
+    glass.position.y = 0.72; g.add(glass);
+    var top = mesh(new THREE.BoxGeometry(0.62, 0.10, 0.52), toon('#ef4444'));
+    top.position.y = 0.99; g.add(top);
+    for (var pi = 0; pi < 8; pi++) {
+      var kr = mesh(new THREE.SphereGeometry(0.055, 8, 6), toon('#fde047'));
+      kr.position.set(((pi % 3) - 1) * 0.14, 0.58 + (pi % 2) * 0.10, ((Math.floor(pi / 3)) - 1) * 0.12);
+      g.add(kr); popcornKernels.push({ m: kr, ph: pi * 1.1 });
+    }
+  }
+
+  var ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.62, 0.75, 26),
+    new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })
+  );
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; g.add(ring);
+
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(1.00, 1.15, 1.00), HIT_MAT);
+  hit.position.y = 0.58; hit.userData.rideId = rd.id; g.add(hit); s2RideHits.push(hit);
+
+  var tag = document.createElement('div'); tag.className = 'tag3d'; tag.style.display = 'none';
+  $('#nameTags').appendChild(tag);
+
+  RIDES[rd.id] = { def: rd, g: g, ring: ring, tagEl: tag, scanned: false };
+});
+
+// 3D 能量探针（点击游乐设施后飞到设施上空扫描！）
+var probeGrp = new THREE.Group();
+probeGrp.position.set(-0.55, 1.85, -0.15);
+stage2.add(probeGrp);
+var probeBody = mesh(new THREE.ConeGeometry(0.14, 0.42, 12), metal('#38bdf8', 0.22, 0.50));
+probeBody.rotation.x = Math.PI; probeGrp.add(probeBody);
+var probeOrb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 12), new THREE.MeshBasicMaterial({ color: '#fde047' }));
+probeOrb.position.y = 0.22; probeGrp.add(probeOrb);
+var probeGoal = probeGrp.position.clone();
+
+// 阶段 2 前排 3 张动态 3D 能量判断卡（无 HTML 按钮！）
+var choiceGrp = new THREE.Group();
+choiceGrp.visible = false;
+stage2.add(choiceGrp);
+var CHOICE_CARDS = [];
+[-1.90, -0.35, 1.20].forEach(function (cx, idx) {
+  var cg = new THREE.Group(); cg.position.set(cx, 0.06, 1.66); choiceGrp.add(cg);
+  var cvC = document.createElement('canvas'); cvC.width = 256; cvC.height = 112;
+  var ctxC = cvC.getContext('2d');
+  var texC = new THREE.CanvasTexture(cvC);
+  var box = mesh(new THREE.BoxGeometry(1.42, 0.64, 0.12), [
+    toon('#2563eb'), toon('#2563eb'), toon('#2563eb'), toon('#2563eb'), new THREE.MeshLambertMaterial({ map: texC }), toon('#2563eb')
+  ]);
+  box.position.y = 0.38; box.rotation.x = -0.25; cg.add(box);
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.92, 0.72), HIT_MAT);
+  hit.position.y = 0.44; hit.userData.choiceIdx = idx; cg.add(hit);
+  s2ChoiceHits.push(hit);
+  CHOICE_CARDS.push({ g: cg, ctx: ctxC, tex: texC, key: null });
+});
+
+function showRideChoices(rideId) {
+  var rd = RIDES[rideId].def;
+  choiceGrp.visible = true;
+  rd.choices.forEach(function (ch, idx) {
+    var c = CHOICE_CARDS[idx];
+    c.key = ch.k;
+    var g = c.ctx, w = 256, h = 112;
+    g.fillStyle = '#fffdf7'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#2563eb'; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
+    g.fillStyle = '#0f172a'; g.font = 'bold 30px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText(ch.t1, w / 2, 50);
+    g.fillStyle = '#475569'; g.font = 'bold 18px "Microsoft YaHei",sans-serif';
+    g.fillText(ch.t2, w / 2, 88);
+    c.tex.needsUpdate = true;
+  });
+}
+
+/* ============================================================
+   核心物理状态机 + 实时三色能量条 + 可点击回放的历史步进记录
+   ============================================================ */
+var state = {
+  view: 's1',           // 's1' | 's2'
+  prediction: null,     // 'higher' | 'lower'
+  isRough: false,
+  activeHeight: 'high',
+  // U形管实时动力学
+  running: false,
+  u: -0.97,
+  v: 0,
+  eTotal: 24,
+  ePot: 24,
+  eKin: 0,
+  eHeat: 0,
+  firstPeakCm: 0,
+  recordedFirstPeak: false,
+  swings: 0,
+  lastSign: -1,
+  // 统计与印章判定
+  testedHeights: {},    // { low: true, mid: true, high: true }
+  testedSmooth: false,
+  testedRough: false,
+  wrongPredCount: 0,
+  runs: [],             // history for chart & replay: { idx, hid, cm, rough, peakCm, swings }
+  // Stage 2
+  activeRide: null,
+  scannedCount: 0,
+  wrongRideAns: 0
+};
+var found = {}, stamps = { s1: false, s2: false, s3: false };
+var celebrated = false, demo = false, resetGen = 0;
+var curGuideSpeech = '';
+var urgentTarget = null, urgentText = '', urgentUntil = 0;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(worldPos, text, cls) {
+  var p = projectToScreen(worldPos);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(150, Math.min(window.innerWidth - 280, p.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 105, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2420);
+}
+function setUrgent(targetKey, txt) {
+  urgentTarget = targetKey; urgentText = txt; urgentUntil = performance.now() + 4500;
+  $('#guideBar').classList.add('warn');
+  safeDelay(function () { $('#guideBar').classList.remove('warn'); }, 3200);
+}
+
+function addDiscovery(key, stampKey, html, spoken, replayRun) {
+  if (!found[key] || replayRun) {
+    if (!found[key]) found[key] = true;
+    var el = document.createElement('div');
+    el.className = 'stk' + (replayRun ? ' replay' : '');
+    el.innerHTML = html + (replayRun ? '<span class="rtag">▶回放</span>' : '');
+    if (replayRun) {
+      el.title = '点我回放本次释放参数！';
+      el.addEventListener('click', function () {
+        if (demo) return;
+        markInteracted();
+        if (state.view !== 's1') setView('s1');
+        replayHistoryRun(replayRun);
+      });
+    }
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = $('#ntList').children.length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    var sEl = $('#' + stampKey.replace('s', 'st'));
+    if (sEl) sEl.classList.add('lit');
+  }
+  if (!demo && !celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, true);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.24);
+    $('#winToast').classList.add('show');
+    speak('太棒啦！你实测了U形管的重力势能与动能转换，还探明了游乐场里的五大能量形式！快来答题领小红花吧！', true);
+    updateGuide(false);
+    return;
+  }
+  updateGuide(false);
+  if (spoken && !demo) speak(spoken);
+}
+
+/* ===== 2D 能量条 + 柱状对比图 / 游乐场能量雷达 ===== */
+var energyCv = $('#energyCv'), eCtx = energyCv.getContext('2d');
+var chartCv = $('#chartCv'), cCtx = chartCv.getContext('2d');
+
+function drawDataPanels(tSec) {
+  var g = eCtx, w = energyCv.width, h = energyCv.height;
+  g.fillStyle = '#0a1526'; g.fillRect(0, 0, w, h);
+
+  if (state.view === 's1') {
+    $('#dpTopTitle').textContent = '⚡ 实时三色能量监测';
+    var tb = $('#dpTopBadge');
+    tb.textContent = state.running ? (state.isRough ? '粗糙耗能快' : '势能↔动能') : ('总能 ' + state.eTotal.toFixed(0) + 'mJ');
+    tb.className = 'dp-tag' + (state.isRough ? ' warn' : '');
+
+    var maxE = 24;
+    var rows = [
+      { lbl: '势能 Ep', v: state.ePot,  col: '#f59e0b' },
+      { lbl: '动能 Ek', v: state.eKin,  col: '#38bdf8' },
+      { lbl: '热损耗',  v: state.eHeat, col: '#ef4444' }
+    ];
+    rows.forEach(function (r, idx) {
+      var y = 12 + idx * 24;
+      g.fillStyle = '#cbd5e1'; g.font = 'bold 11px "Microsoft YaHei",sans-serif'; g.textAlign = 'left';
+      g.fillText(r.lbl, 8, y + 12);
+      g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(62, y, 130, 15);
+      var bw = Math.max(0, Math.min(130, Math.round((r.v / maxE) * 130)));
+      g.fillStyle = r.col; g.fillRect(62, y, bw, 15);
+      g.fillStyle = '#f8fafc'; g.fillText(r.v.toFixed(1), 198, y + 12);
+    });
+    // 底部守恒叠加条
+    var sy = 88, sw = 218;
+    g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(10, sy, sw, 14);
+    var wp = Math.round((state.ePot / maxE) * sw);
+    var wk = Math.round((state.eKin / maxE) * sw);
+    var wh = Math.round((state.eHeat / maxE) * sw);
+    g.fillStyle = '#f59e0b'; g.fillRect(10, sy, wp, 14);
+    g.fillStyle = '#38bdf8'; g.fillRect(10 + wp, sy, wk, 14);
+    g.fillStyle = '#ef4444'; g.fillRect(10 + wp + wk, sy, Math.min(sw - wp - wk, wh), 14);
+
+    // 下方对比柱图（最近 4 次实验首峰高度）
+    var cg = cCtx, cw = chartCv.width, ch = chartCv.height;
+    cg.fillStyle = '#0a1526'; cg.fillRect(0, 0, cw, ch);
+    $('#dpBotTitle').textContent = '📊 首峰高度对比（点发现可回放）';
+    $('#dpBotBadge').textContent = '已测 ' + state.runs.length + ' 次';
+    cg.strokeStyle = 'rgba(148,163,184,0.24)'; cg.lineWidth = 1;
+    cg.beginPath(); cg.moveTo(10, ch - 22); cg.lineTo(cw - 10, ch - 22); cg.stroke();
+    var recent = state.runs.slice(-4);
+    if (!recent.length) {
+      cg.fillStyle = '#94a3b8'; cg.font = 'bold 11.5px "Microsoft YaHei",sans-serif'; cg.textAlign = 'center';
+      cg.fillText('点击左侧低/中/高档释放小钢珠', cw / 2, 54);
+    } else {
+      recent.forEach(function (run, i) {
+        var bx = 18 + i * 54, bw2 = 34;
+        var origH = Math.round((run.cm / 26) * (ch - 42));
+        var peakH = Math.round((run.peakCm / 26) * (ch - 42));
+        cg.fillStyle = 'rgba(148,163,184,0.18)'; cg.fillRect(bx, ch - 22 - origH, bw2, origH);
+        cg.fillStyle = run.rough ? '#f59e0b' : '#38bdf8';
+        cg.fillRect(bx, ch - 22 - peakH, bw2, peakH);
+        cg.fillStyle = '#e2e8f0'; cg.font = 'bold 10.5px "Microsoft YaHei",sans-serif'; cg.textAlign = 'center';
+        cg.fillText((run.rough ? '粗' : '光') + run.cm, bx + bw2 / 2, ch - 7);
+        cg.fillStyle = '#fde68a';
+        cg.fillText(run.peakCm.toFixed(0) + 'cm', bx + bw2 / 2, Math.max(12, ch - 25 - peakH));
+      });
+    }
+  } else {
+    // 阶段 2：能量探针示波器 + 5 种能量形式清单
+    $('#dpTopTitle').textContent = '📡 能量探针实时波形';
+    $('#dpTopBadge').textContent = state.activeRide ? ('扫描: ' + RIDES[state.activeRide].def.name) : '点设施扫描';
+    $('#dpTopBadge').className = 'dp-tag' + (state.activeRide ? ' ok' : '');
+
+    g.strokeStyle = 'rgba(56,189,248,0.22)'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(8, h / 2); g.lineTo(w - 8, h / 2); g.stroke();
+    g.strokeStyle = state.activeRide ? '#4ade80' : '#38bdf8'; g.lineWidth = 2.6;
+    g.beginPath();
+    var amp = state.activeRide ? 32 : 12;
+    var freq = state.activeRide === 'speaker' ? 0.14 : (state.activeRide === 'neon' ? 0.10 : 0.06);
+    for (var x = 10; x < w - 10; x += 3) {
+      var y = h / 2 + Math.sin(x * freq + tSec * 7) * amp * Math.sin((x / w) * Math.PI);
+      if (x === 10) g.moveTo(x, y); else g.lineTo(x, y);
+    }
+    g.stroke();
+    g.fillStyle = '#fde68a'; g.font = 'bold 11.5px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText(state.activeRide ? '已捕获信号！请选择前方正确能量卡片' : '点击游乐设施派出能量探针扫描', w / 2, h - 10);
+
+    var cg2 = cCtx, cw2 = chartCv.width, ch2 = chartCv.height;
+    cg2.fillStyle = '#0a1526'; cg2.fillRect(0, 0, cw2, ch2);
+    $('#dpBotTitle').textContent = '🎡 游乐场五大能量图鉴';
+    $('#dpBotBadge').textContent = '已探 ' + state.scannedCount + '/5';
+    RIDE_DEFS.forEach(function (rd, idx) {
+      var ok = RIDES[rd.id].scanned;
+      var y = 17 + idx * 19;
+      cg2.fillStyle = ok ? '#4ade80' : '#94a3b8';
+      cg2.font = 'bold 11px "Microsoft YaHei",sans-serif'; cg2.textAlign = 'left';
+      cg2.fillText((ok ? '✅ ' : '⬜ ') + rd.name + '：' + (ok ? rd.correctLabel : '待探测'), 10, y);
+    });
+  }
+}
+
+/* ===== 引导更新与视图切换 ===== */
+function updateGuide(speakIt) {
+  var bar = $('#guideBar'), pb = $('#phaseBadge');
+  $('#tab1').classList.toggle('on', state.view === 's1');
+  $('#tab2').classList.toggle('on', state.view === 's2');
+  $('#tab2').classList.remove('pulse');
+
+  if (celebrated) {
+    pb.textContent = '🏆 全部通关 · 自由探索模式';
+    curGuideSpeech = '太棒啦！U形管能量守恒与游乐场五大能量全掌握啦！点右上记录可随时回放不同高度实验！';
+    $('#guideIco').textContent = '🏆';
+  } else if (state.view === 's1') {
+    pb.textContent = '🎢 阶段 1/2：U形管小钢珠能量实测';
+    var hCount = Object.keys(state.testedHeights).length;
+    if (!state.prediction) {
+      curGuideSpeech = '第1步：先猜一猜小钢珠从U形管左侧松手，冲到右侧能滚得比起点更高吗？点桌前猜想牌！';
+      $('#guideIco').textContent = '🤔';
+    } else if (!stamps.s1) {
+      curGuideSpeech = '点击U形管左侧「高档 24cm」光环（或拖动钢珠）释放小钢珠，验证你的猜想！';
+      $('#guideIco').textContent = '🎢';
+    } else if (!stamps.s2) {
+      if (hCount < 2) {
+        curGuideSpeech = '再点左侧另一个高度（如「低档 8cm」或「中档 16cm」）释放钢珠，对比高度对能量的影响！';
+        $('#guideIco').textContent = '📏';
+      } else if (!state.testedRough) {
+        curGuideSpeech = '点右下角蓝色卡片把轨道切换成「粗糙砂纸管」，再放一次钢珠对比摩擦耗能吧！';
+        $('#guideIco').textContent = '🔧';
+      } else {
+        curGuideSpeech = '切回「光滑透明管」再测一次，对比光滑和粗糙轨道的往复次数吧！';
+        $('#guideIco').textContent = '🔧';
+      }
+    } else {
+      curGuideSpeech = 'U形管实验全部通关啦！点下方「2.游乐场能量探秘」去探测五大游乐设施吧！';
+      $('#guideIco').textContent = '🎡';
+      if (!stamps.s3) $('#tab2').classList.add('pulse');
+    }
+  } else {
+    pb.textContent = '🎡 阶段 2/2：游乐场能量探秘（' + state.scannedCount + '/5）';
+    if (state.scannedCount < 5) {
+      curGuideSpeech = state.activeRide
+        ? '能量探针已锁定「' + RIDES[state.activeRide].def.name + '」！点击桌前正确的一张能量卡片完成鉴定！'
+        : '点击游乐场里的旋转木马、海盗船、霓虹灯、音箱或爆米花机，派出能量探针探测吧！';
+      $('#guideIco').textContent = '🎡';
+    } else {
+      curGuideSpeech = '五大游乐设施能量全部探明！若U形管印章还没点亮，切回「1.U形管能量实验」补全吧！';
+      $('#guideIco').textContent = '🎢';
+    }
+  }
+  bar.classList.toggle('done', celebrated);
+  $('#guideTxt').textContent = curGuideSpeech;
+  if (speakIt) speak(curGuideSpeech, true);
+}
+
+function setView(v) {
+  state.view = v;
+  stage1.visible = (v === 's1');
+  stage2.visible = (v === 's2');
+  urgentTarget = null;
+  updateGuide(false);
+}
+
+/* ===== 阶段 1 动作：猜想、释放钢珠、切换轨道材质、历史回放 ===== */
+function pickGuess(gid) {
+  state.prediction = gid;
+  beep([520, 680], 0.16);
+  var spoken = gid === 'higher'
+    ? '你猜小钢珠能滚得比起点更高！快点击U形管左侧24厘米高档释放小钢珠，用实测数据检验一下吧！'
+    : '你猜小钢珠最高会略低于起点！快点击U形管左侧24厘米高档释放小钢珠验证你的预测吧！';
+  floatWord(new THREE.Vector3(-0.3, 1.45, 1.5), gid === 'higher' ? '🤔 猜想：滚得比起点更高' : '🤔 猜想：略低于原高度', 'gold');
+  addDiscovery('guess08', null, '<b>U管猜想：</b>预测对岸最高点' + (gid === 'higher' ? '高于起点' : '略低于起点'), spoken);
+}
+
+function toggleTrackMaterial() {
+  if (!state.prediction) {
+    beep([260, 200], 0.18);
+    setUrgent('guess', '👆 先点猜想牌再开始实验！');
+    speak('先猜一猜钢珠能不能滚过起点高度，点击桌前的猜想牌吧！');
+    return;
+  }
+  state.isRough = !state.isRough;
+  roughLiner.visible = state.isRough;
+  redrawTrackSwitch(state.isRough);
+  urgentTarget = null;
+  beep(state.isRough ? [380, 300] : [520, 700], 0.15);
+  floatWord(new THREE.Vector3(1.25, 1.15, 1.15), state.isRough ? '🟠 已切换：粗糙砂纸管（强摩擦）' : '🔵 已切换：光滑透明管（低摩擦）', state.isRough ? 'gold' : 'blue');
+  speak(state.isRough ? '已切换成粗糙砂纸轨道，摩擦力大大增强！快点左侧高度再放一次钢珠看看变化！' : '已切换回光滑透明管，摩擦力很小！点左侧高度再放一次钢珠对比吧！');
+  updateGuide(false);
+}
+
+function releaseBall(hid, isReplay) {
+  if (!state.prediction) {
+    beep([260, 200], 0.18);
+    setUrgent('guess', '👆 先点猜想牌再释放钢珠！');
+    speak('实验前先猜一猜钢珠能不能滚得比起点更高，点桌前猜想牌吧！');
+    return;
+  }
+  var hd = HEIGHT_DEFS[hid] || HEIGHT_DEFS.high;
+  urgentTarget = null;
+  state.activeHeight = hd.id;
+  state.u = hd.u;
+  state.v = 0;
+  state.eTotal = hd.cm;
+  state.ePot = hd.cm;
+  state.eKin = 0;
+  state.eHeat = 0;
+  state.firstPeakCm = 0;
+  state.recordedFirstPeak = false;
+  state.swings = 0;
+  state.lastSign = -1;
+  state.runElapsed = 0;
+  state.running = true;
+  state.isReplayRun = !!isReplay;
+  peakMarker.visible = false;
+  ballMesh.position.copy(uCurvePos(state.u));
+  beep([523, 659], 0.14);
+  if (isReplay) {
+    floatWord(new THREE.Vector3(UTUBE_X, 2.55, UTUBE_Z), '▶ 回放：' + hd.label + ' · ' + (state.isRough ? '粗糙管' : '光滑管'), 'blue');
+  } else {
+    floatWord(new THREE.Vector3(UTUBE_X - 1.5, 2.35, UTUBE_Z), '🎢 ' + hd.label + '释放！（' + (state.isRough ? '粗糙管' : '光滑管') + '）', 'blue');
+  }
+  updateGuide(false);
+}
+
+function replayHistoryRun(run) {
+  state.isRough = run.rough;
+  roughLiner.visible = state.isRough;
+  redrawTrackSwitch(state.isRough);
+  releaseBall(run.hid, true);
+}
+
+function finishBallRun() {
+  state.running = false;
+  state.eKin = 0;
+  state.ePot = 0;
+  state.eHeat = state.eTotal;
+  if (state.isReplayRun) return;
+
+  var hd = HEIGHT_DEFS[state.activeHeight];
+  var peakCm = state.firstPeakCm;
+  var runRec = {
+    idx: state.runs.length + 1,
+    hid: hd.id,
+    cm: hd.cm,
+    rough: state.isRough,
+    peakCm: peakCm,
+    swings: Math.max(1, state.swings)
+  };
+  state.runs.push(runRec);
+  state.testedHeights[hd.id] = true;
+  if (state.isRough) state.testedRough = true;
+  else state.testedSmooth = true;
+
+  var hCount = Object.keys(state.testedHeights).length;
+  var gotS2 = (hCount >= 2 && state.testedRough && state.testedSmooth);
+
+  var noteHtml = '<b>#' + runRec.idx + ' ' + hd.label + '·' + (runRec.rough ? '粗糙' : '光滑') + '：</b>首峰' + peakCm.toFixed(1) + 'cm，往复' + runRec.swings + '次';
+
+  if (!stamps.s1) {
+    var msg;
+    if (state.prediction === 'higher') {
+      state.wrongPredCount++;
+      msg = '实测纠偏啦！从' + hd.cm + '厘米松手，对岸最高只到达' + peakCm.toFixed(1) + '厘米，绝没有超过起点！因为轨道摩擦把部分能量变成了热能！再试试其他高度和粗糙轨道吧！';
+      floatWord(new THREE.Vector3(UTUBE_X + 1.4, 2.40, UTUBE_Z), '⚠️ 实测首峰 ' + peakCm.toFixed(1) + 'cm < ' + hd.cm + 'cm（不会超过起点！）', 'warn');
+    } else {
+      msg = '猜得真准！从' + hd.cm + '厘米松手，对岸最高到' + peakCm.toFixed(1) + '厘米，略低于起点，因为摩擦消耗了少量能量！再试试低档高度和粗糙轨道对比吧！';
+      floatWord(new THREE.Vector3(UTUBE_X + 1.4, 2.40, UTUBE_Z), '✅ 首峰 ' + peakCm.toFixed(1) + 'cm（略低于' + hd.cm + 'cm起点！）', '');
+    }
+    addDiscovery('run_' + runRec.idx, 's1', noteHtml, msg, runRec);
+  } else if (!stamps.s2 && gotS2) {
+    floatWord(new THREE.Vector3(UTUBE_X, 2.45, UTUBE_Z), '✨ 高度与摩擦对比完成！点右侧记录可随时回放！', '');
+    addDiscovery(
+      'run_' + runRec.idx, 's2', noteHtml,
+      '太棒啦！实测证明：释放越高重力势能越大、冲得越快；轨道越粗糙，摩擦变成的热能越多，钢珠很快停下！快点下方进入游乐场能量探秘吧！',
+      runRec
+    );
+  } else {
+    var tip = runRec.rough
+      ? '粗糙轨道摩擦力大，首峰仅到' + peakCm.toFixed(1) + '厘米、往复' + runRec.swings + '次就停啦！'
+      : '光滑轨道' + hd.cm + '厘米释放，首峰到达' + peakCm.toFixed(1) + '厘米、往复' + runRec.swings + '次！';
+    floatWord(new THREE.Vector3(UTUBE_X + 1.2, 2.35, UTUBE_Z), '📊 首峰 ' + peakCm.toFixed(1) + 'cm · 往复 ' + runRec.swings + ' 次', runRec.rough ? 'gold' : 'blue');
+    addDiscovery('run_' + runRec.idx, null, noteHtml, tip, runRec);
+  }
+}
+
+/* ===== 阶段 2 动作：能量探针扫描 + 3D 卡片鉴定（含错选安全试错） ===== */
+function probeRide(rid) {
+  var rec = RIDES[rid];
+  if (!rec) return;
+  urgentTarget = null;
+  probeGoal.set(rec.def.x, 1.85, rec.def.z);
+  beep([520, 680], 0.14);
+  if (rec.scanned) {
+    state.activeRide = null;
+    choiceGrp.visible = false;
+    floatWord(new THREE.Vector3(rec.def.x, 1.75, rec.def.z), '✅ ' + rec.def.name + '：' + rec.def.correctLabel, '');
+    speak(rec.def.name + '已经探明啦，它用的是' + rec.def.correctLabel.replace(/[^\u4e00-\u9fa5→↔()]/g, '') + '！再探测其他未扫描的游乐设施吧！');
+    return;
+  }
+  state.activeRide = rid;
+  showRideChoices(rid);
+  floatWord(new THREE.Vector3(rec.def.x, 1.82, rec.def.z), '📡 正在扫描「' + rec.def.name + '」→ 点前方能量卡！', 'blue');
+  speak('能量探针锁定了' + rec.def.name + '！仔细观察它的工作方式，点击桌前正确的一张能量卡片吧！');
+  updateGuide(false);
+}
+
+function answerRideChoice(idx) {
+  if (!state.activeRide) return;
+  var rec = RIDES[state.activeRide];
+  var ch = CHOICE_CARDS[idx];
+  if (!ch || !ch.key) return;
+  if (ch.key !== rec.def.correctKey) {
+    state.wrongRideAns++;
+    beep([250, 185], 0.22);
+    var hint = '⚠️ 不太对哦！再仔细观察「' + rec.def.name + '」是靠转动、摆动、发光、发声还是发热来工作的？';
+    floatWord(new THREE.Vector3(rec.def.x, 1.90, rec.def.z), hint, 'warn');
+    setUrgent('choices', '👆 再仔细观察「' + rec.def.name + '」重选能量卡！');
+    speak(hint);
+    return;
+  }
+  urgentTarget = null;
+  rec.scanned = true;
+  state.scannedCount++;
+  state.activeRide = null;
+  choiceGrp.visible = false;
+  beep([523, 659, 880], 0.18);
+  floatWord(new THREE.Vector3(rec.def.x, 1.92, rec.def.z), '✅ ' + rec.def.name + ' · ' + rec.def.correctLabel + '！', '');
+  addDiscovery('ride_' + rec.def.id, state.scannedCount >= 5 ? 's3' : null, rec.def.note, rec.def.spoken);
+}
+
+/* ===== 3D 点击 + 钢珠沿左臂拖拽双通道（U8） ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+var dragPlaneZ = new THREE.Plane(new THREE.Vector3(0, 0, 1), -UTUBE_Z);
+var dragPt = new THREE.Vector3();
+var dragState = null;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+  if (state.view === 's1') {
+    if (!state.prediction) {
+      var gh = ray.intersectObjects(s1GuessHits, false);
+      if (gh.length) { pickGuess(gh[0].object.userData.guessId); return; }
+    }
+    var sw = ray.intersectObjects(s1SwitchHits, false);
+    if (sw.length) { toggleTrackMaterial(); return; }
+    var bh = ray.intersectObjects(s1BallHits, false);
+    if (bh.length && state.prediction) {
+      state.running = false;
+      dragState = { kind: 'ball', sx: e.clientX, sy: e.clientY, moved: false };
+      cv.classList.add('grabbing'); cv.setPointerCapture(e.pointerId);
+      return;
+    }
+    var sh = ray.intersectObjects(s1SlotHits, false);
+    if (sh.length) { releaseBall(sh[0].object.userData.slotId, false); return; }
+  } else {
+    if (choiceGrp.visible) {
+      var ch = ray.intersectObjects(s2ChoiceHits, false);
+      if (ch.length) { answerRideChoice(ch[0].object.userData.choiceIdx); return; }
+    }
+    var rh = ray.intersectObjects(s2RideHits, false);
+    if (rh.length) { probeRide(rh[0].object.userData.rideId); }
+  }
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!dragState || dragState.kind !== 'ball') return;
+  if (Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy) > 14) dragState.moved = true;
+  if (dragState.moved) {
+    setRay(e);
+    if (ray.ray.intersectPlane(dragPlaneZ, dragPt)) {
+      var localY = Math.max(0.65, Math.min(2.55, dragPt.y - 0.02));
+      var uMag = Math.min(0.97, Math.sqrt(Math.max(0.05, (localY - 0.44) / 2.10)));
+      state.u = -uMag;
+      ballMesh.position.copy(uCurvePos(state.u));
+      state.ePot = 24 * uMag * uMag; state.eTotal = state.ePot; state.eKin = 0; state.eHeat = 0;
+    }
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!dragState) return;
+  var ds = dragState; dragState = null;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+  if (ds.kind === 'ball') {
+    var bestH = 'high', bestD = 9;
+    ['low', 'mid', 'high'].forEach(function (hid) {
+      var d = Math.abs(state.u - HEIGHT_DEFS[hid].u);
+      if (d < bestD) { bestD = d; bestH = hid; }
+    });
+    releaseBall(bestH, false);
+  }
+});
+
+/* ===== 顶部控件、重置与自动演示 ===== */
+function resetAll() {
+  resetGen++; demo = false; stopVoice();
+  state = {
+    view: 's1', prediction: null, isRough: false, activeHeight: 'high',
+    running: false, u: HEIGHT_DEFS.high.u, v: 0, eTotal: 24, ePot: 24, eKin: 0, eHeat: 0,
+    firstPeakCm: 0, recordedFirstPeak: false, swings: 0, lastSign: -1,
+    testedHeights: {}, testedSmooth: false, testedRough: false, wrongPredCount: 0, runs: [],
+    activeRide: null, scannedCount: 0, wrongRideAns: 0
+  };
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false; urgentTarget = null;
+  roughLiner.visible = false; peakMarker.visible = false;
+  ballMesh.position.copy(uCurvePos(HEIGHT_DEFS.high.u));
+  redrawTrackSwitch(false);
+  choiceGrp.visible = false;
+  probeGoal.set(-0.55, 1.85, -0.15); probeGrp.position.copy(probeGoal);
+  Object.keys(RIDES).forEach(function (k) { RIDES[k].scanned = false; });
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  setView('s1');
+}
+
+$('#tab1').addEventListener('click', function () { markInteracted(); setView('s1'); });
+$('#tab2').addEventListener('click', function () { markInteracted(); setView('s2'); });
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt'); if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok'); $('#qFb').textContent = '🌸 答对啦！获得本课小红花！'; $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true); beep([523, 659, 784], 0.2); speak('答对啦！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad'); var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h; $('#qFb').classList.remove('ok'); beep([260, 210], 0.18); speak(h, true);
+  }
+});
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted(); if (demo) return;
+  resetAll(); demo = true;
+  speak('演示第8课：先猜小钢珠能否滚得比起点更高，再对比光滑和粗糙U形管能量损耗，最后用能量探针探秘游乐场！', true);
+  safeDelay(function () { pickGuess('lower'); }, 450);
+  safeDelay(function () { releaseBall('high', false); }, 1100);
+  safeDelay(function () { toggleTrackMaterial(); }, 4600);
+  safeDelay(function () { releaseBall('mid', false); }, 5200);
+  safeDelay(function () { setView('s2'); }, 8100);
+  safeDelay(function () { probeRide('carousel'); }, 8600);
+  safeDelay(function () { answerRideChoice(0); }, 9400);
+  safeDelay(function () { demo = false; resetAll(); speak('演示结束啦，轮到你亲手释放钢珠并探秘游乐场吧！', true); }, 10900);
+});
+
+/* ===== 帧循环（物理仿真 + 游乐场动画 + 单焦点指引） ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+function stepUTubePhysics(dt) {
+  if (!state.running) return;
+  state.runElapsed = (state.runElapsed || 0) + dt;
+  // 精细子步进保证高稳定能量守恒与真实阻尼对比
+  var sub = 6, sdt = dt / sub;
+  var kSpring = 24.0;
+  var damp = state.isRough ? 0.78 : 0.24;
+  var colFric = state.isRough ? 0.65 : 0.16;
+
+  for (var i = 0; i < sub; i++) {
+    var prevV = state.v;
+    var acc = -kSpring * state.u - damp * state.v;
+    if (Math.abs(state.v) > 0.01) acc -= Math.sign(state.v) * colFric;
+    state.v += acc * sdt;
+    state.u += state.v * sdt;
+    if (state.u > 0.99) { state.u = 0.99; state.v = -Math.abs(state.v) * 0.5; }
+    if (state.u < -0.99) { state.u = -0.99; state.v = Math.abs(state.v) * 0.5; }
+
+    // 检测换向点（到达右侧首峰 & 统计往复次数）
+    if (prevV > 0 && state.v <= 0 && state.u > 0.05) {
+      state.swings++;
+      if (!state.recordedFirstPeak) {
+        state.recordedFirstPeak = true;
+        state.firstPeakCm = Math.min(state.eTotal - 0.6, 24 * state.u * state.u);
+        peakMarker.visible = true;
+        var pm = uCurvePos(state.u);
+        peakMarker.position.copy(pm);
+        peakMarker.rotation.y = -Math.PI * 0.35;
+        beep([659, 784], 0.10);
+      }
+    } else if (prevV < 0 && state.v >= 0 && state.u < -0.05) {
+      state.swings++;
+    }
+  }
+
+  ballMesh.position.copy(uCurvePos(state.u));
+  var eP = Math.min(state.eTotal, 24 * state.u * state.u);
+  var eK = (24 / kSpring) * state.v * state.v;
+  if (eP + eK > state.eTotal) eK = Math.max(0, state.eTotal - eP);
+  state.ePot = eP;
+  state.eKin = eK;
+  state.eHeat = Math.max(0, state.eTotal - eP - eK);
+
+  // 判定静止（或达到清晰观察时长上限后平稳收尾）
+  if (state.recordedFirstPeak && ((Math.abs(state.u) < 0.10 && Math.abs(state.v) < 0.28) || state.runElapsed > 4.2)) {
+    state.u = 0; state.v = 0;
+    ballMesh.position.copy(uCurvePos(0));
+    finishBallRun();
+  }
+}
+
+function updateLabelsAndCue() {
+  var v1 = (state.view === 's1');
+  ['low', 'mid', 'high'].forEach(function (hid) {
+    var s = SLOTS[hid];
+    s.tagEl.style.display = v1 ? 'block' : 'none';
+    if (v1) {
+      var wp = uCurvePos(s.def.u).add(new THREE.Vector3(UTUBE_X - 0.55, 0.25, UTUBE_Z));
+      var sp = projectToScreen(wp);
+      s.tagEl.style.left = sp.x + 'px'; s.tagEl.style.top = sp.y + 'px';
+      s.tagEl.className = 'tag3d' + (state.testedHeights[hid] ? ' done' : (state.activeHeight === hid ? ' active' : ''));
+      s.tagEl.textContent = '⬇ ' + s.def.label + (state.testedHeights[hid] ? ' ✅' : '');
+    }
+  });
+
+  RIDE_DEFS.forEach(function (rd) {
+    var rec = RIDES[rd.id];
+    rec.tagEl.style.display = v1 ? 'none' : 'block';
+    if (!v1) {
+      var rp = projectToScreen(new THREE.Vector3(rd.x, 1.56, rd.z));
+      rec.tagEl.style.left = rp.x + 'px'; rec.tagEl.style.top = rp.y + 'px';
+      rec.tagEl.className = 'tag3d' + (rec.scanned ? ' done' : (state.activeRide === rd.id ? ' active' : ''));
+      rec.tagEl.textContent = rd.icon + ' ' + rd.name + (rec.scanned ? ' ✅' : '');
+    }
+  });
+
+  if (celebrated || dragState || demo || (v1 && state.running)) { cueEl.classList.remove('show'); return; }
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentTarget && performance.now() < urgentUntil) {
+    isUrgent = true; focusTxt = urgentText;
+    if (urgentTarget === 'choices') focusPos = new THREE.Vector3(-0.35, 1.05, 1.66);
+    else focusPos = new THREE.Vector3(-0.22, 1.15, 1.65);
+  } else if (v1) {
+    var hCount = Object.keys(state.testedHeights).length;
+    if (!state.prediction) {
+      focusPos = new THREE.Vector3(-0.22, 1.15, 1.65);
+      focusTxt = '🤔 先点猜想牌：能滚得比起点更高吗？';
+    } else if (!stamps.s1) {
+      focusPos = uCurvePos(HEIGHT_DEFS.high.u).add(new THREE.Vector3(UTUBE_X, 0.55, UTUBE_Z));
+      focusTxt = '🎢 点「高档 24cm」松手释放钢珠！';
+    } else if (!stamps.s2) {
+      if (hCount < 2) {
+        var nextH = !state.testedHeights.low ? 'low' : 'mid';
+        focusPos = uCurvePos(HEIGHT_DEFS[nextH].u).add(new THREE.Vector3(UTUBE_X, 0.55, UTUBE_Z));
+        focusTxt = '📏 再试「' + HEIGHT_DEFS[nextH].label + '」对比能量大小！';
+      } else if (!state.testedRough && !state.isRough) {
+        focusPos = new THREE.Vector3(1.25, 0.98, 1.15);
+        focusTxt = '🔧 点切换「粗糙砂纸管」对比摩擦耗能！';
+      } else if (!state.testedSmooth && state.isRough) {
+        focusPos = new THREE.Vector3(1.25, 0.98, 1.15);
+        focusTxt = '🔧 切回「光滑透明管」对比往复次数！';
+      } else {
+        focusPos = uCurvePos(HEIGHT_DEFS.high.u).add(new THREE.Vector3(UTUBE_X, 0.55, UTUBE_Z));
+        focusTxt = '🎢 点左侧光环释放钢珠实测摩擦！';
+      }
+    } else if (!stamps.s3) {
+      cueEl.textContent = '👇 点下方「2.游乐场能量探秘」继续探测！';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5 + 88) + 'px';
+      cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  } else {
+    if (state.activeRide) {
+      focusPos = new THREE.Vector3(-0.35, 1.05, 1.66);
+      focusTxt = '👆 点选前方正确的一张能量卡片！';
+    } else {
+      var nextR = RIDE_DEFS.find(function (rd) { return !RIDES[rd.id].scanned; });
+      if (nextR) {
+        focusPos = new THREE.Vector3(nextR.x, 1.72, nextR.z);
+        focusTxt = '📡 点「' + nextR.name + '」派出能量探针！';
+      }
+    }
+  }
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(150, Math.min(window.innerWidth - 280, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 95, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (document.hidden) { lastT = now; return; }
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  live.scale.setScalar(0.01 + 0.99 * (1 - Math.pow(1 - pop, 3)));
+
+  // 阶段 1
+  guessGrp.visible = (state.view === 's1' && !state.prediction);
+  if (guessGrp.visible) {
+    guessHighCard.position.y = 0.05 + Math.sin(tSec * 3.4) * 0.04;
+    guessLowCard.position.y  = 0.05 + Math.sin(tSec * 3.4 + 1.2) * 0.04;
+  }
+  stepUTubePhysics(dt);
+  swPulse.material.opacity = (state.view === 's1' && stamps.s1 && !stamps.s2 && Object.keys(state.testedHeights).length >= 2 && !state.testedRough && !state.isRough)
+    ? (0.42 + Math.sin(tSec * 5.5) * 0.24) : 0;
+
+  // 阶段 2 游乐场动态特效
+  if (carouselRotor) carouselRotor.rotation.y += dt * 1.4;
+  if (piratePivot) piratePivot.rotation.z = Math.sin(tSec * 2.1) * 0.62;
+  neonBulbs.forEach(function (b, i) {
+    b.scale.setScalar(0.85 + Math.sin(tSec * 6 + i * 0.9) * 0.25);
+  });
+  spkWaves.forEach(function (w, i) {
+    var ph = (tSec * 1.8 + i * 0.33) % 1;
+    w.scale.setScalar(0.7 + ph * 1.3);
+    w.position.z = 0.25 + ph * 0.48;
+    w.material.opacity = (1 - ph) * 0.72;
+  });
+  popcornKernels.forEach(function (k) {
+    k.m.position.y = 0.56 + Math.abs(Math.sin(tSec * 5.5 + k.ph)) * 0.26;
+  });
+  probeGrp.position.lerp(probeGoal, Math.min(1, dt * 8));
+  probeGrp.position.y = probeGoal.y + Math.sin(tSec * 4.5) * 0.08;
+  probeGrp.rotation.y += dt * 2.2;
+  RIDE_DEFS.forEach(function (rd) {
+    var rec = RIDES[rd.id];
+    rec.ring.material.opacity = (state.view === 's2' && !rec.scanned)
+      ? (state.activeRide === rd.id ? 0.75 : (0.28 + Math.sin(tSec * 4.5) * 0.16)) : 0;
+  });
+
+  drawDataPanels(tSec);
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: {
+        view: state.view,
+        prediction: state.prediction,
+        isRough: state.isRough,
+        running: state.running,
+        firstPeakCm: state.firstPeakCm,
+        testedHeights: Object.assign({}, state.testedHeights),
+        testedSmooth: state.testedSmooth,
+        testedRough: state.testedRough,
+        wrongPredCount: state.wrongPredCount,
+        runsCount: state.runs.length,
+        scannedCount: state.scannedCount,
+        wrongRideAns: state.wrongRideAns
+      },
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    if (key === 'guess_higher') return projectToScreen(new THREE.Vector3(-1.32, 0.48, 1.65));
+    if (key === 'guess_lower')  return projectToScreen(new THREE.Vector3( 0.86, 0.48, 1.65));
+    if (key === 'track_switch') return projectToScreen(new THREE.Vector3(1.25, 0.42, 1.15));
+    if (HEIGHT_DEFS[key]) {
+      var p = uCurvePos(HEIGHT_DEFS[key].u).add(new THREE.Vector3(UTUBE_X - 0.18, 0.04, UTUBE_Z));
+      return projectToScreen(p);
+    }
+    if (RIDES[key]) return projectToScreen(new THREE.Vector3(RIDES[key].def.x, 0.75, RIDES[key].def.z));
+    if (key === 'choice_0') return projectToScreen(new THREE.Vector3(-1.90, 0.44, 1.66));
+    if (key === 'choice_1') return projectToScreen(new THREE.Vector3(-0.35, 0.44, 1.66));
+    if (key === 'choice_2') return projectToScreen(new THREE.Vector3( 1.20, 0.44, 1.66));
+    return null;
+  }
+};
+
+redrawTrackSwitch(false);
+updateGuide(false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

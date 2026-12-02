@@ -1,0 +1,1678 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第15课 火山的喷发 · 锥形瓶模拟与岩浆剖面实验台</title>
+<style>
+:root{--accent:#ea580c;--accent-dark:#c2410c;--green:#15803d;--ink:#1e293b;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#231f2e;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#475569;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid #fdba74;
+  box-shadow:0 4px 16px rgba(15,23,42,.32)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid #cbd5e1;color:#334155;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:15.5px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#475569;font-weight:700}
+
+/* 顶中分步引导 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(440px,calc(100vw - 680px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,247,237,.97);
+  border:2px solid #ea580c;box-shadow:0 6px 18px rgba(194,65,12,.28);
+  font-size:13px;font-weight:800;color:#7c2d12;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid #cbd5e1;
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#334155;cursor:pointer;
+  box-shadow:0 3px 0 #94a3b8;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid var(--accent);color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(234,88,12,.28);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上可收起窄版发现板 */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:234px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid #fdba74;box-shadow:0 6px 18px rgba(15,23,42,.30)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-size:11px;font-weight:800;color:#475569;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:11px;font-weight:800;
+  border:1.5px dashed #fb923c;color:#64748b;background:#fff7ed;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #fed7aa;border-left:3.5px solid #ea580c;
+  font-size:11.8px;font-weight:700;line-height:1.38;cursor:pointer;transition:all .15s;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk:hover{background:#fff7ed;border-color:#ea580c;transform:translateX(-2px)}
+.stk b{color:#c2410c}
+.stk .rep{display:inline-block;margin-top:2px;font-size:10px;color:#ea580c;font-weight:900}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上状态徽章 */
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #fb923c;
+  font-size:12.5px;font-weight:900;color:#7c2d12;box-shadow:0 4px 12px rgba(15,23,42,.24);pointer-events:none}
+
+/* 左下量化读数面板 */
+#dataPanel{position:fixed;left:14px;bottom:14px;z-index:5;width:262px;padding:10px 11px;border-radius:18px;
+  background:rgba(15,23,42,.93);border:1.5px solid rgba(251,146,60,.60);color:#f8fafc;
+  box-shadow:0 10px 26px rgba(15,23,42,.46);pointer-events:none}
+.dp-hdr{display:flex;justify-content:space-between;align-items:center;font-size:11.8px;font-weight:900;color:#fdba74;margin-bottom:6px}
+.dp-tag{padding:2px 8px;border-radius:99px;font-size:10.5px;font-weight:900;background:#c2410c;color:#ffedd5}
+.dp-tag.ok{background:#15803d;color:#dcfce7}
+.dp-tag.warn{background:#dc2626;color:#fff}
+#dataCv{display:block;width:100%;height:152px;border-radius:11px;background:#0d1321;border:1px solid rgba(148,163,184,.28);margin-bottom:7px}
+.info-box{background:rgba(30,41,59,.90);border:1px solid rgba(148,163,184,.30);border-radius:10px;
+  padding:6px 8px;font-size:11.4px;line-height:1.44;color:#e2e8f0;min-height:56px}
+.info-box b{color:#fde68a}
+
+/* 3D 名称标签与引导 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.tag3d{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:10px;
+  background:rgba(15,23,42,.90);color:#f8fafc;font-size:11px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(251,146,60,.72);box-shadow:0 3px 10px rgba(0,0,0,.30);text-align:center;line-height:1.28}
+.tag3d.active{background:rgba(234,88,12,.96);border-color:#fef08a;box-shadow:0 0 0 2px rgba(250,204,21,.55)}
+.tag3d.done{background:rgba(21,128,61,.95);border-color:#86efac}
+.tag3d.warn{background:rgba(185,28,28,.95);border-color:#fca5a5}
+.tag3d.blue{background:rgba(3,105,161,.95);border-color:#7dd3fc}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.36);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.46)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.30);animation:popFloat 2.4s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+.fword.blue{background:rgba(3,105,161,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}14%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-145%) scale(1)}100%{opacity:0;transform:translate(-50%,-185%) scale(.95)}}
+
+/* 底部控制坞（避开左下 dataPanel，U7 严格仅 2 按钮） */
+#bottomDock{position:fixed;left:58%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;flex-direction:column;align-items:center;gap:7px}
+.ctrl-tray{display:none;align-items:center;gap:9px;padding:7px 13px;border-radius:15px;
+  background:rgba(15,23,42,.92);border:1.5px solid #fb923c;color:#f8fafc;
+  box-shadow:0 6px 18px rgba(15,23,42,.36);font-size:12px;font-weight:800;white-space:nowrap}
+.ctrl-tray.show{display:flex}
+.ctrl-tray input[type=range]{width:136px;accent-color:#f97316;cursor:pointer}
+.mini2{height:28px;padding:0 10px;border-radius:9px;border:1.5px solid #64748b;background:#1e293b;
+  color:#f8fafc;font-family:inherit;font-size:12px;font-weight:900;cursor:pointer;transition:all .14s}
+.mini2:hover{border-color:#fb923c;color:#fed7aa}
+.mini2.on{background:#ea580c;border-color:#fde68a;color:#fff}
+.mini2.pulse{animation:btnPulse 1.2s ease-in-out infinite}
+.val-pill{padding:2px 8px;border-radius:99px;background:#1e293b;color:#fde68a;font-weight:900;font-size:11.5px;min-width:48px;text-align:center}
+
+#stageBar{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #fb923c;box-shadow:0 8px 24px rgba(15,23,42,.28)}
+.sbtn{height:38px;padding:0 15px;border-radius:12px;border:1.5px solid #cbd5e1;
+  background:#fff;color:#334155;font-family:inherit;font-size:13px;font-weight:900;cursor:pointer;
+  box-shadow:0 3px 0 #cbd5e1;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #c2410c,0 0 0 0 rgba(234,88,12,.55)}50%{box-shadow:0 3px 0 #c2410c,0 0 0 8px rgba(234,88,12,0)}}
+
+/* 通关弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(15,23,42,.48);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(476px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(15,23,42,.38);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🧪 先往火山锥形瓶里加红墨水、苏打粉和洗衣粉！</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè huǒ shān de pēn fā">第15课 火山的喷发</div>
+    <div class="hd-sub">活页 · 课本第 37–38 页「锥形瓶火山模拟 × 岩浆剖面 × 双面影响」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🌋</span>
+  <span id="guideTxt">第1步：往埋在沙土里的锥形瓶加入红墨水、苏打粉和洗衣粉，再倒白醋试试！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🌋 阶段 1/2：锥形瓶模拟喷发与岩浆室剖面</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="pèi liào pēn fā">配料喷发</span>
+    <span class="st" id="st2" data-py="pōu miàn tòu shì">剖面透视</span>
+    <span class="st" id="st3" data-py="lì bì biàn xī">利弊辨析</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="dataPanel">
+  <div class="dp-hdr"><span id="dpTitle">🧪 模拟配料与气压监测</span><span class="dp-tag" id="dpTag">等待配料</span></div>
+  <canvas id="dataCv" width="480" height="304"></canvas>
+  <div class="info-box" id="infoBox"><b>课本P37模拟实验：</b>往沙土火山中的锥形瓶加<b>红墨水+苏打粉+洗衣粉</b>，再倒入<b>100mL白醋</b>观察喷发现象（也可以试错倒清水或漏加配料对比！）。</div>
+</div>
+
+<div id="bottomDock">
+  <!-- 阶段1：半剖透视滑块 + 2字短键 -->
+  <div class="ctrl-tray show" id="trayCut">
+    <span>👁️ 地壳剖面透视</span>
+    <input id="cutSlider" type="range" min="0" max="100" step="2" value="0">
+    <span class="val-pill" id="cutVal">0%</span>
+    <button class="mini2" id="cutToggleBtn" type="button">剖面</button>
+  </div>
+  <!-- 阶段2：火山生态时间轴（0年灾时 → 50年沃土矿藏） -->
+  <div class="ctrl-tray" id="trayTime">
+    <span>⏳ 生态时间轴</span>
+    <button class="mini2 on" id="tZeroBtn" type="button">灾时</button>
+    <input id="timeSlider" type="range" min="0" max="50" step="1" value="0" style="width:130px">
+    <button class="mini2" id="tFiftyBtn" type="button">多年</button>
+    <span class="val-pill" id="timeVal">0年</span>
+  </div>
+  <!-- 2阶段主胶囊（U7 严格仅 2 按钮） -->
+  <div id="stageBar">
+    <button class="sbtn on" id="tabLab" type="button">🌋 1.模拟喷发与剖面</button>
+    <button class="sbtn" id="tabImpact" type="button">🌾 2.火山双面影响</button>
+  </div>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la zhǎng wò huǒ shān pēn fā ào mì la">太棒啦！掌握火山喷发奥秘啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>当地下高温高压的<b>岩浆</b>冲破<b>地壳薄弱地带</b>急剧喷出地表，就形成炽热<b>熔岩流</b>与冲天<b>火山灰云</b>。锥形瓶实验中，<b>苏打粉+白醋</b>产生大量二氧化碳高压推力，<b>洗衣粉</b>锁住气体形成喷涌泡沫。火山喷发既有<b>埋没农田村庄、毒气污染</b>的危害，多年后也能带来<b>肥沃火山灰农田与深层矿产</b>！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">在课本第37页锥形瓶火山模拟实验中，是什么力量推着红橙色泡沫冲出火山口的？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">💥 苏打粉与白醋发生反应产生大量气体，形成强大推力</button>
+        <button class="qopt" type="button" data-hint="不对哦！刚才试错倒清水时完全没有喷发，说明光靠红墨水和清水不会沸腾喷出！">💧 红墨水和清水混合后自己变热沸腾了</button>
+        <button class="qopt" type="button" data-hint="不对哦！沙土只是模拟火山锥的外形，并没有把坚固的玻璃锥形瓶压裂！">🏔️ 外面的沙土堆太重把锥形瓶压裂挤出来的</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k5b'); } catch (e) {}
+
+var LESSON_ID = 'k5b-15';
+var BOOK_PROGRESS_KEY = 'xk_k5b_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k5b'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线语音 ===== */
+var actx = null;
+function beep(freqs, dur) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.07);
+      g.gain.setValueAtTime(0.001, t + idx * 0.07);
+      g.gain.exponentialRampToValueAtTime(0.10, t + idx * 0.07 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.07 + (dur || 0.19));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.07); o.stop(t + idx * 0.07 + (dur || 0.21));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#f97316', '#22c55e', '#38bdf8', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 86; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.28,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+var resetGen = 0;
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function lerp(a, b, t) { return a + (b - a) * t; }
+
+/* ===== Three.js 场景与去塑料感三光（严禁 sRGBEncoding + Toon） ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#231f2e');
+var camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 90);
+camera.position.set(0.10, 4.95, 9.70);
+camera.lookAt(0.0, 0.92, 0.05);
+
+scene.add(new THREE.HemisphereLight(0xddeeff, 0x332211, 0.62));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.12);
+sunL.position.set(-5.8, 11.4, 6.0);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -8.5; sunL.shadow.camera.right = 8.5;
+sunL.shadow.camera.top = 7.5; sunL.shadow.camera.bottom = -7.5;
+sunL.shadow.camera.near = 2; sunL.shadow.camera.far = 26;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var coolL = new THREE.DirectionalLight(0x8899cc, 0.30);
+coolL.position.set(6.5, 4.5, -5.0);
+scene.add(coolL);
+
+var live = new THREE.Group();
+scene.add(live);
+
+/* ===== 高对比火山地质实验桌 ===== */
+function makeLabMatTex() {
+  var c = document.createElement('canvas'); c.width = 512; c.height = 512;
+  var g = c.getContext('2d');
+  g.fillStyle = '#293040'; g.fillRect(0, 0, 512, 512);
+  g.strokeStyle = 'rgba(251,146,60,0.12)'; g.lineWidth = 1.5;
+  for (var i = 0; i <= 512; i += 32) {
+    g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.stroke();
+    g.beginPath(); g.moveTo(0, i); g.lineTo(512, i); g.stroke();
+  }
+  g.strokeStyle = 'rgba(251,146,60,0.32)'; g.lineWidth = 4;
+  g.strokeRect(14, 14, 484, 484);
+  return new THREE.CanvasTexture(c);
+}
+var deskBase = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.50, 6.8), new THREE.MeshLambertMaterial({ color: 0x3b2c25 }));
+deskBase.position.set(0, -0.26, 0.2); deskBase.receiveShadow = true; live.add(deskBase);
+var deskPad = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.06, 6.0), new THREE.MeshLambertMaterial({ map: makeLabMatTex() }));
+deskPad.position.set(0, 0.01, 0.2); deskPad.receiveShadow = true; live.add(deskPad);
+
+var hitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+function makeCardTex(title, sub, bg, border, ink) {
+  var c = document.createElement('canvas'); c.width = 360; c.height = 136;
+  var g = c.getContext('2d');
+  g.fillStyle = bg; g.fillRect(0, 0, 360, 136);
+  g.strokeStyle = border; g.lineWidth = 10; g.strokeRect(6, 6, 348, 124);
+  g.fillStyle = ink; g.font = 'bold 32px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText(title, 180, 58);
+  if (sub) {
+    g.fillStyle = '#475569'; g.font = 'bold 21px "Microsoft YaHei",sans-serif';
+    g.fillText(sub, 180, 102);
+  }
+  return new THREE.CanvasTexture(c);
+}
+
+/* ===== 阶段 1：课本 P37 锥形瓶火山模拟台 + 联动地壳岩浆室剖面 ===== */
+var labGrp = new THREE.Group();
+live.add(labGrp);
+
+var VOL_X = -0.10, VOL_Z = -0.52;
+var volcanoGrp = new THREE.Group();
+volcanoGrp.position.set(VOL_X, 0.04, VOL_Z);
+labGrp.add(volcanoGrp);
+
+// 金属安全托盘 + 地下地壳岩层底座（剖面时露岩浆室）
+var trayRim = new THREE.Mesh(new THREE.CylinderGeometry(2.38, 2.50, 0.18, 36), new THREE.MeshLambertMaterial({ color: 0x475569 }));
+trayRim.position.y = 0.09; trayRim.receiveShadow = true; volcanoGrp.add(trayRim);
+var trayFloor = new THREE.Mesh(new THREE.CylinderGeometry(2.26, 2.26, 0.06, 36), new THREE.MeshLambertMaterial({ color: 0x64748b }));
+trayFloor.position.y = 0.17; trayFloor.receiveShadow = true; volcanoGrp.add(trayFloor);
+
+// 后半火山沙土锥（常驻半剖背壁，显露地层与岩浆通道）
+var sandBackMat = new THREE.MeshToonMaterial({ color: 0x9c6e44 });
+var sandBack = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 1.98, 1.72, 28, 1, false, Math.PI, Math.PI), sandBackMat);
+sandBack.position.y = 1.05; sandBack.castShadow = true; sandBack.receiveShadow = true;
+volcanoGrp.add(sandBack);
+
+// 剖面横截面岩层贴图（显示地壳岩层、薄弱裂缝通道、高温高压岩浆室）
+function makeCutFaceTex() {
+  var c = document.createElement('canvas'); c.width = 512; c.height = 256;
+  var g = c.getContext('2d');
+  // 锥体分层
+  g.fillStyle = '#5c4033'; g.fillRect(0, 0, 512, 256);
+  g.fillStyle = '#7c5338'; g.fillRect(0, 48, 512, 56);
+  g.fillStyle = '#475569'; g.fillRect(0, 104, 512, 68);
+  g.fillStyle = '#292524'; g.fillRect(0, 172, 512, 84);
+  // 炽热岩浆室 + 薄弱裂隙通道
+  var rg = g.createRadialGradient(256, 224, 16, 256, 224, 118);
+  rg.addColorStop(0, '#fef08a'); rg.addColorStop(0.5, '#f97316'); rg.addColorStop(1, '#991b1b');
+  g.fillStyle = rg;
+  g.beginPath(); g.ellipse(256, 228, 118, 52, 0, 0, Math.PI * 2); g.fill();
+  // 火山通道
+  var cg = g.createLinearGradient(0, 0, 0, 220);
+  cg.addColorStop(0, '#ef4444'); cg.addColorStop(0.6, '#f97316'); cg.addColorStop(1, '#fde047');
+  g.fillStyle = cg;
+  g.beginPath(); g.moveTo(234, 0); g.lineTo(278, 0); g.lineTo(286, 210); g.lineTo(226, 210); g.closePath(); g.fill();
+  // 标注小字
+  g.fillStyle = '#fef3c7'; g.font = 'bold 20px "Microsoft YaHei",sans-serif'; g.textAlign = 'left';
+  g.fillText('地壳薄弱裂隙', 302, 118);
+  g.fillText('高温高压岩浆室', 308, 220);
+  return new THREE.CanvasTexture(c);
+}
+var cutShape = new THREE.Shape();
+cutShape.moveTo(-1.96, 0); cutShape.lineTo(1.96, 0); cutShape.lineTo(0.46, 1.72); cutShape.lineTo(-0.46, 1.72); cutShape.closePath();
+var cutGeo = new THREE.ShapeGeometry(cutShape);
+// Normalize UVs for trapezoidal cross-section
+var uvAttr = cutGeo.attributes.uv;
+for (var ui = 0; ui < uvAttr.count; ui++) {
+  var vx = cutGeo.attributes.position.getX(ui);
+  var vy = cutGeo.attributes.position.getY(ui);
+  uvAttr.setXY(ui, (vx + 1.96) / 3.92, vy / 1.72);
+}
+var cutFaceMesh = new THREE.Mesh(cutGeo, new THREE.MeshBasicMaterial({ map: makeCutFaceTex(), side: THREE.DoubleSide }));
+cutFaceMesh.position.set(0, 0.19, 0.01);
+volcanoGrp.add(cutFaceMesh);
+
+// 可滑动开启的前半火山沙土外壳（原型 H 剖面透视！）
+var sandFrontGrp = new THREE.Group();
+var sandFront = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 1.98, 1.72, 28, 1, false, 0, Math.PI), new THREE.MeshToonMaterial({ color: 0xb07c4f }));
+sandFront.position.y = 1.05; sandFront.castShadow = true; sandFront.receiveShadow = true;
+sandFrontGrp.add(sandFront);
+// 沙土质感小石块点缀
+for (var rk = 0; rk < 8; rk++) {
+  var ang = 0.25 + (rk / 7) * (Math.PI - 0.5);
+  var rad = 1.1 + (rk % 3) * 0.28;
+  var peb = new THREE.Mesh(new THREE.DodecahedronGeometry(0.09, 0), new THREE.MeshToonMaterial({ color: rk % 2 ? 0x78563c : 0x57534e }));
+  peb.position.set(Math.cos(ang) * rad, 0.45 + (2 - (rk % 3)) * 0.34, Math.sin(ang) * rad);
+  sandFrontGrp.add(peb);
+}
+volcanoGrp.add(sandFrontGrp);
+
+// 嵌在火山口内的透明锥形瓶（课本 P37 核心实验器具）
+var flaskGrp = new THREE.Group();
+flaskGrp.position.set(0, 0.22, 0.02);
+var glassMat = new THREE.MeshPhongMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.40, shininess: 90, side: THREE.DoubleSide });
+var flaskBody = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.72, 1.24, 24, 1, true), glassMat);
+flaskBody.position.y = 0.64; flaskGrp.add(flaskBody);
+var flaskNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.25, 0.52, 24, 1, true), glassMat);
+flaskNeck.position.y = 1.50; flaskGrp.add(flaskNeck);
+var flaskRim = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.03, 10, 24), new THREE.MeshLambertMaterial({ color: 0xbae6fd }));
+flaskRim.rotation.x = Math.PI / 2; flaskRim.position.y = 1.76; flaskGrp.add(flaskRim);
+
+// 瓶内反应液柱（随配料变色增高）
+var flaskLiqMat = new THREE.MeshToonMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.85 });
+var flaskLiq = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.64, 0.55, 20), flaskLiqMat);
+flaskLiq.position.y = 0.30; flaskLiq.visible = false;
+flaskGrp.add(flaskLiq);
+volcanoGrp.add(flaskGrp);
+
+// 地下发光高温高压岩浆室（剖面打开时可点击聚焦！）
+var magmaCoreMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+var magmaCore = new THREE.Mesh(new THREE.SphereGeometry(0.54, 18, 14), magmaCoreMat);
+magmaCore.scale.set(1.55, 0.62, 0.78);
+magmaCore.position.set(0, 0.44, 0.16);
+magmaCore.visible = false;
+volcanoGrp.add(magmaCore);
+
+var magmaRing = new THREE.Mesh(
+  new THREE.TorusGeometry(0.76, 0.045, 10, 28),
+  new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0 })
+);
+magmaRing.position.set(0, 0.52, 0.25);
+volcanoGrp.add(magmaRing);
+
+var magmaHit = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.15, 0.9), hitMat);
+magmaHit.position.set(0, 0.65, 0.25);
+magmaHit.userData = { volcanoAction: 'magma' };
+volcanoGrp.add(magmaHit);
+
+var craterHit = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.65, 2.0, 16), hitMat);
+craterHit.position.set(0, 1.12, 0);
+craterHit.userData = { volcanoAction: 'crater' };
+volcanoGrp.add(craterHit);
+
+// 喷发熔岩泡沫粒子 + 嘶嘶小气泡 + 火山灰云粒子
+var lavaParticles = [];
+var lavaFoamMat = new THREE.MeshToonMaterial({ color: 0xf97316, emissive: 0xdc2626, emissiveIntensity: 0.45 });
+for (var lp = 0; lp < 42; lp++) {
+  var p = new THREE.Mesh(new THREE.SphereGeometry(0.12 + (lp % 3) * 0.05, 10, 8), lavaFoamMat);
+  p.visible = false;
+  volcanoGrp.add(p);
+  lavaParticles.push({ m: p, a: (lp / 42) * Math.PI * 2 + (lp % 5) * 0.3, phase: (lp / 42), speed: 0.75 + (lp % 4) * 0.16, rSpread: 0.8 + (lp % 3) * 0.35 });
+}
+var ashParticles = [];
+for (var ap = 0; ap < 16; ap++) {
+  var ash = new THREE.Mesh(new THREE.DodecahedronGeometry(0.24 + (ap % 3) * 0.10, 0), new THREE.MeshToonMaterial({ color: 0x475569, transparent: true, opacity: 0.78 }));
+  ash.visible = false;
+  volcanoGrp.add(ash);
+  ashParticles.push({ m: ash, phase: ap / 16, ox: (ap % 5 - 2) * 0.26, oz: (ap % 3 - 1) * 0.22 });
+}
+// 火山口外溢静止泡沫堆（喷发后保留红橙熔岩坡）
+var lavaCapMat = new THREE.MeshToonMaterial({ color: 0xea580c, emissive: 0xb91c1c, emissiveIntensity: 0.35 });
+var lavaCap = new THREE.Mesh(new THREE.ConeGeometry(0.88, 0.55, 20), lavaCapMat);
+lavaCap.position.set(0, 1.88, 0); lavaCap.visible = false;
+volcanoGrp.add(lavaCap);
+
+var volcanoTagEl = document.createElement('div');
+volcanoTagEl.className = 'tag3d active';
+volcanoTagEl.textContent = '🌋 锥形瓶火山模型';
+$('#nameTags').appendChild(volcanoTagEl);
+
+// 5 个课本 P37 桌摆试剂与试错道具（全部可拖拽+单点双通道！）
+var REAGENT_DEFS = [
+  { id: 'ink', name: '红墨水滴瓶', icon: '🔴', x: -2.75, z: 1.50, col: 0xdc2626, kind: 'bottle' },
+  { id: 'soda', name: '苏打粉勺', icon: '🥄', x: -1.42, z: 1.78, col: 0xf8fafc, kind: 'scoop' },
+  { id: 'soap', name: '洗衣粉勺', icon: '✨', x: -0.05, z: 1.88, col: 0x38bdf8, kind: 'scoop' },
+  { id: 'vinegar', name: '100mL白醋杯', icon: '🧪', x: 1.32, z: 1.78, col: 0xfbbf24, kind: 'beaker' },
+  { id: 'water', name: '清水试错杯', icon: '💧', x: 2.68, z: 1.50, col: 0x60a5fa, kind: 'beaker' }
+];
+var REAGENTS = {};
+var reagentVisHits = [], reagentBoxHits = [];
+
+REAGENT_DEFS.forEach(function (rd) {
+  var g = new THREE.Group();
+  var home = new THREE.Vector3(rd.x, 0.06, rd.z);
+  g.position.copy(home);
+  var meshes = [];
+
+  if (rd.kind === 'bottle') {
+    var b = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.68, 18), new THREE.MeshToonMaterial({ color: 0xb91c1c }));
+    b.position.y = 0.34; b.castShadow = true; g.add(b); meshes.push(b);
+    var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.22, 14), new THREE.MeshToonMaterial({ color: 0x1e293b }));
+    neck.position.y = 0.78; g.add(neck); meshes.push(neck);
+    var drop = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), new THREE.MeshToonMaterial({ color: 0xef4444 }));
+    drop.position.y = 0.96; g.add(drop); meshes.push(drop);
+  } else if (rd.kind === 'scoop') {
+    var tray = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.36, 0.14, 20), new THREE.MeshLambertMaterial({ color: 0x334155 }));
+    tray.position.y = 0.08; g.add(tray); meshes.push(tray);
+    var handle = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.08, 0.13), new THREE.MeshToonMaterial({ color: rd.id === 'soda' ? 0xd97706 : 0x0284c7 }));
+    handle.position.set(0.24, 0.28, 0); handle.rotation.z = 0.25; g.add(handle); meshes.push(handle);
+    var bowl = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55), new THREE.MeshToonMaterial({ color: 0xcbd5e1 }));
+    bowl.position.set(-0.14, 0.26, 0); g.add(bowl); meshes.push(bowl);
+    var heap = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.22, 14), new THREE.MeshToonMaterial({ color: rd.col }));
+    heap.position.set(-0.14, 0.32, 0); g.add(heap); meshes.push(heap);
+  } else {
+    var cup = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.76, 20), new THREE.MeshPhongMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.45 }));
+    cup.position.y = 0.38; cup.castShadow = true; g.add(cup); meshes.push(cup);
+    var liq = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.25, 0.52, 18), new THREE.MeshToonMaterial({ color: rd.col, transparent: true, opacity: 0.82 }));
+    liq.position.y = 0.28; g.add(liq); meshes.push(liq);
+    var rim = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.028, 8, 20), new THREE.MeshLambertMaterial({ color: 0xf8fafc }));
+    rim.rotation.x = Math.PI / 2; rim.position.y = 0.76; g.add(rim);
+  }
+
+  var ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.54, 24), new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide, transparent: true, opacity: 0 }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; g.add(ring);
+
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(1.12, 1.25, 1.12), hitMat);
+  hit.position.y = 0.55; g.add(hit);
+
+  var tagEl = document.createElement('div');
+  tagEl.className = 'tag3d';
+  tagEl.textContent = rd.icon + ' ' + rd.name;
+  $('#nameTags').appendChild(tagEl);
+
+  var rec = { rd: rd, g: g, home: home, goal: home.clone(), ring: ring, tagEl: tagEl, animKind: null, animT: 0 };
+  hit.userData = { reagentRef: rec };
+  meshes.forEach(function (m) { m.userData = { reagentRef: rec }; reagentVisHits.push(m); });
+  reagentBoxHits.push(hit);
+  labGrp.add(g);
+  REAGENTS[rd.id] = rec;
+});
+
+/* ===== 阶段 2：课本 P38 火山双面影响生态时间轴沙盘 ===== */
+var impactGrp = new THREE.Group();
+impactGrp.visible = false;
+live.add(impactGrp);
+
+// 生态地形微景（左后火山 + 右侧农田/树林/矿藏，随时间轴 0年→50年 惊艳演变）
+var ecoDiorama = new THREE.Group();
+ecoDiorama.position.set(0.0, 0.05, -1.15);
+impactGrp.add(ecoDiorama);
+
+var ecoGroundMat = new THREE.MeshToonMaterial({ color: 0x52525b });
+var ecoGround = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.34, 2.5), ecoGroundMat);
+ecoGround.position.y = 0.17; ecoGround.receiveShadow = true; ecoDiorama.add(ecoGround);
+
+// 迷你火山峰
+var ecoVol = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1.55, 22), new THREE.MeshToonMaterial({ color: 0x44403c }));
+ecoVol.position.set(-2.15, 1.08, -0.15); ecoVol.castShadow = true; ecoDiorama.add(ecoVol);
+var ecoLavaMat = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 1 });
+var ecoLava = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.12, 0.42), ecoLavaMat);
+ecoLava.position.set(-1.15, 0.62, 0.12); ecoLava.rotation.z = -0.35; ecoDiorama.add(ecoLava);
+
+// 火山灰黑云（0年浓厚，50年消散）
+var ecoAshCloud = new THREE.Group();
+ecoAshCloud.position.set(-1.75, 2.10, -0.15);
+for (var c = 0; c < 5; c++) {
+  var puff = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32 + (c % 2) * 0.12, 0), new THREE.MeshToonMaterial({ color: 0x334155, transparent: true, opacity: 0.85 }));
+  puff.position.set((c - 2) * 0.38, (c % 2) * 0.18, (c % 3 - 1) * 0.20);
+  ecoAshCloud.add(puff);
+}
+ecoDiorama.add(ecoAshCloud);
+
+// 肥沃农田庄稼与绿树（随时间轴生长冒出！）
+var ecoCropsGrp = new THREE.Group();
+ecoCropsGrp.position.set(0.95, 0.35, 0.0);
+for (var f = 0; f < 10; f++) {
+  var row = Math.floor(f / 5), col = f % 5;
+  var stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.56, 8), new THREE.MeshToonMaterial({ color: f % 2 ? 0x22c55e : 0xeab308 }));
+  stalk.position.set((col - 2) * 0.44, 0.28, (row - 0.5) * 0.62);
+  ecoCropsGrp.add(stalk);
+}
+for (var tr = 0; tr < 3; tr++) {
+  var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.42, 8), new THREE.MeshToonMaterial({ color: 0x78350f }));
+  trunk.position.set(1.55 + tr * 0.34, 0.21, -0.55 + tr * 0.45);
+  var crown = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.65, 10), new THREE.MeshToonMaterial({ color: 0x16a34a }));
+  crown.position.set(1.55 + tr * 0.34, 0.66, -0.55 + tr * 0.45);
+  ecoCropsGrp.add(trunk, crown);
+}
+ecoDiorama.add(ecoCropsGrp);
+
+// 地下深层晶亮矿藏（随时间轴显露！）
+var ecoMinerals = new THREE.Group();
+ecoMinerals.position.set(-0.35, 0.28, 1.15);
+[0x38bdf8, 0xa855f7, 0xfbbf24].forEach(function (mc, idx) {
+  var gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.20, 0), new THREE.MeshBasicMaterial({ color: mc }));
+  gem.position.set((idx - 1) * 0.52, 0.14, 0.12);
+  ecoMinerals.add(gem);
+});
+ecoDiorama.add(ecoMinerals);
+
+// 2 座利弊分类台（危害台 vs 好处台）
+var BIN_DEFS = [
+  { id: 'harm', name: '⚠️ 火山危害台', x: -1.85, z: 0.42, col: 0xef4444 },
+  { id: 'benefit', name: '✨ 火山好处台', x: 1.85, z: 0.42, col: 0x16a34a }
+];
+var BINS = {};
+var binHits = [];
+BIN_DEFS.forEach(function (bd) {
+  var g = new THREE.Group();
+  g.position.set(bd.x, 0.05, bd.z);
+  var pad = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.16, 1.05), new THREE.MeshToonMaterial({ color: bd.col }));
+  pad.position.y = 0.08; pad.receiveShadow = true; g.add(pad);
+  var rim = new THREE.Mesh(new THREE.BoxGeometry(2.48, 0.04, 1.16), new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.35 }));
+  rim.position.y = 0.17; g.add(rim);
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.95, 1.25), hitMat);
+  hit.position.y = 0.45; hit.userData = { binId: bd.id }; g.add(hit);
+  binHits.push(hit);
+
+  var tagEl = document.createElement('div');
+  tagEl.className = 'tag3d ' + (bd.id === 'harm' ? 'warn' : 'done');
+  tagEl.textContent = bd.name;
+  $('#nameTags').appendChild(tagEl);
+
+  impactGrp.add(g);
+  BINS[bd.id] = { bd: bd, g: g, rim: rim, tagEl: tagEl, count: 0 };
+});
+
+// 课本 P38 琪琪搜集的 4 张真实火山影响牌（可拖拽 + 单点双通道！）
+var CARD_DEFS = [
+  { id: 'bury', title: '掩埋城市农田', sub: '火山灰与熔岩掩埋', kind: 'harm', x: -2.70, z: 1.80,
+    wrongHint: '不对哦！火山灰和炽热熔岩掩埋城市、农田与森林，会造成严重灾害，属于火山危害！' },
+  { id: 'soil', title: '火山灰成沃土', sub: '富含作物所需养分', kind: 'benefit', x: -0.90, z: 1.80,
+    wrongHint: '再想想！火山灰富含多种矿物质养分，能让农作物丰收，这是火山带来的好处哦！' },
+  { id: 'gas', title: '毒气影响气候', sub: '危害健康与大气', kind: 'harm', x: 0.90, z: 1.80,
+    wrongHint: '不对哦！火山喷出的大量有毒气体危害人的健康并影响全球气候，属于火山危害！' },
+  { id: 'ore', title: '带出深层矿藏', sub: '丰富矿物与地热', kind: 'benefit', x: 2.70, z: 1.80,
+    wrongHint: '再想想！火山喷发把地下深处的丰富矿物带到地面，这是造福人类的火山好处哦！' }
+];
+var CARDS = {};
+var cardVisHits = [], cardBoxHits = [];
+CARD_DEFS.forEach(function (cd) {
+  var g = new THREE.Group();
+  var home = new THREE.Vector3(cd.x, 0.36, cd.z);
+  g.position.copy(home);
+  var mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(1.56, 0.64, 0.14),
+    new THREE.MeshToonMaterial({ map: makeCardTex(cd.title, cd.sub, '#fffdf5', '#f59e0b', '#1e293b') })
+  );
+  mesh.rotation.x = -0.42; mesh.castShadow = true; g.add(mesh);
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.88, 0.56), hitMat);
+  g.add(hit);
+  var rec = { cd: cd, g: g, home: home, goal: home.clone(), mesh: mesh, placed: false };
+  mesh.userData = { cardRef: rec };
+  hit.userData = { cardRef: rec };
+  cardVisHits.push(mesh); cardBoxHits.push(hit);
+  impactGrp.add(g);
+  CARDS[cd.id] = rec;
+});
+
+/* ===== 状态与原型 I 发现回放 ===== */
+var state = {
+  view: 'lab',
+  hasInk: false, hasSoda: false, hasSoap: false,
+  erupting: false, eruptType: 'none', // 'none' | 'fizz' | 'white' | 'full'
+  pressurePct: 0,
+  wrongNoGas: 0, wrongNoSoap: 0,
+  cutAmt: 0, targetCut: 0,
+  inspectedMagma: false,
+  timeYear: 0, seenEarly: true, seenLate: false,
+  selectedCard: null, sortedCards: {}, wrongSortTries: 0
+};
+var stamps = { s1: false, s2: false, s3: false };
+var found = {};
+var celebrated = false;
+var demo = false;
+var urgentTarget = null, urgentText = '', urgentUntil = 0;
+
+function setUrgent(target, text) {
+  urgentTarget = target; urgentText = text; urgentUntil = performance.now() + 4500;
+}
+
+function projectToScreen(v) {
+  var p = v.clone().project(camera);
+  return { x: (p.x * 0.5 + 0.5) * window.innerWidth, y: (-p.y * 0.5 + 0.5) * window.innerHeight };
+}
+
+function floatWord(pos3, text, cls) {
+  var sp = projectToScreen(pos3);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(210, Math.min(window.innerWidth - 275, sp.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 135, sp.y - 16)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2500);
+}
+
+function addDiscovery(key, stampKey, html, spoken, snapObj) {
+  if (!found[key]) {
+    found[key] = true;
+    var card = document.createElement('div');
+    card.className = 'stk';
+    card.innerHTML = html + '<div class="rep">↺ 点击回看状态</div>';
+    if (snapObj) {
+      card.addEventListener('click', function () {
+        markInteracted();
+        replaySnapshot(snapObj);
+      });
+    }
+    $('#ntList').appendChild(card);
+    $('#ntList').scrollTop = $('#ntList').scrollHeight;
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    var sid = stampKey === 's1' ? '#st1' : (stampKey === 's2' ? '#st2' : '#st3');
+    $(sid).classList.add('lit');
+    beep([523, 659, 784], 0.20);
+  }
+  if (spoken) speak(spoken);
+  updateGuide(false);
+  drawDataPanel();
+
+  if (!celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, false);
+    safeDelay(function () {
+      burstConfetti();
+      beep([523, 659, 784, 1046], 0.24);
+      $('#winToast').classList.add('show');
+      speak('太棒啦！你成功完成锥形瓶火山模拟喷发、透视了地下岩浆室，还辩证认识了火山的危害与好处！来做小测领小红花吧！');
+    }, 680);
+  }
+}
+
+function replaySnapshot(snap) {
+  if (!snap) return;
+  beep([520, 660], 0.14);
+  if (snap.view === 'lab') {
+    setView('lab');
+    if (snap.cut != null) setCutawayPercent(snap.cut);
+    if (snap.erupt) {
+      state.hasInk = state.hasSoda = state.hasSoap = true;
+      state.erupting = true; state.eruptType = 'full'; state.pressurePct = 96;
+      lavaCap.visible = true;
+      refreshFlaskVisual();
+    }
+    speak(snap.cut > 50 ? '回看地壳剖面透视：地下高温高压岩浆冲破薄弱地壳裂缝，喷出地表形成熔岩流与火山灰云！' : '回看锥形瓶火山剧烈喷发状态！');
+  } else if (snap.view === 'impact') {
+    setView('impact');
+    if (snap.year != null) setEcoYear(snap.year);
+    speak('回看火山喷发数十年后的沃土新生景象：火山灰形成肥沃黑土，还带来深层矿产！');
+  }
+  drawDataPanel();
+}
+
+function setView(v) {
+  state.view = v;
+  labGrp.visible = (v === 'lab');
+  impactGrp.visible = (v === 'impact');
+  $('#trayCut').classList.toggle('show', v === 'lab');
+  $('#trayTime').classList.toggle('show', v === 'impact');
+  $('#tabLab').classList.toggle('on', v === 'lab');
+  $('#tabImpact').classList.toggle('on', v === 'impact');
+  $('#tabImpact').classList.toggle('pulse', stamps.s1 && stamps.s2 && !stamps.s3 && v !== 'impact');
+
+  if (v === 'lab') {
+    $('#phaseBadge').textContent = '🌋 阶段 1/2：锥形瓶模拟喷发与岩浆室剖面';
+    $('#dpTitle').textContent = '🧪 模拟配料与气压监测';
+  } else {
+    $('#phaseBadge').textContent = '🌾 阶段 2/2：火山双面影响生态时间轴';
+    $('#dpTitle').textContent = '📈 火山生态演变与利弊统计';
+    updateEcoVisual();
+  }
+  drawDataPanel();
+  updateGuide(false);
+}
+
+var curGuideSpeech = '';
+function updateGuide(doSpeak) {
+  var ico = '🌋', txt = '', sp = '', cls = '';
+  if (stamps.s1 && stamps.s2 && stamps.s3) {
+    ico = '🏆'; cls = 'done';
+    txt = '全部 3 枚火山印章已点亮！可随时切换剖面、重做配料试错或拨动生态时间轴！';
+    sp = '全部三枚火山印章都点亮啦，你可以继续自由体验火山模拟实验和双面影响沙盘！';
+  } else if (state.view === 'lab') {
+    if (!stamps.s1) {
+      if (!state.hasInk) {
+        ico = '🔴'; txt = '第1步：点击或拖动「红墨水滴瓶」滴入锥形瓶，给岩浆染上火红色！';
+        sp = '请点击或拖动红墨水滴瓶，往火山锥形瓶里加入红墨水吧！';
+      } else if (!state.hasSoda) {
+        ico = '🥄'; txt = '第2步：加一勺「苏打粉」（也可以故意先倒白醋或清水试错看看！）。';
+        sp = '请加入一勺苏打粉，也可以故意先试错倒清水或白醋对比一下！';
+      } else if (!state.hasSoap) {
+        ico = '✨'; txt = '第3步：加一勺「洗衣粉」锁住泡泡（也可故意漏加先倒白醋观察现象！）。';
+        sp = '再加入一勺洗衣粉帮助锁住泡沫！也可以先试错漏加洗衣粉倒白醋看看会怎样！';
+      } else {
+        ico = '🧪'; txt = '配料齐啦！快把「100mL白醋杯」倒进锥形瓶，见证火山喷发！';
+        sp = '红墨水、苏打粉和洗衣粉都加齐啦！快把一百毫升白醋倒进火山口吧！';
+      }
+    } else if (!stamps.s2) {
+      if (state.targetCut < 0.55) {
+        ico = '👁️'; cls = 'done';
+        txt = '喷发成功！拖动下方「地壳剖面透视」滑块（或点「剖面」），看清地下岩浆室！';
+        sp = '火山剧烈喷发啦！快拖动下方地壳剖面透视滑块或点击剖面按钮，切开火山看清地下岩浆室！';
+      } else {
+        ico = '🔥';
+        txt = '剖面已切开！点击地下发光的「高温岩浆室」透视真实火山成因！';
+        sp = '剖面切开啦！点击地下发光的高温高压岩浆室，看看真实火山是怎么突破地壳薄弱地带喷发的！';
+      }
+    } else {
+      ico = '✅'; cls = 'done';
+      txt = '喷发与剖面双印章达成！点下方「2.火山双面影响」辨析火山危害与好处！';
+      sp = '前两枚印章都拿到了！快点下方第二个按钮，进入火山双面影响沙盘吧！';
+    }
+  } else {
+    var sc = Object.keys(state.sortedCards).length;
+    if (!state.seenLate) {
+      ico = '⏳';
+      txt = '拖动下方「生态时间轴」到 50 年（或点「多年」），对比灾时与多年后的变化！';
+      sp = '请拖动下方生态时间轴滑块到五十年，观察火山喷发多年后农田和矿藏的变化吧！';
+    } else {
+      ico = '🏷️';
+      txt = '把下方 4 张影响牌拖或点放到「危害台」或「好处台」（已分类 ' + sc + '/4）！';
+      sp = '请把桌面上的四张火山影响卡片，分别放到正确的火山危害台或火山好处台上吧！';
+    }
+  }
+  $('#guideIco').textContent = ico;
+  $('#guideTxt').textContent = txt;
+  $('#guideBar').className = cls;
+  curGuideSpeech = sp;
+  if (doSpeak) speak(sp, true);
+}
+
+/* ===== 阶段 1 核心物理化学逻辑（含双安全试错！） ===== */
+function refreshFlaskVisual() {
+  var layers = (state.hasInk ? 1 : 0) + (state.hasSoda ? 1 : 0) + (state.hasSoap ? 1 : 0);
+  flaskLiq.visible = layers > 0 || state.erupting;
+  if (flaskLiq.visible) {
+    flaskLiq.scale.y = 0.55 + layers * 0.28 + (state.erupting ? 0.55 : 0);
+    flaskLiqMat.color.setHex(state.hasInk ? (state.eruptType === 'full' ? 0xf97316 : 0xdc2626) : (state.hasSoap ? 0xbae6fd : 0xe2e8f0));
+  }
+  $('#dpTag').textContent = state.eruptType === 'full' ? '剧烈喷发!' : ('已加 ' + layers + '/3 配料');
+  $('#dpTag').className = 'dp-tag ' + (state.eruptType === 'full' ? 'ok' : '');
+}
+
+function useReagent(id) {
+  var rec = REAGENTS[id];
+  if (!rec) return;
+  // 飞行倾倒动画到火山口上方
+  rec.goal.set(VOL_X + 0.55, 2.38, VOL_Z + 0.15);
+  rec.animKind = 'pour'; rec.animT = 0;
+  safeDelay(function () { rec.goal.copy(rec.home); rec.animKind = null; }, 560);
+
+  if (id === 'ink') {
+    state.hasInk = true;
+    urgentTarget = null;
+    beep([480, 620], 0.14);
+    floatWord(new THREE.Vector3(VOL_X, 2.35, VOL_Z), '🔴 已滴入稀释红墨水（模拟炽热岩浆色）', '');
+    $('#infoBox').innerHTML = '<b>已加红墨水：</b>瓶内液体变成深红色，用来模拟滚烫炽热的地下岩浆！接下来加苏打粉和洗衣粉吧！';
+    speak('滴入红墨水啦，用来模拟滚烫火红的岩浆！');
+    refreshFlaskVisual(); updateGuide(false); drawDataPanel();
+    return;
+  }
+  if (id === 'soda') {
+    state.hasSoda = true;
+    urgentTarget = null;
+    beep([520, 660], 0.14);
+    floatWord(new THREE.Vector3(VOL_X, 2.35, VOL_Z), '🥄 已加苏打粉（产气压力源！）', '');
+    $('#infoBox').innerHTML = '<b>已加苏打粉：</b>苏打粉遇到白醋会剧烈产生大量二氧化碳气体，提供冲出火山口的强大推力！';
+    speak('加入苏打粉啦！它是和白醋反应产生大量气体推力的关键原料！');
+    refreshFlaskVisual(); updateGuide(false); drawDataPanel();
+    return;
+  }
+  if (id === 'soap') {
+    state.hasSoap = true;
+    urgentTarget = null;
+    beep([540, 720], 0.14);
+    floatWord(new THREE.Vector3(VOL_X, 2.35, VOL_Z), '✨ 已加洗衣粉（锁住气泡成浓稠泡沫！）', '');
+    $('#infoBox').innerHTML = '<b>已加洗衣粉：</b>洗衣粉能把反应产生的气体牢牢锁成浓稠翻涌的泡沫，模拟滚滚熔岩流！';
+    speak('加入洗衣粉啦！它能把气体锁成浓稠翻涌的红橙泡沫流！');
+    refreshFlaskVisual(); updateGuide(false); drawDataPanel();
+    return;
+  }
+
+  // 安全试错 #1A：改倒清水代替白醋！
+  if (id === 'water') {
+    state.wrongNoGas++;
+    state.erupting = false; state.eruptType = 'none'; state.pressurePct = 6;
+    beep([240, 180], 0.24);
+    floatWord(new THREE.Vector3(VOL_X, 2.40, VOL_Z), '⚠️ 倒清水毫无反应！缺少酸碱产气推力！', 'warn');
+    setUrgent('vinegar', '🧪 改倒「100mL白醋杯」才能酸碱产气！');
+    $('#dpTag').textContent = '试错：无产气'; $('#dpTag').className = 'dp-tag warn';
+    $('#infoBox').innerHTML = '<b>⚠️ 安全试错诊断：</b>清水不能与苏打粉发生酸碱反应，瓶内气压几乎为零，所以完全不会喷发！改倒<b>100mL白醋</b>试试！';
+    speak('倒清水完全没有反应！因为缺少苏打粉和白醋的酸碱反应，产生不了大量二氧化碳气体推力！快改倒白醋试试吧！');
+    drawDataPanel();
+    return;
+  }
+
+  // 倒入 100mL 白醋杯
+  if (id === 'vinegar') {
+    // 安全试错 #1B：漏加苏打粉直接倒白醋！
+    if (!state.hasSoda) {
+      state.wrongNoGas++;
+      state.erupting = false; state.eruptType = 'none'; state.pressurePct = 8;
+      beep([240, 180], 0.24);
+      floatWord(new THREE.Vector3(VOL_X, 2.40, VOL_Z), '⚠️ 没加苏打粉！白醋孤掌难鸣不产气！', 'warn');
+      setUrgent('soda', '🥄 先加一勺「苏打粉」再倒白醋！');
+      $('#dpTag').textContent = '试错：缺苏打粉'; $('#dpTag').className = 'dp-tag warn';
+      $('#infoBox').innerHTML = '<b>⚠️ 安全试错诊断：</b>只倒白醋却没放苏打粉，缺少酸碱反应物，无法产生推动岩浆的二氧化碳高压气体！快先加<b>苏打粉</b>！';
+      speak('没有喷发！因为还没加苏打粉，缺少酸碱反应产生大量二氧化碳气体推力！先加一勺苏打粉再倒白醋吧！');
+      drawDataPanel();
+      return;
+    }
+    // 安全试错 #2：加了苏打粉但漏加洗衣粉！
+    if (!state.hasSoap) {
+      state.wrongNoSoap++;
+      state.erupting = true; state.eruptType = 'fizz'; state.pressurePct = 42;
+      beep([300, 240, 200], 0.24);
+      floatWord(new THREE.Vector3(VOL_X, 2.40, VOL_Z), '⚠️ 漏加洗衣粉！泡沫稀疏涌不出火山口！', 'warn');
+      setUrgent('soap', '✨ 快加「洗衣粉勺」锁住泡沫再倒白醋！');
+      $('#dpTag').textContent = '试错：泡沫不足'; $('#dpTag').className = 'dp-tag warn';
+      $('#infoBox').innerHTML = '<b>⚠️ 安全试错诊断：</b>嘶嘶冒泡却冲不出火山口！因为漏加了<b>洗衣粉</b>，二氧化碳气泡一冒就破、散失了，形不成涌出的熔岩泡沫流！';
+      speak('嘶嘶冒泡却涌不出火山口！因为漏加了洗衣粉，气体直接跑散，形不成浓稠翻涌的熔岩泡沫流！快加一勺洗衣粉再倒白醋！');
+      refreshFlaskVisual(); drawDataPanel();
+      safeDelay(function () { if (state.eruptType === 'fizz') { state.erupting = false; state.eruptType = 'none'; state.pressurePct = 15; drawDataPanel(); } }, 2400);
+      return;
+    }
+    // 加齐苏打粉+洗衣粉，但没加红墨水 -> 喷出白色泡沫提示染色
+    if (!state.hasInk) {
+      state.erupting = true; state.eruptType = 'white'; state.pressurePct = 82;
+      lavaFoamMat.color.setHex(0xf1f5f9); lavaFoamMat.emissive.setHex(0x64748b);
+      beep([440, 554, 659], 0.20);
+      floatWord(new THREE.Vector3(VOL_X, 2.45, VOL_Z), '💭 白泡沫冲出来啦！加「红墨水」再倒醋像真岩浆！', 'gold');
+      setUrgent('ink', '🔴 滴入红墨水再倒白醋，模拟通红岩浆！');
+      $('#infoBox').innerHTML = '<b>白色泡沫涌出：</b>苏打粉+洗衣粉+白醋成功喷出浓稠泡沫！再加几滴<b>红墨水</b>并倒白醋，就能呈现火红炽热的熔岩流！';
+      speak('白花花的泡沫冲出火山口啦！再加几滴红墨水并倒一次白醋，就能模拟滚烫通红的岩浆流哦！');
+      refreshFlaskVisual(); drawDataPanel();
+      return;
+    }
+    // 完美配齐全部配料 -> 剧烈红橙熔岩泡沫喷发！
+    urgentTarget = null;
+    state.erupting = true; state.eruptType = 'full'; state.pressurePct = 98;
+    lavaFoamMat.color.setHex(0xf97316); lavaFoamMat.emissive.setHex(0xdc2626);
+    lavaCap.visible = true;
+    beep([440, 587, 740, 880], 0.22);
+    floatWord(new THREE.Vector3(VOL_X, 2.55, VOL_Z), '🌋 轰隆！红橙色熔岩泡沫翻涌喷发啦！', '');
+    $('#infoBox').innerHTML = '<b>火山成功喷发！</b>二氧化碳高压气体裹挟红橙泡沫冲出锥形瓶口，滚滚流下山坡！现在拖动<b>地壳剖面透视</b>看清地下岩浆室吧！';
+    $('#cutToggleBtn').classList.add('pulse');
+    refreshFlaskVisual();
+    addDiscovery(
+      'erupt_full',
+      's1',
+      '<b>配料喷发：</b>红墨水+苏打粉+洗衣粉+白醋产生高压气体，喷出红橙熔岩泡沫！',
+      '轰隆！太壮观啦！苏打粉和白醋产生大量二氧化碳高压气体，推着红橙色泡沫翻涌冲出火山口！快切开地壳剖面看清地下岩浆室吧！',
+      { view: 'lab', erupt: true, cut: 0 }
+    );
+  }
+}
+
+function setCutawayPercent(pct) {
+  state.targetCut = Math.max(0, Math.min(1, pct / 100));
+  $('#cutSlider').value = Math.round(state.targetCut * 100);
+  $('#cutVal').textContent = Math.round(state.targetCut * 100) + '%';
+  $('#cutToggleBtn').classList.toggle('on', state.targetCut > 0.5);
+  $('#cutToggleBtn').classList.remove('pulse');
+  magmaCore.visible = state.targetCut > 0.25;
+  updateGuide(false);
+}
+
+function inspectMagmaChamber() {
+  if (state.targetCut < 0.45) {
+    setCutawayPercent(92);
+  }
+  state.inspectedMagma = true;
+  beep([523, 659, 880], 0.20);
+  floatWord(new THREE.Vector3(VOL_X, 1.55, VOL_Z + 0.4), '🔥 岩浆沿地壳薄弱地带受高压冲出地表！', 'gold');
+  $('#infoBox').innerHTML = '<b>地下岩浆室透视：</b>地下高温高压的<b>岩浆</b>受巨大气体压力推动，沿<b>地壳薄弱裂隙</b>急剧喷出地表，形成炽热<b>熔岩流</b>与<b>火山灰云</b>！';
+  addDiscovery(
+    'magma_cut',
+    's2',
+    '<b>剖面透视：</b>地下高压岩浆突破地壳薄弱地带喷出，形成熔岩流与火山灰云！',
+    '看得清清楚楚！地下高温高压的岩浆沿着地壳薄弱地带向上冲破地表，喷出炽热熔岩流和冲天火山灰云！',
+    { view: 'lab', erupt: true, cut: 95 }
+  );
+  $('#tabImpact').classList.toggle('pulse', stamps.s1 && stamps.s2 && !stamps.s3);
+}
+
+/* ===== 阶段 2：生态时间轴与 4 张利弊牌分类（含安全试错） ===== */
+function setEcoYear(yr) {
+  state.timeYear = Math.max(0, Math.min(50, yr));
+  $('#timeSlider').value = state.timeYear;
+  $('#timeVal').textContent = state.timeYear + '年';
+  $('#tZeroBtn').classList.toggle('on', state.timeYear <= 10);
+  $('#tFiftyBtn').classList.toggle('on', state.timeYear >= 38);
+  if (state.timeYear <= 10) state.seenEarly = true;
+  if (state.timeYear >= 38 && !state.seenLate) {
+    state.seenLate = true;
+    beep([520, 700], 0.16);
+    floatWord(new THREE.Vector3(0.6, 1.65, -0.8), '🌾 50年后：火山灰变成肥沃黑土与矿藏！', '');
+    $('#infoBox').innerHTML = '<b>数十年后沃土新生：</b>冷却风化后的火山灰富含农作物养分，孕育出高产农田，地壳深处的丰富矿物也被带到地表！';
+    speak('拨到五十年后啦！原本荒芜的火山灰风化成了肥沃黑土，农田大丰收，还带来丰富的地下矿藏！现在把四张影响牌分类吧！');
+  } else if (state.timeYear <= 8) {
+    $('#infoBox').innerHTML = '<b>喷发瞬间（0年危害）：</b>炽热熔岩和厚重火山灰会埋没附近城市、农田与森林，喷出的大量气体也危害健康与气候！';
+  }
+  updateEcoVisual();
+  checkImpactStamp();
+  drawDataPanel();
+  updateGuide(false);
+}
+
+function updateEcoVisual() {
+  var t = state.timeYear / 50; // 0 = 灾时, 1 = 50年沃土
+  var c0 = new THREE.Color('#4b5563'), c1 = new THREE.Color('#3f6212');
+  ecoGroundMat.color.copy(c0).lerp(c1, t);
+  ecoLavaMat.opacity = Math.max(0, 1 - t * 2.2);
+  ecoLava.visible = ecoLavaMat.opacity > 0.05;
+  ecoAshCloud.visible = t < 0.75;
+  ecoAshCloud.scale.setScalar(Math.max(0.01, 1 - t * 1.3));
+  ecoCropsGrp.visible = t > 0.20;
+  var grow = Math.max(0.01, (t - 0.20) / 0.80);
+  ecoCropsGrp.scale.set(1, grow, 1);
+  ecoMinerals.visible = t > 0.35;
+  ecoMinerals.scale.setScalar(Math.max(0.01, (t - 0.35) / 0.65));
+}
+
+function trySortCard(cardId, binId) {
+  var rec = CARDS[cardId];
+  var bin = BINS[binId];
+  if (!rec || !bin || rec.placed) return;
+  if (rec.cd.kind !== binId) {
+    // 安全试错 #3：火山利弊错放纠偏
+    state.wrongSortTries++;
+    rec.goal.copy(rec.home);
+    state.selectedCard = null;
+    beep([250, 185], 0.22);
+    floatWord(new THREE.Vector3(bin.bd.x, 1.35, bin.bd.z), '⚠️ 分类错啦！再想想是危害还是好处！', 'warn');
+    setUrgent('bin_' + rec.cd.kind, '👆 把「' + rec.cd.title + '」放到' + BINS[rec.cd.kind].bd.name + '！');
+    $('#infoBox').innerHTML = '<b>⚠️ 利弊纠偏：</b>' + rec.cd.wrongHint;
+    speak(rec.cd.wrongHint);
+    return;
+  }
+  urgentTarget = null;
+  rec.placed = true;
+  state.sortedCards[cardId] = binId;
+  state.selectedCard = null;
+  var slotX = bin.bd.x + (bin.count === 0 ? -0.58 : 0.58);
+  bin.count++;
+  rec.goal.set(slotX, 0.34, bin.bd.z);
+  rec.g.scale.setScalar(0.68);
+  beep([523, 659, 880], 0.18);
+  floatWord(new THREE.Vector3(bin.bd.x, 1.35, bin.bd.z), '✅ 分类正确！「' + rec.cd.title + '」', '');
+  if (Object.keys(state.sortedCards).length < 4) {
+    speak('分类正确！' + rec.cd.title + '属于' + (binId === 'harm' ? '火山危害' : '火山好处') + '！');
+  }
+  checkImpactStamp();
+  drawDataPanel();
+  updateGuide(false);
+}
+
+function checkImpactStamp() {
+  if (Object.keys(state.sortedCards).length === 4 && !stamps.s3) {
+    if (!state.seenLate) {
+      // 如果学生还没拨时间轴但已分完4张牌，顺滑演示拨到50年！
+      setEcoYear(50);
+    }
+    addDiscovery(
+      'impact_all',
+      's3',
+      '<b>利弊辨析：</b>火山既会掩埋农田释放毒气，也会带来肥沃火山灰土与丰富矿产！',
+      '辩证思考太棒啦！火山喷发是一把双刃剑，短期会掩埋城市农田、污染空气，多年后却能造就肥沃农田并带出深层矿藏！',
+      { view: 'impact', year: 50 }
+    );
+  }
+}
+
+/* ===== 左下 2D 科学读数画布 ===== */
+var dataCv = $('#dataCv'), dCtx = dataCv.getContext('2d');
+function drawDataPanel() {
+  var W = dataCv.width, H = dataCv.height;
+  dCtx.clearRect(0, 0, W, H);
+  dCtx.fillStyle = '#0d1321'; dCtx.fillRect(0, 0, W, H);
+
+  if (state.view === 'lab') {
+    dCtx.fillStyle = '#94a3b8'; dCtx.font = 'bold 20px "Microsoft YaHei",sans-serif';
+    dCtx.fillText('P37 配料清单与二氧化碳推力', 16, 28);
+    var rows = [
+      ['红墨水', state.hasInk, '模拟红橙岩浆色', '#ef4444'],
+      ['苏打粉', state.hasSoda, '遇酸产CO2高压气体', '#f8fafc'],
+      ['洗衣粉', state.hasSoap, '锁气成浓稠熔岩泡', '#38bdf8']
+    ];
+    rows.forEach(function (r, i) {
+      var y = 52 + i * 44;
+      dCtx.fillStyle = r[1] ? 'rgba(21,128,61,0.34)' : 'rgba(30,41,59,0.85)';
+      dCtx.fillRect(14, y, W - 28, 36);
+      dCtx.fillStyle = r[1] ? '#86efac' : '#cbd5e1';
+      dCtx.font = 'bold 19px "Microsoft YaHei",sans-serif';
+      dCtx.fillText((r[1] ? '✅ ' : '⬜ ') + r[0], 24, y + 25);
+      dCtx.fillStyle = '#94a3b8'; dCtx.font = 'bold 16px "Microsoft YaHei",sans-serif';
+      dCtx.fillText(r[2], 172, y + 24);
+    });
+    // 气体气压表
+    dCtx.fillStyle = '#fde68a'; dCtx.font = 'bold 18px "Microsoft YaHei",sans-serif';
+    dCtx.fillText('瓶内 CO2 气体压力：' + state.pressurePct + '%', 16, 212);
+    dCtx.fillStyle = '#1e293b'; dCtx.fillRect(16, 224, W - 32, 24);
+    var pCol = state.pressurePct > 75 ? '#ef4444' : (state.pressurePct > 30 ? '#f59e0b' : '#38bdf8');
+    dCtx.fillStyle = pCol; dCtx.fillRect(16, 224, ((W - 32) * state.pressurePct) / 100, 24);
+    dCtx.fillStyle = '#94a3b8'; dCtx.font = 'bold 16px "Microsoft YaHei",sans-serif';
+    dCtx.fillText('模型对应：锥形瓶=岩浆室 · 沙堆=火山锥 · 泡沫=熔岩', 16, 282);
+  } else {
+    dCtx.fillStyle = '#94a3b8'; dCtx.font = 'bold 20px "Microsoft YaHei",sans-serif';
+    dCtx.fillText('火山双面影响曲线（0年 → 50年）', 16, 28);
+    // 坐标轴
+    dCtx.strokeStyle = '#334155'; dCtx.lineWidth = 2;
+    dCtx.beginPath(); dCtx.moveTo(42, 54); dCtx.lineTo(42, 224); dCtx.lineTo(448, 224); dCtx.stroke();
+    // 红色危害曲线（随时间下降）
+    dCtx.strokeStyle = '#ef4444'; dCtx.lineWidth = 5;
+    dCtx.beginPath();
+    for (var x = 0; x <= 400; x += 20) {
+      var u = x / 400;
+      var py = 66 + Math.pow(u, 0.7) * 145;
+      if (x === 0) dCtx.moveTo(42 + x, py); else dCtx.lineTo(42 + x, py);
+    }
+    dCtx.stroke();
+    // 绿色沃土矿藏收益曲线（随时间上升）
+    dCtx.strokeStyle = '#22c55e'; dCtx.lineWidth = 5;
+    dCtx.beginPath();
+    for (var x2 = 0; x2 <= 400; x2 += 20) {
+      var u2 = x2 / 400;
+      var py2 = 216 - Math.pow(u2, 0.85) * 148;
+      if (x2 === 0) dCtx.moveTo(42 + x2, py2); else dCtx.lineTo(42 + x2, py2);
+    }
+    dCtx.stroke();
+    // 当前年份游标
+    var curX = 42 + (state.timeYear / 50) * 400;
+    dCtx.strokeStyle = '#fde047'; dCtx.lineWidth = 3;
+    dCtx.beginPath(); dCtx.moveTo(curX, 54); dCtx.lineTo(curX, 224); dCtx.stroke();
+    dCtx.fillStyle = '#fca5a5'; dCtx.font = 'bold 16px "Microsoft YaHei",sans-serif';
+    dCtx.fillText('红线：灾害风险', 54, 254);
+    dCtx.fillStyle = '#86efac';
+    dCtx.fillText('绿线：沃土养分/矿藏', 216, 254);
+    dCtx.fillStyle = '#fde68a'; dCtx.font = 'bold 18px "Microsoft YaHei",sans-serif';
+    dCtx.fillText('已辨析影响卡片：' + Object.keys(state.sortedCards).length + ' / 4', 16, 288);
+  }
+}
+
+/* ===== 3D 拖拽 + 单点双通道（U8） ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+var dragPlaneY = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.95);
+var dragPt = new THREE.Vector3();
+var dragState = null;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+
+  if (state.view === 'lab') {
+    var rh = ray.intersectObjects(reagentVisHits, false);
+    if (!rh.length) rh = ray.intersectObjects(reagentBoxHits, false);
+    if (rh.length) {
+      var rec = rh[0].object.userData.reagentRef;
+      if (rec) {
+        dragState = { kind: 'reagent', rec: rec, sx: e.clientX, sy: e.clientY, moved: false };
+        cv.classList.add('grabbing'); cv.setPointerCapture(e.pointerId);
+        return;
+      }
+    }
+    if (state.targetCut > 0.35) {
+      var mh = ray.intersectObjects([magmaHit], false);
+      if (mh.length) { inspectMagmaChamber(); return; }
+    }
+    var ch = ray.intersectObjects([craterHit], false);
+    if (ch.length) {
+      if (stamps.s1) inspectMagmaChamber();
+      else {
+        floatWord(new THREE.Vector3(VOL_X, 2.30, VOL_Z), '🧪 先点或拖下方桌面的配料加入火山口！', 'gold');
+        speak('先点选或拖动下方桌面的红墨水、苏打粉、洗衣粉和白醋，加入锥形瓶火山口吧！');
+      }
+    }
+  } else {
+    var kh = ray.intersectObjects(cardVisHits, false);
+    if (!kh.length) kh = ray.intersectObjects(cardBoxHits, false);
+    if (kh.length) {
+      var crec = kh[0].object.userData.cardRef;
+      if (crec && !crec.placed) {
+        dragState = { kind: 'card', rec: crec, sx: e.clientX, sy: e.clientY, moved: false };
+        cv.classList.add('grabbing'); cv.setPointerCapture(e.pointerId);
+        return;
+      }
+    }
+    var bh = ray.intersectObjects(binHits, false);
+    if (bh.length) {
+      var bid = bh[0].object.userData.binId;
+      if (state.selectedCard) trySortCard(state.selectedCard, bid);
+      else {
+        floatWord(new THREE.Vector3(BINS[bid].bd.x, 1.35, BINS[bid].bd.z), '👆 先点或拖下方一张影响卡片放上来！', 'gold');
+        speak('先点选或拖动下方一张火山影响卡片，放到危害台或好处台上吧！');
+      }
+    }
+  }
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!dragState) return;
+  if (Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy) > 15) dragState.moved = true;
+  if (!dragState.moved) return;
+  setRay(e);
+  if (ray.ray.intersectPlane(dragPlaneY, dragPt)) {
+    dragState.rec.goal.set(Math.max(-3.6, Math.min(3.6, dragPt.x)), 1.05, Math.max(-1.6, Math.min(2.2, dragPt.z)));
+    dragState.rec.g.position.copy(dragState.rec.goal);
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!dragState) return;
+  var ds = dragState; dragState = null;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+
+  if (ds.kind === 'reagent') {
+    if (!ds.moved) {
+      useReagent(ds.rec.rd.id);
+    } else {
+      var d = Math.hypot(ds.rec.g.position.x - VOL_X, ds.rec.g.position.z - VOL_Z);
+      if (d < 2.15) useReagent(ds.rec.rd.id);
+      else ds.rec.goal.copy(ds.rec.home);
+    }
+  } else if (ds.kind === 'card') {
+    if (!ds.moved) {
+      state.selectedCard = ds.rec.cd.id;
+      beep([520, 680], 0.14);
+      floatWord(new THREE.Vector3(ds.rec.home.x, 1.15, ds.rec.home.z), '🏷️ 已选「' + ds.rec.cd.title + '」→ 点危害台或好处台！', 'gold');
+      speak('已选中' + ds.rec.cd.title + '，请点击火山危害台或火山好处台放上去吧！');
+      ds.rec.goal.copy(ds.rec.home);
+    } else {
+      var bestB = null, bestD = 2.05;
+      BIN_DEFS.forEach(function (bd) {
+        var d = Math.hypot(ds.rec.g.position.x - bd.x, ds.rec.g.position.z - bd.z);
+        if (d < bestD) { bestD = d; bestB = bd.id; }
+      });
+      if (bestB) trySortCard(ds.rec.cd.id, bestB);
+      else ds.rec.goal.copy(ds.rec.home);
+    }
+  }
+});
+
+/* ===== 顶部与底部控件绑定 ===== */
+$('#cutSlider').addEventListener('input', function () { markInteracted(); setCutawayPercent(Number(this.value)); });
+$('#cutToggleBtn').addEventListener('click', function () { markInteracted(); setCutawayPercent(state.targetCut > 0.5 ? 0 : 95); });
+$('#timeSlider').addEventListener('input', function () { markInteracted(); setEcoYear(Number(this.value)); });
+$('#tZeroBtn').addEventListener('click', function () { markInteracted(); setEcoYear(0); });
+$('#tFiftyBtn').addEventListener('click', function () { markInteracted(); setEcoYear(50); });
+$('#tabLab').addEventListener('click', function () { markInteracted(); setView('lab'); });
+$('#tabImpact').addEventListener('click', function () { markInteracted(); setView('impact'); });
+
+function resetAll() {
+  resetGen++; demo = false; stopVoice();
+  state = {
+    view: 'lab', hasInk: false, hasSoda: false, hasSoap: false,
+    erupting: false, eruptType: 'none', pressurePct: 0, wrongNoGas: 0, wrongNoSoap: 0,
+    cutAmt: 0, targetCut: 0, inspectedMagma: false,
+    timeYear: 0, seenEarly: true, seenLate: false,
+    selectedCard: null, sortedCards: {}, wrongSortTries: 0
+  };
+  stamps = { s1: false, s2: false, s3: false }; found = {}; celebrated = false; urgentTarget = null;
+  lavaCap.visible = false; magmaCore.visible = false;
+  $('#cutSlider').value = 0; $('#cutVal').textContent = '0%'; $('#cutToggleBtn').classList.remove('on', 'pulse');
+  $('#timeSlider').value = 0; $('#timeVal').textContent = '0年'; $('#tZeroBtn').classList.add('on'); $('#tFiftyBtn').classList.remove('on');
+  REAGENT_DEFS.forEach(function (rd) {
+    REAGENTS[rd.id].goal.copy(REAGENTS[rd.id].home); REAGENTS[rd.id].g.position.copy(REAGENTS[rd.id].home); REAGENTS[rd.id].animKind = null;
+  });
+  BIN_DEFS.forEach(function (bd) { BINS[bd.id].count = 0; });
+  CARD_DEFS.forEach(function (cd) {
+    var r = CARDS[cd.id]; r.placed = false; r.g.scale.setScalar(1); r.goal.copy(r.home); r.g.position.copy(r.home);
+  });
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  $('#infoBox').innerHTML = '<b>课本P37模拟实验：</b>往沙土火山中的锥形瓶加<b>红墨水+苏打粉+洗衣粉</b>，再倒入<b>100mL白醋</b>观察喷发现象（也可以试错倒清水或漏加配料对比！）。';
+  refreshFlaskVisual(); updateEcoVisual(); setView('lab');
+}
+
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt'); if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok'); $('#qFb').textContent = '🌸 答对啦！获得本课小红花！'; $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true); beep([523, 659, 784], 0.20); speak('答对啦！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad'); var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h; $('#qFb').classList.remove('ok'); beep([260, 210], 0.18); speak(h, true);
+  }
+});
+
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted(); if (demo) return;
+  resetAll(); demo = true;
+  speak('演示第15课：先配齐红墨水、苏打粉和洗衣粉再倒白醋喷发，然后切开剖面看岩浆室，最后分类火山利弊！', true);
+  safeDelay(function () { useReagent('ink'); }, 500);
+  safeDelay(function () { useReagent('soda'); }, 1300);
+  safeDelay(function () { useReagent('soap'); }, 2100);
+  safeDelay(function () { useReagent('vinegar'); }, 2950);
+  safeDelay(function () { setCutawayPercent(95); }, 4200);
+  safeDelay(function () { inspectMagmaChamber(); }, 5000);
+  safeDelay(function () { setView('impact'); }, 6300);
+  safeDelay(function () { setEcoYear(50); }, 7000);
+  safeDelay(function () { trySortCard('bury', 'harm'); }, 7900);
+  safeDelay(function () { trySortCard('gas', 'harm'); }, 8500);
+  safeDelay(function () { trySortCard('soil', 'benefit'); }, 9100);
+  safeDelay(function () { trySortCard('ore', 'benefit'); }, 9700);
+  safeDelay(function () { demo = false; resetAll(); speak('演示结束啦，轮到你亲手配料做火山喷发实验啦！', true); }, 11200);
+});
+
+/* ===== 帧循环与标签避让 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+function clampCue(sc) {
+  var W = window.innerWidth, H = window.innerHeight;
+  var y = Math.max(98, Math.min(H - 126, sc.y));
+  var minX = y > H - 305 ? 340 : 155;
+  var x = Math.max(minX, Math.min(W - 285, sc.x));
+  return { x: x, y: y };
+}
+
+function updateLabelsAndCue() {
+  var isLab = state.view === 'lab';
+  volcanoTagEl.style.display = isLab ? 'block' : 'none';
+  if (isLab) {
+    var vp = projectToScreen(new THREE.Vector3(VOL_X, 2.30, VOL_Z));
+    volcanoTagEl.style.left = vp.x + 'px'; volcanoTagEl.style.top = vp.y + 'px';
+    volcanoTagEl.className = 'tag3d ' + (state.eruptType === 'full' ? 'warn' : 'active');
+    volcanoTagEl.textContent = state.targetCut > 0.45 ? '🔥 地下岩浆室与地壳薄弱带' : (state.eruptType === 'full' ? '🌋 红橙熔岩泡沫喷涌中！' : '🌋 沙土火山与锥形瓶');
+  }
+  REAGENT_DEFS.forEach(function (rd) {
+    var rec = REAGENTS[rd.id];
+    rec.tagEl.style.display = isLab ? 'block' : 'none';
+    if (isLab) {
+      var tp = projectToScreen(new THREE.Vector3(rec.g.position.x, rec.g.position.y + 1.05, rec.g.position.z));
+      rec.tagEl.style.left = tp.x + 'px'; rec.tagEl.style.top = tp.y + 'px';
+      var added = (rd.id === 'ink' && state.hasInk) || (rd.id === 'soda' && state.hasSoda) || (rd.id === 'soap' && state.hasSoap);
+      rec.tagEl.className = 'tag3d' + (added ? ' done' : (rd.id === 'water' ? ' blue' : ''));
+      rec.tagEl.textContent = rd.icon + ' ' + rd.name + (added ? ' ✅' : '');
+    }
+  });
+  BIN_DEFS.forEach(function (bd) {
+    var b = BINS[bd.id];
+    b.tagEl.style.display = isLab ? 'none' : 'block';
+    if (!isLab) {
+      var bp = projectToScreen(new THREE.Vector3(bd.x, 0.92, bd.z - 0.15));
+      b.tagEl.style.left = bp.x + 'px'; b.tagEl.style.top = bp.y + 'px';
+    }
+  });
+
+  if (celebrated || dragState || demo) { cueEl.classList.remove('show'); return; }
+  var focusPos = null, focusTxt = '', isUrgent = false;
+
+  if (urgentTarget && performance.now() < urgentUntil) {
+    isUrgent = true; focusTxt = urgentText;
+    if (REAGENTS[urgentTarget]) {
+      var rr = REAGENTS[urgentTarget];
+      focusPos = new THREE.Vector3(rr.home.x, 1.35, rr.home.z);
+    } else if (urgentTarget.indexOf('bin_') === 0) {
+      var bb = BINS[urgentTarget.slice(4)];
+      if (bb) focusPos = new THREE.Vector3(bb.bd.x, 1.15, bb.bd.z);
+    }
+  } else if (isLab) {
+    if (!stamps.s1) {
+      var nextKey = !state.hasInk ? 'ink' : (!state.hasSoda ? 'soda' : (!state.hasSoap ? 'soap' : 'vinegar'));
+      var r = REAGENTS[nextKey];
+      focusPos = new THREE.Vector3(r.home.x, 1.30, r.home.z);
+      focusTxt = '👆 拖或点「' + r.rd.name + '」加入火山口！';
+    } else if (!stamps.s2) {
+      if (state.targetCut < 0.50) {
+        cueEl.textContent = '👇 拖滑块或点「剖面」看地下岩浆室！';
+        cueEl.classList.remove('urgent');
+        cueEl.style.left = (window.innerWidth * 0.58) + 'px';
+        cueEl.style.top = (window.innerHeight - 118) + 'px';
+        cueEl.classList.add('show');
+        return;
+      } else {
+        focusPos = new THREE.Vector3(VOL_X, 0.95, VOL_Z + 0.35);
+        focusTxt = '🔥 点地下发光「高温岩浆室」透视原理！';
+      }
+    } else if (!stamps.s3) {
+      cueEl.textContent = '👇 点「2.火山双面影响」辨析危害与好处！';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.58 + 70) + 'px';
+      cueEl.style.top = (window.innerHeight - 118) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  } else if (!stamps.s3) {
+    if (!state.seenLate) {
+      cueEl.textContent = '👇 拖「生态时间轴」到50年看沃土变化！';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.58) + 'px';
+      cueEl.style.top = (window.innerHeight - 118) + 'px';
+      cueEl.classList.add('show');
+      return;
+    } else if (!state.selectedCard) {
+      var nextC = CARD_DEFS.find(function (cd) { return !CARDS[cd.id].placed; });
+      if (nextC) {
+        focusPos = new THREE.Vector3(nextC.x, 0.95, nextC.z);
+        focusTxt = '🏷️ 拖或点「' + nextC.title + '」放到正确分类台！';
+      }
+    } else {
+      var tBin = BINS[CARDS[state.selectedCard].cd.kind];
+      focusPos = new THREE.Vector3(tBin.bd.x, 1.05, tBin.bd.z);
+      focusTxt = '👆 点你判断正确的「危害台」或「好处台」！';
+    }
+  }
+
+  if (focusPos) {
+    var cl = clampCue(projectToScreen(focusPos));
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = cl.x + 'px';
+    cueEl.style.top = cl.y + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  // 剖面外壳滑移（前半壳向右前方轻盈退开，不遮挡实验台）
+  state.cutAmt = lerp(state.cutAmt, state.targetCut, Math.min(1, dt * 8));
+  sandFrontGrp.position.set(state.cutAmt * 2.45, state.cutAmt * 0.12, state.cutAmt * 0.65);
+  sandFrontGrp.rotation.y = state.cutAmt * 0.42;
+  sandFrontGrp.visible = state.cutAmt < 0.96;
+
+  // 地下岩浆室脉动与可点提示环
+  if (magmaCore.visible) {
+    var pulse = 1 + Math.sin(tSec * 4.5) * 0.07;
+    magmaCore.scale.set(1.55 * pulse, 0.62 * pulse, 0.78 * pulse);
+    magmaRing.material.opacity = (!stamps.s2 && state.targetCut > 0.45) ? (0.45 + Math.sin(tSec * 5.5) * 0.30) : 0;
+  } else {
+    magmaRing.material.opacity = 0;
+  }
+
+  // 火山熔岩泡沫喷涌与火山灰云粒子动画
+  var showFull = state.erupting && (state.eruptType === 'full' || state.eruptType === 'white');
+  var showFizz = state.erupting && state.eruptType === 'fizz';
+  lavaParticles.forEach(function (lp) {
+    lp.m.visible = showFull || showFizz;
+    if (showFull) {
+      var u = (lp.phase + tSec * lp.speed) % 1;
+      var rad = 0.14 + u * 1.65 * lp.rSpread;
+      var y = 1.92 + Math.sin(u * Math.PI) * 1.15 - u * u * 1.75;
+      lp.m.position.set(Math.cos(lp.a) * rad, Math.max(0.28, y), Math.sin(lp.a) * rad);
+      lp.m.scale.setScalar(0.55 + Math.sin(u * Math.PI) * 0.85);
+    } else if (showFizz) {
+      // 漏加洗衣粉：仅在瓶底嘶嘶冒泡、冲不出火山口！
+      var uf = (lp.phase + tSec * 1.6) % 1;
+      lp.m.position.set(Math.cos(lp.a) * 0.22, 0.42 + uf * 0.68, Math.sin(lp.a) * 0.22);
+      lp.m.scale.setScalar(0.32 * (1 - uf * 0.5));
+    }
+  });
+  ashParticles.forEach(function (ap) {
+    ap.m.visible = state.eruptType === 'full';
+    if (ap.m.visible) {
+      var ua = (ap.phase + tSec * 0.36) % 1;
+      ap.m.position.set(ap.ox * (1 + ua * 1.8), 2.15 + ua * 1.55, ap.oz * (1 + ua * 1.5));
+      ap.m.scale.setScalar(0.55 + ua * 0.95);
+    }
+  });
+
+  // 试剂平滑归位与高亮
+  REAGENT_DEFS.forEach(function (rd) {
+    var rec = REAGENTS[rd.id];
+    if (!dragState || dragState.rec !== rec) rec.g.position.lerp(rec.goal, Math.min(1, dt * 10));
+    if (rec.animKind === 'pour') { rec.animT += dt; rec.g.rotation.z = 0.72; }
+    else rec.g.rotation.z *= 0.84;
+    var nextKey = !state.hasInk ? 'ink' : (!state.hasSoda ? 'soda' : (!state.hasSoap ? 'soap' : 'vinegar'));
+    rec.ring.material.opacity = (state.view === 'lab' && !stamps.s1 && rd.id === nextKey)
+      ? (0.45 + Math.sin(tSec * 5.5) * 0.25) : 0;
+  });
+
+  // 阶段 2 卡片归位与分类台高亮
+  CARD_DEFS.forEach(function (cd) {
+    var r = CARDS[cd.id];
+    if (!dragState || dragState.rec !== r) r.g.position.lerp(r.goal, Math.min(1, dt * 10));
+    if (!r.placed) r.g.scale.setScalar(state.selectedCard === cd.id ? 1.12 : 1.0);
+  });
+  BIN_DEFS.forEach(function (bd) {
+    BINS[bd.id].rim.material.opacity = (state.view === 'impact' && state.selectedCard)
+      ? (0.55 + Math.sin(tSec * 6) * 0.28) : 0.30;
+  });
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: {
+        view: state.view,
+        hasInk: state.hasInk,
+        hasSoda: state.hasSoda,
+        hasSoap: state.hasSoap,
+        eruptType: state.eruptType,
+        pressurePct: state.pressurePct,
+        wrongNoGas: state.wrongNoGas,
+        wrongNoSoap: state.wrongNoSoap,
+        cutAmt: Math.round(state.cutAmt * 100),
+        inspectedMagma: state.inspectedMagma,
+        timeYear: state.timeYear,
+        sortedCount: Object.keys(state.sortedCards).length,
+        wrongSortTries: state.wrongSortTries
+      },
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    if (REAGENTS[key]) return projectToScreen(new THREE.Vector3(REAGENTS[key].g.position.x, REAGENTS[key].g.position.y + 0.45, REAGENTS[key].g.position.z));
+    if (key === 'volcano') return projectToScreen(new THREE.Vector3(VOL_X, 1.35, VOL_Z));
+    if (key === 'magma') return projectToScreen(new THREE.Vector3(VOL_X, 0.65, VOL_Z + 0.25));
+    if (CARDS[key]) return projectToScreen(new THREE.Vector3(CARDS[key].g.position.x, CARDS[key].g.position.y, CARDS[key].g.position.z));
+    if (BINS[key]) return projectToScreen(new THREE.Vector3(BINS[key].bd.x, 0.35, BINS[key].bd.z));
+    return null;
+  }
+};
+
+refreshFlaskVisual();
+updateEcoVisual();
+drawDataPanel();
+updateGuide(false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

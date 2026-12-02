@@ -1,0 +1,1505 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第16课 运动的快与慢 · 3D 双道计时赛场</title>
+<style>
+:root{--accent:#15803d;--accent-dark:#166534;--gold:#d97706;--ink:#23281e;--line:#d6dfc8;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#6fa3c7;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#5d6c54;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:9px;
+  padding:7px 13px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(24,38,20,.18)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#3f5236;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.48}
+.hd-sub{font-size:11.5px;color:#5b6b52;font-weight:700}
+
+/* 顶中分步小助手 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(440px,calc(100vw - 650px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,252,240,.97);
+  border:2px solid #d97706;box-shadow:0 6px 18px rgba(105,58,12,.18);
+  font-size:13px;font-weight:800;color:#78350f;cursor:pointer;line-height:1.36;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 11px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13px;font-weight:800;color:#394a31;cursor:pointer;
+  box-shadow:0 3px 0 #c0ccb0;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid #ea580c;color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(234,88,12,.22);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上可收起窄版发现栏 */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:226px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(24,38,20,.18)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--gold)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#55664c;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:10.5px;font-weight:800;
+  border:1.5px dashed #c8d4b8;color:#7c8c72;background:#f4f8ee;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:148px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #dfe8d4;font-size:11.8px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#15803d}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上阶段徽章 */
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:7px;
+  padding:6px 12px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #b8cfa8;
+  font-size:12.2px;font-weight:900;color:#14532d;box-shadow:0 4px 12px rgba(24,38,20,.14);pointer-events:none}
+
+/* 左下 280x280 2D 高清特写秒表与读数板 */
+#loupeBox{position:fixed;left:14px;bottom:14px;z-index:5;width:236px;padding:7px 10px 8px;border-radius:16px;
+  background:rgba(16,32,26,.93);border:2px solid rgba(134,239,172,.58);
+  box-shadow:0 8px 24px rgba(10,24,18,.36);color:#ecfdf5;pointer-events:none;transition:border-color .2s}
+#loupeBox.warn{border-color:#f87171;background:rgba(52,16,18,.94)}
+.lp-hd{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:900;margin-bottom:5px;color:#bbf7d0}
+.lp-sub{font-size:10px;color:#fde68a;font-weight:800}
+#loupeCv{width:204px;height:204px;display:block;margin:0 auto;border-radius:11px;background:#0e211b;border:1px solid rgba(167,243,208,.28)}
+.lp-ft{font-size:10.8px;font-weight:800;margin-top:5px;color:#e2f5ea;line-height:1.35;min-height:28px}
+
+/* 3D 浮标与名称标签 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.plant-tag{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:11px;
+  background:rgba(20,38,26,.92);color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(187,247,208,.65);box-shadow:0 3px 10px rgba(0,0,0,.26);text-align:center;line-height:1.3}
+.plant-tag .sub{font-size:10px;color:#fde68a}
+.plant-tag.done{background:rgba(21,128,61,.95);border-color:#86efac}
+.plant-tag.warn{background:rgba(153,27,27,.95);border-color:#fca5a5}
+.tool-tag{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:99px;
+  background:rgba(21,128,61,.94);color:#fff;font-size:11.5px;font-weight:800;white-space:nowrap;
+  border:1.5px solid #bbf7d0;box-shadow:0 3px 10px rgba(0,0,0,.24)}
+.tool-tag.warm{background:rgba(180,83,9,.94);border-color:#fde68a}
+.tool-tag.blue{background:rgba(29,78,216,.94);border-color:#bfdbfe}
+.tool-tag.sel{background:rgba(234,88,12,.96);border-color:#fef08a;box-shadow:0 0 0 2px #fde047,0 4px 12px rgba(0,0,0,.32)}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:12.8px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.42)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.4s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}14%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-148%) scale(1)}100%{opacity:0;transform:translate(-50%,-188%) scale(.95)}}
+
+/* 底部 3 阶段切换胶囊（U7：主舞台仅 3 个按钮 <= 4） */
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #cbd9bc;box-shadow:0 8px 24px rgba(20,34,16,.24)}
+.sbtn{height:38px;padding:0 13px;border-radius:12px;border:1.5px solid #cbd9bc;background:#fff;
+  font-family:inherit;font-size:13px;font-weight:900;color:#3d4e34;cursor:pointer;
+  box-shadow:0 3px 0 #becdb0;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.active{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.done-s{border-color:#15803d;color:#14532d;background:#ecfdf5}
+.sbtn.active.done-s{background:#15803d;border-color:#166534;color:#fff;box-shadow:0 3px 0 #14532d}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #166534,0 0 0 0 rgba(21,128,61,.50)}50%{box-shadow:0 3px 0 #166534,0 0 0 8px rgba(21,128,61,0)}}
+
+/* 通关彩带 + 结论巩固弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(16,28,18,.44);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(468px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--accent);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(16,28,18,.34);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--accent);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🚦 点发令旗，看看两辆车谁跑得快！</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè yùn dòng de kuài yǔ màn">第16课 运动的快与慢</div>
+    <div class="hd-sub">活页 · 课本第 40–41 页「双道计时赛场」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🚦</span>
+  <span id="guideTxt">活动1：先点发令旗试试！起点没对齐会触发公平警报，点红车对齐后再公平比一场！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🚦 阶段 1/3：同距比时间</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="tóng jù bǐ shí jiān">同距比时间</span>
+    <span class="st" id="st2" data-py="tóng shí bǐ jù lí">同时比距离</span>
+    <span class="st" id="st3" data-py="jiāo tōng sù dù bǎng">交通速度榜</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="loupeBox">
+  <div class="lp-hd"><span id="lpTitle">⏱️ 秒表与读数特写镜</span><span class="lp-sub" id="lpSub">计时赛场</span></div>
+  <canvas id="loupeCv" width="280" height="280"></canvas>
+  <div class="lp-ft" id="lpFoot">点发令旗开赛，秒表和成绩都会在这里实时记录！</div>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn active" id="stageBtn1" type="button">⏱️ 1. 同距比时间</button>
+  <button class="sbtn" id="stageBtn2" type="button">📏 2. 同时比距离</button>
+  <button class="sbtn" id="stageBtn3" type="button">🏆 3. 交通速度榜</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la nǐ xué huì bǐ jiào yùn dòng de kuài màn la">太棒啦！你学会比较运动的快慢啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>比较运动的快慢有两种公平方法：<b>① 相同距离比时间</b>——跑完同样的路，用的时间越短，运动得越快；<b>② 相同时间比距离</b>——同时起跑同时停，跑得越远，运动得越快。生活中的交通速度榜：客机 ＞ 高铁 ＞ 摩托车 ＞ 公交车 ＞ 自行车！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">红、蓝两辆车都跑完 200 厘米赛道，红车用了 8 秒，蓝车用了 10 秒，谁运动得更快？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">🚗 红车更快，因为它用的时间更短</button>
+        <button class="qopt" type="button" data-hint="再想想哦！跑完相同的距离，用的时间越短才越快，8 秒比 10 秒短！">🐌 蓝车更快，因为 10 比 8 大</button>
+        <button class="qopt" type="button" data-hint="不对哦！距离相同的时候，只要比时间就能分出快慢啦！">🤔 一样快，因为都跑完了</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k4b'); } catch (e) {}
+
+var LESSON_ID = 'k4b-16';
+var BOOK_PROGRESS_KEY = 'xk_k4b_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k4b'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线豆包语音 ===== */
+var actx = null;
+function beep(freqs, dur, type) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.08);
+      g.gain.setValueAtTime(0.001, t + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + (dur || 0.2));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#22c55e', '#eab308', '#38bdf8', '#f43f5e', '#a855f7', '#fb923c'];
+  cfParts = [];
+  for (var i = 0; i < 84; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js 场景 ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#74a8cd');
+var camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.1, 120);
+camera.position.set(0.20, 4.95, 10.60);
+camera.lookAt(-0.62, 1.35, -0.05);
+
+scene.add(new THREE.HemisphereLight(0xeef7ff, 0x352b1c, 0.64));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.12);
+sunL.position.set(-5.8, 11.5, 6.2);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -14; sunL.shadow.camera.right = 14;
+sunL.shadow.camera.top = 10; sunL.shadow.camera.bottom = -10;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(6.5, 5.5, -5.2);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([108,108,108,255, 178,178,178,255, 232,232,232,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+
+var skyTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#5a94be'); gr.addColorStop(0.55, '#a2cde8'); gr.addColorStop(0.84, '#d9efe4'); gr.addColorStop(1, '#507d57');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(255,255,255,0.45)';
+  [[88,52,38,14],[118,48,26,11],[345,42,46,16],[386,46,28,12]].forEach(function (c) {
+    g.beginPath(); g.ellipse(c[0], c[1], c[2], c[3], 0, 0, 6.28); g.fill();
+  });
+  g.fillStyle = '#5c8c62';
+  for (var x = 0; x < w; x += 28) {
+    g.beginPath(); g.arc(x, h - 16, 22 + (x % 15), Math.PI, 0); g.fill();
+  }
+});
+var backSky = new THREE.Mesh(new THREE.PlaneGeometry(50, 18), new THREE.MeshBasicMaterial({ map: skyTex }));
+backSky.position.set(-0.4, 6.0, -9.5);
+scene.add(backSky);
+
+var grassTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#2d5738'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 420; i++) {
+    g.fillStyle = i % 3 === 0 ? 'rgba(65,118,68,0.28)' : 'rgba(22,48,30,0.22)';
+    g.fillRect(Math.random() * w, Math.random() * h, 4 + Math.random() * 8, 2 + Math.random() * 4);
+  }
+});
+grassTex.wrapS = grassTex.wrapT = THREE.RepeatWrapping; grassTex.repeat.set(5, 4);
+var ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 46), new THREE.MeshLambertMaterial({ map: grassTex }));
+ground.rotation.x = -Math.PI / 2; ground.position.y = -0.10; ground.receiveShadow = true;
+scene.add(ground);
+
+var live = new THREE.Group();
+scene.add(live);
+
+/* ===== 赛道通用（1 米 = 2 单位，赛程 200cm = 4 单位） ===== */
+var TRACK_LEN = 4;            // 200cm
+var X_START = -3.4;           // 起跑线 x
+var X_FINISH = X_START + TRACK_LEN; // 终点 x = 0.6
+
+function buildTrack(z, laneLabel) {
+  var g = new THREE.Group();
+  var roadTex = ctex(512, 128, function (gr, w, h) {
+    gr.fillStyle = '#3f4753'; gr.fillRect(0, 0, w, h);
+    gr.strokeStyle = 'rgba(250,250,250,0.75)'; gr.lineWidth = 6; gr.strokeRect(3, 3, w - 6, h - 6);
+    gr.setLineDash([26, 22]); gr.strokeStyle = 'rgba(250,225,100,0.85)'; gr.lineWidth = 4;
+    gr.beginPath(); gr.moveTo(0, h / 2); gr.lineTo(w, h / 2); gr.stroke();
+    gr.setLineDash([]);
+  });
+  var road = new THREE.Mesh(new THREE.BoxGeometry(TRACK_LEN + 1.2, 0.08, 1.05), new THREE.MeshLambertMaterial({ map: roadTex }));
+  road.position.set(X_START + TRACK_LEN / 2, 0.05, z); road.receiveShadow = true;
+  g.add(road);
+  // 起跑线（白）+ 终点线（黄黑格）
+  var startLine = mesh(new THREE.BoxGeometry(0.1, 0.02, 1.0), toon('#f8fafc'));
+  startLine.position.set(X_START, 0.10, z); g.add(startLine);
+  var finTex = ctex(64, 16, function (gr, w, h) {
+    for (var i = 0; i < 8; i++) for (var j = 0; j < 2; j++) {
+      gr.fillStyle = (i + j) % 2 === 0 ? '#1e293b' : '#facc15';
+      gr.fillRect(i * 8, j * 8, 8, 8);
+    }
+  });
+  var finishLine = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 1.0), new THREE.MeshLambertMaterial({ map: finTex }));
+  finishLine.position.set(X_FINISH, 0.10, z); g.add(finishLine);
+  // 车道名牌
+  var lblTex = ctex(200, 70, function (gr, w, h) {
+    gr.fillStyle = 'rgba(15,23,42,0.9)'; gr.beginPath();
+    if (gr.roundRect) { gr.roundRect(4, 4, w - 8, h - 8, 12); gr.fill(); } else gr.fillRect(4, 4, w - 8, h - 8);
+    gr.fillStyle = '#fde68a'; gr.font = 'bold 32px "Microsoft YaHei",sans-serif'; gr.textAlign = 'center';
+    gr.fillText(laneLabel, w / 2, h / 2 + 11);
+  });
+  var lbl = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.35), new THREE.MeshBasicMaterial({ map: lblTex, transparent: true }));
+  lbl.rotation.x = -Math.PI / 2; lbl.position.set(X_START + TRACK_LEN / 2, 0.10, z + 0.62);
+  g.add(lbl);
+  live.add(g);
+  return g;
+}
+
+var zLaneA = -1.05, zLaneB = 0.25;
+buildTrack(zLaneA, '红车赛道');
+buildTrack(zLaneB, '蓝车赛道');
+
+/* ===== 玩具小车 ===== */
+function buildCar(bodyCol, darkCol) {
+  var g = new THREE.Group();
+  var body = mesh(new THREE.BoxGeometry(0.42, 0.16, 0.24), toon(bodyCol));
+  body.position.y = 0.16; g.add(body);
+  var top = mesh(new THREE.BoxGeometry(0.22, 0.13, 0.2), toon(darkCol));
+  top.position.set(-0.02, 0.30, 0); g.add(top);
+  var wheelMat = toon('#1e293b');
+  [[-0.14, 0.13], [0.14, 0.13], [-0.14, -0.13], [0.14, -0.13]].forEach(function (p) {
+    var w = mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.05, 12), wheelMat);
+    w.rotation.x = Math.PI / 2; w.position.set(p[0], 0.075, p[1]); g.add(w);
+    g.userData['w' + p[0] + '_' + p[1]] = w;
+  });
+  g.userData.wheels = [];
+  [g.userData['w-0.14_0.13'], g.userData['w0.14_0.13'], g.userData['w-0.14_-0.13'], g.userData['w0.14_-0.13']].forEach(function (w) { if (w) g.userData.wheels.push(w); });
+  // 车头小旗
+  var pole = mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.22, 6), toon('#94a3b8'));
+  pole.position.set(0.17, 0.36, 0); g.add(pole);
+  var flag = mesh(new THREE.BoxGeometry(0.1, 0.07, 0.012), toon(bodyCol));
+  flag.position.set(0.22, 0.44, 0); g.add(flag);
+  return g;
+}
+var carRed = buildCar('#ef4444', '#b91c1c');
+var carBlue = buildCar('#3b82f6', '#1d4ed8');
+var RED_HOME = new THREE.Vector3(X_START - 0.6, 0.10, zLaneA); // 故意错开 30cm（0.6 单位）
+var BLUE_HOME = new THREE.Vector3(X_START, 0.10, zLaneB);
+carRed.position.copy(RED_HOME);
+carBlue.position.copy(BLUE_HOME);
+live.add(carRed); live.add(carBlue);
+
+/* ===== 立牌通用 ===== */
+function makeSign(title, sub, col, w, h) {
+  var tex = ctex(240, 240, function (g, sw, sh) {
+    g.fillStyle = '#fffdf5'; g.fillRect(0, 0, sw, sh);
+    g.strokeStyle = col; g.lineWidth = 10; g.strokeRect(5, 5, sw - 10, sh - 10);
+    g.fillStyle = '#1e293b'; g.font = 'bold 44px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    var lines = String(title).split('\n');
+    lines.forEach(function (ln, i) { g.fillText(ln, sw / 2, 100 + i * 48); });
+    if (sub) {
+      g.fillStyle = '#64748b'; g.font = 'bold 21px "Microsoft YaHei",sans-serif';
+      g.fillText(sub, sw / 2, 212);
+    }
+  });
+  var grp = new THREE.Group();
+  var board = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.09), [
+    toon('#854d0e'), toon('#854d0e'), toon('#854d0e'), toon('#854d0e'),
+    new THREE.MeshLambertMaterial({ map: tex }), toon('#854d0e')
+  ]);
+  board.position.y = h * 0.55 + 0.28; board.rotation.x = -0.16; grp.add(board);
+  var leg = mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.56, 8), toon('#6b4423'));
+  leg.position.y = 0.28; grp.add(leg);
+  grp.userData.boardMat = board.material;
+  return grp;
+}
+
+var startFlag = (function () {
+  var grp = new THREE.Group();
+  var tex = ctex(240, 150, function (g, w, h) {
+    g.fillStyle = '#dc2626'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fff'; g.font = 'bold 48px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('🚦 发令', w / 2, h / 2 + 17);
+  });
+  var board = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.82, 0.09), [
+    toon('#854d0e'), toon('#854d0e'), toon('#854d0e'), toon('#854d0e'),
+    new THREE.MeshLambertMaterial({ map: tex }), toon('#854d0e')
+  ]);
+  board.position.y = 0.92; board.rotation.x = -0.18; grp.add(board);
+  var leg = mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.5, 8), toon('#6b4423'));
+  leg.position.y = 0.25; grp.add(leg);
+  grp.position.set(X_START + TRACK_LEN / 2, 0, 2.6);
+  return grp;
+})();
+live.add(startFlag);
+
+var alignSign = makeSign('对齐\n起跑线', '点红车对齐', '#16a34a', 1.2, 0.95);
+alignSign.position.set(X_START - 1.6, 0, 1.15);
+live.add(alignSign);
+
+// 阶段2：4 秒发令牌 + 卷尺组
+var whistleSign = (function () {
+  var grp = new THREE.Group();
+  var tex = ctex(240, 150, function (g, w, h) {
+    g.fillStyle = '#0284c7'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fff'; g.font = 'bold 40px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('📣 4.0 秒', w / 2, h / 2 - 4);
+    g.fillText('同时急刹', w / 2, h / 2 + 42);
+  });
+  var board = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.88, 0.09), [
+    toon('#854d0e'), toon('#854d0e'), toon('#854d0e'), toon('#854d0e'),
+    new THREE.MeshLambertMaterial({ map: tex }), toon('#854d0e')
+  ]);
+  board.position.y = 0.96; board.rotation.x = -0.18; grp.add(board);
+  var leg = mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.5, 8), toon('#6b4423'));
+  leg.position.y = 0.25; grp.add(leg);
+  grp.position.set(X_START + TRACK_LEN / 2, 0, 2.6);
+  return grp;
+})();
+live.add(whistleSign);
+
+// 卷尺带（急刹后出现）
+var tapeRed = new THREE.Group();
+var tapeBlue = new THREE.Group();
+function buildTape(z, col) {
+  var g = new THREE.Group();
+  var band = mesh(new THREE.BoxGeometry(1, 0.03, 0.14), toon(col));
+  band.position.set(0.5, 0.11, 0); band.scale.x = 0.001;
+  g.add(band);
+  g.userData.band = band;
+  g.visible = false;
+  live.add(g);
+  return g;
+}
+tapeRed = buildTape(zLaneA, '#fde047');
+tapeBlue = buildTape(zLaneB, '#fde047');
+function setTape(g, meters) {
+  g.visible = meters > 0.02;
+  var units = meters * 2;
+  g.userData.band.scale.x = Math.max(0.001, units);
+  g.userData.band.position.x = X_START + units / 2;
+}
+
+/* ===== 阶段3：交通速度榜 ===== */
+var stage3Grp = new THREE.Group();
+stage3Grp.visible = false;
+live.add(stage3Grp);
+
+var VEHICLES = [
+  { id: 'bike', name: '自行车', speed: 10, col: '#22c55e', x: -5.2 },
+  { id: 'bus', name: '公交车', speed: 40, col: '#3b82f6', x: -2.6 },
+  { id: 'moto', name: '摩托车', speed: 60, col: '#f97316', x: 0 },
+  { id: 'train', name: '高铁', speed: 300, col: '#e2e8f0', x: 2.6 },
+  { id: 'plane', name: '客机', speed: 800, col: '#f8fafc', x: 5.2 }
+];
+// 快→慢正确顺序
+var FAST_ORDER = ['plane', 'train', 'moto', 'bus', 'bike'];
+
+function buildVehicle(id) {
+  var g = new THREE.Group();
+  if (id === 'bike') {
+    var f1 = mesh(new THREE.TorusGeometry(0.14, 0.03, 8, 16), toon('#1e293b'));
+    f1.position.set(-0.14, 0.14, 0); g.add(f1);
+    var f2 = f1.clone(); f2.position.x = 0.14; g.add(f2);
+    var bar = mesh(new THREE.BoxGeometry(0.34, 0.04, 0.04), toon('#22c55e'));
+    bar.position.set(0, 0.3, 0); bar.rotation.z = 0.12; g.add(bar);
+    var seat = mesh(new THREE.BoxGeometry(0.12, 0.04, 0.08), toon('#1e293b'));
+    seat.position.set(-0.06, 0.4, 0); g.add(seat);
+    var rider = mesh(new THREE.SphereGeometry(0.09, 8, 8), toon('#fde68a'));
+    rider.position.set(0.02, 0.52, 0); g.add(rider);
+    g.userData.wheels = [f1, f2];
+  } else if (id === 'bus') {
+    var body = mesh(new THREE.BoxGeometry(0.85, 0.32, 0.3), toon('#3b82f6'));
+    body.position.y = 0.3; g.add(body);
+    var winTex = ctex(128, 40, function (gr, w, h) {
+      gr.fillStyle = '#3b82f6'; gr.fillRect(0, 0, w, h);
+      gr.fillStyle = '#bfdbfe';
+      for (var x = 8; x < w - 14; x += 20) gr.fillRect(x, 6, 14, 12);
+    });
+    var band = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.1, 0.31), new THREE.MeshLambertMaterial({ map: winTex }));
+    band.position.y = 0.4; g.add(band);
+    g.userData.wheels = [];
+    [[-0.3, 0.14, 0.17], [0.3, 0.14, 0.17], [-0.3, 0.14, -0.17], [0.3, 0.14, -0.17]].forEach(function (p) {
+      var w = mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.04, 10), toon('#1e293b'));
+      w.rotation.x = Math.PI / 2; w.position.set(p[0], p[1], p[2]); g.add(w);
+      g.userData.wheels.push(w);
+    });
+  } else if (id === 'moto') {
+    var mbody = mesh(new THREE.BoxGeometry(0.42, 0.14, 0.16), toon('#f97316'));
+    mbody.position.y = 0.3; g.add(mbody);
+    var mw1 = mesh(new THREE.TorusGeometry(0.12, 0.03, 8, 14), toon('#1e293b'));
+    mw1.position.set(-0.18, 0.13, 0); g.add(mw1);
+    var mw2 = mw1.clone(); mw2.position.x = 0.18; g.add(mw2);
+    var riderM = mesh(new THREE.SphereGeometry(0.09, 8, 8), toon('#fde68a'));
+    riderM.position.set(0, 0.48, 0); g.add(riderM);
+    g.userData.wheels = [mw1, mw2];
+  } else if (id === 'train') {
+    var nose = mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.5, 12), toon('#e2e8f0'));
+    nose.rotation.z = Math.PI / 2; nose.position.set(0.35, 0.24, 0); g.add(nose);
+    var tnose = mesh(new THREE.SphereGeometry(0.15, 12, 10), toon('#94a3b8'));
+    tnose.scale.set(1.4, 1, 1); tnose.position.set(0.62, 0.24, 0); g.add(tnose);
+    var tbody = mesh(new THREE.BoxGeometry(0.7, 0.24, 0.28), toon('#e2e8f0'));
+    tbody.position.y = 0.24; g.add(tbody);
+    var tstripe = mesh(new THREE.BoxGeometry(1.2, 0.06, 0.29), toon('#16a34a'));
+    tstripe.position.y = 0.15; g.add(tstripe);
+    g.userData.wheels = [];
+  } else {
+    var fus = mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.9, 12), toon('#f8fafc'));
+    fus.rotation.z = Math.PI / 2; fus.position.set(0.1, 0.42, 0); g.add(fus);
+    var noseC = mesh(new THREE.SphereGeometry(0.1, 10, 10), toon('#e2e8f0'));
+    noseC.position.set(0.58, 0.42, 0); g.add(noseC);
+    var wing = mesh(new THREE.BoxGeometry(0.24, 0.04, 0.9), toon('#cbd5e1'));
+    wing.position.set(0.05, 0.4, 0); g.add(wing);
+    var tail = mesh(new THREE.BoxGeometry(0.1, 0.18, 0.04), toon('#ef4444'));
+    tail.position.set(-0.34, 0.55, 0); g.add(tail);
+    g.userData.wheels = [];
+  }
+  return g;
+}
+
+VEHICLES.forEach(function (v) {
+  var laneZ = -1.4 + (VEHICLES.indexOf(v) % 2) * 0.0;
+  var holder = new THREE.Group();
+  holder.position.set(v.x, 0.10, -1.2);
+  var model = buildVehicle(v.id);
+  holder.add(model);
+  stage3Grp.add(holder);
+  v.holder = holder;
+  v.model = model;
+  v.homeX = v.x;
+  // 名牌
+  var tagTex = ctex(220, 96, function (gr, w, h) {
+    gr.fillStyle = 'rgba(15,23,42,0.92)'; gr.beginPath();
+    if (gr.roundRect) { gr.roundRect(4, 4, w - 8, h - 8, 12); gr.fill(); } else gr.fillRect(4, 4, w - 8, h - 8);
+    gr.fillStyle = '#fff'; gr.font = 'bold 30px "Microsoft YaHei",sans-serif'; gr.textAlign = 'center';
+    gr.fillText(v.name, w / 2, 40);
+    gr.fillStyle = '#fde047'; gr.font = 'bold 26px "Microsoft YaHei",sans-serif';
+    gr.fillText(v.speed + ' 千米/时', w / 2, 76);
+  });
+  var tag = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.5), new THREE.MeshBasicMaterial({ map: tagTex, transparent: true }));
+  tag.position.set(v.x, 0.02, -0.35);
+  tag.rotation.x = -Math.PI / 2;
+  stage3Grp.add(tag);
+  v.tagMesh = tag;
+  // 名次金牌位（答对后出现）
+  var medalTexM = ctex(128, 128, function (gr, w, h) {
+    gr.fillStyle = '#facc15'; gr.beginPath(); gr.arc(w / 2, 52, 40, 0, 6.28); gr.fill();
+    gr.strokeStyle = '#b45309'; gr.lineWidth = 6; gr.stroke();
+    gr.fillStyle = '#92400e'; gr.font = 'bold 44px "Microsoft YaHei",sans-serif'; gr.textAlign = 'center';
+  });
+  v.medal = null;
+});
+
+// 名次顺序提示牌
+var rankHint = makeSign('按快→慢\n点选贴牌', '谁跑得快先点谁！', '#92400e', 1.8, 1.0);
+rankHint.position.set(0, 0, 2.7);
+stage3Grp.add(rankHint);
+
+// 同步起跑牌
+var goAllSign = (function () {
+  var grp = new THREE.Group();
+  var tex = ctex(240, 150, function (g, w, h) {
+    g.fillStyle = '#16a34a'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fff'; g.font = 'bold 38px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('🚦 同步起跑', w / 2, h / 2 - 4);
+    g.fillText('看谁跑得远！', w / 2, h / 2 + 40);
+  });
+  var board = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.9, 0.09), [
+    toon('#854d0e'), toon('#854d0e'), toon('#854d0e'), toon('#854d0e'), toon('#854d0e'),
+    new THREE.MeshLambertMaterial({ map: tex }), toon('#854d0e')
+  ]);
+  board.position.y = 0.96; board.rotation.x = -0.18; grp.add(board);
+  var leg = mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.5, 8), toon('#6b4423'));
+  leg.position.y = 0.25; grp.add(leg);
+  grp.position.set(-4.6, 0, 2.7);
+  return grp;
+})();
+stage3Grp.add(goAllSign);
+
+/* ===== 280x280 秒表与读数特写镜 ===== */
+var loupeCv = $('#loupeCv'), loupeCtx = loupeCv.getContext('2d');
+function drawLoupe(mode, title, sub, foot, isWarn) {
+  var g = loupeCtx, W = 280, H = 280;
+  $('#loupeBox').classList.toggle('warn', !!isWarn);
+  $('#lpTitle').textContent = title || '⏱️ 秒表与读数特写镜';
+  $('#lpSub').textContent = sub || '';
+  $('#lpFoot').textContent = foot || '';
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = isWarn ? '#240f12' : '#0f251d';
+  g.fillRect(0, 0, W, H);
+
+  if (mode === 'stopwatch') {
+    g.strokeStyle = 'rgba(253,224,71,0.8)'; g.lineWidth = 6;
+    g.beginPath(); g.arc(140, 118, 74, 0, 6.28); g.stroke();
+    g.strokeStyle = '#64748b'; g.lineWidth = 2;
+    for (var i = 0; i < 12; i++) {
+      var a = (i / 12) * 6.28;
+      g.beginPath();
+      g.moveTo(140 + Math.cos(a) * 62, 118 + Math.sin(a) * 62);
+      g.lineTo(140 + Math.cos(a) * 70, 118 + Math.sin(a) * 70);
+      g.stroke();
+    }
+    var frac = state.timer / 12;
+    var ha = (state.timer % 12) / 12 * 6.28 - 1.57;
+    g.strokeStyle = '#f87171'; g.lineWidth = 5;
+    g.beginPath(); g.moveTo(140, 118); g.lineTo(140 + Math.cos(ha) * 58, 118 + Math.sin(ha) * 58); g.stroke();
+    g.fillStyle = '#fff'; g.font = 'bold 30px "Consolas","Microsoft YaHei",monospace'; g.textAlign = 'center';
+    g.fillText(state.timer.toFixed(1) + ' s', 140, 218);
+    g.fillStyle = '#94a3b8'; g.font = 'bold 14px "Microsoft YaHei",sans-serif';
+    if (state.racing) {
+      var lead = Math.abs(state.timeRed - state.timeBlue);
+      g.fillText('两车同发 · 秒表计时中…', 140, 248);
+    } else if (stamps.s1) {
+      g.fillStyle = '#4ade80';
+      g.fillText('红车 8.0 秒 · 蓝车 10.0 秒', 140, 248);
+      g.fillStyle = '#fde68a';
+      g.fillText('同距用时短 → 更快！', 140, 268);
+    } else {
+      g.fillText('点发令旗开始计时', 140, 248);
+    }
+  } else if (mode === 'fair') {
+    g.fillStyle = '#fca5a5'; g.font = 'bold 22px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('⚠️ 公平警报！', 140, 62);
+    // 两车起点示意（错开）
+    g.fillStyle = '#3f4753'; g.fillRect(30, 100, 220, 34);
+    g.fillStyle = '#f8fafc'; g.fillRect(70, 100, 5, 34);
+    g.fillStyle = '#ef4444'; g.fillRect(36, 108, 30, 18);
+    g.fillStyle = '#3b82f6'; g.fillRect(70, 148, 30, 18);
+    g.fillStyle = '#f8fafc'; g.fillRect(70, 148, 30, 4);
+    g.strokeStyle = '#f87171'; g.lineWidth = 3; g.setLineDash([5, 4]);
+    g.beginPath(); g.moveTo(66, 100); g.lineTo(66, 170); g.stroke(); g.setLineDash([]);
+    g.fillStyle = '#fecaca'; g.font = 'bold 15px "Microsoft YaHei",sans-serif';
+    g.fillText('红车落后 30 厘米才出发，', 140, 200);
+    g.fillText('路程不同，比时间不公平！', 140, 224);
+    g.fillStyle = '#4ade80';
+    g.fillText('✅ 点红车对齐起跑线！', 140, 256);
+  } else if (mode === 'data1') {
+    g.fillStyle = '#bbf7d0'; g.font = 'bold 18px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('📊 同距比时间成绩表', 140, 36);
+    g.fillStyle = '#1e293b'; g.fillRect(24, 56, 232, 2);
+    g.textAlign = 'left'; g.font = 'bold 17px "Microsoft YaHei",sans-serif';
+    g.fillStyle = '#fca5a5'; g.fillText('🔴 红车', 30, 88);
+    g.fillStyle = '#fff'; g.fillText('200 厘米', 130, 88);
+    g.fillStyle = '#4ade80'; g.fillText('8.0 秒', 210, 88);
+    g.fillStyle = '#93c5fd'; g.fillText('🔵 蓝车', 30, 124);
+    g.fillStyle = '#fff'; g.fillText('200 厘米', 130, 124);
+    g.fillStyle = '#fde047'; g.fillText('10.0 秒', 210, 124);
+    g.textAlign = 'center'; g.font = 'bold 15px "Microsoft YaHei",sans-serif'; g.fillStyle = '#fde68a';
+    g.fillText('相同距离，用时短的', 140, 170);
+    g.fillText('运动得更快！', 140, 194);
+  } else if (mode === 'data2') {
+    g.fillStyle = '#bbf7d0'; g.font = 'bold 18px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('📊 同时比距离成绩表', 140, 36);
+    g.fillStyle = '#1e293b'; g.fillRect(24, 56, 232, 2);
+    g.textAlign = 'left'; g.font = 'bold 17px "Microsoft YaHei",sans-serif';
+    g.fillStyle = '#fca5a5'; g.fillText('🔴 红车', 30, 88);
+    g.fillStyle = '#fff'; g.fillText('4.0 秒', 130, 88);
+    g.fillStyle = '#4ade80'; g.fillText('100 厘米', 208, 88);
+    g.fillStyle = '#93c5fd'; g.fillText('🔵 蓝车', 30, 124);
+    g.fillStyle = '#fff'; g.fillText('4.0 秒', 130, 124);
+    g.fillStyle = '#fde047'; g.fillText('80 厘米', 208, 124);
+    g.textAlign = 'center'; g.font = 'bold 15px "Microsoft YaHei",sans-serif'; g.fillStyle = '#fde68a';
+    g.fillText('相同时间，跑得远的', 140, 170);
+    g.fillText('运动得更快！', 140, 194);
+  } else if (mode === 'tape') {
+    g.fillStyle = '#fde047'; g.font = 'bold 20px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('📏 卷尺读数', 140, 50);
+    g.fillStyle = '#3f4753'; g.fillRect(30, 78, 220, 26);
+    g.fillStyle = '#ef4444'; g.fillRect(34, 82, 88, 18);
+    g.fillStyle = '#4ade80'; g.font = 'bold 18px "Microsoft YaHei",sans-serif';
+    g.fillText('100 厘米', 160, 97);
+    g.fillStyle = '#3f4753'; g.fillRect(30, 130, 220, 26);
+    g.fillStyle = '#3b82f6'; g.fillRect(34, 134, 70, 18);
+    g.fillStyle = '#fde047'; g.fillText('80 厘米', 160, 149);
+    g.fillStyle = '#bbf7d0'; g.font = 'bold 15px "Microsoft YaHei",sans-serif';
+    g.fillText('同时出发同时停，红车跑得远！', 140, 196);
+  } else if (mode === 'rank') {
+    g.fillStyle = '#bbf7d0'; g.font = 'bold 18px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('🏅 交通速度榜（快→慢）', 140, 34);
+    var names = { plane: '客机 800', train: '高铁 300', moto: '摩托 60', bus: '公交 40', bike: '自行车 10' };
+    FAST_ORDER.forEach(function (id, i) {
+      var y = 66 + i * 38;
+      var done = state.rankOrder.indexOf(id) !== -1;
+      g.textAlign = 'left'; g.font = 'bold 16px "Microsoft YaHei",sans-serif';
+      g.fillStyle = done ? '#4ade80' : '#e2f5ea';
+      g.fillText((done ? '✅ ' : '⬜ ') + '第' + (i + 1) + '名', 20, y);
+      g.fillStyle = done ? '#4ade80' : '#64748b';
+      g.fillText(done ? names[id] : '？', 100, y);
+    });
+    g.textAlign = 'center'; g.fillStyle = '#fde68a'; g.font = 'bold 14px "Microsoft YaHei",sans-serif';
+    g.fillText('点速度单位：千米/时', 140, 262);
+  } else {
+    g.strokeStyle = 'rgba(253,224,71,0.3)'; g.lineWidth = 2;
+    g.beginPath(); g.arc(140, 118, 84, 0, 6.28); g.stroke();
+    g.fillStyle = '#bbf7d0'; g.font = 'bold 17px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('运动的快与慢', 140, 128);
+    g.font = 'bold 14px "Microsoft YaHei",sans-serif'; g.fillStyle = '#94a3b8';
+    g.fillText('同距比时间 · 同时比距离', 140, 240);
+  }
+}
+
+/* ===== 核心状态机 ===== */
+var state = {
+  stage: 1,
+  redAligned: false,
+  racing: false,
+  timer: 0,
+  timeRed: 0,
+  timeBlue: 0,
+  finished: { red: false, blue: false },
+  race2: false,
+  whistleRaced: false,
+  rankOrder: [],
+  busy: false
+};
+var found = {}, stamps = { s1: false, s2: false, s3: false };
+var celebrated = false, demo = false, resetGen = 0;
+var curGuideSpeech = '';
+var urgentTarget = null, urgentText = '', urgentUntil = 0;
+
+// 车速（单位/秒）：红车 2m 用 8s；蓝车用 10s。阶段2 4s 急刹：红 1.0m(2u) 蓝 0.8m(1.6u)
+var RED_SPD = TRACK_LEN / 8;
+var BLUE_SPD = TRACK_LEN / 10;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(worldPos, text, cls) {
+  var p = projectToScreen(worldPos);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(150, Math.min(window.innerWidth - 265, p.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 105, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2420);
+}
+function setUrgent(targetKey, txt) {
+  urgentTarget = targetKey;
+  urgentText = txt;
+  urgentUntil = performance.now() + 4500;
+  $('#guideBar').classList.add('warn');
+  safeDelay(function () { $('#guideBar').classList.remove('warn'); }, 3400);
+}
+
+function addDiscovery(key, stampKey, html, spoken) {
+  if (!found[key]) {
+    found[key] = true;
+    var el = document.createElement('div');
+    el.className = 'stk';
+    el.innerHTML = html;
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    var sEl = $('#' + stampKey.replace('s', 'st'));
+    if (sEl) sEl.classList.add('lit');
+  }
+  updateStageButtons();
+  if (!demo && !celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, false);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.24);
+    $('#winToast').classList.add('show');
+    speak('太棒啦！你用同距比时间和同时比距离两种公平方法比出了快慢，还排出了交通速度榜！快来答一题领小红花吧！', true);
+    updateGuide(false);
+    return;
+  }
+  updateGuide(false);
+  if (spoken && !demo) speak(spoken);
+}
+
+function updateStageButtons() {
+  [1, 2, 3].forEach(function (n) {
+    var b = $('#stageBtn' + n);
+    b.classList.toggle('active', state.stage === n);
+    b.classList.toggle('done-s', !!stamps['s' + n]);
+    b.classList.remove('pulse');
+  });
+  if (!celebrated) {
+    if (state.stage === 1 && stamps.s1 && !stamps.s2) $('#stageBtn2').classList.add('pulse');
+    if (state.stage === 2 && stamps.s2 && !stamps.s3) $('#stageBtn3').classList.add('pulse');
+  }
+}
+
+/* ===== 阶段1：同距比时间 ===== */
+function alignRed() {
+  if (state.busy || state.redAligned) return;
+  state.busy = true;
+  beep([520, 660], 0.14);
+  var from = carRed.position.clone();
+  var to = new THREE.Vector3(X_START, 0.10, zLaneA);
+  var t0 = performance.now();
+  var g0 = resetGen;
+  var iv = setInterval(function () {
+    if (g0 !== resetGen) { clearInterval(iv); return; }
+    var k = Math.min(1, (performance.now() - t0) / 700);
+    carRed.position.lerpVectors(from, to, k);
+    carRed.userData.wheels.forEach(function (w) { w.rotation.x -= 0.3; });
+    if (k >= 1) {
+      clearInterval(iv);
+      state.redAligned = true;
+      state.busy = false;
+      floatWord(new THREE.Vector3(X_START, 0.7, zLaneA), '✅ 起点对齐，公平了！', '');
+      speak('红车回到起跑线啦！现在两辆车起点对齐、路程相同，比赛才公平。快点发令旗开赛吧！');
+      drawLoupe('stopwatch', '⏱️ 秒表与读数特写镜', '已对齐', '点「发令」旗开赛计时！', false);
+      updateGuide(false);
+    }
+  }, 40);
+}
+
+function startRace() {
+  if (state.busy || state.racing) return;
+  if (!state.redAligned) {
+    // 公平警报（安全试错）
+    beep([250, 200, 160], 0.24, 'sawtooth');
+    drawLoupe('fair', '⚠️ 公平警报！', '起点没对齐', '红车落后 30 厘米，路程不同比时间不公平！', true);
+    floatWord(new THREE.Vector3(X_START + TRACK_LEN / 2, 1.4, 2.6), '⚠️ 起点没对齐，比赛不公平！', 'warn');
+    speak('公平警报！红车落后了 30 厘米才出发，两辆车跑的路程不同，比时间就不公平啦！先点红车，让它对齐起跑线！');
+    setUrgent('carRed', '👆 点红车对齐起跑线！');
+    addDiscovery('fair_warn', null, '<b>公平警报：</b>起点没对齐就发令，两车路程不同，比时间不公平。', null);
+    updateGuide(false);
+    return;
+  }
+  state.racing = true;
+  state.busy = true;
+  state.timer = 0;
+  state.finished = { red: false, blue: false };
+  carRed.position.set(X_START, 0.10, zLaneA);
+  carBlue.position.set(X_START, 0.10, zLaneB);
+  beep([523, 659, 784, 988], 0.3);
+  floatWord(new THREE.Vector3(X_START, 0.9, (zLaneA + zLaneB) / 2), '🚦 各就各位——跑！', 'gold');
+  drawLoupe('stopwatch', '⏱️ 秒表计时中', '同距比时间', '两车同时出发，冲线各自停表！', false);
+  speak('发令！两辆车同时出发，秒表开始计时！相同路程，看谁先用时更短！');
+  var t0 = performance.now();
+  var g0 = resetGen;
+  var iv = setInterval(function () {
+    if (g0 !== resetGen) { clearInterval(iv); return; }
+    var t = (performance.now() - t0) / 1000;
+    state.timer = t;
+    if (!state.finished.red) {
+      var rx = X_START + RED_SPD * t;
+      carRed.position.x = Math.min(X_FINISH, rx);
+      carRed.userData.wheels.forEach(function (w) { w.rotation.x -= RED_SPD * 1.6; });
+      if (rx >= X_FINISH) {
+        state.finished.red = true;
+        state.timeRed = 8.0;
+        beep([660, 880], 0.16);
+        floatWord(new THREE.Vector3(X_FINISH, 0.8, zLaneA), '🏁 红车冲线：8.0 秒！', '');
+      }
+    }
+    if (!state.finished.blue) {
+      var bx = X_START + BLUE_SPD * t;
+      carBlue.position.x = Math.min(X_FINISH, bx);
+      carBlue.userData.wheels.forEach(function (w) { w.rotation.x -= BLUE_SPD * 1.6; });
+      if (bx >= X_FINISH) {
+        state.finished.blue = true;
+        state.timeBlue = 10.0;
+        beep([520, 660], 0.16);
+        floatWord(new THREE.Vector3(X_FINISH, 0.8, zLaneB), '🏁 蓝车冲线：10.0 秒', '');
+      }
+    }
+    if (t >= 10.4) {
+      clearInterval(iv);
+      state.racing = false;
+      state.busy = false;
+      drawLoupe('data1', '📊 同距比时间成绩表', '8.0 秒 vs 10.0 秒', '红车用时短，运动得更快！', false);
+      addDiscovery('s1_done', 's1', '<b>同距比时间：</b>都跑完 200 厘米，红车 8.0 秒、蓝车 10.0 秒——用时短的红车更快！', '成绩出炉！相同的 200 厘米，红车用 8.0 秒，蓝车用 10.0 秒——跑完相同距离，用的时间越短，运动得越快！点击下方第2关，同时比距离！');
+    }
+  }, 50);
+  updateGuide(false);
+}
+
+/* ===== 阶段2：同时比距离 ===== */
+function whistleRace() {
+  if (state.busy || state.race2) return;
+  state.race2 = true;
+  state.busy = true;
+  carRed.position.set(X_START, 0.10, zLaneA);
+  carBlue.position.set(X_START, 0.10, zLaneB);
+  setTape(tapeRed, 0); setTape(tapeBlue, 0);
+  beep([880, 880], 0.24);
+  floatWord(new THREE.Vector3(X_START, 0.9, (zLaneA + zLaneB) / 2), '📣 哨响——4 秒后急刹！', 'gold');
+  drawLoupe('stopwatch', '⏱️ 4.0 秒计时', '同时比距离', '哨响同时出发，4 秒哨声急刹量距离！', false);
+  speak('哨声响起，两辆车同时出发！4 秒后同时急刹车，用卷尺量一量谁跑得更远！');
+  var t0 = performance.now();
+  var g0 = resetGen;
+  var iv = setInterval(function () {
+    if (g0 !== resetGen) { clearInterval(iv); return; }
+    var t = (performance.now() - t0) / 1000;
+    var k = Math.min(1, t / 4);
+    carRed.position.x = X_START + (TRACK_LEN * 0.5 / 4 * 4) * Math.min(1, t / 4) * 0.5 * 2 * 0.25; // 占位，下面覆盖
+    carRed.position.x = X_START + (TRACK_LEN / 2) * Math.min(1, t / 4);
+    carBlue.position.x = X_START + (TRACK_LEN * 0.4) * Math.min(1, t / 4);
+    carRed.userData.wheels.forEach(function (w) { w.rotation.x -= RED_SPD * 1.6; });
+    carBlue.userData.wheels.forEach(function (w) { w.rotation.x -= BLUE_SPD * 1.6; });
+    if (t >= 4) {
+      clearInterval(iv);
+      setTape(tapeRed, 1.0);
+      setTape(tapeBlue, 0.8);
+      beep([392, 330], 0.2);
+      floatWord(new THREE.Vector3(X_START + 1, 0.8, zLaneA), '📏 红车 100 厘米！', '');
+      floatWord(new THREE.Vector3(X_START + 0.8, 0.8, zLaneB), '📏 蓝车 80 厘米', '');
+      drawLoupe('tape', '📏 卷尺读数', '4 秒急刹', '红车 100 厘米，蓝车 80 厘米！', false);
+      state.race2 = false;
+      state.busy = false;
+      safeDelay(function () {
+        drawLoupe('data2', '📊 同时比距离成绩表', '100cm vs 80cm', '红车跑得远，运动得更快！', false);
+        addDiscovery('s2_done', 's2', '<b>同时比距离：</b>同样 4.0 秒，红车跑 100 厘米、蓝车跑 80 厘米——跑得远的红车更快！', '同时出发、同时急刹：同样 4.0 秒，红车跑了 100 厘米，蓝车跑了 80 厘米——相同时间跑得越远，运动得越快！点击下方第3关挑战交通速度榜！');
+      }, 1400);
+      updateGuide(false);
+    }
+  }, 50);
+  updateGuide(false);
+}
+
+/* ===== 阶段3：交通速度榜 ===== */
+function goAll() {
+  if (state.busy) return;
+  state.busy = true;
+  VEHICLES.forEach(function (v) {
+    v.holder.position.x = v.homeX - 1.2;
+    if (v.medal) { stage3Grp.remove(v.medal); v.medal = null; }
+  });
+  state.rankOrder = [];
+  beep([523, 659, 784, 988], 0.3);
+  drawLoupe('rank', '🏅 交通速度榜', '观察后再排序', '同步起跑！看谁冲得最远！', false);
+  speak('同步起跑！五种交通工具同时出发，跑 3 秒，看谁冲得最远，谁最慢！');
+  var t0 = performance.now();
+  var g0 = resetGen;
+  var iv = setInterval(function () {
+    if (g0 !== resetGen) { clearInterval(iv); return; }
+    var t = (performance.now() - t0) / 1000;
+    VEHICLES.forEach(function (v) {
+      var spd = v.speed / 125; // 视觉速度：800→6.4 u/s, 10→0.08
+      v.holder.position.x = Math.min(v.homeX + 7.2, v.homeX - 1.2 + spd * t);
+      if (v.model.userData.wheels) v.model.userData.wheels.forEach(function (w) { w.rotation.z -= spd * 2.5; });
+    });
+    if (t >= 3) {
+      clearInterval(iv);
+      state.busy = false;
+      floatWord(new THREE.Vector3(0, 1.2, -1.2), '🏁 全部到站！按快→慢点选贴牌！', 'gold');
+      speak('全部到站！客机一骑绝尘，高铁紧随其后，摩托车、公交车、自行车依次排开！按从快到慢的顺序点选交通工具贴名次牌！');
+      updateGuide(false);
+    }
+  }, 50);
+}
+
+function pickRank(id) {
+  if (state.busy) return;
+  var idx = state.rankOrder.length;
+  if (idx >= 5) {
+    speak('名次牌贴满啦！点「同步起跑」可以再看一次比赛！');
+    return;
+  }
+  var correct = FAST_ORDER[idx];
+  var v = VEHICLES.find(function (x) { return x.id === id; });
+  if (id === correct) {
+    state.rankOrder.push(id);
+    beep([523, 659, 784], 0.18);
+    // 金牌挂到交通工具头顶
+    var medal = new THREE.Group();
+    var disc = mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.04, 18), toon('#facc15'));
+    disc.rotation.x = Math.PI / 2; medal.add(disc);
+    var numTex = ctex(64, 64, function (g, w, h) {
+      g.fillStyle = '#facc15'; g.beginPath(); g.arc(w / 2, h / 2, 30, 0, 6.28); g.fill();
+      g.strokeStyle = '#b45309'; g.lineWidth = 4; g.stroke();
+      g.fillStyle = '#92400e'; g.font = 'bold 30px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+      g.fillText(String(idx + 1), w / 2, h / 2 + 11);
+    });
+    var num = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.22), new THREE.MeshBasicMaterial({ map: numTex, transparent: true }));
+    num.position.z = 0.03; medal.add(num);
+    medal.position.set(v.holder.position.x, 1.1, v.holder.position.z);
+    stage3Grp.add(medal);
+    v.medal = medal;
+    floatWord(new THREE.Vector3(v.holder.position.x, 1.4, v.holder.position.z), '🏅 ' + v.name + ' → 第' + (idx + 1) + '名', '');
+    var done = state.rankOrder.length;
+    if (done === 5) {
+      addDiscovery('s3_done', 's3', '<b>交通速度榜：</b>客机 800 ＞ 高铁 300 ＞ 摩托车 60 ＞ 公交车 40 ＞ 自行车 10（千米/时）！', '交通速度榜排好啦！客机最快，高铁第二，然后是摩托车、公交车，自行车最慢。生活里选交通工具，速度也是重要参考哦！');
+    } else {
+      speak('贴对啦！' + v.name + '是第' + (idx + 1) + '名！继续按从快到慢点下一个！');
+    }
+    drawLoupe('rank', '🏅 交通速度榜', '已贴 ' + done + '/5', '继续按快→慢点选！', false);
+  } else {
+    beep([260, 200, 160], 0.2, 'sawtooth');
+    floatWord(new THREE.Vector3(v.holder.position.x, 1.4, v.holder.position.z), '⚠️ 顺序不对，看牌上的速度数！', 'warn');
+    speak('顺序不对哦！看名牌上的速度数字：数字越大跑得越快！现在该贴第' + (idx + 1) + '名，再想想谁是第' + (idx + 1) + '快的！');
+    drawLoupe('rank', '⚠️ 看速度数字再排', '第 ' + (idx + 1) + ' 名', '速度数字越大越快！再点一次！', true);
+  }
+  updateGuide(false);
+}
+
+/* ===== 引导 ===== */
+function setupStage(stageNum, announce) {
+  resetGen++;
+  state.stage = stageNum;
+  state.busy = false;
+  state.racing = false;
+  urgentTarget = null;
+  stage3Grp.visible = (stageNum === 3);
+  startFlag.visible = (stageNum === 1);
+  alignSign.visible = (stageNum === 1);
+  whistleSign.visible = (stageNum === 2);
+  tapeRed.visible = tapeBlue.visible = false;
+  rankHint.visible = (stageNum === 3);
+  goAllSign.visible = (stageNum === 3);
+  if (stageNum === 1) {
+    carRed.position.copy(state.redAligned ? new THREE.Vector3(X_START, 0.10, zLaneA) : RED_HOME);
+    carBlue.position.copy(BLUE_HOME);
+    state.timer = 0;
+    drawLoupe('stopwatch', '⏱️ 秒表与读数特写镜', '同距比时间', state.redAligned ? '已对齐！点「发令」旗开赛！' : '点「发令」旗试试！起点没对齐会触发公平警报！', false);
+  } else if (stageNum === 2) {
+    carRed.position.set(X_START, 0.10, zLaneA);
+    carBlue.position.set(X_START, 0.10, zLaneB);
+    drawLoupe('stopwatch', '⏱️ 4.0 秒发令', '同时比距离', '点「4.0 秒同时急刹」牌，哨响同时出发！', false);
+  } else {
+    carRed.visible = false; carBlue.visible = false;
+    VEHICLES.forEach(function (v) {
+      v.holder.position.x = v.homeX - 1.2;
+      if (v.medal) { stage3Grp.remove(v.medal); v.medal = null; }
+    });
+    state.rankOrder = [];
+    drawLoupe('rank', '🏅 交通速度榜', '先比赛再排序', '点「同步起跑」看比赛，再按快→慢点选贴牌！', false);
+  }
+  if (stageNum !== 3) carRed.visible = true, carBlue.visible = true;
+  updateStageButtons();
+  updateGuide(!!announce);
+}
+
+function updateGuide(speakIt) {
+  var bar = $('#guideBar'), pb = $('#phaseBadge');
+  if (state.stage === 1) {
+    pb.textContent = '🚦 阶段 1/3：同距比时间';
+    if (!stamps.s1) {
+      if (!state.redAligned) {
+        $('#guideIco').textContent = '🚦';
+        curGuideSpeech = '点「发令」旗试试！起点没对齐会触发公平警报，点红车对齐后再公平比一场！';
+      } else if (!state.racing) {
+        $('#guideIco').textContent = '🏁';
+        curGuideSpeech = '起点对齐啦！点「发令」旗，两车同时出发，秒表计时！';
+      } else {
+        $('#guideIco').textContent = '⏱️';
+        curGuideSpeech = '秒表计时中…看哪辆车先冲过终点线！';
+      }
+    } else {
+      $('#guideIco').textContent = '✅';
+      curGuideSpeech = '同距比时间完成！点击下方「2. 同时比距离」继续！';
+    }
+  } else if (state.stage === 2) {
+    pb.textContent = '📏 阶段 2/3：同时比距离';
+    if (!stamps.s2) {
+      $('#guideIco').textContent = '📣';
+      curGuideSpeech = '点「4.0 秒同时急刹」牌！哨响同时出发，急刹后看卷尺量出谁跑得远！';
+    } else {
+      $('#guideIco').textContent = '✅';
+      curGuideSpeech = '同时比距离完成！点击下方「3. 交通速度榜」终极挑战！';
+    }
+  } else {
+    pb.textContent = '🏆 阶段 3/3：交通速度榜';
+    var done = state.rankOrder.length;
+    if (done < 5) {
+      $('#guideIco').textContent = done === 0 ? '🚦' : '🏅';
+      curGuideSpeech = done === 0
+        ? '点「同步起跑」看五种交通工具比赛，再按从快到慢点选贴名次牌！'
+        : '按快→慢继续点（已贴 ' + done + '/5），名牌上的速度数字越大越快！';
+    } else {
+      $('#guideIco').textContent = '🏆';
+      curGuideSpeech = '交通速度榜排好啦！客机最快、自行车最慢！可以继续点选自由探索！';
+    }
+  }
+  bar.classList.toggle('done', celebrated);
+  $('#guideTxt').textContent = curGuideSpeech;
+  if (speakIt) speak(curGuideSpeech, true);
+}
+
+/* ===== 点击命中（阶段过滤显式命中盒，U8） ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+var HITBOXES = [];
+function addHit(grp, radius, act, stages, hitY) {
+  var h = new THREE.Mesh(new THREE.SphereGeometry(radius, 10, 10), HIT_MAT);
+  h.position.copy(grp.position);
+  h.position.y = grp.position.y + (hitY !== undefined ? hitY : 0.95);
+  h.userData = { act: act, stages: stages };
+  grp.parent.add(h);
+  HITBOXES.push(h);
+  return h;
+}
+addHit(startFlag, 0.95, 'startFlag', [1]);
+addHit(alignSign, 0.85, 'alignSign', [1]);
+addHit(whistleSign, 0.95, 'whistleSign', [2]);
+addHit(goAllSign, 0.95, 'goAll', [3]);
+addHit(rankHint, 0.8, 'rankHint', [3]);
+VEHICLES.forEach(function (v) {
+  var h = new THREE.Mesh(new THREE.SphereGeometry(1.0, 10, 10), HIT_MAT);
+  h.position.set(v.x, 0.6, -1.2);
+  h.userData = { act: 'veh_' + v.id, stages: [3], vid: v.id };
+  stage3Grp.add(h);
+  HITBOXES.push(h);
+  v.hit = h;
+});
+var redHit = new THREE.Mesh(new THREE.SphereGeometry(0.75, 10, 10), HIT_MAT);
+redHit.position.set(X_START - 0.3, 0.4, zLaneA);
+redHit.userData = { act: 'carRed', stages: [1] };
+live.add(redHit);
+HITBOXES.push(redHit);
+
+function handleAct(act) {
+  if (state.busy && act !== 'rankHint') return;
+  if (act.indexOf('veh_') === 0) { pickRank(act.slice(4)); return; }
+  switch (act) {
+    case 'startFlag': if (state.stage === 1) startRace(); break;
+    case 'alignSign':
+    case 'carRed': if (state.stage === 1) alignRed(); break;
+    case 'whistleSign': if (state.stage === 2) whistleRace(); break;
+    case 'goAll': if (state.stage === 3) goAll(); break;
+    case 'rankHint':
+      drawLoupe('rank', '🏅 交通速度榜', '按快→慢点选', '先点「同步起跑」看比赛！', false);
+      updateGuide(true);
+      break;
+  }
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo || state.busy) return;
+  markInteracted();
+  setRay(e);
+  var activeBoxes = HITBOXES.filter(function (h) { return h.userData.stages.indexOf(state.stage) !== -1; });
+  var hits = ray.intersectObjects(activeBoxes, false);
+  if (hits.length) handleAct(hits[0].object.userData.act);
+});
+
+/* ===== 顶部控件、重置与演示 ===== */
+function resetAll() {
+  resetGen++;
+  demo = false;
+  stopVoice();
+  state = {
+    stage: 1, redAligned: false, racing: false, timer: 0, timeRed: 0, timeBlue: 0,
+    finished: { red: false, blue: false }, race2: false, whistleRaced: false,
+    rankOrder: [], busy: false
+  };
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false;
+  carRed.position.copy(RED_HOME); carBlue.position.copy(BLUE_HOME);
+  setTape(tapeRed, 0); setTape(tapeBlue, 0);
+  VEHICLES.forEach(function (v) {
+    v.holder.position.x = v.homeX - 1.2;
+    if (v.medal) { stage3Grp.remove(v.medal); v.medal = null; }
+  });
+  urgentTarget = null;
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  setupStage(1, false);
+}
+
+$('#stageBtn1').addEventListener('click', function () { markInteracted(); setupStage(1, true); });
+$('#stageBtn2').addEventListener('click', function () { markInteracted(); setupStage(2, true); });
+$('#stageBtn3').addEventListener('click', function () { markInteracted(); setupStage(3, true); });
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted();
+  if (demo) return;
+  resetAll();
+  demo = true;
+  speak('演示开始：先点发令旗触发公平警报，点红车对齐起跑线，再公平比一场；然后 4 秒急刹量距离；最后看交通工具比赛排速度榜！', true);
+  safeDelay(function () { startRace(); }, 500);
+  safeDelay(function () { alignRed(); }, 2300);
+  safeDelay(function () { startRace(); }, 3600);
+  safeDelay(function () { setupStage(2, false); }, 12600);
+  safeDelay(function () { whistleRace(); }, 13100);
+  safeDelay(function () { setupStage(3, false); }, 20000);
+  safeDelay(function () { goAll(); }, 20500);
+  safeDelay(function () { pickRank('plane'); }, 24500);
+  safeDelay(function () { pickRank('train'); }, 25200);
+  safeDelay(function () {
+    demo = false; resetAll();
+    speak('演示结束啦，轮到你亲手比一比运动的快慢啦！', true);
+  }, 26000);
+});
+
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt');
+  if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok');
+    $('#qFb').textContent = '🌸 答对啦！获得本课小红花！';
+    $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true);
+    beep([523, 659, 784], 0.2);
+    speak('答对啦！跑完相同的 200 厘米，红车用 8 秒、蓝车用 10 秒，用时短的红车运动得更快！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad');
+    var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h;
+    $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18);
+    speak(h, true);
+  }
+});
+
+/* ===== 帧循环与浮标定位 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+var SIGN_ANCHORS = {
+  startFlag: [X_START + TRACK_LEN / 2, 1.35, 2.6],
+  alignSign: [X_START - 1.6, 1.5, 1.15],
+  carRed: [X_START - 0.3, 0.75, zLaneA],
+  whistleSign: [X_START + TRACK_LEN / 2, 1.4, 2.6],
+  goAll: [-4.6, 1.4, 2.7]
+};
+
+function updateLabelsAndCue() {
+  if (celebrated || demo || state.busy || state.racing) {
+    cueEl.classList.remove('show');
+    return;
+  }
+
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentTarget && performance.now() < urgentUntil && SIGN_ANCHORS[urgentTarget]) {
+    var ua = SIGN_ANCHORS[urgentTarget];
+    focusPos = new THREE.Vector3(ua[0], ua[1], ua[2]);
+    focusTxt = urgentText; isUrgent = true;
+  } else if (state.stage === 1) {
+    if (!state.redAligned) {
+      var ca = SIGN_ANCHORS.carRed;
+      focusPos = new THREE.Vector3(ca[0], ca[1], ca[2]);
+      focusTxt = '🔴 点红车对齐起跑线';
+    } else {
+      var fa = SIGN_ANCHORS.startFlag;
+      focusPos = new THREE.Vector3(fa[0], fa[1], fa[2]);
+      focusTxt = '🚦 点「发令」旗开赛';
+    }
+  } else if (state.stage === 2) {
+    if (!stamps.s2) {
+      var wa = SIGN_ANCHORS.whistleSign;
+      focusPos = new THREE.Vector3(wa[0], wa[1], wa[2]);
+      focusTxt = '📣 点「4.0 秒同时急刹」牌';
+    }
+  } else {
+    var done = state.rankOrder.length;
+    if (done === 0) {
+      var ga = SIGN_ANCHORS.goAll;
+      focusPos = new THREE.Vector3(ga[0], ga[1], ga[2]);
+      focusTxt = '🚦 点「同步起跑」看比赛';
+    } else if (done < 5) {
+      var nextV = FAST_ORDER[done];
+      var nv = VEHICLES.find(function (x) { return x.id === nextV; });
+      focusPos = new THREE.Vector3(nv.holder.position.x, 1.1, nv.holder.position.z);
+      focusTxt = '🏅 点「' + nv.name + '」贴第' + (done + 1) + '名';
+    }
+  }
+
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(155, Math.min(window.innerWidth - 275, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 96, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  // 发令旗轻摆
+  startFlag.children[0].rotation.z = Math.sin(tSec * 2.2) * 0.05;
+  whistleSign.children[0].rotation.z = Math.sin(tSec * 2.6) * 0.04;
+  goAllSign.children[0].rotation.z = Math.sin(tSec * 2.4) * 0.04;
+  // 阶段3 待跑微颤
+  if (state.stage === 3 && !state.busy) {
+    VEHICLES.forEach(function (v, i) {
+      v.model.position.y = Math.sin(tSec * 3 + i) * 0.012;
+    });
+  }
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: {
+        stage: state.stage,
+        redAligned: state.redAligned,
+        racing: state.racing,
+        whistleRaced: state.whistleRaced,
+        rankOrder: state.rankOrder.slice(),
+        busy: state.busy
+      },
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    var a = SIGN_ANCHORS[key];
+    if (a) return projectToScreen(new THREE.Vector3(a[0], a[1] - 0.35, a[2]));
+    if (key === 'carRed') return projectToScreen(new THREE.Vector3(carRed.position.x, 0.55, carRed.position.z));
+    if (key === 'vehBike' || key === 'vehBus' || key === 'vehMoto' || key === 'vehTrain' || key === 'vehPlane') {
+      var id = key.slice(3).toLowerCase();
+      var v = VEHICLES.find(function (x) { return x.id === id; });
+      if (v) return projectToScreen(new THREE.Vector3(v.holder.position.x, 0.7, v.holder.position.z));
+    }
+    return null;
+  }
+};
+
+setupStage(1, false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1467 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第21课 气象灾害 · 3D 沿海城镇防灾沙盘</title>
+<style>
+:root{--accent:#d97706;--accent-dark:#b45309;--green:#15803d;--ink:#2a2218;--line:#e3d3b6;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#48789f;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center;margin:0 1px}
+rt{font-size:.44em;color:#72614b;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(34,26,14,.22)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#5c4b34;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#6e5e48;font-weight:700}
+
+/* 顶中分步小助手 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(470px,calc(100vw - 635px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,250,238,.97);
+  border:2px solid #d97706;box-shadow:0 6px 18px rgba(120,62,12,.22);
+  font-size:13px;font-weight:800;color:#78350f;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#4a3c28;cursor:pointer;
+  box-shadow:0 3px 0 #cdbca0;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid var(--accent);color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(217,119,6,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上可收起窄版发现栏 */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:228px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(34,26,14,.22)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#6c5c45;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:11px;font-weight:800;
+  border:1.5px dashed #d7c5a4;color:#9b8a70;background:#faf4e8;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:148px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #ece0c9;font-size:12px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#15803d}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上阶段徽标 */
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #e3b978;
+  font-size:12.5px;font-weight:900;color:#78350f;box-shadow:0 4px 12px rgba(34,26,14,.16);pointer-events:none}
+
+/* 左下纯读数灾害/预警实况面板（无按钮，不占 U7） */
+#infoPanel{position:fixed;left:14px;bottom:14px;z-index:5;width:274px;padding:9px 12px;border-radius:16px;
+  background:rgba(17,29,44,.93);border:1.5px solid rgba(147,197,253,.55);
+  box-shadow:0 8px 22px rgba(10,18,30,.38);color:#f1f5f9;pointer-events:none}
+.ip-hd{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:900;color:#fde68a;margin-bottom:5px}
+.ip-body{font-size:11.8px;line-height:1.48;color:#e2e8f0;font-weight:700}
+.sig-row{display:flex;gap:5px;margin-top:6px}
+.sig-dot{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:10.5px;font-weight:900;opacity:.38;border:1.5px solid transparent}
+.sig-dot.b{background:#1d4ed8;color:#fff}
+.sig-dot.y{background:#ca8a04;color:#fff}
+.sig-dot.o{background:#ea580c;color:#fff}
+.sig-dot.r{background:#dc2626;color:#fff}
+.sig-dot.act{opacity:1;border-color:#fff;box-shadow:0 0 8px rgba(255,255,255,.45)}
+
+/* 红闪危险报警遮罩（安全试错） */
+#dangerFlash{position:fixed;inset:0;pointer-events:none;z-index:20;
+  background:radial-gradient(circle,rgba(220,38,38,0) 42%,rgba(220,38,38,.52) 100%);
+  opacity:0;transition:opacity .18s}
+#dangerFlash.show{opacity:1}
+
+/* 3D 浮标与名称标签 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.zn-tag{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:11px;
+  background:rgba(17,32,48,.88);color:#f8fafc;font-size:11px;font-weight:800;white-space:nowrap;
+  border:1.5px solid rgba(253,230,138,.60);box-shadow:0 3px 9px rgba(0,0,0,.26);text-align:center}
+.zn-tag.safe{background:rgba(21,128,61,.94);border-color:#86efac}
+.zn-tag.alert{background:rgba(185,28,28,.95);border-color:#fecaca}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.45)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.4s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}14%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-148%) scale(1)}100%{opacity:0;transform:translate(-50%,-188%) scale(.95)}}
+
+/* 底部极简 2 阶段切换胶囊（U7 严格 2 按钮 <= 4） */
+#stageBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:8px;padding:7px 11px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #dfcaa4;box-shadow:0 8px 24px rgba(26,20,10,.28)}
+.sbtn{height:38px;padding:0 15px;border-radius:12px;border:1.5px solid #dcc8a4;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:900;color:#5c4830;cursor:pointer;
+  box-shadow:0 3px 0 #d4c09e;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #b45309,0 0 0 0 rgba(217,119,6,.55)}50%{box-shadow:0 3px 0 #b45309,0 0 0 8px rgba(217,119,6,0)}}
+
+/* 通关彩带 + 结论巩固弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(28,20,10,.44);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(474px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(24,20,10,.34);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="dangerFlash"></div>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">👆 点前方 5 个灾害控制台查看真实危害</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè qì xiàng zāi hài">第21课 气象灾害</div>
+    <div class="hd-sub">活页 · 课本第 88 页「3D 沿海城镇气象灾害与四色预警防御沙盘」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🌪️</span>
+  <span id="guideTxt">第1步：点击前方 5 个 3D 灾害控制台，观察台风、寒潮、干旱、冰雹、大雾的真实危害！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🌪️ 阶段 1/2：探索 5 大气象灾害</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="tàn zāi hài">探5灾害</span>
+    <span class="st" id="st2" data-py="yù jǐng fáng yù">预警防御</span>
+    <span class="st" id="st3" data-py="huà xiǎn wéi yí">化险为夷</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="infoPanel">
+  <div class="ip-hd"><span id="ipTitle">🌪️ 当前实况：晴朗海滨小镇</span><span id="ipTag">已探 0/5</span></div>
+  <div class="ip-body" id="ipBody">点击前方 3D 灾害控制牌，亲眼看看 5 种常见气象灾害对房屋、农田、道路和海港的真实危害！</div>
+  <div class="sig-row" id="sigRow" style="display:none">
+    <span class="sig-dot b" id="sigB">蓝警</span>
+    <span class="sig-dot y" id="sigY">黄警</span>
+    <span class="sig-dot o" id="sigO">橙警</span>
+    <span class="sig-dot r" id="sigR">红警</span>
+  </div>
+</div>
+
+<div id="stageBar">
+  <button class="sbtn on" id="stageBtn1" type="button">🌪️ 1. 探5大灾害</button>
+  <button class="sbtn" id="stageBtn2" type="button">🛡️ 2. 台风四色防御</button>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la xué huì fáng zāi huà xiǎn wéi yí">太棒啦！学会防灾化险为夷！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>常见气象灾害有<b>台风、寒潮、干旱、冰雹、大雾</b>等；收到台风<b>蓝→黄→橙→红</b>预警时，要及时<b>收花盆、加固门窗、船只回港、关闭泳场、停课居家切勿外出</b>，保障生命安全！
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">气象台发布台风红色预警信号，小学生最正确的做法是哪一项？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">🏠 停课居家、关好加固门窗，切勿外出</button>
+        <button class="qopt" type="button" data-hint="太危险啦！台风红色预警风力极大，高空坠物和暴雨内涝随时威胁生命，千万不能外出骑车！">🚲 趁停课骑自行车出去看风景</button>
+        <button class="qopt" type="button" data-hint="绝对不行！台风会掀起巨浪和风暴潮，海滨泳场必须关闭，远离海边才能保护安全！">🌊 跑去海滨泳场看大浪游泳</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k3b'); } catch (e) {}
+
+var LESSON_ID = 'k3b-21';
+var BOOK_PROGRESS_KEY = 'xk_k3b_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k3b'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线豆包语音 ===== */
+var actx = null;
+function beep(freqs, dur) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.08);
+      g.gain.setValueAtTime(0.001, t + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + (dur || 0.2));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#f59e0b', '#22c55e', '#38bdf8', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 84; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js r147 沿海城镇灾害与防御沙盘（严禁 sRGBEncoding + Toon） ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#5a98c7');
+var camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.1, 85);
+camera.position.set(0.20, 5.75, 9.85);
+camera.lookAt(-0.45, 0.65, 0.20);
+
+// 去塑料感三光配方
+var hemiL = new THREE.HemisphereLight(0xe5f2ff, 0x3b2a1c, 0.64);
+scene.add(hemiL);
+var sunL = new THREE.DirectionalLight(0xfffaf0, 1.08);
+sunL.position.set(-5.4, 10.6, 5.8);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -8.5; sunL.shadow.camera.right = 8.5;
+sunL.shadow.camera.top = 7.5; sunL.shadow.camera.bottom = -7.5;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x88aadd, 0.30);
+rimL.position.set(6.0, 5.0, -4.5);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([108,108,108,255, 178,178,178,255, 232,232,232,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+// 暖木色防灾沙盘桌底
+var deskTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#5a3b24'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 90; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(26,13,5,0.14)' : 'rgba(150,104,60,0.09)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+deskTex.wrapS = deskTex.wrapT = THREE.RepeatWrapping; deskTex.repeat.set(3, 2);
+var deskFloor = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: deskTex }));
+deskFloor.rotation.x = -Math.PI / 2; deskFloor.position.y = -0.14; deskFloor.receiveShadow = true;
+scene.add(deskFloor);
+
+var live = new THREE.Group();
+scene.add(live);
+
+// 沙盘底座木框（居中偏左，留出右上 #notes）
+var boxBase = mesh(new THREE.BoxGeometry(8.9, 0.24, 4.9), toon('#7c5332'));
+boxBase.position.set(-0.55, -0.02, -0.05);
+live.add(boxBase);
+
+// 左半边陆地草坪
+var landMat = toon('#56a352');
+var landMesh = mesh(new THREE.BoxGeometry(5.85, 0.16, 4.55), landMat);
+landMesh.position.set(-1.90, 0.12, -0.05);
+live.add(landMesh);
+
+// 沙滩过渡带
+var beachMesh = mesh(new THREE.BoxGeometry(1.15, 0.13, 4.55), toon('#eab86f'));
+beachMesh.position.set(1.22, 0.09, -0.05);
+live.add(beachMesh);
+
+// 右侧大海湾
+var seaMat = toon('#0284c7');
+var seaMesh = mesh(new THREE.BoxGeometry(2.10, 0.10, 4.55), seaMat);
+seaMesh.position.set(2.65, 0.06, -0.05);
+live.add(seaMesh);
+
+// 石砌避风港防波堤（右上角海岸凹湾）
+var wallMat = toon('#64748b');
+var pier1 = mesh(new THREE.BoxGeometry(1.35, 0.28, 0.24), wallMat); pier1.position.set(2.35, 0.20, -1.65); live.add(pier1);
+var pier2 = mesh(new THREE.BoxGeometry(0.24, 0.28, 1.35), wallMat); pier2.position.set(2.92, 0.20, -1.05); live.add(pier2);
+
+// 沿海主干道
+var roadMesh = mesh(new THREE.BoxGeometry(5.6, 0.03, 0.66), toon('#475569'));
+roadMesh.position.set(-1.82, 0.21, 0.72);
+live.add(roadMesh);
+for (var ri = 0; ri < 6; ri++) {
+  var dash = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.07), new THREE.MeshBasicMaterial({ color: '#fde047' }));
+  dash.rotation.x = -Math.PI / 2; dash.position.set(-4.0 + ri * 0.88, 0.23, 0.72);
+  live.add(dash);
+}
+
+// 农田地块（支持绿油油 vs 干旱龟裂 vs 寒潮结冰切换）
+var farmGreenTex = ctex(256, 180, function (g, w, h) {
+  g.fillStyle = '#4d7c0f'; g.fillRect(0, 0, w, h);
+  for (var y = 16; y < h; y += 26) {
+    g.fillStyle = '#65a30d'; g.fillRect(8, y, w - 16, 14);
+  }
+});
+var farmCrackTex = ctex(256, 180, function (g, w, h) {
+  g.fillStyle = '#c29b59'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#6b421c'; g.lineWidth = 4;
+  [[20,25,90,80,170,40,235,95],[45,155,120,100,195,145],[90,80,115,165],[170,40,188,120]].forEach(function (pts) {
+    g.beginPath(); g.moveTo(pts[0], pts[1]);
+    for (var i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
+    g.stroke();
+  });
+});
+var farmIceTex = ctex(256, 180, function (g, w, h) {
+  g.fillStyle = '#dbeafe'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#93c5fd'; g.lineWidth = 3;
+  for (var i = 0; i < 16; i++) {
+    g.beginPath(); g.moveTo(Math.random() * w, Math.random() * h); g.lineTo(Math.random() * w, Math.random() * h); g.stroke();
+  }
+});
+var farmMat = new THREE.MeshLambertMaterial({ map: farmGreenTex });
+var farmMesh = mesh(new THREE.BoxGeometry(2.05, 0.05, 1.08), farmMat);
+farmMesh.position.set(-1.35, 0.22, -0.25);
+live.add(farmMesh);
+
+// 农田绿苗（干旱时枯黄弯曲）
+var cropMat = toon('#22c55e');
+var crops = [];
+for (var ci = 0; ci < 8; ci++) {
+  var cx = -2.1 + (ci % 4) * 0.50, cz = -0.52 + Math.floor(ci / 4) * 0.52;
+  var cr = mesh(new THREE.ConeGeometry(0.11, 0.36, 7), cropMat);
+  cr.position.set(cx, 0.40, cz);
+  live.add(cr);
+  crops.push(cr);
+}
+
+// 城市内涝积水层（台风时涨水）
+var floodMesh = new THREE.Mesh(
+  new THREE.BoxGeometry(5.6, 0.08, 1.85),
+  new THREE.MeshBasicMaterial({ color: '#0ea5e9', transparent: true, opacity: 0.0, depthWrite: false })
+);
+floodMesh.position.set(-1.82, 0.24, 0.55);
+live.add(floodMesh);
+
+/* ===== 核心建筑与防御目标 3D 模型 ===== */
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+var townTargets = []; // 供拖拽投放的 3D 城镇区域碰撞体
+
+function addTownTarget(key, x, y, z, w, h, d) {
+  var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), HIT_MAT);
+  m.position.set(x, y, z); m.userData.targetKey = key;
+  live.add(m); townTargets.push(m);
+}
+
+// 1. 海滨居民楼（阳台花盆 + 玻璃门窗 + 屋顶瓦片 + 安全室内灯）
+var homeGrp = new THREE.Group();
+homeGrp.position.set(-3.35, 0.20, -0.95);
+live.add(homeGrp);
+var homeWall = mesh(new THREE.BoxGeometry(1.75, 1.55, 1.25), toon('#fef3c7')); homeWall.position.y = 0.78; homeGrp.add(homeWall);
+var roofSlabs = [];
+[-0.45, 0.45].forEach(function (rx) {
+  var rsl = mesh(new THREE.BoxGeometry(0.95, 0.14, 1.42), toon('#c2410c'));
+  rsl.position.set(rx, 1.66, 0);
+  rsl.rotation.z = rx < 0 ? 0.22 : -0.22;
+  homeGrp.add(rsl);
+  roofSlabs.push({ m: rsl, baseY: 1.66, baseRot: rsl.rotation.z });
+});
+// 居民楼窗户 + 加固防风米字胶带
+var homeWinMat = toon('#38bdf8');
+var winL = mesh(new THREE.BoxGeometry(0.46, 0.44, 0.08), homeWinMat); winL.position.set(-0.42, 0.62, 0.64); homeGrp.add(winL);
+var winR = mesh(new THREE.BoxGeometry(0.46, 0.44, 0.08), homeWinMat); winR.position.set(0.42, 0.62, 0.64); homeGrp.add(winR);
+var winTapeGrp = new THREE.Group();
+[-0.42, 0.42].forEach(function (wx) {
+  var t1 = mesh(new THREE.BoxGeometry(0.50, 0.06, 0.04), toon('#facc15')); t1.position.set(wx, 0.62, 0.69); t1.rotation.z = 0.72; winTapeGrp.add(t1);
+  var t2 = mesh(new THREE.BoxGeometry(0.50, 0.06, 0.04), toon('#facc15')); t2.position.set(wx, 0.62, 0.69); t2.rotation.z = -0.72; winTapeGrp.add(t2);
+});
+winTapeGrp.visible = false;
+homeGrp.add(winTapeGrp);
+
+// 2 楼阳台 + 3 盆阳台花盆（防御时收进室内！）
+var balcony = mesh(new THREE.BoxGeometry(1.52, 0.10, 0.48), toon('#cbd5e1')); balcony.position.set(0, 1.06, 0.78); homeGrp.add(balcony);
+var rail = mesh(new THREE.BoxGeometry(1.52, 0.22, 0.05), toon('#64748b')); rail.position.set(0, 1.20, 1.00); homeGrp.add(rail);
+var potsGrp = new THREE.Group();
+potsGrp.position.set(0, 1.12, 0.84);
+homeGrp.add(potsGrp);
+[-0.45, 0, 0.45].forEach(function (px, idx) {
+  var pot = mesh(new THREE.CylinderGeometry(0.09, 0.065, 0.14, 10), toon('#b45309')); pot.position.set(px, 0.07, 0); potsGrp.add(pot);
+  var fl = mesh(new THREE.SphereGeometry(0.095, 10, 8), toon(idx === 1 ? '#f43f5e' : '#22c55e')); fl.position.set(px, 0.19, 0); potsGrp.add(fl);
+});
+addTownTarget('home', -3.35, 1.0, -0.80, 2.1, 2.2, 1.8);
+
+// 2. 沿海小学（停课护生目标）
+var schoolGrp = new THREE.Group();
+schoolGrp.position.set(-1.15, 0.20, -1.45);
+live.add(schoolGrp);
+var schBody = mesh(new THREE.BoxGeometry(1.65, 1.08, 0.95), toon('#e0f2fe')); schBody.position.y = 0.54; schoolGrp.add(schBody);
+var schRoof = mesh(new THREE.BoxGeometry(1.78, 0.16, 1.06), toon('#dc2626')); schRoof.position.y = 1.14; schoolGrp.add(schRoof);
+var schSignTex = ctex(220, 72, function (g, w, h) {
+  g.fillStyle = '#1d4ed8'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#fff'; g.font = 'bold 34px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText('海滨小学', w / 2, 48);
+});
+var schSign = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.36), new THREE.MeshBasicMaterial({ map: schSignTex }));
+schSign.position.set(0, 0.82, 0.49); schoolGrp.add(schSign);
+var schoolClosedBadge = new THREE.Mesh(
+  new THREE.PlaneGeometry(1.22, 0.40),
+  new THREE.MeshBasicMaterial({ map: ctex(220, 72, function (g, w, h) {
+    g.fillStyle = '#15803d'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#fde047'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
+    g.fillStyle = '#fff'; g.font = 'bold 30px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('✅ 已停课居家', w / 2, 46);
+  }) })
+);
+schoolClosedBadge.position.set(0, 0.36, 0.52);
+schoolClosedBadge.visible = false;
+schoolGrp.add(schoolClosedBadge);
+addTownTarget('school', -1.15, 0.85, -1.40, 1.9, 1.6, 1.4);
+
+// 3. 道路小红车（冰雹砸顶 / 大雾开黄灯）+ 行道树（大风狂弯）
+var carGrp = new THREE.Group();
+carGrp.position.set(-2.25, 0.22, 0.72);
+live.add(carGrp);
+var carBase = mesh(new THREE.BoxGeometry(0.76, 0.22, 0.40), toon('#ef4444')); carBase.position.y = 0.14; carGrp.add(carBase);
+var carTop = mesh(new THREE.BoxGeometry(0.42, 0.18, 0.34), toon('#fca5a5')); carTop.position.set(-0.04, 0.32, 0); carGrp.add(carTop);
+var headBeam = new THREE.Mesh(
+  new THREE.ConeGeometry(0.28, 0.95, 12),
+  new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.0, depthWrite: false })
+);
+headBeam.rotation.z = Math.PI / 2; headBeam.position.set(0.84, 0.16, 0); carGrp.add(headBeam);
+
+var trees = [];
+[[-4.05, 0.22, 0.15], [-0.15, 0.22, 0.12], [0.42, 0.22, -0.58]].forEach(function (tp) {
+  var tg = new THREE.Group(); tg.position.set(tp[0], tp[1], tp[2]); live.add(tg);
+  var trunk = mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.44, 8), toon('#78350f')); trunk.position.y = 0.22; tg.add(trunk);
+  var crown = mesh(new THREE.SphereGeometry(0.30, 12, 10), toon('#16a34a')); crown.position.y = 0.58; tg.add(crown);
+  trees.push(tg);
+});
+
+// 4. 海滨泳场（阳伞 + 关闭警戒栏 + 安全试错巨浪）
+var beachGrp = new THREE.Group();
+beachGrp.position.set(1.18, 0.16, 0.52);
+live.add(beachGrp);
+var umbGrp = new THREE.Group(); beachGrp.add(umbGrp);
+var umbPole = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.72, 8), toon('#e2e8f0')); umbPole.position.y = 0.36; umbGrp.add(umbPole);
+var umbTop = mesh(new THREE.ConeGeometry(0.46, 0.22, 12), toon('#f43f5e')); umbTop.position.y = 0.72; umbGrp.add(umbTop);
+
+var beachGateGrp = new THREE.Group();
+var gateBar = mesh(new THREE.BoxGeometry(0.10, 0.10, 1.35), toon('#ef4444')); gateBar.position.set(-0.32, 0.34, 0); beachGateGrp.add(gateBar);
+var gateSign = new THREE.Mesh(
+  new THREE.PlaneGeometry(0.95, 0.36),
+  new THREE.MeshBasicMaterial({ map: ctex(200, 76, function (g, w, h) {
+    g.fillStyle = '#dc2626'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fff'; g.font = 'bold 30px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+    g.fillText('泳场已关闭', w / 2, 48);
+  }) })
+);
+gateSign.position.set(0, 0.62, 0.35); beachGateGrp.add(gateSign);
+beachGateGrp.visible = false;
+beachGrp.add(beachGateGrp);
+addTownTarget('beach', 1.18, 0.65, 0.52, 1.4, 1.4, 1.6);
+
+// 5. 渔船（从外海驶入石砌避风港）
+var boatGrp = new THREE.Group();
+var boatOpenPos = new THREE.Vector3(2.65, 0.15, 0.65);
+var boatSafePos = new THREE.Vector3(2.22, 0.15, -1.05);
+boatGrp.position.copy(boatOpenPos);
+live.add(boatGrp);
+var hull = mesh(new THREE.BoxGeometry(0.74, 0.20, 0.36), toon('#f8fafc')); hull.position.y = 0.10; boatGrp.add(hull);
+var cabin = mesh(new THREE.BoxGeometry(0.32, 0.22, 0.26), toon('#ef4444')); cabin.position.set(-0.08, 0.28, 0); boatGrp.add(cabin);
+var mast = mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.62, 8), toon('#78350f')); mast.position.set(0.16, 0.42, 0); boatGrp.add(mast);
+var sail = mesh(new THREE.ConeGeometry(0.22, 0.44, 3), toon('#fde047')); sail.position.set(0.16, 0.48, 0); boatGrp.add(sail);
+addTownTarget('boat', 2.55, 0.55, 0.45, 1.5, 1.4, 2.2);
+
+// 安全试错动态演员：外出骑车人 & 海边巨浪
+var cyclistGrp = new THREE.Group();
+cyclistGrp.position.set(-0.65, 0.24, 0.72);
+cyclistGrp.visible = false;
+live.add(cyclistGrp);
+var bikeBody = mesh(new THREE.BoxGeometry(0.55, 0.14, 0.10), toon('#ef4444')); bikeBody.position.y = 0.18; cyclistGrp.add(bikeBody);
+var riderBody = mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.32, 10), toon('#fbbf24')); riderBody.position.y = 0.40; cyclistGrp.add(riderBody);
+var riderHead = mesh(new THREE.SphereGeometry(0.10, 10, 8), toon('#fde68a')); riderHead.position.y = 0.62; cyclistGrp.add(riderHead);
+
+var surgeWave = mesh(new THREE.CylinderGeometry(0.38, 0.42, 1.65, 14), toon('#0284c7', { transparent: true, opacity: 0.88 }));
+surgeWave.rotation.x = Math.PI / 2;
+surgeWave.position.set(1.68, 0.42, 0.52);
+surgeWave.visible = false;
+live.add(surgeWave);
+
+// 6. 3D 气象台台风四色预警立牌（阶段2 显示于右中后方，避开小学屋顶与 #notes）
+var warnBoardGrp = new THREE.Group();
+warnBoardGrp.position.set(0.92, 0.24, -1.52);
+warnBoardGrp.visible = false;
+live.add(warnBoardGrp);
+var wbPole = mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.68, 10), toon('#475569')); wbPole.position.y = 0.34; warnBoardGrp.add(wbPole);
+var wbCv = document.createElement('canvas'); wbCv.width = 360; wbCv.height = 200;
+var wbCtx = wbCv.getContext('2d');
+var wbTex = new THREE.CanvasTexture(wbCv);
+var wbScreen = new THREE.Mesh(new THREE.PlaneGeometry(1.78, 0.98), new THREE.MeshBasicMaterial({ map: wbTex }));
+wbScreen.position.set(0, 1.12, 0.06); warnBoardGrp.add(wbScreen);
+var wbBack = mesh(new THREE.BoxGeometry(1.88, 1.06, 0.10), toon('#1e293b')); wbBack.position.set(0, 1.12, 0); warnBoardGrp.add(wbBack);
+
+function drawWarnBoard(levelIdx) {
+  var levels = [
+    { name: '台风蓝色预警', bg: '#1d4ed8', sub: '关好门窗 · 收好阳台花盆', tag: 'IV 级' },
+    { name: '台风黄色预警', bg: '#ca8a04', sub: '船只回港 · 关闭海滨泳场', tag: 'III 级' },
+    { name: '台风橙色预警', bg: '#ea580c', sub: '停课 · 避免外出注意防风', tag: 'II 级' },
+    { name: '台风红色预警', bg: '#dc2626', sub: '停课居家 · 切勿外出避险！', tag: 'I 级' },
+    { name: '防灾防御全部就绪', bg: '#15803d', sub: '城镇稳稳扛过台风 · 化险为夷！', tag: '安全' }
+  ];
+  var lv = levels[Math.min(4, levelIdx)];
+  var g = wbCtx, w = 360, h = 200;
+  g.fillStyle = lv.bg; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#ffffff'; g.lineWidth = 8; g.strokeRect(8, 8, w - 16, h - 16);
+  g.fillStyle = '#ffffff'; g.textAlign = 'center';
+  g.font = 'bold 24px "Microsoft YaHei",sans-serif'; g.fillText('⚠️ 气象台预警信号 · ' + lv.tag, w / 2, 52);
+  g.font = 'bold 40px "Microsoft YaHei",sans-serif'; g.fillText(lv.name, w / 2, 114);
+  g.fillStyle = '#fef08a'; g.font = 'bold 22px "Microsoft YaHei",sans-serif'; g.fillText(lv.sub, w / 2, 166);
+  wbTex.needsUpdate = true;
+}
+drawWarnBoard(0);
+
+/* ===== 3D 动态天气粒子与大雾层 ===== */
+var fxParticles = [];
+var rainGeo = new THREE.BoxGeometry(0.03, 0.36, 0.03);
+var snowGeo = new THREE.SphereGeometry(0.055, 7, 7);
+var hailGeo = new THREE.SphereGeometry(0.095, 8, 8);
+var rainMat = new THREE.MeshBasicMaterial({ color: '#bae6fd' });
+var snowMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+var hailMat = toon('#e0f2fe');
+for (var fi = 0; fi < 46; fi++) {
+  var pm = new THREE.Mesh(rainGeo, rainMat);
+  pm.visible = false;
+  scene.add(pm);
+  fxParticles.push({ m: pm, x: -4.2 + Math.random() * 7.6, y: 0.4 + Math.random() * 4.2, z: -2.0 + Math.random() * 3.8, spd: 3.5 + Math.random() * 2.4 });
+}
+// 3D 大雾飘浮层
+var fogSheets = [];
+for (var fgi = 0; fgi < 5; fgi++) {
+  var fg = new THREE.Mesh(
+    new THREE.PlaneGeometry(7.6, 1.35),
+    new THREE.MeshBasicMaterial({ color: '#f1f5f9', transparent: true, opacity: 0.0, depthWrite: false, side: THREE.DoubleSide })
+  );
+  fg.position.set(-0.6, 0.72 + (fgi % 2) * 0.45, -1.2 + fgi * 0.68);
+  live.add(fg);
+  fogSheets.push(fg);
+}
+// 烈日太阳球（干旱模式）
+var droughtSun = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 14), new THREE.MeshBasicMaterial({ color: '#fde047' }));
+droughtSun.position.set(-2.8, 3.6, -2.2);
+droughtSun.visible = false;
+live.add(droughtSun);
+
+/* ===== 阶段 1 前台 3D 灾害控制台（5 块实体 3D 按钮牌，U7 零额外 HTML 按钮！） ===== */
+var dockS1 = new THREE.Group();
+live.add(dockS1);
+var DISASTERS = [
+  { id: 'typhoon', name: '台风', ico: '🌪️', col: '#1d4ed8', x: -2.95,
+    title: '🌪️ 台风危害演示',
+    shortDesc: '狂风掀瓦吹树，暴雨引发内涝山洪',
+    desc: '狂风掀翻屋瓦、吹弯树木、巨浪拍岸，暴雨引发街道内涝与山洪！',
+    speech: '台风会带来狂风和暴雨，大风能掀翻屋瓦、损坏电力设施，暴雨还会引发街道内涝和山洪！' },
+  { id: 'cold',    name: '寒潮', ico: '❄️', col: '#0284c7', x: -1.80,
+    title: '❄️ 寒潮危害演示',
+    shortDesc: '气温骤降冰冻，农田受冻路面打滑',
+    desc: '气温骤降、大风雨雪结冰，农作物受冻害，路面结冰易打滑！',
+    speech: '寒潮会让气温在短时间内剧烈下降，带来雨雪冰冻，冻坏农作物并让路面结冰打滑！' },
+  { id: 'drought', name: '干旱', ico: '☀️', col: '#d97706', x: -0.65,
+    title: '☀️ 干旱危害演示',
+    shortDesc: '长期少雨酷热，土地龟裂作物枯萎',
+    desc: '长期少雨酷热，农田土地龟裂、作物枯萎、人畜饮水困难！',
+    speech: '长期不下雨会造成干旱，农田土地干裂成块，庄稼枯萎，人们的生活用水也会变得困难！' },
+  { id: 'hail',    name: '冰雹', ico: '⛈️', col: '#6d28d9', x: 0.50,
+    title: '⛈️ 冰雹危害演示',
+    shortDesc: '坚硬冰粒骤降，砸坏屋顶车辆作物',
+    desc: '强对流降下坚硬冰球，砸坏车辆屋顶与农作物，户外人员极易受伤！',
+    speech: '冰雹是从强对流积雨云里砸下的坚硬冰块，会砸坏屋顶、汽车和庄稼，遇到冰雹要立刻进室内躲避！' },
+  { id: 'fog',     name: '大雾', ico: '🌫️', col: '#475569', x: 1.65,
+    title: '🌫️ 大雾危害演示',
+    shortDesc: '浓雾锁城能见度低，交通出行易发事故',
+    desc: '浓雾锁城，能见度极低，汽车必须开启雾灯慢行，容易发生交通事故！',
+    speech: '大雾会让能见度大幅降低，马路和港口白茫茫一片，车辆和船只极易发生碰撞事故！' }
+];
+var disPads = {}, disPadHits = [];
+DISASTERS.forEach(function (d) {
+  var g = new THREE.Group();
+  g.position.set(d.x, 0.04, 1.88);
+  dockS1.add(g);
+  var tex = ctex(180, 130, function (ctx, w, h) {
+    ctx.fillStyle = '#fffdf8'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = d.col; ctx.lineWidth = 10; ctx.strokeRect(5, 5, w - 10, h - 10);
+    ctx.font = 'bold 46px "Segoe UI Emoji","Microsoft YaHei",sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(d.ico, w / 2, 62);
+    ctx.fillStyle = '#0f172a'; ctx.font = 'bold 34px "Microsoft YaHei",sans-serif';
+    ctx.fillText(d.name, w / 2, 110);
+  });
+  var block = mesh(new THREE.BoxGeometry(0.96, 0.18, 0.72), [
+    toon(d.col), toon(d.col), new THREE.MeshLambertMaterial({ map: tex }), toon(d.col), toon(d.col), toon(d.col)
+  ]);
+  block.position.y = 0.09; g.add(block);
+  var ledMat = toon('#94a3b8');
+  var led = mesh(new THREE.SphereGeometry(0.075, 10, 8), ledMat); led.position.set(0.36, 0.21, -0.24); g.add(led);
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.56, 0.86), HIT_MAT);
+  hit.position.y = 0.24; hit.userData.disId = d.id; g.add(hit);
+  disPadHits.push(hit);
+  disPads[d.id] = { def: d, g: g, ledMat: ledMat };
+});
+
+/* ===== 阶段 2 前台 3D 应急防御指令块（5 正确防御 + 2 危险安全试错，拖拽+单点双通道！） ===== */
+var dockS2 = new THREE.Group();
+dockS2.visible = false;
+live.add(dockS2);
+
+var ACTIONS = [
+  { id: 'act_pots',  name: '收阳台花盆', ico: '🌸', col: '#15803d', target: 'home',   trap: false, x: -2.95,
+    msg: '✅ 已将阳台花盆移进室内，防止大风吹落砸伤行人！' },
+  { id: 'act_win',   name: '贴条加固窗', ico: '🛡️', col: '#0284c7', target: 'home',   trap: false, x: -2.10,
+    msg: '✅ 已用米字胶带加固门窗，防止台风吹碎玻璃！' },
+  { id: 'act_boat',  name: '渔船回港避', ico: '⛵', col: '#0369a1', target: 'boat',   trap: false, x: -1.25,
+    msg: '✅ 渔船已驶入防波堤避风港，避开外海狂风巨浪！' },
+  { id: 'trap_bike', name: '红警去骑车', ico: '🚲', col: '#b45309', target: 'road',   trap: true,  x: -0.40,
+    msg: '⚠️ 危险！台风红警严禁外出骑车，高空坠物和阵风会吹翻车辆！快选「停课居家」！' },
+  { id: 'act_beach', name: '关海滨泳场', ico: '⚠️', col: '#ca8a04', target: 'beach',  trap: false, x: 0.45,
+    msg: '✅ 海滨泳场已拉起警戒线关闭，收好阳伞禁止下海！' },
+  { id: 'trap_swim', name: '海边看大浪', ico: '🏊', col: '#9a3412', target: 'beach',  trap: true,  x: 1.30,
+    msg: '⚠️ 险情警报！台风会掀起致命风暴潮巨浪，严禁去海边游泳观浪！快选「关海滨泳场」！' },
+  { id: 'act_home',  name: '红警停课居家', ico: '🏠', col: '#dc2626', target: 'school', trap: false, x: 2.15,
+    msg: '✅ 学校已停课，全员居家关紧门窗安全避险！' }
+];
+var ACT_RECS = {}, actVisMeshes = [], actHitMeshes = [];
+ACTIONS.forEach(function (a) {
+  var g = new THREE.Group();
+  var tex = ctex(180, 148, function (ctx, w, h) {
+    ctx.fillStyle = '#fffdf8'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = a.col; ctx.lineWidth = 9; ctx.strokeRect(5, 5, w - 10, h - 10);
+    ctx.font = 'bold 46px "Segoe UI Emoji","Microsoft YaHei",sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(a.ico, w / 2, 62);
+    ctx.fillStyle = '#0f172a'; ctx.font = 'bold 26px "Microsoft YaHei",sans-serif';
+    ctx.fillText(a.name, w / 2, 118);
+  });
+  var bMat = toon(a.col);
+  var block = mesh(new THREE.BoxGeometry(0.76, 0.16, 0.72), [
+    bMat, bMat, new THREE.MeshLambertMaterial({ map: tex }), bMat, bMat, bMat
+  ]);
+  block.position.y = 0.08; g.add(block);
+  var hit = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.56, 0.84), HIT_MAT);
+  hit.position.y = 0.22; hit.userData.isHit = true; g.add(hit);
+  var home = new THREE.Vector3(a.x, 0.04, 1.88);
+  g.position.copy(home);
+  dockS2.add(g);
+
+  var rec = { id: a.id, def: a, g: g, bMat: bMat, home: home, goal: home.clone(), done: false, shakeT: 0 };
+  g.traverse(function (ch) {
+    if (ch.isMesh) {
+      ch.userData.actRef = rec;
+      if (ch.userData.isHit) actHitMeshes.push(ch);
+      else actVisMeshes.push(ch);
+    }
+  });
+  ACT_RECS[a.id] = rec;
+});
+
+// 城镇关键区域浮标
+var zoneTags = {};
+[
+  { key: 'home',   label: '🏠 居民楼阳台', pos: new THREE.Vector3(-3.35, 2.02, -0.95) },
+  { key: 'school', label: '🏫 海滨小学',   pos: new THREE.Vector3(-1.15, 1.55, -1.45) },
+  { key: 'beach',  label: '🌊 海滨泳场',   pos: new THREE.Vector3(1.18, 1.18, 0.52) },
+  { key: 'boat',   label: '⛵ 外海渔船',   pos: new THREE.Vector3(2.65, 1.05, 0.65) }
+].forEach(function (zt) {
+  var el = document.createElement('div');
+  el.className = 'zn-tag';
+  el.textContent = zt.label;
+  $('#nameTags').appendChild(el);
+  zoneTags[zt.key] = { el: el, pos: zt.pos, baseLabel: zt.label };
+});
+
+/* ===== 状态机 ===== */
+var state = {
+  stage: 1, // 1 = 探5灾害, 2 = 台风四色防御
+  activeDisaster: 'clear',
+  explored: {},
+  defenses: { act_pots: false, act_win: false, act_boat: false, act_beach: false, act_home: false },
+  dangerTrialCount: 0,
+  dangerTimer: 0,
+  dangerKind: null
+};
+var found = {}, stamps = { s1: false, s2: false, s3: false };
+var celebrated = false, demo = false, resetGen = 0;
+var curGuideSpeech = '';
+var urgentTarget = null, urgentText = '', urgentUntil = 0;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(worldPos, text, cls) {
+  var p = projectToScreen(worldPos);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(135, Math.min(window.innerWidth - 265, p.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 105, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2420);
+}
+function setUrgent(targetKey, txt) {
+  urgentTarget = targetKey;
+  urgentText = txt;
+  urgentUntil = performance.now() + 4500;
+  $('#guideBar').classList.add('warn');
+  safeDelay(function () { $('#guideBar').classList.remove('warn'); }, 3200);
+}
+
+function addDiscovery(key, stampKey, html, spoken) {
+  if (!found[key]) {
+    found[key] = true;
+    var el = document.createElement('div');
+    el.className = 'stk';
+    el.innerHTML = html;
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    var sEl = $('#' + stampKey.replace('s', 'st'));
+    if (sEl) sEl.classList.add('lit');
+  }
+  if (!demo && !celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, true);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.24);
+    $('#winToast').classList.add('show');
+    speak('太棒啦！你探明了5大气象灾害，并按台风四色预警完成全部防御措施，成功化险为夷！快来答对题目领小红花吧！', true);
+    updateGuide(false);
+    return;
+  }
+  updateGuide(false);
+  if (spoken && !demo) speak(spoken);
+}
+
+function countDefenses() {
+  return Object.keys(state.defenses).filter(function (k) { return state.defenses[k]; }).length;
+}
+
+function applyDisasterVisual(id) {
+  state.activeDisaster = id;
+  var skyMap = { clear: '#5a98c7', typhoon: '#334155', cold: '#64748b', drought: '#d97706', hail: '#3f4b5e', fog: '#cbd5e1' };
+  scene.background.set(skyMap[id] || '#5a98c7');
+  sunL.intensity = id === 'drought' ? 1.38 : (id === 'typhoon' || id === 'hail' ? 0.58 : (id === 'fog' ? 0.65 : 1.08));
+  droughtSun.visible = (id === 'drought');
+
+  // 农田贴图切换
+  farmMat.map = id === 'drought' ? farmCrackTex : (id === 'cold' ? farmIceTex : farmGreenTex);
+  farmMat.needsUpdate = true;
+  landMat.color.set(id === 'drought' ? '#b89452' : (id === 'cold' ? '#cbd5e1' : '#56a352'));
+  cropMat.color.set(id === 'drought' ? '#ca8a04' : (id === 'cold' ? '#bae6fd' : '#22c55e'));
+  headBeam.material.opacity = id === 'fog' ? 0.55 : 0.0;
+
+  // 配置 3D 粒子外形
+  fxParticles.forEach(function (fp) {
+    if (id === 'typhoon') { fp.m.visible = true; fp.m.geometry = rainGeo; fp.m.material = rainMat; fp.m.rotation.z = 0.35; }
+    else if (id === 'cold') { fp.m.visible = true; fp.m.geometry = snowGeo; fp.m.material = snowMat; fp.m.rotation.z = 0; }
+    else if (id === 'hail') { fp.m.visible = true; fp.m.geometry = hailGeo; fp.m.material = hailMat; fp.m.rotation.z = 0; }
+    else { fp.m.visible = false; }
+  });
+}
+
+function updateWarningHUD() {
+  var cnt = countDefenses();
+  var lv = cnt === 0 ? 0 : (cnt <= 2 ? 1 : (cnt === 3 ? 2 : (cnt === 4 ? 3 : 4)));
+  drawWarnBoard(lv);
+  $('#sigRow').style.display = state.stage === 2 ? 'flex' : 'none';
+  ['sigB', 'sigY', 'sigO', 'sigR'].forEach(function (sid, idx) {
+    $('#' + sid).classList.toggle('act', lv === idx || (lv === 4 && idx === 3));
+  });
+  if (state.stage === 2) {
+    var titles = ['🔵 蓝色预警 · 初始防御', '🟡 黄色预警 · 强化防风', '🟠 橙色预警 · 严阵以待', '🔴 红色预警 · 最高避险', '✅ 全部防御就绪 · 化险为夷'];
+    var descs = [
+      '台风逼近！请拖或点前方正确防灾块：先收阳台花盆、加固门窗！（小心分辨危险错误选项哦！）',
+      '风浪升级！快让渔船回港避风、关闭海滨泳场！',
+      '台风风力持续增强！检查剩下的防灾措施，千万别选危险行为！',
+      '红色最高警报！必须停课居家、切勿外出，完成最后一步守护小镇！',
+      '5 项防御全部就位！海滨小镇成功抵御台风袭击，零受损化险为夷！'
+    ];
+    $('#ipTitle').textContent = titles[lv];
+    $('#ipTag').textContent = '防御 ' + cnt + '/5';
+    $('#ipBody').textContent = descs[lv];
+  }
+}
+
+function switchStage(n, speakIt) {
+  state.stage = n;
+  dockS1.visible = (n === 1);
+  dockS2.visible = (n === 2);
+  warnBoardGrp.visible = (n === 2);
+  $('#stageBtn1').classList.toggle('on', n === 1);
+  $('#stageBtn2').classList.toggle('on', n === 2);
+  $('#stageBtn2').classList.remove('pulse');
+  urgentTarget = null;
+  if (n === 2) {
+    applyDisasterVisual(countDefenses() >= 5 ? 'clear' : 'typhoon');
+    updateWarningHUD();
+  } else {
+    $('#sigRow').style.display = 'none';
+    var expCnt = Object.keys(state.explored).length;
+    $('#ipTitle').textContent = '🌪️ 气象灾害观测台';
+    $('#ipTag').textContent = '已探 ' + expCnt + '/5';
+    $('#ipBody').textContent = '点击前方 5 个 3D 灾害控制牌，亲眼对比台风、寒潮、干旱、冰雹、大雾的真实危害！';
+  }
+  updateGuide(!!speakIt);
+}
+
+function updateGuide(speakIt) {
+  var bar = $('#guideBar');
+  var pb = $('#phaseBadge');
+  $('#stageBtn2').classList.remove('pulse');
+  var expCnt = Object.keys(state.explored).length;
+  var defCnt = countDefenses();
+  if (celebrated) {
+    pb.textContent = '🏆 全部通关 · 自由防灾探索';
+    curGuideSpeech = '太棒啦！全部防灾任务通关啦！你可以自由切换 5 大灾害或重演预警防风！';
+    $('#guideIco').textContent = '🏆';
+  } else if (state.stage === 1) {
+    pb.textContent = '🌪️ 阶段 1/2：探索 5 大气象灾害（' + expCnt + '/5）';
+    if (expCnt < 5) {
+      var nextD = DISASTERS.find(function (d) { return !state.explored[d.id]; });
+      curGuideSpeech = '点前方「' + nextD.name + '」控制牌，观察它的真实危害（已探 ' + expCnt + '/5）！';
+      $('#guideIco').textContent = nextD.ico;
+    } else {
+      curGuideSpeech = '5 大灾害全部看清啦！点下方「2. 台风四色防御」进入应急防风指挥！';
+      $('#guideIco').textContent = '🛡️';
+      $('#stageBtn2').classList.add('pulse');
+    }
+  } else {
+    pb.textContent = '🛡️ 阶段 2/2：台风四色预警防御（' + defCnt + '/5）';
+    if (defCnt < 5) {
+      curGuideSpeech = '辨别并拖或点正确的防灾指令块保护海滨小镇（避开危险陷阱，已完成 ' + defCnt + '/5）！';
+      $('#guideIco').textContent = '🛡️';
+    } else {
+      curGuideSpeech = '5 项防台措施全就位！如果第1阶段还没探完5大灾害，切回1阶段补齐即可通关！';
+      $('#guideIco').textContent = '✅';
+    }
+  }
+  bar.classList.toggle('done', celebrated);
+  $('#guideTxt').textContent = curGuideSpeech;
+  if (speakIt) speak(curGuideSpeech, true);
+}
+
+/* ===== 阶段 1：点击探索 5 大灾害 ===== */
+function selectDisaster(disId) {
+  var d = DISASTERS.find(function (x) { return x.id === disId; });
+  if (!d) return;
+  applyDisasterVisual(disId);
+  var isNew = !state.explored[disId];
+  state.explored[disId] = true;
+  disPads[disId].ledMat.color.set('#22c55e');
+  beep([440, 560], 0.16);
+  floatWord(new THREE.Vector3(-0.65, 2.05, -0.2), d.ico + ' ' + d.name + '：' + d.shortDesc, disId === 'typhoon' || disId === 'hail' ? 'warn' : 'gold');
+  var expCnt = Object.keys(state.explored).length;
+  $('#ipTitle').textContent = d.title;
+  $('#ipTag').textContent = '已探 ' + expCnt + '/5';
+  $('#ipBody').textContent = d.desc;
+
+  if (expCnt === 5 && !stamps.s1) {
+    addDiscovery('dis5', 's1', '<b>探5灾害：</b>看清台风、寒潮、干旱、冰雹、大雾对生产生活的危害', d.speech + ' 5大气象灾害全部探索完毕！现在点击下方「2. 台风四色防御」来指挥小镇防风吧！');
+  } else {
+    if (isNew) {
+      addDiscovery('d_' + d.id, null, '<b>' + d.name + '：</b>' + d.shortDesc, d.speech);
+    } else {
+      updateGuide(false);
+      if (!demo) speak(d.speech);
+    }
+  }
+}
+
+/* ===== 阶段 2：执行防御指令 or 触发危险安全试错！ ===== */
+function executeAction(rec) {
+  var a = rec.def;
+  rec.goal.copy(rec.home);
+  if (a.trap) {
+    // 安全试错：红闪实时险情预警 + 正确自救指路！
+    state.dangerTrialCount++;
+    state.dangerTimer = 2.6;
+    state.dangerKind = a.id;
+    rec.shakeT = 0.75;
+    $('#dangerFlash').classList.add('show');
+    safeDelay(function () { $('#dangerFlash').classList.remove('show'); }, 1100);
+    beep([310, 210, 310, 190], 0.22);
+    var pos = a.id === 'trap_bike' ? new THREE.Vector3(-0.65, 1.35, 0.72) : new THREE.Vector3(1.35, 1.35, 0.52);
+    floatWord(pos, a.msg.slice(0, 28), 'warn');
+    var fixId = a.id === 'trap_bike' ? 'act_home' : 'act_beach';
+    var fixName = a.id === 'trap_bike' ? '红警停课居家' : '关海滨泳场';
+    setUrgent(fixId, '🛡️ 危险！改选「' + fixName + '」！');
+    $('#ipTitle').textContent = '🚨 险情预警 · 错误避险！';
+    $('#ipBody').textContent = a.msg;
+    speak(a.msg);
+    return;
+  }
+  if (state.defenses[a.id]) {
+    beep([520, 660], 0.12);
+    floatWord(new THREE.Vector3(rec.home.x, 1.0, rec.home.z), '✅ 「' + a.name + '」已部署完成！', '');
+    return;
+  }
+  urgentTarget = null;
+  state.dangerTimer = 0;
+  cyclistGrp.visible = false;
+  surgeWave.visible = false;
+  $('#dangerFlash').classList.remove('show');
+  $('#guideBar').classList.remove('warn');
+  state.defenses[a.id] = true;
+  rec.done = true;
+  rec.bMat.color.set('#15803d');
+  beep([523, 659, 880], 0.16);
+
+  // 触发真实 3D 城镇防灾场景变化！
+  if (a.id === 'act_pots') {
+    potsGrp.position.set(0, 0.85, 0.10); // 收进室内！
+    potsGrp.visible = false;
+    floatWord(new THREE.Vector3(-3.35, 2.05, -0.7), '🌸 阳台花盆已安全收回室内！', '');
+  } else if (a.id === 'act_win') {
+    winTapeGrp.visible = true;
+    floatWord(new THREE.Vector3(-3.35, 1.75, -0.3), '🛡️ 门窗已贴米字防风胶带加固！', '');
+  } else if (a.id === 'act_boat') {
+    floatWord(new THREE.Vector3(2.25, 1.35, -0.6), '⛵ 渔船已驶入防波堤避风港！', '');
+  } else if (a.id === 'act_beach') {
+    umbGrp.scale.set(0.25, 0.55, 0.25);
+    beachGateGrp.visible = true;
+    floatWord(new THREE.Vector3(1.18, 1.45, 0.52), '⚠️ 海滨泳场已关闭拉起警戒线！', 'gold');
+  } else if (a.id === 'act_home') {
+    schoolClosedBadge.visible = true;
+    homeWinMat.color.set('#fde047'); // 室内暖灯亮起！
+    floatWord(new THREE.Vector3(-1.15, 1.85, -1.4), '🏠 红警停课居家，全员安全室内避险！', '');
+  }
+
+  var cnt = countDefenses();
+  updateWarningHUD();
+
+  if (cnt === 3 && !stamps.s2) {
+    addDiscovery('warn3', 's2', '<b>预警防御：</b>按蓝→黄→橙→红台风预警落实收花盆、固门窗、船回港等防御', a.msg + ' 太棒了，预警防御进度过半，快完成剩下几项防御！');
+  } else if (cnt === 5) {
+    applyDisasterVisual('clear'); // 扛过台风，风平浪静！
+    updateWarningHUD();
+    addDiscovery('safe5', 's3', '<b>化险为夷：</b>5 项防台措施全就位，海滨小镇安然度过强台风！', a.msg + ' 全部5项防台措施部署完毕！海滨小镇稳稳扛过台风，风停云散化险为夷啦！');
+  } else {
+    addDiscovery('def_' + a.id, null, '<b>' + a.name + '：</b>台风防御措施已落实', a.msg);
+  }
+}
+
+/* ===== 3D 拖拽 + 单点双通道（U8） ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+var dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.95);
+var dragPt = new THREE.Vector3();
+var dragState = null;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+  if (state.stage === 1) {
+    var dh = ray.intersectObjects(disPadHits, false);
+    if (dh.length) { selectDisaster(dh[0].object.userData.disId); }
+    return;
+  }
+  var ah = ray.intersectObjects(actVisMeshes, false);
+  if (!ah.length) ah = ray.intersectObjects(actHitMeshes, false);
+  if (ah.length) {
+    var rec = ah[0].object.userData.actRef;
+    if (rec) {
+      dragState = { rec: rec, sx: e.clientX, sy: e.clientY, moved: false };
+      cv.classList.add('grabbing');
+      cv.setPointerCapture(e.pointerId);
+    }
+  }
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!dragState) return;
+  if (Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy) > 15) dragState.moved = true;
+  if (dragState.moved) {
+    setRay(e);
+    if (ray.ray.intersectPlane(dragPlane, dragPt)) {
+      dragState.rec.goal.set(
+        Math.max(-3.8, Math.min(2.8, dragPt.x)),
+        0.98,
+        Math.max(-1.8, Math.min(2.2, dragPt.z))
+      );
+      dragState.rec.g.position.copy(dragState.rec.goal);
+    }
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!dragState) return;
+  var rec = dragState.rec, moved = dragState.moved;
+  dragState = null;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+
+  if (!moved) {
+    // 单点双通道直接执行！
+    executeAction(rec);
+    return;
+  }
+  // 拖到城镇沙盘上方松手即触发！
+  if (rec.g.position.z < 1.30) {
+    executeAction(rec);
+  } else {
+    rec.goal.copy(rec.home);
+  }
+});
+
+/* ===== 顶部控件与自动演示 ===== */
+function resetAll() {
+  resetGen++;
+  demo = false;
+  stopVoice();
+  state = {
+    stage: 1, activeDisaster: 'clear', explored: {},
+    defenses: { act_pots: false, act_win: false, act_boat: false, act_beach: false, act_home: false },
+    dangerTrialCount: 0, dangerTimer: 0, dangerKind: null
+  };
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false;
+  urgentTarget = null;
+  $('#dangerFlash').classList.remove('show');
+  applyDisasterVisual('clear');
+  DISASTERS.forEach(function (d) { disPads[d.id].ledMat.color.set('#94a3b8'); });
+  ACTIONS.forEach(function (a) {
+    var rec = ACT_RECS[a.id];
+    rec.done = false; rec.shakeT = 0; rec.bMat.color.set(a.col);
+    rec.goal.copy(rec.home); rec.g.position.copy(rec.home);
+  });
+  potsGrp.position.set(0, 1.12, 0.84); potsGrp.visible = true;
+  winTapeGrp.visible = false;
+  umbGrp.scale.set(1, 1, 1);
+  beachGateGrp.visible = false;
+  schoolClosedBadge.visible = false;
+  homeWinMat.color.set('#38bdf8');
+  boatGrp.position.copy(boatOpenPos);
+  cyclistGrp.visible = false; surgeWave.visible = false;
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  switchStage(1, false);
+}
+
+$('#stageBtn1').addEventListener('click', function () { markInteracted(); switchStage(1, false); });
+$('#stageBtn2').addEventListener('click', function () { markInteracted(); switchStage(2, false); });
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted();
+  voiceOn = !voiceOn;
+  this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted();
+  if (demo) return;
+  resetAll();
+  demo = true;
+  speak('演示开始：先看看台风、寒潮与冰雹灾害，再进入四色预警防御指挥保护小镇！', true);
+  safeDelay(function () { selectDisaster('typhoon'); }, 500);
+  safeDelay(function () { selectDisaster('cold'); }, 1700);
+  safeDelay(function () { selectDisaster('hail'); }, 2900);
+  safeDelay(function () { switchStage(2, false); }, 4200);
+  safeDelay(function () { executeAction(ACT_RECS.act_pots); }, 5100);
+  safeDelay(function () { executeAction(ACT_RECS.act_win); }, 6000);
+  safeDelay(function () { executeAction(ACT_RECS.act_boat); }, 6900);
+  safeDelay(function () { executeAction(ACT_RECS.act_beach); }, 7800);
+  safeDelay(function () { executeAction(ACT_RECS.act_home); }, 8700);
+  safeDelay(function () {
+    demo = false;
+    resetAll();
+    speak('演示结束啦，轮到你亲手探索气象灾害并守护海滨小镇吧！', true);
+  }, 10500);
+});
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt');
+  if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok');
+    $('#qFb').textContent = '🌸 答对啦！获得本课小红花！';
+    $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true);
+    beep([523, 659, 784], 0.2);
+    speak('答对啦！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad');
+    var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h;
+    $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18);
+    speak(h, true);
+  }
+});
+
+/* ===== 帧循环与标签 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+function updateLabelsAndCue() {
+  // 4 处城镇地标标签
+  var homeSafe = state.defenses.act_pots && state.defenses.act_win;
+  zoneTags.home.el.textContent = homeSafe ? '🏠 居民楼 ✅ 已加固' : '🏠 居民楼阳台';
+  zoneTags.home.el.className = 'zn-tag' + (homeSafe ? ' safe' : '');
+
+  zoneTags.school.el.textContent = state.defenses.act_home ? '🏫 海滨小学 ✅ 停课居家' : '🏫 海滨小学';
+  zoneTags.school.el.className = 'zn-tag' + (state.defenses.act_home ? ' safe' : '');
+
+  zoneTags.beach.el.textContent = state.defenses.act_beach ? '⚠️ 海滨泳场 ✅ 已关闭' : '🌊 海滨泳场';
+  zoneTags.beach.el.className = 'zn-tag' + (state.defenses.act_beach ? ' safe' : '');
+
+  var bPos = state.defenses.act_boat ? new THREE.Vector3(2.22, 1.05, -1.05) : new THREE.Vector3(2.65, 1.05, 0.65);
+  zoneTags.boat.pos.copy(bPos);
+  zoneTags.boat.el.textContent = state.defenses.act_boat ? '⛵ 渔船 ✅ 已回港' : '⛵ 外海渔船';
+  zoneTags.boat.el.className = 'zn-tag' + (state.defenses.act_boat ? ' safe' : '');
+
+  Object.keys(zoneTags).forEach(function (k) {
+    var zt = zoneTags[k];
+    var sp = projectToScreen(zt.pos);
+    zt.el.style.left = sp.x + 'px';
+    zt.el.style.top = sp.y + 'px';
+  });
+
+  if (celebrated || dragState || demo) {
+    cueEl.classList.remove('show');
+    return;
+  }
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentTarget && performance.now() < urgentUntil) {
+    isUrgent = true;
+    focusTxt = urgentText;
+    if (ACT_RECS[urgentTarget] && state.stage === 2) {
+      var ua = ACT_RECS[urgentTarget];
+      focusPos = new THREE.Vector3(ua.home.x, 0.88, ua.home.z);
+    }
+  } else if (state.stage === 1) {
+    var nextD = DISASTERS.find(function (d) { return !state.explored[d.id]; });
+    if (nextD) {
+      focusPos = new THREE.Vector3(nextD.x, 0.85, 1.88);
+      focusTxt = '👆 点看「' + nextD.name + '」危害';
+    } else {
+      cueEl.textContent = '👇 点下方「2. 台风四色防御」指挥防风！';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5 + 85) + 'px';
+      cueEl.style.top = (window.innerHeight - 74) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  } else {
+    var nextA = ACTIONS.find(function (a) { return !a.trap && !state.defenses[a.id]; });
+    if (nextA) {
+      focusPos = new THREE.Vector3(nextA.x, 0.88, 1.88);
+      focusTxt = '🛡️ 拖或点「' + nextA.name + '」';
+    }
+  }
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(145, Math.min(window.innerWidth - 275, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 95, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  var dis = state.activeDisaster;
+  var windStr = dis === 'typhoon' ? (countDefenses() >= 5 ? 0.15 : 1.0) : (dis === 'hail' ? 0.45 : 0.08);
+
+  // 树木摇晃 + 屋顶瓦片掀动 + 农田枯萎 + 内涝水位
+  trees.forEach(function (tg, idx) {
+    tg.rotation.z = Math.sin(tSec * (2 + windStr * 7) + idx) * (0.04 + windStr * 0.36) - windStr * 0.25;
+  });
+  roofSlabs.forEach(function (rs, idx) {
+    var rattle = (dis === 'typhoon' && !state.defenses.act_win) ? Math.abs(Math.sin(tSec * 14 + idx)) * 0.11 : 0;
+    rs.m.position.y = rs.baseY + rattle;
+  });
+  crops.forEach(function (cr) {
+    cr.scale.y = dis === 'drought' ? 0.45 : 1.0;
+    cr.rotation.z = dis === 'drought' ? 0.55 : (dis === 'typhoon' ? -0.45 : 0);
+  });
+  floodMesh.material.opacity += ((dis === 'typhoon' ? 0.46 : 0.0) - floodMesh.material.opacity) * Math.min(1, dt * 4);
+
+  // 大雾飘动
+  fogSheets.forEach(function (fg, idx) {
+    var tgtOp = dis === 'fog' ? 0.44 : 0.0;
+    fg.material.opacity += (tgtOp - fg.material.opacity) * Math.min(1, dt * 3.5);
+    fg.position.x = -0.6 + Math.sin(tSec * 0.7 + idx * 1.4) * 0.55;
+  });
+
+  // 渔船进港平滑过渡 + 海浪颠簸
+  var boatGoal = state.defenses.act_boat ? boatSafePos : boatOpenPos;
+  boatGrp.position.lerp(boatGoal, Math.min(1, dt * 3.5));
+  var waveAmp = state.defenses.act_boat ? 0.03 : (dis === 'typhoon' ? 0.24 : 0.07);
+  boatGrp.rotation.z = Math.sin(tSec * 5.2) * waveAmp;
+  boatGrp.position.y = 0.15 + Math.sin(tSec * 4.2) * waveAmp * 0.35;
+
+  // 天气粒子下落
+  if (dis === 'typhoon' || dis === 'cold' || dis === 'hail') {
+    var spdMul = dis === 'hail' ? 2.1 : (dis === 'typhoon' ? 1.8 : 0.65);
+    fxParticles.forEach(function (fp) {
+      fp.y -= fp.spd * spdMul * dt;
+      if (dis === 'typhoon') fp.x -= 2.4 * dt;
+      if (fp.y < 0.22 || fp.x < -4.6) {
+        fp.y = 3.8 + Math.random() * 1.2;
+        fp.x = -3.8 + Math.random() * 7.8;
+      }
+      fp.m.position.set(fp.x, fp.y, fp.z);
+    });
+  }
+
+  // 安全试错动态险情演播
+  if (state.dangerTimer > 0) {
+    state.dangerTimer = Math.max(0, state.dangerTimer - dt);
+    if (state.dangerKind === 'trap_bike') {
+      cyclistGrp.visible = true;
+      cyclistGrp.rotation.z = -0.65 + Math.sin(tSec * 24) * 0.18;
+      surgeWave.visible = false;
+    } else if (state.dangerKind === 'trap_swim') {
+      surgeWave.visible = true;
+      surgeWave.position.x = 1.85 - Math.sin((2.6 - state.dangerTimer) * 2.4) * 0.65;
+      cyclistGrp.visible = false;
+    }
+  } else {
+    cyclistGrp.visible = false;
+    surgeWave.visible = false;
+  }
+
+  // 阶段 2 防御指令块回弹与晃动
+  if (state.stage === 2) {
+    ACTIONS.forEach(function (a) {
+      var rec = ACT_RECS[a.id];
+      if (!dragState || dragState.rec !== rec) {
+        rec.g.position.lerp(rec.goal, Math.min(1, dt * 9.0));
+      }
+      if (rec.shakeT > 0) {
+        rec.shakeT = Math.max(0, rec.shakeT - dt);
+        rec.g.rotation.z = Math.sin(rec.shakeT * 38) * 0.28;
+      } else {
+        rec.g.rotation.z *= 0.85;
+      }
+    });
+  }
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: {
+        stage: state.stage,
+        activeDisaster: state.activeDisaster,
+        exploredCount: Object.keys(state.explored).length,
+        defensesDone: countDefenses(),
+        dangerTrialCount: state.dangerTrialCount
+      },
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    if (disPads[key]) return projectToScreen(new THREE.Vector3(disPads[key].def.x, 0.22, 1.88));
+    if (ACT_RECS[key]) return projectToScreen(new THREE.Vector3(ACT_RECS[key].g.position.x, ACT_RECS[key].g.position.y + 0.16, ACT_RECS[key].g.position.z));
+    if (key === 'homeTarget') return projectToScreen(new THREE.Vector3(-3.35, 1.0, -0.80));
+    if (key === 'boatTarget') return projectToScreen(new THREE.Vector3(2.45, 0.50, 0.45));
+    return null;
+  }
+};
+
+applyDisasterVisual('clear');
+updateGuide(false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

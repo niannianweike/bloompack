@@ -1,0 +1,1471 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第18课 观测风向与风力 · 简易风向标与实景公园</title>
+<style>
+:root{--accent:#d97706;--accent-dark:#b45309;--green:#15803d;--ink:#2a2218;--line:#e3d3b6;--card:rgba(255,253,247,.95)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#69a6d1;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#cv.grabbing{cursor:grabbing}
+ruby{ruby-position:over;ruby-align:center}
+rt{font-size:.46em;color:#72614b;font-weight:600}
+body.no-py rt{display:none}
+
+/* 左上标题卡 */
+#hudTL{position:fixed;top:12px;left:12px;z-index:6;display:flex;align-items:center;gap:10px;
+  padding:7px 14px 7px 9px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  box-shadow:0 4px 16px rgba(34,26,14,.20)}
+#backBtn{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;text-decoration:none;
+  background:#fff;border:1.5px solid var(--line);color:#5c4b34;font-size:19px;font-weight:900}
+#backBtn:hover{border-color:var(--accent);color:var(--accent)}
+.hd-t{font-size:16px;font-weight:900;line-height:1.5}
+.hd-sub{font-size:11.5px;color:#6e5e48;font-weight:700}
+
+/* 顶中分步小助手 */
+#guideBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:6;
+  max-width:min(470px,calc(100vw - 630px));display:flex;align-items:center;gap:8px;
+  padding:7px 14px;border-radius:15px;background:rgba(255,250,238,.97);
+  border:2px solid #d97706;box-shadow:0 6px 18px rgba(120,62,12,.20);
+  font-size:13.5px;font-weight:800;color:#78350f;cursor:pointer;line-height:1.38;transition:all .2s}
+#guideBar:active{transform:translateX(-50%) scale(.98)}
+#guideBar.done{border-color:#15803d;background:#ecfdf5;color:#14532d}
+#guideBar.warn{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+
+/* 右上工具条 */
+#hudTR{position:fixed;top:12px;right:12px;z-index:7;display:flex;align-items:center;gap:6px}
+.tbtn-wrap{position:relative;display:inline-flex}
+.tbtn{height:38px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);
+  background:var(--card);font-family:inherit;font-size:13.5px;font-weight:800;color:#4a3c28;cursor:pointer;
+  box-shadow:0 3px 0 #cdbca0;transition:all .14s;white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--accent)}
+.tbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.entry-cue{position:absolute;top:-11px;left:50%;transform:translateX(-50%);padding:1px 7px;border-radius:99px;
+  background:#ffedd5;border:1.5px solid var(--accent);color:#9a3412;font-size:10.5px;font-weight:900;
+  white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(217,119,6,.24);
+  animation:cuePop 1.6s ease-in-out infinite;transition:opacity .25s}
+body.interacted .entry-cue{opacity:0;animation:none}
+@keyframes cuePop{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2px)}}
+
+/* 右上可收起窄版发现栏 */
+#notes{position:fixed;top:60px;right:12px;z-index:6;width:228px;padding:9px 11px;border-radius:15px;
+  background:var(--card);border:1.5px solid var(--line);box-shadow:0 6px 18px rgba(34,26,14,.20)}
+.nt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.nt-title{font-size:13.5px;font-weight:900}
+.nt-cnt{font-size:12.5px;font-weight:900;color:var(--accent)}
+.nt-tog{padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:800;color:#6c5c45;cursor:pointer}
+.stamps{display:flex;gap:4px;margin-bottom:6px}
+.st{flex:1;text-align:center;padding:3px 2px;border-radius:8px;font-size:11px;font-weight:800;
+  border:1.5px dashed #d7c5a4;color:#9b8a70;background:#faf4e8;transition:all .2s;line-height:1.38}
+.st.lit{border-style:solid;border-color:#15803d;background:#e7faee;color:#14532d;animation:pop .38s cubic-bezier(.2,1.5,.4,1)}
+#ntList{display:flex;flex-direction:column;gap:5px;max-height:148px;overflow-y:auto;padding-right:2px}
+#notes.collapsed #ntList,#notes.collapsed .stamps{display:none}
+#notes.collapsed .nt-head{margin-bottom:0}
+.stk{padding:5px 8px;border-radius:10px;background:#fff;border:1px solid #ece0c9;font-size:12px;font-weight:700;line-height:1.38;animation:pop .32s cubic-bezier(.2,1.4,.4,1)}
+.stk b{color:#15803d}
+@keyframes pop{0%{transform:scale(.74);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* 左上阶段读数卡 */
+#phaseBadge{position:fixed;left:14px;top:76px;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:6px 13px;border-radius:99px;background:rgba(255,253,247,.95);border:1.5px solid #e3b978;
+  font-size:12.5px;font-weight:900;color:#78350f;box-shadow:0 4px 12px rgba(34,26,14,.16);pointer-events:none}
+
+/* 左下观察参考卡（纯只读教具，不占按钮配额） */
+#infoCard{position:fixed;left:14px;bottom:14px;z-index:5;width:258px;padding:8px 10px;border-radius:15px;
+  background:rgba(15,28,42,.93);border:1.5px solid rgba(125,211,252,.58);
+  box-shadow:0 8px 22px rgba(10,18,30,.36);color:#e0f2fe;pointer-events:none}
+.ic-hd{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:900;color:#bae6fd;margin-bottom:5px}
+.ic-body{font-size:11px;line-height:1.48;color:#dbeafe;font-weight:700}
+.bf-grid{display:grid;grid-template-columns:1fr;gap:2px;font-size:10.5px;line-height:1.36}
+.bf-row{padding:1px 5px;border-radius:6px;display:flex;justify-content:space-between}
+.bf-row.hi{background:rgba(250,204,21,.22);color:#fde047;font-weight:900}
+.safe-tip{margin-top:5px;padding:4px 7px;border-radius:8px;background:rgba(185,28,28,.85);color:#fef2f2;font-size:10.5px;font-weight:900}
+
+/* 3D 浮标与标签 */
+#nameTags{position:fixed;inset:0;pointer-events:none;z-index:4}
+.dir-tag{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:10px;
+  background:rgba(20,38,52,.90);color:#f8fafc;font-size:11.5px;font-weight:900;white-space:nowrap;
+  border:1.5px solid rgba(186,230,253,.68);box-shadow:0 3px 8px rgba(0,0,0,.28)}
+.dir-tag.north{background:rgba(185,28,28,.94);border-color:#fca5a5}
+.dir-tag.ok{background:rgba(21,128,61,.95);border-color:#86efac}
+.dir-tag.warn{background:rgba(180,83,9,.94);border-color:#fde68a}
+.dir-tag.pole{padding:2px 7px;font-size:11px}
+
+#labels{position:fixed;inset:0;pointer-events:none;z-index:8}
+.cue3d{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:#fff7ed;border:2.5px solid #ea580c;color:#9a3412;font-size:13px;font-weight:900;white-space:nowrap;
+  box-shadow:0 6px 18px rgba(234,88,12,.34);animation:cueBob 1.15s ease-in-out infinite;display:none;pointer-events:none}
+.cue3d.show{display:block}
+.cue3d.urgent{background:#fef2f2;border-color:#dc2626;color:#991b1b;box-shadow:0 6px 20px rgba(220,38,38,.42)}
+@keyframes cueBob{0%,100%{transform:translate(-50%,-100%) translateY(0)}50%{transform:translate(-50%,-100%) translateY(-6px)}}
+
+.fword{position:absolute;transform:translate(-50%,-100%);padding:6px 14px;border-radius:99px;
+  background:rgba(21,128,61,.96);color:#fff;font-size:13.5px;font-weight:800;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);animation:popFloat 2.45s ease-out forwards;pointer-events:none}
+.fword.warn{background:rgba(185,28,28,.96)}
+.fword.gold{background:rgba(180,83,9,.96)}
+@keyframes popFloat{0%{opacity:0;transform:translate(-50%,-70%) scale(.78)}14%{opacity:1;transform:translate(-50%,-110%) scale(1.04)}82%{opacity:1;transform:translate(-50%,-148%) scale(1)}100%{opacity:0;transform:translate(-50%,-188%) scale(.95)}}
+
+/* 底部紧凑控制条（严格 U7：主舞台仅 2~3 个按钮 <= 4） */
+#bottomDock{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:10px;padding:7px 12px;border-radius:18px;
+  background:rgba(255,253,247,.96);border:2px solid #dfcaa4;box-shadow:0 8px 24px rgba(26,20,10,.26)}
+.sbtn{height:38px;padding:0 13px;border-radius:12px;border:1.5px solid #dcc8a4;background:#fff;
+  font-family:inherit;font-size:13px;font-weight:900;color:#5c4830;cursor:pointer;
+  box-shadow:0 3px 0 #cdbca0;transition:all .14s;white-space:nowrap}
+.sbtn:hover{border-color:var(--accent);color:var(--accent)}
+.sbtn.on{background:var(--accent);border-color:var(--accent-dark);color:#fff;box-shadow:0 3px 0 var(--accent-dark)}
+.sbtn.done{border-color:#15803d;color:#14532d;background:#ecfdf5}
+.sbtn.on.done{background:#15803d;border-color:#14532d;color:#fff;box-shadow:0 3px 0 #14532d}
+.sbtn.pulse{animation:btnPulse 1.3s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 3px 0 #92400e,0 0 0 0 rgba(217,119,6,.5)}50%{box-shadow:0 3px 0 #92400e,0 0 0 8px rgba(217,119,6,0)}}
+
+#forceCtrl{display:none;align-items:center;gap:8px;padding-left:8px;border-left:1.5px solid #e6d6b8}
+#forceCtrl.show{display:flex}
+.fc-rng{display:flex;flex-direction:column;width:155px;gap:1px}
+#forceSlider{width:100%;accent-color:#d97706;cursor:pointer}
+.fc-lbl{display:flex;justify-content:space-between;font-size:10.5px;font-weight:900;color:#78350f}
+
+/* 通关彩带 + 结论巩固弹窗 */
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+#winToast{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(28,20,10,.42);padding:16px}
+#winToast.show{display:grid}
+.win-card{width:min(474px,100%);max-height:86vh;overflow-y:auto;background:#fffdf8;
+  border:2.5px solid var(--green);border-radius:22px;padding:18px 20px;text-align:center;
+  box-shadow:0 20px 50px rgba(24,20,10,.34);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.win-concl{margin:10px 0;padding:10px 12px;border-radius:13px;background:#ecfdf3;border:1.5px solid #86efac;
+  text-align:left;font-size:13.5px;line-height:1.58;color:#14532d}
+.win-quiz{margin:10px 0;padding:10px 12px;border-radius:13px;background:#f8fafc;border:1.5px solid #d9e2ec;text-align:left}
+.win-quiz h4{margin:0 0 7px;font-size:13.5px;color:#15803d}
+.qopts{display:flex;flex-direction:column;gap:7px}
+.qopt{padding:8px 11px;border-radius:11px;border:1.5px solid #d9d0be;background:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:800;text-align:left;cursor:pointer;transition:all .14s;color:var(--ink)}
+.qopt:hover{border-color:var(--green);background:#f0fdf4}
+.qopt.ok{border-color:#16a34a;background:#dcfce7;color:#14532d}
+.qopt.bad{border-color:#e03131;background:#fff5f5;color:#c92a2a}
+.qfb{margin-top:7px;font-size:12.5px;font-weight:800;min-height:18px;color:#b45309}
+.qfb.ok{color:#166534}
+.win-acts{display:flex;justify-content:center;gap:10px;margin-top:12px}
+
+@media (max-width:1160px){
+  #guideBar{top:62px;left:12px;transform:none;max-width:min(440px,calc(100vw - 260px))}
+  #guideBar:active{transform:scale(.98)}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="nameTags"></div>
+<div id="labels">
+  <div class="cue3d" id="targetCue">🧭 先拖转或点击木底座，把 N(北) 对准真实正北！</div>
+</div>
+<canvas id="confetti"></canvas>
+
+<div id="hudTL">
+  <a id="backBtn" href="../index.html" title="返回书包">‹</a>
+  <div>
+    <div class="hd-t" data-py="dì kè guān cè fēng xiàng yǔ fēng lì">第18课 观测风向与风力</div>
+    <div class="hd-sub">活页 · 课本第 74–77 页「3D 简易风向标 × 0–8 级实景公园」</div>
+  </div>
+</div>
+
+<div id="guideBar" title="点我重听当前步骤">
+  <span id="guideIco">🧭</span>
+  <span id="guideTxt">第1步：观测风向前要先校准方位！左右拖动或直接点击风向标底座，把 N(北) 对准正北！</span>
+</div>
+
+<div id="hudTR">
+  <span class="tbtn-wrap"><button class="tbtn on" id="voiceBtn" type="button">🔊 语音</button><span class="entry-cue">点我听玩法</span></span>
+  <span class="tbtn-wrap"><button class="tbtn" id="demoBtn" type="button">▶ 演示</button><span class="entry-cue">不会玩点演示</span></span>
+  <button class="tbtn" id="resetBtn" type="button">↺ 重来</button>
+  <button class="tbtn" id="pyBtn" type="button">拼音</button>
+</div>
+
+<div id="phaseBadge">🧭 阶段 1/2：校准风向标并辨认 8 方位风向</div>
+
+<aside id="notes">
+  <div class="nt-head">
+    <span class="nt-title" data-py="wǒ de fā xiàn">我的发现</span>
+    <span class="nt-cnt" id="ntCnt">0</span>
+    <button class="nt-tog" id="ntTog" type="button">收起</button>
+  </div>
+  <div class="stamps">
+    <span class="st" id="st1" data-py="jiào zhǔn fēng biāo">校准风标</span>
+    <span class="st" id="st2" data-py="bā fāng biàn fēng">八方辨风</span>
+    <span class="st" id="st3" data-py="shí jǐng pàn jí">实景判级</span>
+  </div>
+  <div id="ntList"></div>
+</aside>
+
+<div id="infoCard">
+  <div class="ic-hd"><span id="icTitle">🧭 风向观测铁律</span><span id="icBadge">课本 P75</span></div>
+  <div class="ic-body" id="icBody">
+    <div>1. <b>先校准：</b>底座「北 N」必须与真实正北对齐。</div>
+    <div>2. <b>看箭头：</b>宽尾翼受力被吹向顺风侧，<b>红色箭头迎风指向风吹来的方向</b>！</div>
+    <div style="color:#fde047;margin-top:3px">💡 例：从北方吹向南方的风，箭头指北 → 叫<b>北风</b>！</div>
+  </div>
+</div>
+
+<div id="bottomDock">
+  <button class="sbtn on" id="stageBtn1" type="button">1. 风向标辨风向</button>
+  <button class="sbtn" id="stageBtn2" type="button">2. 实景公园判风级</button>
+  <div id="forceCtrl">
+    <div class="fc-rng">
+      <div class="fc-lbl"><span>选风级：<b id="fcVal">0 级</b></span><span id="fcMode">实景判风</span></div>
+      <input id="forceSlider" type="range" min="0" max="8" step="1" value="0" aria-label="风力等级选择滑块">
+    </div>
+    <button class="sbtn on" id="judgeForceBtn" type="button">✅ 判定风级</button>
+  </div>
+</div>
+
+<div id="winToast">
+  <div class="win-card">
+    <div style="font-size:40px">🏆</div>
+    <h3 style="margin:4px 0;color:#14532d" data-py="tài bàng la néng zhǔn què guān cè fēng la">太棒啦！能准确观测风啦！</h3>
+    <div class="win-concl">
+      <b>✨ 科学小结论：</b>风向是指<b>风吹来的方向</b>，常用东、南、西、北、东北、东南、西南、西北 8 个方位表示；用简易风向标时先对准正北，再看<b>迎风箭头</b>指向！风力强弱可根据烟、红旗、纸片、小树、雨伞等现象判断（大风天切勿独自外出观察）。
+    </div>
+    <div class="win-quiz">
+      <h4>💡 考考你 · 答对领小红花 🌸</h4>
+      <div style="font-size:13.5px;font-weight:800;margin-bottom:8px">校准好风向标后，刮风时看到红箭头稳稳指向“东南”方，这时刮的是什么风？</div>
+      <div class="qopts" id="qOpts">
+        <button class="qopt" type="button" data-ok="1">🧭 东南风（风从东南方吹向西北方）</button>
+        <button class="qopt" type="button" data-hint="掉进经典小陷阱啦！风向是指风吹来的方向，宽尾翼被吹向西北方，红箭头迎风指着东南方，所以是东南风！">💨 西北风（风往西北方吹去）</button>
+        <button class="qopt" type="button" data-hint="再想想哦！风向标箭头指向的方位，就是风吹来的方向——箭头指东南，就是东南风！">🚩 东北风</button>
+      </div>
+      <div class="qfb" id="qFb"></div>
+    </div>
+    <div class="win-acts">
+      <button class="tbtn" id="winKeepBtn" type="button">继续玩</button>
+      <button class="tbtn on" id="winAgainBtn" type="button">再玩一次</button>
+    </div>
+  </div>
+</div>
+
+<script src="../vendor/three.min.js"></script>
+<script src="../audio/manifest.js?v=doubao-2"></script>
+<script src="../vendor/voice.js?v=doubao-2"></script>
+<script>
+(function () {
+'use strict';
+
+try { sessionStorage.setItem('xk_last_vol', 'k3b'); } catch (e) {}
+
+var LESSON_ID = 'k3b-18';
+var BOOK_PROGRESS_KEY = 'xk_k3b_progress';
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return document.querySelectorAll(s); };
+
+/* ===== 精确 1-to-1 拼音标注 ===== */
+var HAN = /[\u3400-\u9fff]/;
+var pyErrors = [];
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function ruby(text, py) {
+  if (!py) return esc(text);
+  var syl = py.trim().split(/\s+/), i = 0, out = '';
+  for (var ch of text) {
+    if (HAN.test(ch)) {
+      var p = syl[i++]; if (!p) { pyErrors.push(text); p = ''; }
+      out += '<ruby>' + ch + '<rt>' + p + '</rt></ruby>';
+    } else out += esc(ch);
+  }
+  if (i !== syl.length) pyErrors.push(text);
+  return out;
+}
+$$('[data-py]').forEach(function (el) { el.innerHTML = ruby(el.textContent, el.dataset.py); });
+
+$('#backBtn').addEventListener('click', function () {
+  try { sessionStorage.setItem('xk_last_vol', 'k3b'); } catch (e) {}
+});
+
+/* ===== 轻音效 + 离线语音 ===== */
+var actx = null;
+function beep(freqs, dur) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, idx) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, t + idx * 0.08);
+      g.gain.setValueAtTime(0.001, t + idx * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.11, t + idx * 0.08 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + (dur || 0.2));
+      o.connect(g); g.connect(actx.destination);
+      o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + (dur || 0.22));
+    });
+  } catch (e) {}
+}
+
+var voiceOn = true;
+function stopVoice() {
+  if (window.__xkVoice) window.__xkVoice.stop();
+  else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
+}
+function speak(text, force) {
+  if (!text || (!voiceOn && !force)) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+}
+function saveProgress(id, hasFlower) {
+  try {
+    var d = JSON.parse(localStorage.getItem(BOOK_PROGRESS_KEY) || '{}');
+    d[id] = { done: true, flower: !!(hasFlower || (d[id] && d[id].flower)), ts: Date.now() };
+    localStorage.setItem(BOOK_PROGRESS_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 彩带庆祝 ===== */
+var cfCv = $('#confetti'), cfCtx = cfCv.getContext('2d'), cfParts = [];
+function burstConfetti() {
+  cfCv.width = window.innerWidth; cfCv.height = window.innerHeight;
+  var cols = ['#f59e0b', '#22c55e', '#38bdf8', '#f43f5e', '#a855f7', '#fde047'];
+  cfParts = [];
+  for (var i = 0; i < 82; i++) {
+    cfParts.push({
+      x: cfCv.width * (0.2 + Math.random() * 0.6), y: cfCv.height * 0.3,
+      vx: (Math.random() - 0.5) * 10, vy: -6 - Math.random() * 7,
+      c: cols[i % cols.length], s: 6 + Math.random() * 5,
+      r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.26, life: 1
+    });
+  }
+}
+function tickConfetti() {
+  if (!cfParts.length) return;
+  cfCtx.clearRect(0, 0, cfCv.width, cfCv.height);
+  for (var i = cfParts.length - 1; i >= 0; i--) {
+    var p = cfParts[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.r += p.vr; p.life -= 0.011;
+    if (p.life <= 0) { cfParts.splice(i, 1); continue; }
+    cfCtx.save(); cfCtx.globalAlpha = p.life; cfCtx.translate(p.x, p.y); cfCtx.rotate(p.r);
+    cfCtx.fillStyle = p.c; cfCtx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); cfCtx.restore();
+  }
+}
+
+/* ===== Three.js r147 场景初始化（去塑料感三光，禁 sRGBEncoding） ===== */
+var cv = $('#cv');
+var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color('#69a6d1');
+var camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.1, 90);
+camera.position.set(0.35, 6.1, 10.2);
+camera.lookAt(-0.42, 0.95, 0.10);
+
+scene.add(new THREE.HemisphereLight(0xddeeff, 0x332211, 0.62));
+var sunL = new THREE.DirectionalLight(0xfffcf0, 1.12);
+sunL.position.set(-5.5, 10.6, 5.2);
+sunL.castShadow = true;
+sunL.shadow.mapSize.set(1024, 1024);
+sunL.shadow.camera.left = -9; sunL.shadow.camera.right = 9;
+sunL.shadow.camera.top = 8; sunL.shadow.camera.bottom = -8;
+sunL.shadow.bias = -0.001;
+scene.add(sunL);
+var rimL = new THREE.DirectionalLight(0x8899cc, 0.30);
+rimL.position.set(5.8, 5.4, -4.6);
+scene.add(rimL);
+
+var ramp = new THREE.DataTexture(new Uint8Array([112,112,112,255, 184,184,184,255, 236,236,236,255, 255,255,255,255]), 4, 1, THREE.RGBAFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+
+function toon(hex, extra) {
+  var o = { color: new THREE.Color(hex), gradientMap: ramp };
+  if (extra) for (var k in extra) o[k] = extra[k];
+  return new THREE.MeshToonMaterial(o);
+}
+function mesh(geo, mat) {
+  var m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function ctex(w, h, fn) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  fn(c.getContext('2d'), w, h);
+  var t = new THREE.CanvasTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+// 背景天空与远景草坡
+var skyTex = ctex(512, 256, function (g, w, h) {
+  var gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#4f96cd'); gr.addColorStop(0.68, '#9fd3f2'); gr.addColorStop(1, '#dcf2d8');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(255,255,255,0.75)';
+  [[105,66,38],[145,62,30],[365,58,42],[410,64,28]].forEach(function (c) {
+    g.beginPath(); g.arc(c[0], c[1], c[2], 0, 6.28); g.fill();
+  });
+});
+var backSky = new THREE.Mesh(new THREE.PlaneGeometry(34, 15), new THREE.MeshBasicMaterial({ map: skyTex }));
+backSky.position.set(-0.4, 5.0, -5.8);
+scene.add(backSky);
+
+var deskTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#5c3c24'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 85; i++) {
+    g.fillStyle = i % 2 === 0 ? 'rgba(25,12,4,0.14)' : 'rgba(145,98,55,0.09)';
+    g.fillRect(0, Math.random() * h, w, 3 + Math.random() * 5);
+  }
+});
+deskTex.wrapS = deskTex.wrapT = THREE.RepeatWrapping; deskTex.repeat.set(3, 2);
+var floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), new THREE.MeshLambertMaterial({ map: deskTex }));
+floorMesh.rotation.x = -Math.PI / 2; floorMesh.position.y = -0.18; floorMesh.receiveShadow = true;
+scene.add(floorMesh);
+
+var live = new THREE.Group();
+scene.add(live);
+var HIT_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.001, depthWrite: false });
+
+/* ================================================================
+   阶段 1 场景：3D 简易风向标 + 真实正北标 + 8 方位立体答题牌
+   ================================================================ */
+var s1Grp = new THREE.Group();
+live.add(s1Grp);
+
+var DIRS = [
+  { id: 'N',  name: '北风',   short: '北 N',   opp: 'S',  vx: 0,      vz: -1 },
+  { id: 'NE', name: '东北风', short: '东北',   opp: 'SW', vx: 0.707,  vz: -0.707 },
+  { id: 'E',  name: '东风',   short: '东 E',   opp: 'W',  vx: 1,      vz: 0 },
+  { id: 'SE', name: '东南风', short: '东南',   opp: 'NW', vx: 0.707,  vz: 0.707 },
+  { id: 'S',  name: '南风',   short: '南 S',   opp: 'N',  vx: 0,      vz: 1 },
+  { id: 'SW', name: '西南风', short: '西南',   opp: 'NE', vx: -0.707, vz: 0.707 },
+  { id: 'W',  name: '西风',   short: '西 W',   opp: 'E',  vx: -1,     vz: 0 },
+  { id: 'NW', name: '西北风', short: '西北',   opp: 'SE', vx: -0.707, vz: -0.707 }
+];
+var DIR_MAP = {};
+DIRS.forEach(function (d) { DIR_MAP[d.id] = d; });
+
+var S1_CENTER = new THREE.Vector3(-0.65, 0.0, 0.15);
+
+// 阶段1草地高台（空旷无遮挡观测台，符合课本P75）
+var hillPlat = mesh(new THREE.CylinderGeometry(4.15, 4.45, 0.24, 36), toon('#56a852'));
+hillPlat.position.set(S1_CENTER.x, -0.02, S1_CENTER.z);
+s1Grp.add(hillPlat);
+
+// 远端「真实正北 N」固定立碑（不随底座旋转，作为校准基准）
+var northMarker = new THREE.Group();
+northMarker.position.set(S1_CENTER.x, 0.10, S1_CENTER.z - 3.32);
+s1Grp.add(northMarker);
+var nmPole = mesh(new THREE.CylinderGeometry(0.055, 0.065, 1.35, 10), toon('#b91c1c'));
+nmPole.position.y = 0.68; northMarker.add(nmPole);
+var nmTex = ctex(220, 96, function (g, w, h) {
+  g.fillStyle = '#dc2626'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#fef08a'; g.lineWidth = 7; g.strokeRect(4, 4, w - 8, h - 8);
+  g.fillStyle = '#ffffff'; g.font = 'bold 34px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
+  g.fillText('真实正北 N', w / 2, 60);
+});
+var nmBoard = mesh(new THREE.BoxGeometry(1.55, 0.64, 0.10), [
+  toon('#991b1b'), toon('#991b1b'), toon('#991b1b'), toon('#991b1b'),
+  new THREE.MeshLambertMaterial({ map: nmTex }), toon('#991b1b')
+]);
+nmBoard.position.y = 1.48; northMarker.add(nmBoard);
+
+// 桌角 3D 指南针（恒指世界正北 -Z，避开西风方位牌）
+var compGrp = new THREE.Group();
+compGrp.position.set(S1_CENTER.x - 3.65, 0.12, S1_CENTER.z - 2.05);
+s1Grp.add(compGrp);
+compGrp.add(mesh(new THREE.CylinderGeometry(0.54, 0.58, 0.14, 24), toon('#92400e')));
+var compDialTex = ctex(160, 160, function (g, w, h) {
+  g.fillStyle = '#fffbeb'; g.beginPath(); g.arc(80, 80, 74, 0, 6.28); g.fill();
+  g.strokeStyle = '#b45309'; g.lineWidth = 6; g.stroke();
+  g.fillStyle = '#dc2626'; g.font = 'bold 28px sans-serif'; g.textAlign = 'center'; g.fillText('N', 80, 34);
+  g.fillStyle = '#334155'; g.font = 'bold 20px sans-serif';
+  g.fillText('S', 80, 145); g.fillText('E', 138, 88); g.fillText('W', 22, 88);
+});
+var compFace = new THREE.Mesh(new THREE.CircleGeometry(0.49, 24), new THREE.MeshLambertMaterial({ map: compDialTex }));
+compFace.rotation.x = -Math.PI / 2; compFace.position.y = 0.075; compGrp.add(compFace);
+var needleN = mesh(new THREE.ConeGeometry(0.07, 0.36, 4), toon('#dc2626'));
+needleN.rotation.x = -Math.PI / 2; needleN.position.set(0, 0.11, -0.18); compGrp.add(needleN);
+var needleS = mesh(new THREE.ConeGeometry(0.07, 0.36, 4), toon('#334155'));
+needleS.rotation.x = Math.PI / 2; needleS.position.set(0, 0.11, 0.18); compGrp.add(needleS);
+
+// 可旋转木质方位底座（初始故意歪斜，待校准！）
+var dialGrp = new THREE.Group();
+dialGrp.position.set(S1_CENTER.x, 0.12, S1_CENTER.z);
+s1Grp.add(dialGrp);
+
+var dialCylinder = mesh(new THREE.CylinderGeometry(1.58, 1.66, 0.18, 36), toon('#d6a86e'));
+dialCylinder.position.y = 0.09; dialGrp.add(dialCylinder);
+
+var dialTex = ctex(512, 512, function (g, w, h) {
+  g.fillStyle = '#fdf3dc'; g.beginPath(); g.arc(256, 256, 248, 0, 6.28); g.fill();
+  g.strokeStyle = '#92400e'; g.lineWidth = 10; g.stroke();
+  // 8条方位刻度线
+  for (var i = 0; i < 8; i++) {
+    var a = i * Math.PI / 4;
+    g.strokeStyle = i === 0 ? '#dc2626' : '#b45309';
+    g.lineWidth = i % 2 === 0 ? 5 : 3;
+    g.beginPath(); g.moveTo(256, 256); g.lineTo(256 + Math.sin(a) * 235, 256 - Math.cos(a) * 235); g.stroke();
+  }
+  // 中心红色 N 指针三角（清晰标示底座的北）
+  g.fillStyle = '#dc2626';
+  g.beginPath(); g.moveTo(256, 22); g.lineTo(234, 68); g.lineTo(278, 68); g.closePath(); g.fill();
+  var labels = [
+    ['北 N', 256, 108, '#dc2626', 38], ['东北', 382, 134, '#78350f', 26],
+    ['东 E', 428, 266, '#78350f', 32], ['东南', 382, 396, '#78350f', 26],
+    ['南 S', 256, 444, '#78350f', 32], ['西南', 130, 396, '#78350f', 26],
+    ['西 W', 84,  266, '#78350f', 32], ['西北', 130, 134, '#78350f', 26]
+  ];
+  g.textAlign = 'center';
+  labels.forEach(function (lb) {
+    g.fillStyle = lb[3]; g.font = 'bold ' + lb[4] + 'px "Microsoft YaHei",sans-serif';
+    g.fillText(lb[0], lb[1], lb[2]);
+  });
+});
+var dialFace = new THREE.Mesh(new THREE.CircleGeometry(1.54, 36), new THREE.MeshLambertMaterial({ map: dialTex }));
+dialFace.rotation.x = -Math.PI / 2; dialFace.position.y = 0.186; dialGrp.add(dialFace);
+
+// 底座旋转指示环
+var dialPulse = new THREE.Mesh(
+  new THREE.RingGeometry(1.66, 1.84, 36),
+  new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })
+);
+dialPulse.rotation.x = -Math.PI / 2; dialPulse.position.y = 0.04; dialGrp.add(dialPulse);
+
+var dialHit = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.75, 0.36, 24), HIT_MAT);
+dialHit.position.y = 0.18; dialHit.userData.isDial = true; dialGrp.add(dialHit);
+
+// 简易风向标立杆 + 自由旋转箭杆（局部 -Z 为红尖箭头，+Z 为宽黄尾翼！）
+var mast = mesh(new THREE.CylinderGeometry(0.065, 0.09, 2.35, 14), toon('#94a3b8'));
+mast.position.set(S1_CENTER.x, 1.32, S1_CENTER.z);
+s1Grp.add(mast);
+
+var vaneGrp = new THREE.Group();
+vaneGrp.position.set(S1_CENTER.x, 2.48, S1_CENTER.z);
+s1Grp.add(vaneGrp);
+
+// 吸管横杆
+var shaft = mesh(new THREE.CylinderGeometry(0.042, 0.042, 2.55, 12), toon('#f8fafc'));
+shaft.rotation.x = Math.PI / 2;
+vaneGrp.add(shaft);
+
+// 中心大头针转轴帽
+var pinCap = mesh(new THREE.SphereGeometry(0.11, 12, 10), toon('#334155'));
+vaneGrp.add(pinCap);
+
+// 红色迎风尖箭头（严格位于局部 -Z 侧，指着风吹来的方向！）
+var arrowHead = mesh(new THREE.ConeGeometry(0.24, 0.68, 4), toon('#ef4444'));
+arrowHead.rotation.x = -Math.PI / 2;
+arrowHead.position.set(0, 0, -1.42);
+vaneGrp.add(arrowHead);
+var arrowRing = new THREE.Mesh(
+  new THREE.TorusGeometry(0.26, 0.03, 8, 20),
+  new THREE.MeshBasicMaterial({ color: '#fef08a' })
+);
+arrowRing.position.set(0, 0, -1.20);
+vaneGrp.add(arrowRing);
+
+// 宽大黄色梯形卡纸尾翼（严格位于局部 +Z 侧，受风面积大被风推向顺风侧！）
+var tailShape = new THREE.Shape();
+tailShape.moveTo(0, -0.34);
+tailShape.lineTo(0.86, -0.56);
+tailShape.lineTo(0.86, 0.56);
+tailShape.lineTo(0, 0.34);
+tailShape.closePath();
+var tailGeo = new THREE.ExtrudeGeometry(tailShape, { depth: 0.05, bevelEnabled: false });
+tailGeo.center();
+var tailFin = mesh(tailGeo, toon('#facc15'));
+tailFin.rotation.y = Math.PI / 2;
+tailFin.position.set(0, 0, 1.06);
+vaneGrp.add(tailFin);
+
+// 8 方位 3D 立体答题牌（环形围绕在底座外围，清晰可点）
+var dirHitMeshes = [];
+var dirNodes = {};
+DIRS.forEach(function (d) {
+  var r = 2.75;
+  var px = S1_CENTER.x + d.vx * r;
+  var pz = S1_CENTER.z + d.vz * r;
+  var g = new THREE.Group();
+  g.position.set(px, 0.12, pz);
+  s1Grp.add(g);
+
+  var pad = mesh(new THREE.CylinderGeometry(0.38, 0.42, 0.14, 18), toon(d.id === 'N' ? '#ef4444' : '#0284c7'));
+  pad.position.y = 0.07; g.add(pad);
+
+  var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.42, 14), HIT_MAT);
+  hit.position.y = 0.21; hit.userData.dirId = d.id; g.add(hit);
+  dirHitMeshes.push(hit);
+
+  var tag = document.createElement('div');
+  tag.className = 'dir-tag' + (d.id === 'N' ? ' north' : '');
+  tag.textContent = d.name;
+  $('#nameTags').appendChild(tag);
+
+  dirNodes[d.id] = { id: d.id, g: g, pad: pad, pos: new THREE.Vector3(px, 0.25, pz), tagEl: tag };
+});
+
+// 阶段 1 3D 流动青白风带粒子（从 fromVec 端流向 -fromVec 端！）
+var windStreams = [];
+var wsGeo = new THREE.BoxGeometry(0.06, 0.06, 1.05);
+var wsMat = new THREE.MeshBasicMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.78 });
+for (var wi = 0; wi < 18; wi++) {
+  var sm = new THREE.Mesh(wsGeo, wsMat);
+  s1Grp.add(sm);
+  windStreams.push({
+    m: sm,
+    prog: Math.random(),
+    lat: (Math.random() - 0.5) * 3.4,
+    h: 1.55 + Math.random() * 1.45,
+    spd: 0.55 + Math.random() * 0.35
+  });
+}
+
+/* ================================================================
+   阶段 2 场景：0–8 级蒲福风级 3D 实景公园（烟囱/红旗/纸片/小树/撑伞人/风柱）
+   ================================================================ */
+var s2Grp = new THREE.Group();
+s2Grp.visible = false;
+live.add(s2Grp);
+
+var parkBase = mesh(new THREE.BoxGeometry(9.4, 0.24, 5.8), toon('#5eb555'));
+parkBase.position.set(-0.75, -0.05, 0.25);
+s2Grp.add(parkBase);
+
+// 石板小径
+var parkPath = mesh(new THREE.BoxGeometry(8.8, 0.04, 1.05), toon('#d6cbb8'));
+parkPath.position.set(-0.75, 0.08, 1.02);
+s2Grp.add(parkPath);
+
+// 1. 左侧红顶小屋 + 烟囱 + 12 球炊烟（0级直冲天，1级微偏，3级以上被吹平）
+var houseGrp = new THREE.Group();
+houseGrp.position.set(-3.75, 0.08, -0.85);
+s2Grp.add(houseGrp);
+var hBody = mesh(new THREE.BoxGeometry(1.55, 1.25, 1.35), toon('#f6ead4'));
+hBody.position.y = 0.63; houseGrp.add(hBody);
+var hRoof = mesh(new THREE.ConeGeometry(1.26, 0.85, 4), toon('#c2410c'));
+hRoof.rotation.y = Math.PI / 4; hRoof.position.y = 1.65; houseGrp.add(hRoof);
+var chimney = mesh(new THREE.BoxGeometry(0.28, 0.68, 0.28), toon('#78350f'));
+chimney.position.set(0.38, 1.72, -0.18); houseGrp.add(chimney);
+
+var smokePuffs = [];
+var smkMat = toon('#e2e8f0', { transparent: true, opacity: 0.85 });
+for (var si = 0; si < 12; si++) {
+  var sp = new THREE.Mesh(new THREE.SphereGeometry(0.12 + si * 0.014, 10, 8), smkMat);
+  s2Grp.add(sp);
+  smokePuffs.push({ m: sp, u: si / 12 });
+}
+
+// 2. 中央红旗杆 + 6 段波浪飘扬红旗（3级叶动红旗展）
+var flagPoleGrp = new THREE.Group();
+flagPoleGrp.position.set(-1.35, 0.08, -1.05);
+s2Grp.add(flagPoleGrp);
+var fPole = mesh(new THREE.CylinderGeometry(0.045, 0.06, 3.05, 10), toon('#e2e8f0'));
+fPole.position.y = 1.52; flagPoleGrp.add(fPole);
+var fTop = mesh(new THREE.SphereGeometry(0.09, 10, 8), toon('#facc15'));
+fTop.position.y = 3.08; flagPoleGrp.add(fTop);
+var flagSegs = [];
+for (var fi = 0; fi < 6; fi++) {
+  var seg = mesh(new THREE.BoxGeometry(0.24, 0.72, 0.03), toon(fi === 0 ? '#ef4444' : '#dc2626'));
+  flagPoleGrp.add(seg);
+  flagSegs.push(seg);
+}
+
+// 3. 地面 6 张白色纸片（4级风吹飞纸片）
+var papers = [];
+for (var pi = 0; pi < 6; pi++) {
+  var pm = mesh(new THREE.BoxGeometry(0.24, 0.02, 0.30), toon('#f8fafc'));
+  var bx = -2.2 + (pi % 3) * 0.95;
+  var bz = 0.25 + Math.floor(pi / 3) * 0.55;
+  pm.position.set(bx, 0.12, bz);
+  s2Grp.add(pm);
+  papers.push({ m: pm, bx: bx, bz: bz, ph: pi * 1.15 });
+}
+
+// 4. 2 棵带叶小树 + 8级折断飞出的小树枝（5级带叶小树摇，8级风吹小树枝断）
+var parkTrees = [];
+[[-0.05, -0.85, 1.0], [1.45, -0.55, 0.88]].forEach(function (td, ti) {
+  var root = new THREE.Group();
+  root.position.set(td[0], 0.08, td[1]);
+  root.scale.setScalar(td[2]);
+  s2Grp.add(root);
+
+  var piv = new THREE.Group();
+  root.add(piv);
+  var tr = mesh(new THREE.CylinderGeometry(0.09, 0.15, 1.55, 10), toon('#784523'));
+  tr.position.y = 0.78; piv.add(tr);
+  [[0, 1.72, 0, 0.62], [-0.40, 1.48, 0.12, 0.44], [0.42, 1.52, -0.10, 0.44]].forEach(function (c) {
+    var lf = mesh(new THREE.SphereGeometry(c[3], 12, 10), toon('#2f9e44'));
+    lf.position.set(c[0], c[1], c[2]); piv.add(lf);
+  });
+  parkTrees.push({ piv: piv, idx: ti });
+});
+
+// 8级折断飞舞的小树枝（平时隐藏，8级时从树冠折断翻滚飞出！）
+var brokenTwigs = [];
+for (var bi = 0; bi < 3; bi++) {
+  var tg = new THREE.Group();
+  var br = mesh(new THREE.CylinderGeometry(0.025, 0.04, 0.62, 7), toon('#784523'));
+  br.rotation.z = 1.2; tg.add(br);
+  var tl = mesh(new THREE.SphereGeometry(0.14, 8, 6), toon('#2f9e44'));
+  tl.position.set(0.22, 0.08, 0); tg.add(tl);
+  tg.visible = false;
+  s2Grp.add(tg);
+  brokenTwigs.push({ g: tg, prog: bi * 0.33 });
+}
+
+// 5. 撑伞卡通小人（6级举伞步行艰、7级迎风走不便）
+var walkerGrp = new THREE.Group();
+walkerGrp.position.set(-1.35, 0.10, 1.05);
+s2Grp.add(walkerGrp);
+var walkerLean = new THREE.Group();
+walkerGrp.add(walkerLean);
+var legL = mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.46, 8), toon('#1e3a8a')); legL.position.set(-0.08, 0.23, 0); walkerLean.add(legL);
+var legR = mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.46, 8), toon('#1e3a8a')); legR.position.set(0.08, 0.23, 0); walkerLean.add(legR);
+var torso = mesh(new THREE.CylinderGeometry(0.14, 0.17, 0.56, 12), toon('#2563eb')); torso.position.y = 0.72; walkerLean.add(torso);
+var head = mesh(new THREE.SphereGeometry(0.17, 14, 12), toon('#fed7aa')); head.position.y = 1.16; walkerLean.add(head);
+
+// 彩伞组（6级起伞冠剧烈晃动并吹翻！）
+var umbGrp = new THREE.Group();
+umbGrp.position.set(0.16, 0.86, 0.08);
+walkerLean.add(umbGrp);
+var umbPole = mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.78, 8), toon('#475569'));
+umbPole.position.y = 0.38; umbGrp.add(umbPole);
+var umbTop = mesh(new THREE.ConeGeometry(0.56, 0.26, 12), toon('#f97316'));
+umbTop.position.y = 0.78; umbGrp.add(umbTop);
+
+// 阶段 2 公园 3D 风流线
+var parkWinds = [];
+for (var pw = 0; pw < 14; pw++) {
+  var wm = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.04, 0.04), new THREE.MeshBasicMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.68 }));
+  s2Grp.add(wm);
+  parkWinds.push({ m: wm, x: -4.5 + Math.random() * 7.5, y: 0.65 + Math.random() * 2.2, z: -1.4 + Math.random() * 2.8 });
+}
+
+// 公园前景 9 根可直点 0–8 级 3D 风级刻度立柱（整体右移彻底避开左下 0–8 级参考表！）
+var poleHitMeshes = [];
+var forcePoles = [];
+for (var lv = 0; lv <= 8; lv++) {
+  var px = -2.35 + lv * 0.68;
+  var pz = 2.48;
+  var hPole = 0.26 + lv * 0.085;
+  var col = lv <= 2 ? '#38bdf8' : (lv <= 5 ? '#f59e0b' : '#ef4444');
+  var pm = mesh(new THREE.BoxGeometry(0.42, hPole, 0.36), toon(col));
+  pm.position.set(px, 0.08 + hPole / 2, pz);
+  s2Grp.add(pm);
+
+  var ph = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.15, 0.72), HIT_MAT);
+  ph.position.set(px, 0.58, pz); ph.userData.forceLvl = lv;
+  s2Grp.add(ph);
+  poleHitMeshes.push(ph);
+
+  var ptag = document.createElement('div');
+  ptag.className = 'dir-tag pole';
+  ptag.textContent = lv + '级';
+  ptag.style.display = 'none';
+  $('#nameTags').appendChild(ptag);
+
+  forcePoles.push({ lv: lv, m: pm, pos: new THREE.Vector3(px, 0.20 + hPole, pz), tagEl: ptag });
+}
+
+/* ===== 核心教学数据与状态机 ===== */
+var WIND_QUIZ = ['N', 'SE', 'W']; // 3 轮典型风向题：北风、东南风、西风
+var FORCE_INFO = [
+  { lv: 0, chant: '0级 烟柱直冲天',   hint: '烟柱笔直向上升起，红旗垂着不动' },
+  { lv: 1, chant: '1级 青烟随风偏',   hint: '青烟轻轻斜偏，树叶几乎不动' },
+  { lv: 2, chant: '2级 风来吹脸面',   hint: '微风拂面，青烟斜飘，红旗轻微摆动' },
+  { lv: 3, chant: '3级 叶动红旗展',   hint: '树叶轻动，红旗完全展开飘扬！' },
+  { lv: 4, chant: '4级 风吹飞纸片',   hint: '地上的白纸片被风吹得满空飞舞！' },
+  { lv: 5, chant: '5级 带叶小树摇',   hint: '带叶的小树整棵明显左右摇摆！' },
+  { lv: 6, chant: '6级 举伞步行艰',   hint: '雨伞被吹翻倾斜，打伞走路很艰难！' },
+  { lv: 7, chant: '7级 迎风走不便',   hint: '人迎着大风身体前倾，迈步非常吃力！' },
+  { lv: 8, chant: '8级 风吹小树枝断', hint: '大风呼啸，小树枝被吹断飞出！（大风勿独自外出）' }
+];
+var FORCE_QUIZ = [3, 5, 8]; // 3 轮实景判风题：3级红旗展 -> 5级小树摇 -> 8级树枝断
+
+var state = {
+  stage: 1,
+  baseRot: 2.25,         // 初始未校准（歪约129°）
+  baseTargetRot: 2.25,
+  calibrated: false,
+  uncalWarnCount: 0,     // 安全试错1：未校准直接读数
+  oppDirWarnCount: 0,    // 安全试错2：把风吹去方向当风向
+  windIdx: 0,
+  curWind: 'N',
+  vaneYaw: 0,
+  vaneDone: false,
+  forceIdx: 0,
+  sceneForce: 3,         // 当前公园真实刮的风级
+  pickedForce: 0,        // 学生选中的判定风级
+  wrongForceCount: 0,    // 阶段2选错风级次数
+  forceDone: false
+};
+var found = {}, stamps = { s1: false, s2: false, s3: false };
+var celebrated = false, demo = false, resetGen = 0;
+var curGuideSpeech = '';
+var urgentPos = null, urgentText = '', urgentUntil = 0;
+
+function safeDelay(fn, ms) {
+  var g = resetGen;
+  return setTimeout(function () { if (g === resetGen) fn(); }, ms);
+}
+function projectToScreen(v3) {
+  var v = v3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+}
+function floatWord(worldPos, text, cls) {
+  var p = projectToScreen(worldPos);
+  var el = document.createElement('div');
+  el.className = 'fword' + (cls ? ' ' + cls : '');
+  el.textContent = text;
+  el.style.left = Math.max(150, Math.min(window.innerWidth - 260, p.x)) + 'px';
+  el.style.top = Math.max(96, Math.min(window.innerHeight - 105, p.y)) + 'px';
+  $('#labels').appendChild(el);
+  safeDelay(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2450);
+}
+function setUrgent(worldV3, txt) {
+  urgentPos = worldV3.clone();
+  urgentText = txt;
+  urgentUntil = performance.now() + 4500;
+  $('#guideBar').classList.add('warn');
+  safeDelay(function () { $('#guideBar').classList.remove('warn'); }, 3200);
+}
+
+function addDiscovery(key, stampKey, html, spoken) {
+  if (!found[key]) {
+    found[key] = true;
+    var el = document.createElement('div');
+    el.className = 'stk';
+    el.innerHTML = html;
+    $('#ntList').prepend(el);
+    $('#ntCnt').textContent = Object.keys(found).length;
+  }
+  if (stampKey && !stamps[stampKey]) {
+    stamps[stampKey] = true;
+    var sEl = $('#' + stampKey.replace('s', 'st'));
+    if (sEl) sEl.classList.add('lit');
+  }
+  if (stamps.s1 && stamps.s2) $('#stageBtn1').classList.add('done');
+  if (stamps.s3) $('#stageBtn2').classList.add('done');
+  if (!demo && !celebrated && stamps.s1 && stamps.s2 && stamps.s3) {
+    celebrated = true;
+    saveProgress(LESSON_ID, true);
+    burstConfetti();
+    beep([523, 659, 784, 1046], 0.24);
+    $('#winToast').classList.add('show');
+    speak('太棒啦！风向标校准、八方位辨风和实景判断风力等级全部闯关成功！快来看看科学结论并领小红花吧！', true);
+    updateInfoCard();
+    updateGuide(false);
+    return;
+  }
+  updateInfoCard();
+  updateGuide(false);
+  if (spoken && !demo) speak(spoken);
+}
+
+function updateInfoCard() {
+  if (state.stage === 1) {
+    $('#icTitle').textContent = '🧭 风向观测铁律';
+    $('#icBadge').textContent = '课本 P75';
+    $('#icBody').innerHTML =
+      '<div>1. <b>先校准：</b>底座「北 N」必须与真实正北对齐。</div>' +
+      '<div>2. <b>看箭头：</b>宽尾翼被风吹偏，<b>红箭头迎风指向风吹来的方向</b>！</div>' +
+      '<div style="color:#fde047;margin-top:3px">💡 例：风从北吹向南，箭头指北 → 叫<b>北风</b>！</div>';
+  } else {
+    $('#icTitle').textContent = '🍃 0–8 级风力观察表';
+    $('#icBadge').textContent = '课本 P76';
+    var hiLv = state.forceDone ? state.sceneForce : state.pickedForce;
+    var rows = FORCE_INFO.map(function (it) {
+      return '<div class="bf-row' + (it.lv === hiLv ? ' hi' : '') + '"><span>' + it.chant + '</span></div>';
+    }).join('');
+    var warnHtml = state.sceneForce >= 6
+      ? '<div class="safe-tip">⚠️ 安全提醒：风力较大时，不能独自外出观察！</div>' : '';
+    $('#icBody').innerHTML = '<div class="bf-grid">' + rows + '</div>' + warnHtml;
+  }
+}
+
+function setStage(n, speakIt) {
+  state.stage = n;
+  urgentPos = null;
+  $('#stageBtn1').classList.toggle('on', n === 1);
+  $('#stageBtn2').classList.toggle('on', n === 2);
+  s1Grp.visible = (n === 1);
+  s2Grp.visible = (n === 2);
+  $('#forceCtrl').classList.toggle('show', n === 2);
+
+  DIRS.forEach(function (d) { dirNodes[d.id].tagEl.style.display = (n === 1) ? 'block' : 'none'; });
+  forcePoles.forEach(function (fp) { fp.tagEl.style.display = (n === 2) ? 'block' : 'none'; });
+
+  if (n === 2) {
+    if (!state.forceDone) {
+      state.sceneForce = FORCE_QUIZ[state.forceIdx];
+      $('#fcMode').textContent = '判风第 ' + (state.forceIdx + 1) + '/3 题';
+      $('#judgeForceBtn').textContent = '✅ 判定风级';
+    } else {
+      $('#fcMode').textContent = '自由调风';
+      $('#judgeForceBtn').textContent = '💨 预览该级';
+    }
+    $('#forceSlider').value = String(state.pickedForce);
+    $('#fcVal').textContent = state.pickedForce + ' 级';
+  }
+  updateInfoCard();
+  updateGuide(!!speakIt);
+}
+
+function updateGuide(speakIt) {
+  var pb = $('#phaseBadge');
+  var bar = $('#guideBar');
+  $('#stageBtn2').classList.remove('pulse');
+
+  if (celebrated) {
+    pb.textContent = '🏆 全部通关 · 自由观测模式';
+    curGuideSpeech = '太棒啦！全部探索任务完成！你可以在阶段1切换8方位风，或在阶段2拖滑块/点风柱畅玩 0–8 级大风实景！';
+    $('#guideIco').textContent = '🏆';
+  } else if (state.stage === 1) {
+    if (!state.calibrated) {
+      pb.textContent = '🧭 阶段 1/2：第1步 先校准风向标底座';
+      curGuideSpeech = '第1步：观测风向前必须校准方位！左右拖转或直接点击木质底座，把红色 N(北) 对准后方真实正北！';
+      $('#guideIco').textContent = '🧭';
+    } else if (!state.vaneDone) {
+      pb.textContent = '💨 阶段 1/2：辨认风向 (' + state.windIdx + '/3)';
+      curGuideSpeech = '第' + (state.windIdx + 1) + '/3轮：看气流方向与红色迎风箭头指哪边，点击外圈对应的 3D 风向牌！';
+      $('#guideIco').textContent = '💨';
+    } else {
+      pb.textContent = '✅ 阶段 1 完成 · 前往公园判风级';
+      curGuideSpeech = '八方位辨风掌握得真稳！快点下方「2. 实景公园判风级」，看烟柱、红旗和小树判断风力大小吧！';
+      $('#guideIco').textContent = '🌳';
+      $('#stageBtn2').classList.add('pulse');
+    }
+  } else {
+    if (!state.forceDone) {
+      pb.textContent = '🌳 阶段 2/2：观察实景判断风力 (' + state.forceIdx + '/3)';
+      curGuideSpeech = '第' + (state.forceIdx + 1) + '/3题：仔细观察公园里的炊烟、红旗、纸片、小树和雨伞，选出风级并点「判定风级」或直点对应风柱！';
+      $('#guideIco').textContent = '🌳';
+    } else {
+      pb.textContent = '🏆 阶段 2 完成 · 自由调节 0–8 级风力';
+      curGuideSpeech = '实景判风通关啦！快回到阶段1补齐印章或自由体验 0–8 级风力变化！';
+      $('#guideIco').textContent = '🏆';
+    }
+  }
+  bar.classList.toggle('done', celebrated);
+  $('#guideTxt').textContent = curGuideSpeech;
+  if (speakIt) speak(curGuideSpeech, true);
+}
+
+/* ===== 阶段 1 动作：校准底座 & 辨认 8 方位风 ===== */
+function normalizeAngle(a) {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
+function lockCalibrated() {
+  state.baseTargetRot = 0;
+  if (state.calibrated) return;
+  state.calibrated = true;
+  urgentPos = null;
+  beep([523, 659, 880], 0.16);
+  floatWord(new THREE.Vector3(S1_CENTER.x, 1.5, S1_CENTER.z - 0.8), '✅ 底座已对齐真实正北 N！', '');
+  addDiscovery('cal', 's1', '<b>校准风标：</b>先将底座「北 N」对准环境真实正北再读数', '校准完成！现在看风吹来时，宽尾翼被吹跑、红箭头稳稳迎风指向风吹来的方向！请点击外圈对应的风向牌吧！');
+}
+
+function pickWindDirection(dirId) {
+  var d = DIR_MAP[dirId];
+  if (!d) return;
+
+  // 通关后自由模式：点击任意方位牌直接切换该方向的风来玩！
+  if (state.vaneDone) {
+    state.curWind = dirId;
+    beep([520, 680], 0.12);
+    floatWord(dirNodes[dirId].pos, '💨 自由切换：现在刮 ' + d.name + '（箭头指' + d.short + '）', 'gold');
+    return;
+  }
+
+  // 安全试错 1：未校准底座直接读数！
+  if (!state.calibrated) {
+    state.uncalWarnCount++;
+    beep([250, 190], 0.22);
+    var err1 = '⚠️ 底座还没对准正北！现在读出的方位是错的！先拖转或点一下中间木底座校准！';
+    floatWord(new THREE.Vector3(S1_CENTER.x, 1.75, S1_CENTER.z), err1, 'warn');
+    setUrgent(new THREE.Vector3(S1_CENTER.x, 0.9, S1_CENTER.z), '👆 先拖转或点木底座把 N 对准正北！');
+    speak('底座上的北字还没对准真实正北呢！未校准直接读数会出错，先点击或拖动木底座校准吧！');
+    return;
+  }
+
+  var ans = DIR_MAP[state.curWind];
+  if (dirId === ans.id) {
+    urgentPos = null;
+    beep([523, 659, 880], 0.16);
+    floatWord(dirNodes[dirId].pos, '✅ 判对啦！红箭头迎风指' + ans.short + ' → ' + ans.name + '！', '');
+    state.windIdx++;
+    if (state.windIdx >= WIND_QUIZ.length) {
+      state.vaneDone = true;
+      addDiscovery('wind8', 's2', '<b>八方辨风：</b>风向是风吹来的方向，看迎风红箭头所指方位', '三轮风向全判对啦！你已经彻底记牢“风向是风吹来的方向”！点下方「2. 实景公园判风级」挑战风力等级吧！');
+    } else {
+      state.curWind = WIND_QUIZ[state.windIdx];
+      speak('答对啦，这是' + ans.name + '！注意看，现在风向变啦，再看看红箭头指向哪里吧！');
+      updateGuide(false);
+    }
+    return;
+  }
+
+  // 安全试错 2：把“风吹去的方向（尾翼所指）”当成了风向！
+  if (dirId === ans.opp) {
+    state.oppDirWarnCount++;
+    beep([260, 190, 155], 0.24);
+    var errOpp = '⚠️ 抓到常见迷思啦！风向是风吹来的方向，不是风吹去的方向！看红箭头迎风指向「' + ans.short + '」！';
+    floatWord(new THREE.Vector3(S1_CENTER.x, 2.9, S1_CENTER.z), errOpp, 'warn');
+    setUrgent(dirNodes[ans.id].pos, '👆 看红箭头迎风指着「' + ans.name + '」！');
+    speak('差一点点哦！那是风吹去的方向！记住：风向是风吹来的方向，宽尾翼被吹走，红箭头迎着风指向' + ans.short + '，再选一次吧！');
+  } else {
+    beep([260, 210], 0.18);
+    floatWord(dirNodes[dirId].pos, '❌ 再看看红色尖箭头正对着哪个方位牌！', 'warn');
+    setUrgent(dirNodes[ans.id].pos, '👆 顺着红箭头看这边！');
+    speak('再仔细看看红色尖箭头正对着底座的哪个方位哦！');
+  }
+}
+
+/* ===== 阶段 2 动作：选级与判定风力等级 ===== */
+function setPickedForce(lv, autoJudge) {
+  state.pickedForce = Math.max(0, Math.min(8, Number(lv)));
+  $('#forceSlider').value = String(state.pickedForce);
+  $('#fcVal').textContent = state.pickedForce + ' 级';
+  if (state.forceDone) {
+    state.sceneForce = state.pickedForce;
+    beep([420 + state.pickedForce * 45], 0.12);
+    var fi = FORCE_INFO[state.sceneForce];
+    floatWord(new THREE.Vector3(-0.75, 2.6, 0.2), '💨 ' + fi.chant, state.sceneForce >= 7 ? 'warn' : 'gold');
+    updateInfoCard();
+    return;
+  }
+  updateInfoCard();
+  if (autoJudge) judgeCurrentForce();
+}
+
+function judgeCurrentForce() {
+  if (state.forceDone) {
+    setPickedForce(state.pickedForce, false);
+    return;
+  }
+  var ans = state.sceneForce;
+  var pick = state.pickedForce;
+  if (pick === ans) {
+    urgentPos = null;
+    var info = FORCE_INFO[ans];
+    beep([523, 659, 880], 0.16);
+    floatWord(new THREE.Vector3(-0.75, 2.7, 0.2), '✅ 判准啦！' + info.chant + '！', ans >= 8 ? 'warn' : '');
+    state.forceIdx++;
+    if (state.forceIdx >= FORCE_QUIZ.length) {
+      state.forceDone = true;
+      $('#fcMode').textContent = '自由调风';
+      $('#judgeForceBtn').textContent = '💨 预览该级';
+      addDiscovery('force3', 's3', '<b>实景判级：</b>根据烟、红旗、纸片、小树、雨伞现象判 0–8 级风', '太厉害了！3级叶动红旗展、5级带叶小树摇、8级风吹小树枝断全都判准啦！记住大风天千万不要独自外出观察哦！');
+    } else {
+      state.sceneForce = FORCE_QUIZ[state.forceIdx];
+      $('#fcMode').textContent = '判风第 ' + (state.forceIdx + 1) + '/3 题';
+      var nextTxt = state.sceneForce >= 8
+        ? '判对啦！现在风突然猛烈加强，小树枝都被吹断啦！注意大风不能独自外出，快看这是几级风！'
+        : '判对啦，正是' + info.chant + '！现在公园风力变强了，再观察小树和红旗判断几级风吧！';
+      speak(nextTxt);
+      updateInfoCard();
+      updateGuide(false);
+    }
+  } else {
+    state.wrongForceCount++;
+    beep([260, 195], 0.22);
+    var hint = FORCE_INFO[ans].hint;
+    floatWord(new THREE.Vector3(-0.75, 2.5, 0.2), '⚠️ 再仔细看公园现象：' + hint, 'warn');
+    setUrgent(forcePoles[ans].pos, '👆 对照歌诀表，试试 ' + ans + ' 级！');
+    speak('不对哦！仔细看看公园里的现象：' + hint + '对照左下角风力歌诀表再选一次吧！');
+  }
+}
+
+$('#forceSlider').addEventListener('input', function () {
+  markInteracted();
+  setPickedForce(Number(this.value), false);
+});
+$('#judgeForceBtn').addEventListener('click', function () {
+  markInteracted();
+  judgeCurrentForce();
+});
+
+/* ===== 3D 拖拽（旋转底座）+ 单点双通道 ===== */
+function markInteracted() { document.body.classList.add('interacted'); }
+var ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+var dragDial = null;
+
+function setRay(e) {
+  var r = cv.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+}
+
+cv.addEventListener('pointerdown', function (e) {
+  if (demo) return;
+  markInteracted();
+  setRay(e);
+
+  if (state.stage === 1) {
+    // 1) 外圈 8 方位答题牌优先检测（方便外圈精准点击）
+    var dh = ray.intersectObjects(dirHitMeshes, false);
+    if (dh.length) {
+      pickWindDirection(dh[0].object.userData.dirId);
+      return;
+    }
+    // 2) 中央可旋转木底座（拖拽旋转 或 单点自动校准）
+    var bh = ray.intersectObject(dialHit, false);
+    if (bh.length) {
+      dragDial = { sx: e.clientX, sy: e.clientY, startRot: state.baseTargetRot, moved: false };
+      cv.classList.add('grabbing');
+      cv.setPointerCapture(e.pointerId);
+    }
+  } else if (state.stage === 2) {
+    // 点击前景 0–8 级 3D 风级柱：直接选级并立即判定/预览！
+    var ph = ray.intersectObjects(poleHitMeshes, false);
+    if (ph.length) {
+      setPickedForce(ph[0].object.userData.forceLvl, true);
+    }
+  }
+});
+
+cv.addEventListener('pointermove', function (e) {
+  if (!dragDial) return;
+  var dx = e.clientX - dragDial.sx;
+  if (Math.hypot(dx, e.clientY - dragDial.sy) > 14) dragDial.moved = true;
+  if (dragDial.moved) {
+    state.baseTargetRot = normalizeAngle(dragDial.startRot - dx * 0.014);
+    if (Math.abs(state.baseTargetRot) < 0.36) {
+      lockCalibrated();
+    }
+  }
+});
+
+cv.addEventListener('pointerup', function (e) {
+  if (!dragDial) return;
+  var moved = dragDial.moved;
+  dragDial = null;
+  cv.classList.remove('grabbing');
+  try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+
+  if (!moved) {
+    // 单点双通道：直接平滑校准对准正北！
+    lockCalibrated();
+  } else if (Math.abs(normalizeAngle(state.baseTargetRot)) < 0.45) {
+    lockCalibrated();
+  }
+});
+
+/* ===== 顶部控件与自动演示 ===== */
+function resetAll() {
+  resetGen++;
+  demo = false;
+  stopVoice();
+  state = {
+    stage: 1, baseRot: 2.25, baseTargetRot: 2.25, calibrated: false,
+    uncalWarnCount: 0, oppDirWarnCount: 0, windIdx: 0, curWind: 'N', vaneYaw: 0, vaneDone: false,
+    forceIdx: 0, sceneForce: 3, pickedForce: 0, wrongForceCount: 0, forceDone: false
+  };
+  found = {}; stamps = { s1: false, s2: false, s3: false }; celebrated = false;
+  urgentPos = null;
+  $('#ntList').innerHTML = ''; $('#ntCnt').textContent = '0';
+  $$('.st').forEach(function (s) { s.classList.remove('lit'); });
+  $$('.sbtn').forEach(function (b) { b.classList.remove('done', 'pulse'); });
+  $('#winToast').classList.remove('show');
+  $('#qFb').textContent = ''; $('#qFb').classList.remove('ok');
+  $$('.qopt').forEach(function (b) { b.classList.remove('ok', 'bad'); });
+  setStage(1, false);
+}
+
+$('#stageBtn1').addEventListener('click', function () { markInteracted(); setStage(1, true); });
+$('#stageBtn2').addEventListener('click', function () { markInteracted(); setStage(2, true); });
+$('#voiceBtn').addEventListener('click', function () {
+  markInteracted();
+  voiceOn = !voiceOn;
+  this.classList.toggle('on', voiceOn);
+  if (voiceOn) updateGuide(true); else stopVoice();
+});
+$('#demoBtn').addEventListener('click', function () {
+  markInteracted();
+  if (demo) return;
+  resetAll();
+  demo = true;
+  speak('演示观测风向与风力：先校准底座北对齐正北，看迎风红箭头辨风向，再去公园看现象判风力等级！', true);
+  safeDelay(function () { lockCalibrated(); }, 600);
+  safeDelay(function () { pickWindDirection('N'); }, 1700);
+  safeDelay(function () { pickWindDirection('SE'); }, 2800);
+  safeDelay(function () { pickWindDirection('W'); }, 3900);
+  safeDelay(function () { setStage(2, false); }, 5000);
+  safeDelay(function () { setPickedForce(3, true); }, 5900);
+  safeDelay(function () { setPickedForce(5, true); }, 7000);
+  safeDelay(function () { setPickedForce(8, true); }, 8100);
+  safeDelay(function () { demo = false; resetAll(); speak('演示结束，轮到你亲手观测风向和风力啦！', true); }, 9800);
+});
+$('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
+$('#resetBtn').addEventListener('click', resetAll);
+$('#pyBtn').addEventListener('click', function () { document.body.classList.toggle('no-py'); });
+$('#ntTog').addEventListener('click', function () {
+  var c = $('#notes').classList.toggle('collapsed');
+  this.textContent = c ? '展开' : '收起';
+});
+$('#winKeepBtn').addEventListener('click', function () { $('#winToast').classList.remove('show'); });
+$('#winAgainBtn').addEventListener('click', resetAll);
+$('#qOpts').addEventListener('click', function (e) {
+  var b = e.target.closest('.qopt');
+  if (!b) return;
+  if (b.dataset.ok === '1') {
+    b.classList.add('ok');
+    $('#qFb').textContent = '🌸 答对啦！获得本课小红花！';
+    $('#qFb').classList.add('ok');
+    saveProgress(LESSON_ID, true);
+    beep([523, 659, 784], 0.2);
+    speak('答对啦！获得本课小红花！', true);
+  } else {
+    b.classList.add('bad');
+    var h = b.dataset.hint || '再想想哦！';
+    $('#qFb').textContent = h;
+    $('#qFb').classList.remove('ok');
+    beep([260, 210], 0.18);
+    speak(h, true);
+  }
+});
+
+/* ===== 帧动画循环：真实风流 + 公园 0–8 级物理联动 ===== */
+var introT0 = performance.now(), lastT = performance.now();
+var cueEl = $('#targetCue');
+function fit() {
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', fit);
+fit();
+
+function updateStage1Anim(dt, tSec) {
+  // 底座平滑旋正
+  var diff = normalizeAngle(state.baseTargetRot - state.baseRot);
+  state.baseRot = normalizeAngle(state.baseRot + diff * Math.min(1, dt * 8.0));
+  dialGrp.rotation.y = state.baseRot;
+  dialPulse.material.opacity = (!state.calibrated && !demo) ? (0.42 + Math.sin(tSec * 5.5) * 0.28) : 0;
+
+  // 风向标箭头严密迎风指向 fromVec（叠加轻微真实阵风抖动！）
+  var wd = DIR_MAP[state.curWind];
+  var targetYaw = Math.atan2(-wd.vx, -wd.vz) + Math.sin(tSec * 4.2) * 0.045;
+  var dy = normalizeAngle(targetYaw - state.vaneYaw);
+  state.vaneYaw = normalizeAngle(state.vaneYaw + dy * Math.min(1, dt * 6.5));
+  vaneGrp.rotation.y = state.vaneYaw;
+
+  // 流动青白风带：从 +fromVec 端吹向 -fromVec 端
+  var flowYaw = Math.atan2(-wd.vx, -wd.vz);
+  var perpX = -wd.vz, perpZ = wd.vx;
+  windStreams.forEach(function (ws) {
+    ws.prog = (ws.prog + dt * ws.spd) % 1;
+    var along = 3.2 - ws.prog * 6.4; // +3.2 (风来源) -> -3.2 (风吹去)
+    ws.m.position.set(
+      S1_CENTER.x + wd.vx * along + perpX * ws.lat,
+      ws.h,
+      S1_CENTER.z + wd.vz * along + perpZ * ws.lat
+    );
+    ws.m.rotation.y = flowYaw;
+  });
+}
+
+function updateStage2Anim(dt, tSec) {
+  var lv = state.sceneForce;
+  var str = lv / 8;
+
+  // 1. 炊烟：0级直冲天 -> 1级微偏 -> 3级以上顺风横飘
+  smokePuffs.forEach(function (sp) {
+    sp.u = (sp.u + dt * (0.34 + str * 0.65)) % 1;
+    var u = sp.u;
+    var rise = u * (2.55 - str * 1.45);
+    var drift = Math.pow(u, 1.25) * (lv === 0 ? 0.02 : (lv === 1 ? 0.55 : lv * 0.52));
+    sp.m.position.set(-3.37 + drift, 2.22 + rise, -1.03 + Math.sin(tSec * 3 + u * 6) * 0.06);
+    var sc = 0.65 + u * (1.2 + str * 0.7);
+    sp.m.scale.setScalar(sc);
+  });
+
+  // 2. 红旗：0-1级自然垂挂 -> 2级微摆 -> 3级及以上展开波浪飘扬
+  var lift = lv <= 1 ? 0.08 : (lv === 2 ? 0.45 : 1.0);
+  var amp = lv <= 1 ? 0.01 : (0.04 + str * 0.14);
+  var freq = 3.5 + lv * 1.65;
+  flagSegs.forEach(function (seg, idx) {
+    var frac = (idx + 0.5) / flagSegs.length;
+    var xOff = 0.12 + frac * 1.28 * (0.28 + 0.72 * lift);
+    var yDrop = (1 - lift) * frac * 0.68;
+    var zWave = Math.sin(tSec * freq - idx * 0.85) * amp * (idx + 1) * 0.48;
+    seg.position.set(xOff, 2.66 - yDrop, zWave);
+    seg.rotation.z = -(1 - lift) * 0.75;
+    seg.rotation.y = Math.cos(tSec * freq - idx * 0.85) * amp * 1.2;
+  });
+
+  // 3. 白色纸片：4级及以上起飞打转！
+  papers.forEach(function (p) {
+    if (lv < 4) {
+      p.m.position.set(p.bx, 0.12, p.bz);
+      p.m.rotation.set(0, p.ph, 0);
+    } else {
+      var fly = (lv - 3) / 5;
+      var cyc = ((tSec * (0.45 + fly * 0.85) + p.ph) % 1);
+      p.m.position.set(
+        -3.5 + cyc * 6.5,
+        0.38 + Math.sin(cyc * Math.PI * 2 + p.ph) * (0.45 + fly * 0.55) + fly * 0.65,
+        p.bz + Math.cos(tSec * 3.5 + p.ph) * 0.45
+      );
+      p.m.rotation.set(tSec * 4 + p.ph, tSec * 5, tSec * 3.5);
+    }
+  });
+
+  // 4. 小树摇摆：3-4级微摇，5级明显摇，7-8级大弯腰！
+  var swayBase = lv <= 2 ? 0.01 : (lv === 3 ? 0.04 : (lv === 4 ? 0.08 : (lv - 3) * 0.085));
+  parkTrees.forEach(function (tr) {
+    var lean = lv >= 5 ? -(lv - 4) * 0.075 : 0;
+    tr.piv.rotation.z = lean + Math.sin(tSec * (2.6 + lv * 0.55) + tr.idx) * swayBase;
+  });
+
+  // 8级折断小树枝飞出！
+  brokenTwigs.forEach(function (tw) {
+    tw.g.visible = (lv >= 8);
+    if (lv >= 8) {
+      tw.prog = (tw.prog + dt * 0.75) % 1;
+      tw.g.position.set(-0.1 + tw.prog * 4.4, 1.65 - tw.prog * 1.15 + Math.sin(tw.prog * 9) * 0.18, -0.5 + tw.prog * 0.8);
+      tw.g.rotation.set(tSec * 6, tSec * 5, tSec * 7);
+    }
+  });
+
+  // 5. 撑伞行人：6级吹翻雨伞艰难走，7-8级迎风大幅前倾！
+  var walkLean = lv >= 7 ? 0.36 : (lv === 6 ? 0.22 : (lv >= 4 ? 0.09 : 0.02));
+  walkerLean.rotation.z = walkLean + Math.sin(tSec * (2 + lv * 0.5)) * (lv >= 6 ? 0.06 : 0.015);
+  legL.rotation.z = Math.sin(tSec * (lv >= 6 ? 3.2 : 4.2)) * (lv >= 7 ? 0.12 : 0.22);
+  legR.rotation.z = -legL.rotation.z;
+  // 雨伞：6级起外翻并剧烈抖动
+  umbTop.scale.y = lv >= 6 ? -0.95 : 1.0;
+  umbTop.position.y = lv >= 6 ? 0.88 : 0.78;
+  umbGrp.rotation.z = lv >= 6 ? (-0.52 + Math.sin(tSec * 14) * 0.14) : (-lv * 0.06);
+
+  // 公园气流线速度与透明度随风级变化
+  parkWinds.forEach(function (pw) {
+    pw.m.visible = (lv >= 2);
+    if (lv >= 2) {
+      pw.x += dt * (1.8 + lv * 1.25);
+      if (pw.x > 3.2) pw.x = -4.5;
+      pw.m.position.set(pw.x, pw.y, pw.z);
+      pw.m.scale.x = 0.6 + str * 1.3;
+    }
+  });
+
+  // 选中风柱高亮放大
+  forcePoles.forEach(function (fp) {
+    var sel = fp.lv === state.pickedForce;
+    fp.m.scale.set(sel ? 1.22 : 1.0, sel ? 1.18 : 1.0, sel ? 1.22 : 1.0);
+  });
+}
+
+function updateLabelsAndCue() {
+  if (state.stage === 1) {
+    DIRS.forEach(function (d) {
+      var n = dirNodes[d.id];
+      var sp = projectToScreen(new THREE.Vector3(n.pos.x, n.pos.y + 0.35, n.pos.z));
+      n.tagEl.style.left = sp.x + 'px';
+      n.tagEl.style.top = sp.y + 'px';
+    });
+  } else {
+    forcePoles.forEach(function (fp) {
+      var sp = projectToScreen(fp.pos);
+      fp.tagEl.style.left = sp.x + 'px';
+      fp.tagEl.style.top = (sp.y - 4) + 'px';
+      fp.tagEl.className = 'dir-tag pole' + (fp.lv === state.pickedForce ? ' warn' : '');
+    });
+  }
+
+  if (celebrated || dragDial || demo) {
+    cueEl.classList.remove('show');
+    return;
+  }
+  var focusPos = null, focusTxt = '', isUrgent = false;
+  if (urgentPos && performance.now() < urgentUntil) {
+    focusPos = urgentPos; focusTxt = urgentText; isUrgent = true;
+  } else if (state.stage === 1) {
+    if (!state.calibrated) {
+      focusPos = new THREE.Vector3(S1_CENTER.x, 0.72, S1_CENTER.z + 0.5);
+      focusTxt = '🧭 拖转或点一下底座，把 N 对准正北！';
+    } else if (!state.vaneDone) {
+      focusPos = new THREE.Vector3(S1_CENTER.x, 3.05, S1_CENTER.z);
+      focusTxt = '💨 看红箭头迎风指哪边，点外圈风向牌！';
+    } else {
+      cueEl.textContent = '👇 点下方「2. 实景公园判风级」继续';
+      cueEl.classList.remove('urgent');
+      cueEl.style.left = (window.innerWidth * 0.5 + 80) + 'px';
+      cueEl.style.top = (window.innerHeight - 76) + 'px';
+      cueEl.classList.add('show');
+      return;
+    }
+  } else if (state.stage === 2 && !state.forceDone) {
+    focusPos = new THREE.Vector3(-0.75, 2.35, -0.4);
+    focusTxt = '👀 观察公园现象，点前景 0–8 级风柱判风级！';
+  }
+
+  if (focusPos) {
+    var sc = projectToScreen(focusPos);
+    cueEl.textContent = focusTxt;
+    cueEl.classList.toggle('urgent', isUrgent);
+    cueEl.style.left = Math.max(155, Math.min(window.innerWidth - 280, sc.x)) + 'px';
+    cueEl.style.top = Math.max(96, Math.min(window.innerHeight - 96, sc.y)) + 'px';
+    cueEl.classList.add('show');
+  } else {
+    cueEl.classList.remove('show');
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.max(0.001, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  var tSec = now * 0.001;
+
+  var pop = Math.min(1, (performance.now() - introT0) / 700);
+  var ease = 1 - Math.pow(1 - pop, 3);
+  live.scale.setScalar(0.01 + 0.99 * ease);
+
+  if (state.stage === 1) updateStage1Anim(dt, tSec);
+  else updateStage2Anim(dt, tSec);
+
+  tickConfetti();
+  updateLabelsAndCue();
+  renderer.render(scene, camera);
+}
+
+window.__lesson = {
+  pyErrors: pyErrors,
+  info: function () {
+    return {
+      triangles: renderer.info.render.triangles,
+      celebrated: celebrated,
+      state: {
+        stage: state.stage,
+        calibrated: state.calibrated,
+        uncalWarnCount: state.uncalWarnCount,
+        oppDirWarnCount: state.oppDirWarnCount,
+        curWind: state.curWind,
+        windIdx: state.windIdx,
+        vaneDone: state.vaneDone,
+        forceIdx: state.forceIdx,
+        sceneForce: state.sceneForce,
+        pickedForce: state.pickedForce,
+        wrongForceCount: state.wrongForceCount,
+        forceDone: state.forceDone
+      },
+      stamps: Object.assign({}, stamps)
+    };
+  },
+  getScreenPos: function (key) {
+    if (key === 'dial') return projectToScreen(new THREE.Vector3(S1_CENTER.x, 0.35, S1_CENTER.z + 0.85));
+    if (dirNodes[key]) return projectToScreen(new THREE.Vector3(dirNodes[key].pos.x, 0.25, dirNodes[key].pos.z));
+    if (key.indexOf('pole') === 0) {
+      var lv = Number(key.slice(4));
+      if (forcePoles[lv]) return projectToScreen(new THREE.Vector3(forcePoles[lv].pos.x, 0.35, forcePoles[lv].pos.z));
+    }
+    return null;
+  }
+};
+
+setStage(1, false);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
