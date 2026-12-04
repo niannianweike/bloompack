@@ -1,9 +1,22 @@
-/* 离线豆包预合成语音播放引擎（零外链、支持 file:// 与 https://、多句精准拼接 + 词序容错 + 纯豆包模式） */
+/* 离线豆包语音：匹配本地录音，按操作节奏安排播放。 */
 (function () {
   'use strict';
 
   var curAudio = null;
-  var playToken = 0;
+  var activeKey = '';
+  var pending = null;
+  var timer = 0;
+  var generation = 0;
+  var quietUntil = 0;
+  var lastInput = -Infinity;
+  var lastManualClick = -Infinity;
+  var lastKey = '';
+  var lastStartedAt = -Infinity;
+  var reviewOpen = false;
+  var reviewFinished = null;
+  var CLIP_GAP = 300;
+  var RAPID_INPUT = 340;
+  var QUIET_AFTER_INPUT = 460;
 
   function normText(raw) {
     return String(raw || '')
@@ -52,215 +65,213 @@
     return queues[0] || null;
   }
 
-  function findBestMatch(map, key) {
-    if (!key || key.length < 4) return null;
-    var bestFile = null, bestScore = 0;
-    var keys = Object.keys(map);
-    for (var i = 0; i < keys.length; i++) {
-      var k = keys[i];
-      if (k.length < 4) continue;
-      if (key.indexOf(k) !== -1 && k.length > bestScore && k.length >= key.length * 0.55) {
-        bestScore = k.length;
-        bestFile = map[k];
-      } else if (k.indexOf(key) !== -1 && key.length >= k.length * 0.72 && key.length > bestScore) {
-        bestScore = key.length;
-        bestFile = map[k];
-      }
-    }
-    return bestFile;
-  }
-
-  // 二元组 Dice 相似度容错匹配（解决“拖或点”↔“拖起或点”、“金黄”↔“琥珀”等微调文案回退机械音的问题）
-  function findSimilarMatch(map, key, minScore) {
-    if (!key || key.length < 6) return null;
-    var threshold = minScore || 0.52;
-    var aLen = key.length - 1;
-    var bgA = Object.create(null);
-    for (var i = 0; i < aLen; i++) {
-      var g = key.slice(i, i + 2);
-      bgA[g] = (bgA[g] || 0) + 1;
-    }
-    var keys = Object.keys(map);
-    var bestFile = null, bestScore = 0;
-    for (var j = 0; j < keys.length; j++) {
-      var k = keys[j];
-      var bLen = k.length - 1;
-      if (bLen < 5) continue;
-      // 长度相差超过 2.2 倍时直接跳过，避免短语误匹配
-      if (bLen > aLen * 2.2 || aLen > bLen * 2.2) continue;
-      var used = Object.create(null);
-      var inter = 0;
-      for (var t = 0; t < bLen; t++) {
-        var gb = k.slice(t, t + 2);
-        var avail = bgA[gb];
-        if (avail) {
-          var u = used[gb] || 0;
-          if (u < avail) { used[gb] = u + 1; inter++; }
-        }
-      }
-      if (!inter) continue;
-      var score = (2 * inter) / (aLen + bLen);
-      if (score > bestScore) {
-        bestScore = score;
-        bestFile = map[k];
-      }
-    }
-    return bestScore >= threshold ? bestFile : null;
-  }
-
   function resolveClips(text) {
     var map = window.__XK_AUDIO_MAP;
+    if (!map || !text) return null;
+    var key = normText(text);
+    var direct = map[key] || (ALIAS_MAP[key] && map[ALIAS_MAP[key]]);
+    return direct ? [direct] : resolveSequence(text, map);
+  }
+
+  // Speak one concrete instruction from the supplied guide using its existing recording.
+  function resolveShortClip(text) {
+    var map = window.__XK_AUDIO_MAP;
     if (!map) return null;
+    var sentences = String(text).split(/[。！？!?；;\n]+/);
+    var candidates = [normText(text)].concat(
+      sentences.map(normText),
+      String(text).split(/[。！？!?；;，、,：:\n]+/).map(normText)
+    );
+    var heading = /^(?:第[一二三四五六七八九十\d]+(?:步|关|站)|最后一步|(?:实验|阶段)[一二三四五六\d]+)(?:[（(][^）)]*[）)])?[:：，]/;
+    var transition = /^(?:(?:请|先|再|接下来|现在|继续|最后|试着|必须|依次|同时)[，：]?)*/;
+    var action = /^(?:点|拖|选|把|按|用|拿|向|往|拉|滑|转|移|放|松手|轻触|观察|对比|尝试|给|将|找|猜|打开|关闭|切换|长按|左右|上下|双击|调|换|拨|保持|沿着|对准)/;
+    var commentary = /太棒|真棒|恭喜|做得好|答对|答错|中奖了|小红花|别着急|加油|小朋友|欢迎|演示|因此|这是因为|这说明|秘密|原来|揭秘|惊喜|完全正确/;
 
-    var fullKey = normText(text);
-    if (!fullKey) return null;
-    if (map[fullKey]) return [map[fullKey]];
-    if (ALIAS_MAP[fullKey] && map[ALIAS_MAP[fullKey]]) return [map[ALIAS_MAP[fullKey]]];
-
-    var exactQueue = resolveSequence(text, map);
-    if (exactQueue && exactQueue.length) return exactQueue;
-
-    // 1) 整句先做高精度相似匹配（优先保留整句语义，避免被拆成零碎短句）
-    var numNorm = fullKey.replace(/多留空\d+(?:\.\d+)?秒/g, '留空更久');
-    if (numNorm !== fullKey && map[numNorm]) return [map[numNorm]];
-    var wholeSim = findSimilarMatch(map, fullKey, 0.52) || (numNorm !== fullKey ? findSimilarMatch(map, numNorm, 0.52) : null);
-    if (wholeSim) return [wholeSim];
-
-    // 2) 按句号/感叹号/问号/换行/双空格拆分成多句无缝连播（支持 spoken + '！' + curGuideSpeech）
-    var parts = String(text || '')
-      .split(/[。！？!?\n]+|\s{1,}(?=[\u4e00-\u9fff])/)
-      .map(function (p) { return normText(p); })
-      .filter(Boolean);
-
-    if (parts.length > 1) {
-      var queue = [];
-      for (var i = 0; i < parts.length; i++) {
-        var pi = parts[i];
-        if (map[pi]) {
-          queue.push(map[pi]);
-        } else if (ALIAS_MAP[pi] && map[ALIAS_MAP[pi]]) {
-          queue.push(map[ALIAS_MAP[pi]]);
-        } else {
-          if (i + 1 < parts.length) {
-            var merged = pi + '，' + parts[i + 1];
-            var merged2 = pi + parts[i + 1];
-            if (map[merged]) { queue.push(map[merged]); i++; continue; }
-            if (map[merged2]) { queue.push(map[merged2]); i++; continue; }
-          }
-          var best = findBestMatch(map, pi) || findSimilarMatch(map, pi, 0.58);
-          if (best) queue.push(best);
-        }
-      }
-      if (queue.length > 0) return queue;
+    function isInstruction(key) {
+      return key && key.length <= 64 && !commentary.test(key) &&
+        key.split(/[。！？!?；;]/).every(function (part) {
+          return !part || (!/[的把将]$/.test(part) && action.test(part.replace(heading, '').replace(transition, '')));
+        });
     }
 
-    // 3) 单句包含匹配
-    var fuzzy = findBestMatch(map, fullKey) || (numNorm !== fullKey ? findBestMatch(map, numNorm) : null);
-    if (fuzzy) return [fuzzy];
-
-    // 4) 兜底：组合诊断句按关键词匹配对应预录豆包诊断句
-    if (fullKey.indexOf('改进款落得更快') !== -1) {
-      var diagTargets = [
-        ['尾巴太重', '改进款落得更快！因为尾巴太重，想让它落得更慢更稳，试着把折尾重量调到适中，再试飞一次'],
-        ['尾巴太轻', '改进款落得更快！因为尾巴太轻会摇晃，想让它落得更慢更稳，试着把折尾重量调到适中，再试飞一次'],
-        ['飞翼偏短', '改进款落得更快！因为飞翼偏短，想让它落得更慢更稳，试着把飞翼长度往右拉长，再试飞一次'],
-        ['飞翼偏窄', '改进款落得更快！因为飞翼偏窄，想让它落得更慢更稳，试着把飞翼宽度往右拉宽，再试飞一次'],
-        ['', '改进款落得更快！因为飞翼面积还不够大，想让它落得更慢更稳，试着把飞翼长度往右拉长，飞翼宽度往右拉宽，再试飞一次']
-      ];
-      for (var d = 0; d < diagTargets.length; d++) {
-        if ((!diagTargets[d][0] || fullKey.indexOf(diagTargets[d][0]) !== -1) && map[diagTargets[d][1]]) {
-          return [map[diagTargets[d][1]]];
-        }
-      }
+    for (var i = 0; i < candidates.length; i++) {
+      var key = candidates[i];
+      if (!isInstruction(key)) continue;
+      if (map[key]) return map[key];
+      var alias = ALIAS_MAP[key];
+      if (isInstruction(alias) && map[alias]) return map[alias];
     }
     return null;
   }
 
+  function cutPlayback() {
+    generation++;
+    activeKey = '';
+    if (!curAudio) return;
+    curAudio.onended = null;
+    curAudio.onerror = null;
+    curAudio.pause();
+    curAudio = null;
+    quietUntil = Math.max(quietUntil, performance.now() + CLIP_GAP);
+  }
+
+  function finishReview() {
+    var finished = reviewFinished;
+    reviewFinished = null;
+    if (finished) finished();
+  }
+
   function stop() {
-    playToken++;
-    if (curAudio) {
-      try {
-        curAudio.onended = null;
-        curAudio.onerror = null;
-        curAudio.pause();
-        curAudio.currentTime = 0;
-      } catch (e) {}
+    clearTimeout(timer);
+    pending = null;
+    cutPlayback();
+    finishReview();
+  }
+
+  function startClip(request, index, token) {
+    if (generation !== token) return;
+    var audio = new Audio(request.path + request.files[index]);
+    curAudio = audio;
+
+    function advance() {
+      if (generation !== token || curAudio !== audio) return;
       curAudio = null;
-    }
-    try {
-      if (window.speechSynthesis) window.speechSynthesis.cancel();
-    } catch (e) {}
-  }
-
-  function fallbackTTS(text) {
-    try {
-      if (!window.speechSynthesis || !text) return;
-      window.speechSynthesis.cancel();
-      var u = new SpeechSynthesisUtterance(text);
-      u.lang = 'zh-CN';
-      u.rate = 0.92;
-      u.pitch = 1.06;
-      window.speechSynthesis.speak(u);
-    } catch (e) {}
-  }
-
-  function playQueue(files, token, basePath, origText) {
-    if (token !== playToken || !files.length) return;
-    var bp = (typeof basePath === 'string' && basePath) ? basePath : '../audio/';
-    var src = bp + files[0];
-    var a = new Audio(src);
-    a.preload = 'auto';
-    curAudio = a;
-    a.onended = function () {
-      if (token !== playToken) return;
-      if (files.length > 1) {
-        playQueue(files.slice(1), token, bp, origText);
+      quietUntil = performance.now() + CLIP_GAP;
+      if (pending || index + 1 === request.files.length) {
+        activeKey = '';
+        if (request.review) finishReview();
+        schedulePending();
       } else {
-        curAudio = null;
+        timer = setTimeout(function () { startClip(request, index + 1, token); }, CLIP_GAP);
       }
-    };
-    a.onerror = function () {
-      if (token !== playToken) return;
-      curAudio = null;
-      if (files.length > 1) playQueue(files.slice(1), token, bp, origText);
-    };
-    var p = a.play();
-    if (p && typeof p.catch === 'function') {
-      p.catch(function () {
-        if (token === playToken && curAudio === a) curAudio = null;
-      });
     }
+
+    audio.onended = advance;
+    audio.onerror = advance;
+    var playback = audio.play();
+    if (playback) playback.catch(advance);
   }
 
-  function speak(text, basePath, doubaoOnly) {
-    if (!text) return false;
-    // 兼容旧调用误把配置对象当作第二参数的情况（如 { mute: false }）
-    var bp = '../audio/';
-    var strictDoubao = !!doubaoOnly;
-    if (typeof basePath === 'string' && basePath) {
-      bp = basePath;
-    } else if (basePath && typeof basePath === 'object') {
-      if (basePath.mute) return false;
-      if (typeof basePath.basePath === 'string' && basePath.basePath) bp = basePath.basePath;
-      if (basePath.doubaoOnly !== undefined) strictDoubao = !!basePath.doubaoOnly;
+  function schedulePending() {
+    clearTimeout(timer);
+    if (!pending || curAudio) return;
+    function startPending() {
+      if (!pending || curAudio) return;
+      var request = pending;
+      pending = null;
+      activeKey = lastKey = request.key;
+      lastStartedAt = performance.now();
+      startClip(request, 0, ++generation);
     }
-    stop();
-    var myToken = playToken;
-    var clips = resolveClips(text);
-    if (clips && clips.length) {
-      playQueue(clips, myToken, bp, text);
-      return true;
-    }
-    if (!strictDoubao && !window.__XK_AUDIO_MAP) {
-      fallbackTTS(text);
-    }
-    return false;
+
+    var delay = quietUntil - performance.now();
+    if (delay > 0) timer = setTimeout(startPending, delay);
+    else startPending();
   }
+
+  function speak(text, basePath) {
+    var options = basePath && typeof basePath === 'object' ? basePath : {};
+    if (!options.guidance || options.mute || !text || reviewOpen) return false;
+    var key = normText(text);
+    var now = performance.now();
+    var manual = options.manual || now - lastManualClick < 140;
+    if (!manual) {
+      if (key === activeKey || key === (pending && pending.key) ||
+          (key === lastKey && now - lastStartedAt < 2500)) return true;
+      if (curAudio || pending || (now < lastStartedAt + 1000 && now >= quietUntil)) return false;
+    }
+    var file = resolveShortClip(text);
+    if (!file && manual) {
+      var visibleGuide = document.getElementById('guideTxt');
+      if (visibleGuide) file = resolveShortClip(visibleGuide.textContent);
+    }
+    if (manual) stop();
+    if (!file) {
+      if (manual) document.dispatchEvent(new Event('xk-voice-unavailable'));
+      return false;
+    }
+    pending = {
+      key: key,
+      path: (typeof basePath === 'string' && basePath) || options.basePath || '../audio/',
+      files: [file]
+    };
+    // A new instruction supersedes any unplayed fragments of an older instruction.
+    schedulePending();
+    return true;
+  }
+
+  function noteInteraction(event) {
+    var target = event.target;
+    if (!target.closest || target.closest('#notes, #lessonHintToggle, #pyBtn')) return;
+    var now = performance.now();
+    if (reviewOpen) return;
+    if (event.type === 'click' && target.closest('#demoBtn')) stop();
+    if (target.closest('#voiceBtn, #guideBar, #guideBtn')) {
+      if (event.type === 'click') lastManualClick = now;
+      return;
+    }
+    if (event.type === 'click') {
+      if (event.detail > 0) return; // Pointer clicks were already counted on pointerdown.
+    }
+    var rapid = now - lastInput < RAPID_INPUT;
+    lastInput = now;
+    if (!rapid) return;
+    cutPlayback();
+    pending = null;
+    clearTimeout(timer);
+    quietUntil = now + QUIET_AFTER_INPUT;
+  }
+
+  function exactClips(text) {
+    var map = window.__XK_AUDIO_MAP;
+    if (!text || !map) return [];
+    var key = normText(text);
+    return map[key] ? [map[key]] : resolveSequence(text, map) || [];
+  }
+
+  function playReview(conclusion, summary, finished) {
+    stop();
+    reviewOpen = true;
+    reviewFinished = finished;
+    var clips = exactClips(conclusion);
+    // Some older recordings are stored as a summary. Only use matching scientific text.
+    if (!clips.length) {
+      var conclusionKey = normText(conclusion);
+      clips = String(summary || '').split(/[。！？!?；;\n]+/).map(function (line) {
+        return normText(line.replace(/^\s*科学小结论[：:]\s*/, ''));
+      }).filter(function (line) {
+        return line.length >= 12 && conclusionKey.includes(line);
+      }).reduce(function (files, line) {
+        return files.concat(exactClips(line));
+      }, []);
+    }
+    if (!clips.length) {
+      finishReview();
+      return;
+    }
+    pending = {key: 'lesson-review', path: '../audio/', files: clips, review: true};
+    schedulePending();
+  }
+
+  function closeReview() {
+    reviewOpen = false;
+    stop();
+  }
+
+  document.addEventListener('pointerdown', noteInteraction, true);
+  document.addEventListener('input', noteInteraction, true);
+  document.addEventListener('click', noteInteraction, true);
+  window.addEventListener('pagehide', stop);
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) stop();
+  });
 
   window.__xkVoice = {
     speak: speak,
     stop: stop,
-    isPlaying: function () { return !!curAudio; },
+    playReview: playReview,
+    closeReview: closeReview,
+    isPlaying: function () { return !!(activeKey || pending); },
     resolveClips: resolveClips,
     normText: normText
   };

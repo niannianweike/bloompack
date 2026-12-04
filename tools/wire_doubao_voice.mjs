@@ -11,17 +11,17 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const LESSONS_DIR = path.resolve(__dirname, '..', 'lessons');
 
-const VOICE_VER = 'doubao-2';
+const VOICE_VER = 'guidance-only-1';
 const SCRIPT_INJECT = `<script src="../vendor/three.min.js"></script>\n<script src="../audio/manifest.js?v=${VOICE_VER}"></script>\n<script src="../vendor/voice.js?v=${VOICE_VER}"></script>`;
 
-const UNIFIED_SPEAK_VOICEON = `function speak(text, force) {
-  if (!text || (!voiceOn && !force)) return;
-  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+const UNIFIED_SPEAK_VOICEON = `function speak(text, force, guidance) {
+  if (!text || !voiceOn) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, { guidance: guidance === true }); return; }
 }`;
 
-const UNIFIED_SPEAK_MUTED = `function speak(txt, force) {
-  if (!txt || (muted && !force)) return;
-  if (window.__xkVoice) { window.__xkVoice.speak(txt, '../audio/', true); return; }
+const UNIFIED_SPEAK_MUTED = `function speak(txt, force, guidance) {
+  if (!txt || muted) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(txt, { guidance: guidance === true }); return; }
 }`;
 
 const files = fs.readdirSync(LESSONS_DIR).filter(f => /^k[1-6][ab]-.*\.html$/i.test(f)).sort();
@@ -46,7 +46,8 @@ for (const f of files) {
   const m = html.match(speakRe);
   if (!m) throw new Error(`Missing function speak() in ${f}`);
   const usesMuted = /\bmuted\b/.test(m[0]) && !/\bvoiceOn\b/.test(m[0]);
-  const targetSpeak = usesMuted ? UNIFIED_SPEAK_MUTED : UNIFIED_SPEAK_VOICEON;
+  const targetSpeak = m[0].includes("guidance: guidance === true") ? m[0] :
+    (usesMuted ? UNIFIED_SPEAK_MUTED : UNIFIED_SPEAK_VOICEON);
   html = html.replace(speakRe, targetSpeak);
 
   // 3) 把其它取消播报位置同步调用 window.__xkVoice.stop()

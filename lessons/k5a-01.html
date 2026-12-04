@@ -162,6 +162,8 @@ body.interacted .entry-cue{opacity:0;animation:none}
   #guideBar:active{transform:scale(.98)}
 }
 </style>
+<link rel="stylesheet" href="../vendor/lesson-hud.css?v=clear-1">
+<script defer src="../vendor/lesson-hud.js?v=clear-1"></script>
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -207,7 +209,7 @@ body.interacted .entry-cue{opacity:0;animation:none}
   <div id="ntList"></div>
 </aside>
 
-<div id="dataBox">
+<div id="dataBox" data-lesson-details>
   <div class="db-hd"><span id="dbTitle">📋 器官协同记录表</span><span class="db-sub" id="dbSub">进度 0/9</span></div>
   <table class="db-tbl" id="dbTbl"></table>
 </div>
@@ -249,8 +251,9 @@ body.interacted .entry-cue{opacity:0;animation:none}
 </div>
 
 <script src="../vendor/three.min.js"></script>
-<script src="../audio/manifest.js?v=doubao-2"></script>
-<script src="../vendor/voice.js?v=doubao-2"></script>
+<script src="../audio/manifest.js?v=guidance-only-1"></script>
+<script src="../vendor/voice.js?v=guidance-only-1"></script>
+<script src="../vendor/lesson-review.js?v=2"></script>
 <script>
 (function () {
 'use strict';
@@ -308,9 +311,9 @@ function stopVoice() {
   if (window.__xkVoice) window.__xkVoice.stop();
   else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
 }
-function speak(text, force) {
-  if (!text || (!voiceOn && !force)) return;
-  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+function speak(text, force, guidance) {
+  if (!text || !voiceOn) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, { guidance: guidance === true }); return; }
 }
 
 function saveProgress(id, hasFlower) {
@@ -437,7 +440,6 @@ var matTex = ctex(760, 440, function (g, w, h) {
   for (var y = 38; y < h; y += 38) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
   g.strokeStyle = 'rgba(56,189,248,0.52)'; g.lineWidth = 5; g.strokeRect(10, 10, w - 20, h - 20);
   g.fillStyle = 'rgba(186,230,253,0.72)'; g.font = 'bold 16px "Microsoft YaHei",sans-serif'; g.textAlign = 'right';
-  g.fillText('人体神经协同与脑科学透视实验台 · 五年级上册第1课', w - 22, h - 18);
 });
 var labMat = new THREE.Mesh(
   new THREE.BoxGeometry(8.5, 0.08, 4.9),
@@ -972,8 +974,7 @@ function addDiscovery(key, stampKey, html, spoken, replayFn) {
     saveProgress(LESSON_ID, true);
     burstConfetti();
     beep([523, 659, 784, 1046], 0.24);
-    $('#winToast').classList.add('show');
-    speak('太棒啦！舒尔特方格协同、人脑拆解和护脑安全判断三个任务全部通关！快来答一题领小红花吧！', true);
+    window.__xkReview.unlock('太棒啦！舒尔特方格协同、人脑拆解和护脑安全判断三个任务全部通关！快来答一题领小红花吧！');
     updateGuide(false);
     return;
   }
@@ -1085,7 +1086,7 @@ function updateGuide(speakIt) {
   }
   bar.classList.toggle('done', celebrated);
   $('#guideTxt').textContent = curGuideSpeech;
-  if (speakIt) speak(curGuideSpeech, true);
+  if (speakIt) speak(curGuideSpeech, true, true);
 }
 
 function setupStage(stageNum, announce) {
@@ -1195,9 +1196,6 @@ function updateBrainExplode() {
   stemGrp.position.set(0, -s2 * 0.44, s2 * 0.36);
 
   // 更新脑区浮标（破译后解锁功能说明，避免剧透）
-  brainTags.cerebrum.textContent = (state.caseSolved.c1 && state.caseSolved.c2) ? '🧠 大脑（记忆/情绪/认知）' : '🧠 大脑';
-  brainTags.cerebellum.textContent = state.caseSolved.c3 ? '⚖️ 小脑（调节平衡协调）' : '⚖️ 小脑';
-  brainTags.brainstem.textContent = state.inspectedStem ? '💓 脑干（维持心跳呼吸）' : '💓 脑干';
 
   // Isolate 高亮与半透明隔离
   var iso = state.isolatedPart;
@@ -1237,7 +1235,7 @@ function onCaseClick(cid) {
     state.isolatedPart = ans;
     updateBrainExplode();
     beep([520, 660], 0.12);
-    floatWord(new THREE.Vector3(-1.55, 2.4, 0), '✅ 该病例已破译并高亮对应部位！', '');
+    floatWord(new THREE.Vector3(-1.55, 2.4, 0), '✅', '');
     return;
   }
   state.selectedCase = cid;
@@ -1304,7 +1302,7 @@ function onBrainPartClick(partId) {
       checkStage2Complete();
     } else {
       beep([260, 195], 0.2, 'sawtooth');
-      floatWord(new THREE.Vector3(-1.55, 2.35, 0), '⚠️ 不太对哦，再结合病例症状想想对应哪个脑区！', 'warn');
+      floatWord(new THREE.Vector3(-1.55, 2.35, 0), '❌', 'warn');
       setUrgent(new THREE.Vector3(-1.55, cDef.answer === 'cerebrum' ? 2.25 : 1.15, 0), '💡 提示：换一个脑部结构点点看！');
       speak('不太对哦！再仔细看看病例里的症状，记忆和情绪归大脑管，身体平衡归小脑管，再选一次吧！');
     }
@@ -1436,6 +1434,7 @@ cv.addEventListener('pointerup', function (e) {
 
 /* ===== 顶部控件、重置与自动演示 ===== */
 function resetAll() {
+  window.__xkReview.reset();
   resetGen++;
   demo = false;
   stopVoice();
@@ -1473,7 +1472,7 @@ $('#stageBtn3').addEventListener('click', function () { markInteracted(); setupS
 
 $('#voiceBtn').addEventListener('click', function () {
   markInteracted();
-  voiceOn = !voiceOn;
+  voiceOn = !voiceOn || !window.__xkVoice || !window.__xkVoice.isPlaying();
   this.classList.toggle('on', voiceOn);
   if (voiceOn) updateGuide(true); else stopVoice();
 });
@@ -1588,7 +1587,7 @@ function updateLabelsAndCue() {
       var wp2 = new THREE.Vector3(); tObj.mesh.getWorldPosition(wp2); wp2.y += 0.45;
       focusPos = wp2; focusTxt = '👆 按顺序点击数字 ' + state.nextNum;
     } else if (!stamps.s2) {
-      cueEl.textContent = '👇 点下方「2.脑部拆解」继续';
+      cueEl.textContent = '选脑部拆解';
       cueEl.classList.remove('urgent');
       cueEl.style.left = (window.innerWidth * 0.5) + 'px';
       cueEl.style.top = (window.innerHeight - 76) + 'px';
@@ -1597,7 +1596,7 @@ function updateLabelsAndCue() {
     }
   } else if (state.stage === 2) {
     if (!state.explodedEnough) {
-      cueEl.textContent = '👇 拖动拆解滑块过半打开颅骨';
+      cueEl.textContent = '拖动滑块';
       cueEl.classList.remove('urgent');
       cueEl.style.left = (window.innerWidth * 0.5) + 'px';
       cueEl.style.top = (window.innerHeight - 122) + 'px';
@@ -1607,11 +1606,11 @@ function updateLabelsAndCue() {
       var nextC = !state.caseSolved.c1 ? 'c1' : (!state.caseSolved.c2 ? 'c2' : (!state.caseSolved.c3 ? 'c3' : null));
       if (nextC) {
         var wpC = new THREE.Vector3(); caseCards[nextC].mesh.getWorldPosition(wpC); wpC.y += 0.45;
-        focusPos = wpC; focusTxt = '📄 点选此病例卡进行推断';
+        focusPos = wpC; focusTxt = '选择病例';
       } else if (!state.inspectedStem) {
-        focusPos = new THREE.Vector3(-1.55, 0.72, 0.2); focusTxt = '💓 再点脑干观察生命中枢';
+        focusPos = new THREE.Vector3(-1.55, 0.72, 0.2); focusTxt = '点脑干';
       } else if (!stamps.s3) {
-        cueEl.textContent = '👇 点下方「3.护脑判断」继续';
+        cueEl.textContent = '选护脑判断';
         cueEl.classList.remove('urgent');
         cueEl.style.left = (window.innerWidth * 0.5 + 135) + 'px';
         cueEl.style.top = (window.innerHeight - 76) + 'px';

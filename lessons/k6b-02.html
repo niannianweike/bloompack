@@ -150,6 +150,8 @@ body.interacted .entry-cue{opacity:0;animation:none}
   #guideBar:active{transform:scale(.98)}
 }
 </style>
+<link rel="stylesheet" href="../vendor/lesson-hud.css?v=clear-1">
+<script defer src="../vendor/lesson-hud.js?v=clear-1"></script>
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -195,7 +197,7 @@ body.interacted .entry-cue{opacity:0;animation:none}
   <div id="ntList"></div>
 </aside>
 
-<div id="dataPanel">
+<div id="dataPanel" data-lesson-details>
   <div class="dp-hdr"><span id="dpTopTitle">🔍 水瓶结构评测卡</span><span class="dp-tag" id="dpTopBadge">待实测</span></div>
   <canvas id="specCv" width="234" height="112"></canvas>
   <div class="dp-hdr"><span id="dpBotTitle">📊 关键性能指标对比</span><span class="dp-tag" id="dpBotBadge">4款待测</span></div>
@@ -233,8 +235,9 @@ body.interacted .entry-cue{opacity:0;animation:none}
 </div>
 
 <script src="../vendor/three.min.js"></script>
-<script src="../audio/manifest.js?v=doubao-2"></script>
-<script src="../vendor/voice.js?v=doubao-2"></script>
+<script src="../audio/manifest.js?v=guidance-only-1"></script>
+<script src="../vendor/voice.js?v=guidance-only-1"></script>
+<script src="../vendor/lesson-review.js?v=2"></script>
 <script>
 (function () {
 'use strict';
@@ -297,9 +300,9 @@ function stopVoice() {
   if (window.__xkVoice) window.__xkVoice.stop();
   else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
 }
-function speak(text, force) {
-  if (!text || (!voiceOn && !force)) return;
-  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+function speak(text, force, guidance) {
+  if (!text || !voiceOn) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, { guidance: guidance === true }); return; }
 }
 
 function saveProgress(id, hasFlower) {
@@ -427,7 +430,6 @@ var matTex = ctex(720, 440, function (g, w, h) {
   for (var y = 36; y < h; y += 36) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
   g.strokeStyle = 'rgba(56,189,248,0.58)'; g.lineWidth = 5; g.strokeRect(10, 10, w - 20, h - 20);
   g.fillStyle = 'rgba(186,230,253,0.72)'; g.font = 'bold 16px "Microsoft YaHei",sans-serif'; g.textAlign = 'center';
-  g.fillText('人因工程饮水瓶评测台 · 从使用需求出发做设计', w / 2, h - 18);
 });
 var labMat = new THREE.Mesh(
   new THREE.BoxGeometry(8.8, 0.08, 5.2),
@@ -664,7 +666,7 @@ var padHit = new THREE.Mesh(new THREE.CylinderGeometry(1.30, 1.30, 0.90, 20), HI
 padHit.position.y = 0.45; padHit.userData.padAction = 'testPad';
 handPadGrp.add(padHit);
 s1PadHits.push(padHit);
-var padTag = makeTag('✋ 单手开盖体验区（拖/点水瓶来测）', 'active');
+var padTag = makeTag('开盖区', 'active');
 
 // 4) 阶段 1 保温瓶两段式 Explode 剖面剖析台（点击保温瓶或底栏「🔍 保温瓶拆解」时展开在中央！）
 var cutGrp = new THREE.Group();
@@ -772,7 +774,7 @@ var railHit = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.85, 0.92), HIT_MAT);
 railHit.position.set((RAIL_X0 + RAIL_X1) / 2, 0.35, RAIL_Z); railHit.userData.sliderRail = true;
 railGrp.add(railHit);
 s1SliderHits.push(railHit);
-var railTag = makeTag('💥 拖/点滑块：保温瓶两段拆解 0%', 'active');
+var railTag = makeTag('拆解 0%', 'active');
 
 // 退出剖面回到四瓶按钮垫（3D 垫，不占底栏按钮预算）
 var backPad = new THREE.Group();
@@ -783,7 +785,7 @@ bpMesh.position.y = 0.10; backPad.add(bpMesh);
 var bpHit = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.72, 0.85), HIT_MAT);
 bpHit.position.y = 0.30; bpHit.userData.closeCutaway = true; backPad.add(bpHit);
 s1SliderHits.push(bpHit);
-var bpTag = makeTag('🔄 复原看四瓶');
+var bpTag = makeTag('复原');
 
 /* ============================================================
    阶段 2 舞台：家庭 4 位成员无剧透需求匹配（5选4，含玻璃瓶干扰项）
@@ -959,8 +961,7 @@ function addDiscovery(key, stampKey, html, spoken) {
     saveProgress(LESSON_ID, true);
     burstConfetti();
     beep([523, 659, 784, 1046], 0.24);
-    $('#winToast').classList.add('show');
-    speak('太棒啦！你实测了单手开盖饮水、拆解看懂了双层真空保温瓶，还为全家人定制了最合适的水瓶！快来答题领小红花吧！', true);
+    window.__xkReview.unlock('太棒啦！你实测了单手开盖饮水、拆解看懂了双层真空保温瓶，还为全家人定制了最合适的水瓶！快来答题领小红花吧！');
     updateGuide(false);
     return;
   }
@@ -1014,10 +1015,8 @@ function drawPanels(tSec) {
     } else {
       bb.textContent = '点部件特写'; bb.className = 'dp-tag';
       g2.fillStyle = '#e2e8f0'; g2.font = 'bold 11.5px "Microsoft YaHei",sans-serif'; g2.textAlign = 'left';
-      g2.fillText('1. 拖动前方蓝滑块两段拆解保温瓶', 10, 30);
-      g2.fillText('2. 点击「真空隔热层」或「内胆」', 10, 58);
-      g2.fillStyle = '#86efac';
-      g2.fillText('3. 看懂6小时长效保温的设计奥秘！', 10, 86);
+      g2.fillText('拖蓝色滑块', 10, 30);
+      g2.fillText('点击隔热层或内胆', 10, 58);
     }
     return;
   }
@@ -1070,7 +1069,6 @@ function drawPanels(tSec) {
     g2.fillStyle = '#fde68a'; g2.font = 'bold 11.5px "Microsoft YaHei",sans-serif'; g2.textAlign = 'left';
     wrapCanvasText(g2, info.desc, 10, 26, w2 - 20, 20);
     g2.fillStyle = '#7dd3fc'; g2.font = 'bold 11px "Microsoft YaHei",sans-serif';
-    g2.fillText('提示：点「保温瓶」或下方按钮看剖面！', 10, 98);
   }
 }
 
@@ -1142,12 +1140,12 @@ function updateGuide(speakNow) {
   } else if (state.view === 'test') {
     if (!state.prediction) {
       txt = '第1步：跑步时只能单手开盖喝水，先点击桌前猜想牌预测哪款更顺手！';
-      sp = '跑步时只能腾出一只手喝水，先点击桌前的猜想牌，猜一猜哪款水瓶更顺手！';
+      sp = '先点桌前的猜想牌再动手探索吧';
     } else if (state.cutawayMode) {
       ico = '🔬';
       if (state.explodeTarget < 0.65) {
         txt = '拖动或点击前方蓝色滑块，把双层真空保温瓶进行两段式剖面拆解！';
-        sp = '拖动或点击前方蓝色滑块，把双层真空保温瓶分两段拆解开来看里面的秘密！';
+        sp = '拖动或点击前方蓝色滑块，把双层真空保温瓶进行两段式剖面拆解';
       } else if (!state.cutInspected) {
         txt = '已拆开！点击发光的「✨ 抽真空隔热夹层」或「🔥 镀铜内胆」隔离特写！';
         sp = '已经拆开啦！点击发光的抽真空隔热夹层或镀铜不锈钢内胆，特写看懂保温原理！';
@@ -1186,7 +1184,7 @@ function updateGuide(speakNow) {
   $('#guideTxt').textContent = txt;
   $('#guideBar').classList.toggle('done', done);
   curGuideSpeech = sp;
-  if (speakNow) speak(sp, true);
+  if (speakNow) speak(sp, true, true);
 }
 
 /* ===== 阶段 1 动作：单手实测 + 安全试错 + 保温瓶拆解 ===== */
@@ -1472,6 +1470,7 @@ cv.addEventListener('pointerup', function (e) {
 
 /* ===== 顶部控件与自动演示 ===== */
 function resetAll() {
+  window.__xkReview.reset();
   resetGen++; demo = false; stopVoice();
   state = {
     view: 'test', prediction: null, activeBottle: null, glassFailed: false, sportPassed: false,
@@ -1511,7 +1510,9 @@ $('#actBtn').addEventListener('click', function () {
   setCutawayMode(!state.cutawayMode);
 });
 $('#voiceBtn').addEventListener('click', function () {
-  markInteracted(); voiceOn = !voiceOn; this.classList.toggle('on', voiceOn);
+  markInteracted();
+  voiceOn = !voiceOn || !window.__xkVoice || !window.__xkVoice.isPlaying();
+  this.classList.toggle('on', voiceOn);
   if (voiceOn) updateGuide(true); else stopVoice();
 });
 $('#guideBar').addEventListener('click', function () { markInteracted(); updateGuide(true); });
@@ -1575,7 +1576,7 @@ function updateLabelsAndCue() {
       b.tagEl.style.left = Math.max(268, Math.min(window.innerWidth - 255, sp.x)) + 'px';
       b.tagEl.style.top = Math.max(88, sp.y) + 'px';
       b.tagEl.className = 'tag3d' + (state.activeBottle === k ? ' active' : (b.tested ? ' done' : ''));
-      b.tagEl.textContent = BOTTLE_INFO[k].name + (b.tested ? ' ✅' : '');
+      b.tagEl.textContent = BOTTLE_INFO[k].short + (b.tested ? ' ✓' : '');
     }
   });
   padTag.style.display = (isTest && !isCut) ? 'block' : 'none';
@@ -1588,9 +1589,9 @@ function updateLabelsAndCue() {
   bpTag.style.display = isCut ? 'block' : 'none';
   if (isCut) {
     var rp = projectToScreen(new THREE.Vector3(railKnob.position.x, 0.72, RAIL_Z));
-    railTag.style.left = Math.max(290, Math.min(window.innerWidth - 280, rp.x)) + 'px';
+    railTag.style.left = Math.max(42, Math.min(window.innerWidth - 42, rp.x)) + 'px';
     railTag.style.top = Math.min(window.innerHeight - 86, rp.y) + 'px';
-    railTag.textContent = '💥 拖/点滑块：保温瓶拆解 ' + Math.round(state.explodeAmount * 100) + '%';
+    railTag.textContent = Math.round(state.explodeAmount * 100) + '%';
     var bp = projectToScreen(new THREE.Vector3(2.22, 0.62, RAIL_Z));
     bpTag.style.left = Math.min(window.innerWidth - 256, bp.x) + 'px';
     bpTag.style.top = Math.min(window.innerHeight - 86, bp.y) + 'px';
@@ -1617,7 +1618,7 @@ function updateLabelsAndCue() {
       sl.tagEl.style.left = Math.max(150, Math.min(window.innerWidth - 258, sp.x)) + 'px';
       sl.tagEl.style.top = Math.max(88, sp.y) + 'px';
       sl.tagEl.className = 'tag3d' + (sl.matched ? ' done' : '');
-      sl.tagEl.textContent = sl.matched ? (m.title + '：' + BOTTLE_INFO[sl.matched].short + ' ✅') : (m.title + ' · 待匹配');
+      sl.tagEl.textContent = m.title + (sl.matched ? ' ✓' : '');
     }
   });
   Object.keys(FAM_BOTTLES).forEach(function (k) {
@@ -1647,11 +1648,11 @@ function updateLabelsAndCue() {
     } else if (isCut) {
       if (state.explodeTarget < 0.65) {
         focusPos = new THREE.Vector3((RAIL_X0 + RAIL_X1) / 2, 0.92, RAIL_Z);
-        focusTxt = '💥 拖/点蓝滑块：两段拆解保温瓶！';
+        focusTxt = '拖蓝色滑块';
       } else if (!state.cutInspected) {
         var wpV = new THREE.Vector3(); cpVacuum.g.getWorldPosition(wpV);
         focusPos = wpV.add(new THREE.Vector3(0, 0.72, 0));
-        focusTxt = '✨ 点发光「真空隔热层」隔离特写！';
+        focusTxt = '点隔热层';
       } else {
         cueEl.textContent = '👇 点下方「2.全家水瓶定制」挑战！';
         cueEl.classList.remove('urgent');
@@ -1668,7 +1669,7 @@ function updateLabelsAndCue() {
       focusTxt = '🥤 拖/点「弹盖运动壶」单手畅饮！';
     } else if (!stamps.s2) {
       focusPos = new THREE.Vector3(BOTTLES.thermos.home.x, 2.22, BOTTLES.thermos.home.z);
-      focusTxt = '🔬 点「真空保温瓶」剖面拆解！';
+      focusTxt = '点保温瓶';
     } else {
       cueEl.textContent = '👇 点下方「2.全家水瓶定制」挑战！';
       cueEl.classList.remove('urgent');

@@ -162,6 +162,8 @@ body.interacted .entry-cue{opacity:0;animation:none}
   #guideBar:active{transform:scale(.98)}
 }
 </style>
+<link rel="stylesheet" href="../vendor/lesson-hud.css?v=clear-1">
+<script defer src="../vendor/lesson-hud.js?v=clear-1"></script>
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -250,8 +252,9 @@ body.interacted .entry-cue{opacity:0;animation:none}
 </div>
 
 <script src="../vendor/three.min.js"></script>
-<script src="../audio/manifest.js?v=doubao-2"></script>
-<script src="../vendor/voice.js?v=doubao-2"></script>
+<script src="../audio/manifest.js?v=guidance-only-1"></script>
+<script src="../vendor/voice.js?v=guidance-only-1"></script>
+<script src="../vendor/lesson-review.js?v=2"></script>
 <script>
 (function () {
 'use strict';
@@ -309,9 +312,9 @@ function stopVoice() {
   if (window.__xkVoice) window.__xkVoice.stop();
   else if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) {}
 }
-function speak(text, force) {
-  if (!text || (!voiceOn && !force)) return;
-  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+function speak(text, force, guidance) {
+  if (!text || !voiceOn) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, { guidance: guidance === true }); return; }
 }
 
 function saveProgress(id, hasFlower) {
@@ -536,8 +539,8 @@ function makeReleasePeg(id, pos, col, labelText) {
   $('#nameTags').appendChild(tag);
   return { g: g, tagEl: tag, pos: pos };
 }
-var pegTop = makeReleasePeg('releaseTop', RAMP_TOP, '#22c55e', '✅ 坡顶起点(h=18cm)');
-var pegMid = makeReleasePeg('releaseMid', RAMP_MID, '#f59e0b', '⚠️ 中坡位(h=10cm)');
+var pegTop = makeReleasePeg('releaseTop', RAMP_TOP, '#22c55e', '坡顶 18 cm');
+var pegMid = makeReleasePeg('releaseMid', RAMP_MID, '#f59e0b', '中坡 10 cm');
 
 // 水平测试轨道（x = -1.65 到 +2.25，共 3.90 单位 = 0~90cm）
 var TRACK_X0 = -1.65;
@@ -629,7 +632,7 @@ s1HitMeshes.push(carHit);
 
 var carTag = document.createElement('div');
 carTag.className = 'p-tag active';
-carTag.textContent = '🚗 点我释放小车';
+carTag.textContent = '🚗 释放小车';
 $('#nameTags').appendChild(carTag);
 
 // 3 块可切换可触摸的 3D 接触面样品板（实验垫前排，远离 #dataBox 和 #notes）
@@ -946,8 +949,7 @@ function addDiscovery(key, stampKey, html, replayId, spoken) {
     saveProgress(LESSON_ID, true);
     burstConfetti();
     beep([523, 659, 784, 1046], 0.24);
-    $('#winToast').classList.add('show');
-    speak('太棒啦！公平猜测、三接触面定量测距和生活增减摩擦全都通关啦！接触面越粗糙摩擦力越大！快来答一题领小红花吧！', true);
+    window.__xkReview.unlock('太棒啦！公平猜测、三接触面定量测距和生活增减摩擦全都通关啦！接触面越粗糙摩擦力越大！快来答一题领小红花吧！');
     updateGuide(false);
     return;
   }
@@ -1050,12 +1052,12 @@ function drawStage1Board() {
   g.strokeStyle = '#22c55e'; g.strokeRect(250, 48, 206, 84);
 
   g.fillStyle = '#94a3b8'; g.font = 'bold 15px "Microsoft YaHei",sans-serif';
-  g.fillText('本次实时滑行距离', 127, 74);
+  g.fillText('本次距离', 127, 74);
   g.fillStyle = '#f8fafc'; g.font = 'bold 34px Consolas,"Microsoft YaHei",monospace';
   g.fillText(state.currentCm.toFixed(1) + ' cm', 127, 114);
 
   g.fillStyle = '#94a3b8'; g.font = 'bold 15px "Microsoft YaHei",sans-serif';
-  g.fillText('该表面 3 次均值', 353, 74);
+  g.fillText('三次均值', 353, 74);
   var rec = state.measured[state.activeMat];
   g.fillStyle = rec ? '#4ade80' : '#64748b'; g.font = 'bold 34px Consolas,"Microsoft YaHei",monospace';
   g.fillText(rec ? (rec.avg.toFixed(1) + ' cm') : '-- cm', 353, 114);
@@ -1089,11 +1091,11 @@ function selectMaterial(matId, silent) {
     state.predicted = matId;
     beep([520, 660], 0.16);
     floatWord(new THREE.Vector3(md.x, 0.95, 1.72), '🤔 摸完猜想：' + md.name + '滑得最远！', 'gold');
-    addDiscovery('pred', 's1', '<b>公平猜测：</b>先手摸感受粗糙度，猜' + md.name + '滑最远，准备坡顶公平测试！', 'mat-' + matId, md.feelSpeech);
+    addDiscovery('pred', 's1', '<b>公平猜测：</b>先摸样品，猜' + md.name + '滑得最远。', 'mat-' + matId);
+    if (!demo) speak('已回到坡顶标准起点(h=18cm)！点小车公平释放');
   } else if (!silent) {
     beep([480, 620], 0.14);
     floatWord(new THREE.Vector3(md.x, 0.95, 1.72), '🔄 已切换轨道：' + md.name + '（' + md.feelTxt + '）', 'gold');
-    speak(md.feelSpeech);
     updateGuide(false);
   }
   drawStage1Board();
@@ -1107,7 +1109,7 @@ function triggerMidSlopeUnfair() {
   beep([260, 195, 165], 0.24, 'sawtooth');
   floatWord(new THREE.Vector3(RAMP_MID.x, 1.55, -0.35), '⚠️ 释放高度变低！改变了两个条件，不公平！', 'warn');
   setUrgent('releaseTop', '✅ 必须点坡顶起点(h=18cm)保持同一高度！');
-  speak('等一下！你把小车放到了中坡偏低的位置，这样改变了释放高度和接触面两个条件，实验就不公平啦！请点绿色坡顶起点，保证同一辆小车从斜坡顶部相同位置释放！');
+  speak('必须点坡顶起点(h=18cm)保持同一高度', false, true);
 }
 
 function launchCar() {
@@ -1116,7 +1118,7 @@ function launchCar() {
     beep([260, 210], 0.18);
     floatWord(new THREE.Vector3(-0.22, 1.05, 1.72), '👆 先点前方玻璃/木板/毛巾摸一摸并猜谁最远！', 'gold');
     setUrgent('mat_glass', '👆 先点前方样品摸一摸并做猜想！');
-    speak('先用手摸一摸前方玻璃、木板或毛巾样品，猜一猜小车在哪种表面滑得最远再释放吧！');
+    speak('先点样品摸一摸，猜哪种表面滑最远', false, true);
     return;
   }
   if (state.releasePos === 'mid') {
@@ -1177,8 +1179,7 @@ function tickCarRoll(dt) {
       var all3 = !!(state.measured.glass && state.measured.wood && state.measured.towel);
       addDiscovery('m_' + md.id, all3 ? 's2' : null,
         '<b>' + md.name.slice(2) + '：</b>3次均值 ' + md.avg.toFixed(1) + 'cm（' + (md.id === 'glass' ? '最光滑→摩擦最小' : (md.id === 'wood' ? '较平滑→摩擦居中' : '最粗糙→摩擦最大')) + '）',
-        'mat-' + md.id,
-        all3 ? '三个接触面全都测完啦！玻璃约79厘米、木板约52厘米、毛巾约22厘米！说明接触面越粗糙，摩擦力越大！快点下方实验2，辨别生活中的增减摩擦吧！' : md.doneSpeech
+        'mat-' + md.id
       );
     }
   }
@@ -1203,9 +1204,8 @@ function judgeScenario(ans) {
     state.scWrongCount++;
     rec.shakeT = 0.7;
     beep([260, 195, 165], 0.22, 'sawtooth');
-    floatWord(new THREE.Vector3(d.x, 1.35, d.z), '⚠️ 再想想！这属于' + (d.answer === 'inc' ? '增大' : '减小') + '摩擦力哦！', 'warn');
+    floatWord(new THREE.Vector3(d.x, 1.35, d.z), '❌ 这属于' + (d.answer === 'inc' ? '增大' : '减小') + '摩擦力哦！', 'warn');
     setUrgent(d.answer === 'inc' ? 'pad_inc' : 'pad_dec', '👆 想想表面变粗糙还是变光滑？再选一次！');
-    speak(d.badSpeech);
     return;
   }
   rec.solved = true;
@@ -1220,11 +1220,9 @@ function judgeScenario(ans) {
   if (next) {
     state.selectedSc = next.id;
     renderDataBox();
-    speak(d.okSpeech);
     updateGuide(false);
   } else {
-    addDiscovery('s2_all', 's3', '<b>增减摩擦：</b>轮胎花纹/瓶盖竖纹增大摩擦，滑雪板/齿轮润滑油减小摩擦！', 's2-all',
-      '太棒啦！四个生活场景全都判断正确！欢迎顺便去点彩蛋实验3，看看斜坡上静止站立时的静摩擦力！');
+    addDiscovery('s2_all', 's3', '<b>增减摩擦：</b>轮胎花纹/瓶盖竖纹增大摩擦，滑雪板/齿轮润滑油减小摩擦！', 's2-all');
   }
 }
 
@@ -1249,11 +1247,9 @@ function setSlopeAngle(deg, announce) {
 
   if (!state.staticChecked && state.slopeDeg >= 12) {
     state.staticChecked = true;
-    addDiscovery('static', null, '<b>斜坡静摩擦：</b>静止在斜坡上因有下滑趋势，依然受到向上的静摩擦力！', 's3-static',
-      '真会思考！虽然人在斜坡上没有滑动，但有向下滑动的趋势，所以鞋底与斜坡间产生了向上的静摩擦力把人稳稳拉住！');
+    addDiscovery('static', null, '<b>斜坡静摩擦：</b>静止在斜坡上因有下滑趋势，依然受到向上的静摩擦力！', 's3-static');
   } else if (announce && slipping) {
     beep([260, 200], 0.18);
-    speak('哎呀，斜坡太陡超过最大静摩擦力，小同学滑下来啦！调缓一点角度看看静摩擦力怎样稳住身体！');
   }
   renderDataBox();
 }
@@ -1300,37 +1296,37 @@ function updateGuide(speakIt) {
     pb.textContent = '📐 实验 1/3：三接触面定量测距';
     if (!state.predicted) {
       $('#guideIco').textContent = '🤔';
-      curGuideSpeech = '实验1（三面测距）：先点前方玻璃、木板或毛巾样品摸一摸，猜猜小车在哪种表面滑得最远！';
+      curGuideSpeech = '先点样品摸一摸，猜哪种表面滑最远';
     } else if (!stamps.s2) {
       var unm = ['glass', 'wood', 'towel'].find(function (m) { return !state.measured[m]; });
       if (unm && unm !== state.activeMat) {
         $('#guideIco').textContent = '🔄';
-        curGuideSpeech = '测好一面啦！点击前方未测的接触面样品切换轨道，再点小车测完玻璃、木板和毛巾三组均值！';
+        curGuideSpeech = '换一种表面，再点小车。';
       } else {
         $('#guideIco').textContent = '🚗';
-        curGuideSpeech = '点击坡顶的小车释放滑行并测量3次均值！注意要始终从坡顶同一高度释放才公平哦！';
+        curGuideSpeech = '必须点坡顶起点(h=18cm)保持同一高度';
       }
     } else {
       $('#guideIco').textContent = '✅';
-      curGuideSpeech = '三接触面均值测完啦！越粗糙摩擦力越大！点下方「实验2：增减摩擦」辨别生活实例吧！';
+      curGuideSpeech = '点「增减摩擦」继续。';
     }
   } else if (state.stage === 2) {
     pb.textContent = '⚙️ 实验 2/3：生活增减摩擦辨析';
     if (!stamps.s3) {
       $('#guideIco').textContent = '⚙️';
-      curGuideSpeech = '观察高亮的生活场景，点击前方 3D「增大摩擦力」或「减小摩擦力」答板做出判断！';
+      curGuideSpeech = '先点一张例子卡片，再分到增大或减小摩擦里';
     } else {
       $('#guideIco').textContent = '🏆';
-      curGuideSpeech = '生活增减摩擦全通关！可点「彩蛋：斜坡静摩擦」看看站立不动时有没有摩擦力！';
+      curGuideSpeech = '点「斜坡静摩擦」继续。';
     }
   } else {
     pb.textContent = '⛰️ 彩蛋 3/3：斜坡静摩擦揭秘';
     $('#guideIco').textContent = '⛰️';
-    curGuideSpeech = '拖动下方斜坡角度滑块，观察小同学站稳在斜坡上时鞋底产生的向上静摩擦力箭头！';
+    curGuideSpeech = '拖动滑块，改变坡度。';
   }
   bar.classList.toggle('done', celebrated);
   $('#guideTxt').textContent = curGuideSpeech;
-  if (speakIt) speak(curGuideSpeech, true);
+  if (speakIt) speak(curGuideSpeech, true, true);
 }
 
 /* ===== 3D 点击交互（U8 宽松透明碰撞盒） ===== */
@@ -1359,7 +1355,6 @@ cv.addEventListener('pointerdown', function (e) {
       placeCarAtRelease('top');
       beep([520, 660], 0.14);
       floatWord(new THREE.Vector3(RAMP_TOP.x, 1.45, -0.35), '✅ 已回到坡顶标准起点(h=18cm)！点小车公平释放！', '');
-      speak('已放回坡顶标准起点！同一高度出发最公平，点小车释放测试吧！');
     } else if (act === 'releaseMid') {
       triggerMidSlopeUnfair();
     } else if (act && act.indexOf('mat_') === 0) {
@@ -1377,6 +1372,7 @@ cv.addEventListener('pointerdown', function (e) {
 
 /* ===== 顶部控件与自动演示 ===== */
 function resetAll() {
+  window.__xkReview.reset();
   resetGen++;
   demo = false;
   stopVoice();
@@ -1413,7 +1409,7 @@ $('#stageBtn3').addEventListener('click', function () { markInteracted(); setupS
 
 $('#voiceBtn').addEventListener('click', function () {
   markInteracted();
-  voiceOn = !voiceOn;
+  voiceOn = !voiceOn || !window.__xkVoice || !window.__xkVoice.isPlaying();
   this.classList.toggle('on', voiceOn);
   if (voiceOn) updateGuide(true); else stopVoice();
 });
@@ -1423,7 +1419,7 @@ $('#demoBtn').addEventListener('click', function () {
   if (demo) return;
   resetAll();
   demo = true;
-  speak('演示摩擦力实验：依次在光滑玻璃、细腻木板和粗糙毛巾上从同一坡顶释放小车测距，再到实验2分辨生活中的增减摩擦！', true);
+  speak('正在演示玩法，看完就轮到你亲手试一试啦', true);
   safeDelay(function () { selectMaterial('glass', true); launchCar(); }, 500);
   safeDelay(function () { selectMaterial('wood', true); launchCar(); }, 3000);
   safeDelay(function () { selectMaterial('towel', true); launchCar(); }, 5500);
@@ -1433,7 +1429,7 @@ $('#demoBtn').addEventListener('click', function () {
   safeDelay(function () {
     demo = false;
     resetAll();
-    speak('演示结束啦，轮到你亲手做三接触面摩擦力实验吧！', true);
+    speak('演示结束啦，轮到你亲手操作吧', true);
   }, 11000);
 });
 
@@ -1492,7 +1488,7 @@ function updateLabelsAndCue() {
     var ptCar = projectToScreen(new THREE.Vector3(carGrp.position.x, carGrp.position.y + 0.65, -0.35));
     carTag.style.left = ptCar.x + 'px';
     carTag.style.top = ptCar.y + 'px';
-    carTag.textContent = state.carRunning ? ('🚗 滑行 ' + state.currentCm.toFixed(0) + 'cm') : '🚗 点我释放小车';
+    carTag.textContent = state.carRunning ? ('🚗 滑行 ' + state.currentCm.toFixed(0) + 'cm') : '🚗 释放小车';
 
     MAT_DEFS.forEach(function (md) {
       var sp = projectToScreen(new THREE.Vector3(md.x, 0.20, 2.24));

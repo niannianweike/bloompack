@@ -186,6 +186,8 @@ body.cues-off #notes{top:64px;max-height:calc(100% - 200px)}
   #verbs{bottom:6px;gap:6px}.verb{font-size:12px;padding:3px 8px}.verb svg{width:15px;height:15px}
 }
 </style>
+<link rel="stylesheet" href="../vendor/lesson-hud.css?v=clear-1">
+<script defer src="../vendor/lesson-hud.js?v=clear-1"></script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -272,8 +274,9 @@ body.cues-off #notes{top:64px;max-height:calc(100% - 200px)}
 <svg id="hand" viewBox="0 0 64 64"><path d="M26 6c3 0 5 2 5 5v17l3-1c2-6 9-5 9 0 2-3 8-2 8 3 3-1 7 1 7 5v12c0 9-7 15-16 15h-6c-6 0-10-3-13-8L13 41c-2-3 0-7 4-7 2 0 3 1 4 2V11c0-3 2-5 5-5z" fill="#fff" stroke="#2a3040" stroke-width="3" stroke-linejoin="round"/></svg>
 
 <script src="../vendor/three.min.js"></script>
-<script src="../audio/manifest.js?v=doubao-2"></script>
-<script src="../vendor/voice.js?v=doubao-2"></script>
+<script src="../audio/manifest.js?v=guidance-only-1"></script>
+<script src="../vendor/voice.js?v=guidance-only-1"></script>
+<script src="../vendor/lesson-review.js?v=2"></script>
 <script>
 (function () {
 'use strict';
@@ -576,7 +579,6 @@ function fit() {
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', fit);
-
 /* ===================== WebAudio 合成声音 ===================== */
 var AC = null;
 function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; } } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
@@ -618,9 +620,9 @@ function dismissEntryCues() { document.body.classList.add('cues-off'); }
 /* ===================== 儿童离线语音引导 ===================== */
 var voiceOn = true, greeted = false, guideHandT = 0;
 var CONCL_SPEECH = '太棒啦！四项气象观测全部完成啦！科学小结论：我们可以用红旗看风力、看天空分云量、用雨量筒测雨量、用温度计读冷暖；天气变化时，风、云、雨和温度常常会一起变化！快来答对小问题领小红花吧！';
-function speak(text, force) {
-  if (!text || (!voiceOn && !force)) return;
-  if (window.__xkVoice) { window.__xkVoice.speak(text, '../audio/', true); return; }
+function speak(text, force, guidance) {
+  if (!text || !voiceOn) return;
+  if (window.__xkVoice) { window.__xkVoice.speak(text, { guidance: guidance === true }); return; }
 }
 function greetOnce(quietIfSpoken) {
   if (greeted) return;
@@ -684,8 +686,7 @@ function checkComplete() {
     saveProgress('k1a-09', true);
     updateGuide(false);
     sCelebrate(); launchConfetti();
-    $('#winToast').classList.add('show');
-    setTimeout(function () { if (celebrated) speak(CONCL_SPEECH); }, 320);
+    window.__xkReview.unlock(CONCL_SPEECH);
   }
 }
 
@@ -780,7 +781,7 @@ function updateGuide(speakIt) {
   });
   if (speakIt) {
     guideHandT = 3.5;
-    speak(g.speakText);
+    speak(g.speakText, false, true);
   }
 }
 function discover(key, kind, html, color, spoken, skipSpeak) {
@@ -1055,6 +1056,7 @@ function updateIntro(dt) {
 
 /* ===================== 重来 ===================== */
 function resetAll(keepDemo) {
+  window.__xkReview.reset();
   if (!keepDemo) stopDemo();
   state.wind = 0; state.cloud = 0; state.rain = 0; state.temp = 1;
   activeCombo = null; customTempH = null;
@@ -1183,7 +1185,7 @@ $('#voiceBtn').addEventListener('click', function () {
     updateGuide(true);
     return;
   }
-  voiceOn = !voiceOn;
+  voiceOn = !voiceOn || !window.__xkVoice || !window.__xkVoice.isPlaying();
   this.classList.toggle('on', voiceOn);
   $('#voiceLbl').textContent = voiceOn ? '🔊 语音' : '🔇 静音';
   if (voiceOn) updateGuide(true);

@@ -108,7 +108,7 @@ ${checklistMd.slice(0, 3400)}
    - 右上 🔊 语音（带顶部微标签“点我听玩法”）、▶ 演示（带顶部微标签“不会玩点演示”）、↺ 重来、拼音 按钮；
    - 右上可收起窄版 #notes（width:228px，#ntList max-height:150px; overflow-y:auto），且右上角 3D 道具避让 #notes 绝不遮挡；
    - 严格通关判定 celebrated = false（仅全部印章集齐后触发一次，resetAll 重置）→ 彩带勋章弹窗含「✨ 科学小结论」+ 1道「💡 考考你」巩固选择题 + saveProgress('${lessonPlan.id}', true) 写入 localStorage['xk_${bookMeta.bookId}_progress']；
-   - 语音函数 speak(text, force) 优先调用 window.__xkVoice.speak(text)，静音/重来调用 window.__xkVoice.stop()；
+   - 语音只用于下一步行动和主动打开的结论。行动提示调用 window.__xkVoice.speak(text, { guidance: true })，只写简短指令。普通反馈、答题、鼓励和演示不播报。静音或重来调用 window.__xkVoice.stop()；
    - 暴露 window.__lesson = { pyErrors, info: () => ({ triangles: renderer.info.render.triangles, celebrated }) }；
    - 严守拼音字音精确对应：不要给长句子写容易数错的 data-py，仅给简短标题/印章写准确 data-py，保证 pyErrors.length === 0！`;
 

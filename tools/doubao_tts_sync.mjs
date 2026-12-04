@@ -69,6 +69,18 @@ function isLikelySpoken(s) {
   return true;
 }
 
+function extractReviewConclusion(html) {
+  const open = /<div\b[^>]*\bclass="[^"]*(?:win-concl|cel-concl|concl-box)(?=\s|")[^"]*"[^>]*>/.exec(html);
+  if (!open) return '';
+  const content = html.slice(open.index + open[0].length);
+  let depth = 1;
+  for (const tag of content.matchAll(/<\/?div\b[^>]*>/gi)) {
+    depth += tag[0][1] === '/' ? -1 : 1;
+    if (!depth) return cleanForTTS(content.slice(0, tag.index)).replace(/^科学小结论\s*[：:]?\s*/, '');
+  }
+  return '';
+}
+
 function extractLinesFromHtml(html, fname) {
   const found = new Map(); // norm -> rawForTTS
   const add = (raw) => {
@@ -79,6 +91,8 @@ function extractLinesFromHtml(html, fname) {
     if (!found.has(key)) found.set(key, cleaned);
   };
 
+  add(extractReviewConclusion(html));
+
   // HTML data-hint="..." attributes
   for (const m of html.matchAll(/data-hint\s*=\s*"([^"]+)"/g)) add(m[1]);
 
@@ -88,7 +102,7 @@ function extractLinesFromHtml(html, fname) {
 
   // Extract all JS string literals in speech-related contexts
   const patterns = [
-    /\bspeak\s*\(\s*(['"])((?:\\.|(?!\1).)+?)\1/g,
+    /\b(?:speak|__xkReview\.unlock)\s*\(\s*(['"])((?:\\.|(?!\1).)+?)\1/g,
     /\b(?:WELCOME_TXT|INTRO_VOICE|GUIDE_TEXT|CONCL_SPEECH|CONCL_VOICE|CONCLUSION_TEXT|curGuideSpeech|currentGuideSpeech|guideSpeech|sp|spoken|okText|tip|fb\.textContent|msg)\s*=\s*(['"])((?:\\.|(?!\1).)+?)\1/g,
     /\b(?:voice|speakText|shortNext|skyAnn|spoken|speech|say|hint|tip|ok|bad|wrong|concl|text|explain|sayOk|sayBad|narration|guide|line)\s*:\s*(['"])((?:\\.|(?!\1).)+?)\1/g,
     /\bdiscover\s*\([\s\S]{0,260}?,\s*(['"])((?:\\.|(?!\1).)+?)\1\s*(?:,\s*(?:true|false))?\s*\)/g,
